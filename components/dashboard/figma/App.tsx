@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import {
   Home,
@@ -14,7 +16,6 @@ import {
   Bell,
   CalendarDays,
   PanelLeftOpen,
-  ChevronRight,
 } from "lucide-react";
 import type { Page, NavItem, PersonProfile } from "./types";
 import Sidebar from "./components/common/Sidebar";

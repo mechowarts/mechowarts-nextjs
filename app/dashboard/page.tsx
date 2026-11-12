@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import App from "@/components/dashboard/figma/App";
 
 export const metadata: Metadata = {
   title: "Mechowarts | Dashboard",
@@ -6,7 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function Dashboard() {
-  return (
-    <div className="selection:bg-primary selection:text-background from-background to-muted/40 flex min-h-screen flex-col bg-linear-to-b"></div>
-  );
+  return <App />;
 }
