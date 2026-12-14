@@ -1,3 +1,4 @@
+import { UserButton } from "@clerk/nextjs";
 import { Bell, CalendarDays, Menu, Search } from "lucide-react";
 
 export default function DashboardHeader({
@@ -50,6 +51,7 @@ export default function DashboardHeader({
             <span className="bg-primary absolute top-2 right-2 h-1.5 w-1.5 rounded-full" />
           </button>
         </div>
+        <UserButton />
       </div>
     </header>
   );

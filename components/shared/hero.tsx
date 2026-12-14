@@ -16,9 +16,11 @@ function Hero() {
         </p>
 
         <div className="flex justify-center gap-3">
-          <Link href="/dashboard">
-            <Button size="lg">Dashboard</Button>
-          </Link>
+          <Button asChild size="lg">
+            <Link href="/dashboard" prefetch={false}>
+              Dashboard
+            </Link>
+          </Button>
           <Button size="lg" variant="outline">
             Learn More
           </Button>

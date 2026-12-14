@@ -1,11 +1,17 @@
-import Link from "next/link";
-import { Button } from "../ui/button";
+import { getStudentSession } from "@/lib/student-session";
+import { UserButton } from "@clerk/nextjs";
 import { Bot } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Button } from "../ui/button";
 
-function RootHeader() {
+async function RootHeader() {
+  const session = await getStudentSession();
+  if (session && !session.allowed) redirect("/sign-in");
+
   return (
-    <header className="bg-background/80 sticky top-0 z-50 w-full border-b px-6 py-3 backdrop-blur-md">
-      <div className="container mx-auto flex items-center justify-between">
+    <header className="bg-background/80 sticky top-0 z-50 w-full border-b px-3 py-3 backdrop-blur-md sm:px-6">
+      <div className="container mx-auto flex items-center justify-between gap-2">
         <Link href="/" className="cursor-pointer">
           <div className="flex items-center gap-2">
             <Bot className="bg-primary text-primary-foreground h-8 w-8 rounded-sm object-contain p-1" />
@@ -13,9 +19,13 @@ function RootHeader() {
           </div>
         </Link>
 
-        <Link href="/auth">
-          <Button variant="outline">Login</Button>
-        </Link>
+        {session ? (
+          <UserButton />
+        ) : (
+          <Button asChild variant="outline">
+            <Link href="/sign-in">Sign in</Link>
+          </Button>
+        )}
       </div>
     </header>
   );
