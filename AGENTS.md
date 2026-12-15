@@ -11,7 +11,7 @@ Student portal for the Department of Mechatronics Engineering, RUET.
 
 ## Build approach
 
-<TBD, set by /scope>
+Tracer Bullet (build one thin path through data, access, and pages before expanding).
 
 ## Commands
 
@@ -20,14 +20,16 @@ pnpm install        # Install
 pnpm dev            # Dev server, http://localhost:3000
 pnpm build          # Production build
 pnpm lint           # ESLint 9 via eslint-config-next
+pnpm test           # Run the Vitest suite
+pnpm test:watch     # Re-run the Vitest suite on change
 pnpm format         # Prettier (tailwind class sorting)
 ```
 
-No test runner is configured yet. Husky runs `pnpm exec lint-staged` on commit, which formats staged files with Prettier.
+Vitest is the test runner, configured by `vitest.config.mts`. Husky runs `pnpm exec lint-staged` on commit, which formats staged files with Prettier.
 
 ## Specs
 
-Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`. None yet.
+Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`. Specs: `docs/specs/0001-schedule/`.
 
 ## Rules
 
@@ -39,6 +41,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`. None yet.
 - `components/dashboard/figma/**` is an unwired prototype: no route imports it and it fails `next build` type checking. Do not extend it; port pieces deliberately.
 - Domain data is in-memory fixtures in `data/`, typed in `types/index.ts`, with shared constants in `constants/index.ts`.
 - Never commit `.env.local`; document every new variable in `.env.example`.
+- Design system: build all UI to `design.md` (art direction and the maximalist product bar); token values live in CSS.
 
 ## Agent skills
 
@@ -57,6 +60,9 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`. None yet.
 - [vercel-composition-patterns](.agents/skills/vercel-composition-patterns/): `vercel-labs/agent-skills`, compound components, render props, and React 19 component APIs.
 - [web-design-guidelines](.agents/skills/web-design-guidelines/): `vercel-labs/agent-skills`, review UI code against the Web Interface Guidelines.
 - [deploy-to-vercel](.agents/skills/deploy-to-vercel/): `vercel-labs/agent-skills`, deploy and preview-deployment workflow.
+- [neon-drizzle](.agents/skills/neon-drizzle/): `neondatabase/ai-rules`, create and operate the Neon database setup with Drizzle.
+- [drizzle-orm](.agents/skills/drizzle-orm/): `mindrally/skills`, Drizzle ORM development guidelines for schema, queries, and migrations.
+- [drizzle-orm-patterns](.agents/skills/drizzle-orm-patterns/): `giuseppe-trisciuoglio/developer-kit`, Drizzle ORM patterns for schema, CRUD, relations, transactions, and migrations.
 
 MCP servers: next-devtools-mcp (recommended)
 

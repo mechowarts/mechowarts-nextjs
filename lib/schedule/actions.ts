@@ -1,0 +1,2115 @@
+"use server";
+
+import { clerkClient } from "@clerk/nextjs/server";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+
+import { getScheduleDb } from "@/db";
+import {
+  calendarChanges,
+  classTests,
+  courses,
+  finalExams,
+  privateResults,
+  semesters,
+  series,
+  seriesRepresentatives,
+  teacherAssignments,
+  weeklyMeetings,
+} from "@/db/schema";
+import { STUDENT_EMAIL_REGEX } from "@/lib/student-session";
+
+import { getScheduleAccess, type ScheduleAccess } from "./access";
+import { parseScoreToCents, roundedScoreCentsToNumeric } from "./average";
+import { seriesLabel } from "./config";
+import {
+  addDays,
+  classTestTimeRange,
+  DAY_OFFSETS,
+  dayNameForDate,
+  isDateString,
+  isSchoolDay,
+  isTimeString,
+  normalizeTime,
+  periodRangesOverlap,
+  timeToMinutes,
+  timeRangesOverlap,
+  utcMilliseconds,
+  validatePeriodSpan,
+  weekStartFor,
+} from "./dates";
+import { buildRoutineBaseEntries } from "./routine";
+import type {
+  ActionResult,
+  CalendarChangeAction,
+  ClassTestState,
+  CourseType,
+  ScheduleDayName,
+  SemesterData,
+  SemesterState,
+} from "./types";
+
+class ActionError extends Error {
+  stale: boolean;
+  constructor(message: string, stale = false) {
+    super(message);
+    this.stale = stale;
+  }
+}
+
+function errorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const record = error as { code?: unknown; cause?: unknown };
+  if (typeof record.code === "string") return record.code;
+  return errorCode(record.cause);
+}
+
+async function runAction<T>(
+  fn: (access: ScheduleAccess) => Promise<T>,
+): Promise<ActionResult<T>> {
+  try {
+    const access = await getScheduleAccess();
+    if (!access) {
+      return {
+        ok: false,
+        error: "You need to sign in with a verified RUET student account.",
+      };
+    }
+    const data = await fn(access);
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof ActionError) {
+      return { ok: false, error: error.message, stale: error.stale };
+    }
+    if (errorCode(error) === "23505") {
+      return {
+        ok: false,
+        error:
+          "That value is already in use. Check for duplicates and try again.",
+      };
+    }
+    console.error(
+      "Schedule action failed:",
+      error instanceof Error ? error.message : "unknown error",
+    );
+    return {
+      ok: false,
+      error: "We could not save your change right now. Please try again.",
+    };
+  }
+}
+
+function requireAdmin(access: ScheduleAccess) {
+  if (!access.isAdmin) {
+    throw new ActionError("Only the schedule administrator can do that.");
+  }
+}
+
+function requireEditor(access: ScheduleAccess, seriesCode: string) {
+  if (!access.isAdmin && !access.editableSeries.includes(seriesCode)) {
+    throw new ActionError(
+      "You can only change schedules for your assigned series.",
+    );
+  }
+}
+
+type ScheduleDb = ReturnType<typeof getScheduleDb>;
+type ScheduleTx = Parameters<Parameters<ScheduleDb["transaction"]>[0]>[0];
+
+async function lockSeries(tx: ScheduleTx, seriesCode: string) {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`schedule-series:${seriesCode}`}))`,
+  );
+}
+
+async function getSemesterForEdit(
+  tx: ScheduleTx,
+  semesterId: string,
+  seriesCode: string,
+  expectedVersion: number,
+) {
+  const [semester] = await tx
+    .select()
+    .from(semesters)
+    .where(
+      and(eq(semesters.id, semesterId), eq(semesters.seriesCode, seriesCode)),
+    )
+    .limit(1);
+  if (!semester) {
+    throw new ActionError("That semester was not found for this series.");
+  }
+  if (semester.state === "archived") {
+    throw new ActionError("Archived semesters are read only.");
+  }
+  if (semester.version !== expectedVersion) {
+    throw new ActionError(
+      "This schedule was changed by someone else. Reload the page to see the latest version before saving again.",
+      true,
+    );
+  }
+  return semester;
+}
+
+async function bumpSemesterVersion(tx: ScheduleTx, semesterId: string) {
+  await tx
+    .update(semesters)
+    .set({
+      version: sql`${semesters.version} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(eq(semesters.id, semesterId));
+}
+
+function requireText(value: unknown, label: string, maxLength: number) {
+  if (typeof value !== "string") {
+    throw new ActionError(`${label} is required.`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed) throw new ActionError(`${label} is required.`);
+  if (trimmed.length > maxLength) {
+    throw new ActionError(`${label} must be ${maxLength} characters or fewer.`);
+  }
+  return trimmed;
+}
+
+function optionalText(value: unknown, maxLength: number) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, maxLength);
+}
+
+function requireInteger(
+  value: unknown,
+  label: string,
+  min: number,
+  max: number,
+) {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw new ActionError(`${label} must be a whole number.`);
+  }
+  if (value < min || value > max) {
+    throw new ActionError(`${label} must be between ${min} and ${max}.`);
+  }
+  return value;
+}
+
+async function loadSemesterDataFromTx(
+  tx: ScheduleTx,
+  semesterId: string,
+): Promise<SemesterData> {
+  const [semesterRow] = await tx
+    .select()
+    .from(semesters)
+    .where(eq(semesters.id, semesterId))
+    .limit(1);
+  if (!semesterRow) {
+    throw new ActionError("That semester was not found.");
+  }
+  const courseRows = await tx
+    .select()
+    .from(courses)
+    .where(eq(courses.semesterId, semesterId))
+    .orderBy(asc(courses.code));
+  const courseIds = courseRows.map((row) => row.id);
+  const teacherRows =
+    courseIds.length > 0
+      ? await tx
+          .select()
+          .from(teacherAssignments)
+          .where(inArray(teacherAssignments.courseId, courseIds))
+      : [];
+  const meetingRows =
+    courseIds.length > 0
+      ? await tx
+          .select()
+          .from(weeklyMeetings)
+          .where(inArray(weeklyMeetings.courseId, courseIds))
+      : [];
+  const changeRows = await tx
+    .select()
+    .from(calendarChanges)
+    .where(eq(calendarChanges.semesterId, semesterId));
+  const testRows =
+    courseIds.length > 0
+      ? await tx
+          .select()
+          .from(classTests)
+          .where(inArray(classTests.courseId, courseIds))
+      : [];
+  const finalRows =
+    courseIds.length > 0
+      ? await tx
+          .select()
+          .from(finalExams)
+          .where(inArray(finalExams.courseId, courseIds))
+      : [];
+
+  return {
+    semester: {
+      id: semesterRow.id,
+      seriesCode: semesterRow.seriesCode,
+      level: semesterRow.level,
+      academicSession: semesterRow.academicSession,
+      firstTeachingDate: semesterRow.firstTeachingDate,
+      targetTeachingWeeks: semesterRow.targetTeachingWeeks,
+      state: semesterRow.state as SemesterState,
+      routinePublishedAt: semesterRow.routinePublishedAt
+        ? semesterRow.routinePublishedAt.toISOString()
+        : null,
+      testsPublishedAt: semesterRow.testsPublishedAt
+        ? semesterRow.testsPublishedAt.toISOString()
+        : null,
+      finalsPublishedAt: semesterRow.finalsPublishedAt
+        ? semesterRow.finalsPublishedAt.toISOString()
+        : null,
+      version: semesterRow.version,
+    },
+    courses: courseRows.map((course) => ({
+      id: course.id,
+      code: course.code,
+      title: course.title,
+      type: course.type as CourseType,
+      teachers: teacherRows
+        .filter((teacher) => teacher.courseId === course.id)
+        .map((teacher) => ({
+          id: teacher.id,
+          courseId: teacher.courseId,
+          teacherName: teacher.teacherName,
+        })),
+    })),
+    weeklyMeetings: meetingRows.map((row) => ({
+      id: row.id,
+      courseId: row.courseId,
+      teacherAssignmentId: row.teacherAssignmentId,
+      day: row.day,
+      firstPeriod: row.firstPeriod,
+      periodCount: row.periodCount,
+      room: row.room,
+    })),
+    calendarChanges: changeRows.map((row) => ({
+      id: row.id,
+      targetDate: row.targetDate,
+      weekStartDate: row.weekStartDate,
+      action: row.action as CalendarChangeAction,
+      weeklyMeetingId: row.weeklyMeetingId,
+      courseId: row.courseId,
+      teacherAssignmentId: row.teacherAssignmentId,
+      day: row.day,
+      firstPeriod: row.firstPeriod,
+      periodCount: row.periodCount,
+      room: row.room,
+    })),
+    classTests: testRows.map((row) => ({
+      id: row.id,
+      courseId: row.courseId,
+      teacherAssignmentId: row.teacherAssignmentId,
+      slotNumber: row.slotNumber,
+      plannedWeek: row.plannedWeek,
+      confirmedDate: row.confirmedDate,
+      periodStart: row.periodStart,
+      periodCount: row.periodCount,
+      customStartTime: normalizeTime(row.customStartTime),
+      customEndTime: normalizeTime(row.customEndTime),
+      room: row.room,
+      topics: row.topics,
+      state: row.state as ClassTestState,
+      cancellationNotice: row.cancellationNotice,
+      version: row.version,
+    })),
+    finalExams: finalRows.map((row) => ({
+      id: row.id,
+      courseId: row.courseId,
+      examDate: row.examDate,
+      startTime: normalizeTime(row.startTime) ?? "00:00",
+      endTime: normalizeTime(row.endTime) ?? "00:00",
+      room: row.room,
+      syllabus: row.syllabus,
+      version: row.version,
+    })),
+    results: [],
+  };
+}
+
+async function getCourseForSemester(
+  tx: ScheduleTx,
+  courseId: string,
+  semesterId: string,
+) {
+  const [course] = await tx
+    .select()
+    .from(courses)
+    .where(and(eq(courses.id, courseId), eq(courses.semesterId, semesterId)))
+    .limit(1);
+  if (!course)
+    throw new ActionError("That course was not found in this semester.");
+  return course;
+}
+
+async function getTeacherForCourse(
+  tx: ScheduleTx,
+  teacherId: string,
+  courseId: string,
+) {
+  const [teacher] = await tx
+    .select()
+    .from(teacherAssignments)
+    .where(
+      and(
+        eq(teacherAssignments.id, teacherId),
+        eq(teacherAssignments.courseId, courseId),
+      ),
+    )
+    .limit(1);
+  if (!teacher) {
+    throw new ActionError(
+      "That teacher is not assigned to the selected course.",
+    );
+  }
+  return teacher;
+}
+
+async function assertNoAssessmentOverlap(
+  tx: ScheduleTx,
+  semesterId: string,
+  candidate: {
+    date: string;
+    startTime: string;
+    endTime: string;
+    excludeTestId?: string;
+    excludeFinalId?: string;
+  },
+) {
+  const candidateStart = utcMilliseconds(candidate.date, candidate.startTime);
+  const candidateEnd = utcMilliseconds(candidate.date, candidate.endTime);
+  const courseRows = await tx
+    .select({ id: courses.id })
+    .from(courses)
+    .where(eq(courses.semesterId, semesterId));
+  const courseIds = courseRows.map((row) => row.id);
+  if (courseIds.length === 0) return;
+
+  const confirmedTests = await tx
+    .select()
+    .from(classTests)
+    .where(
+      and(
+        inArray(classTests.courseId, courseIds),
+        eq(classTests.state, "confirmed"),
+      ),
+    );
+  for (const test of confirmedTests) {
+    if (test.id === candidate.excludeTestId) continue;
+    if (!test.confirmedDate) continue;
+    const range = classTestTimeRange({
+      periodStart: test.periodStart,
+      periodCount: test.periodCount,
+      customStartTime: test.customStartTime,
+      customEndTime: test.customEndTime,
+    });
+    if (!range) continue;
+    const otherStart = utcMilliseconds(test.confirmedDate, range.startTime);
+    const otherEnd = utcMilliseconds(test.confirmedDate, range.endTime);
+    if (timeRangesOverlap(candidateStart, candidateEnd, otherStart, otherEnd)) {
+      throw new ActionError(
+        "This assessment overlaps another class test in the same series.",
+      );
+    }
+  }
+
+  const finals = await tx
+    .select()
+    .from(finalExams)
+    .where(inArray(finalExams.courseId, courseIds));
+  for (const exam of finals) {
+    if (exam.id === candidate.excludeFinalId) continue;
+    const startTime = normalizeTime(exam.startTime);
+    const endTime = normalizeTime(exam.endTime);
+    if (!startTime || !endTime) continue;
+    const otherStart = utcMilliseconds(exam.examDate, startTime);
+    const otherEnd = utcMilliseconds(exam.examDate, endTime);
+    if (timeRangesOverlap(candidateStart, candidateEnd, otherStart, otherEnd)) {
+      throw new ActionError(
+        "This assessment overlaps another assessment in the same series.",
+      );
+    }
+  }
+}
+
+/* ─────────────────────────── Administrator actions ─────────────────────────── */
+
+export async function createSeriesAction(input: {
+  code: string;
+}): Promise<ActionResult<{ code: string; label: string }>> {
+  return runAction(async (access) => {
+    requireAdmin(access);
+    const code = String(input.code ?? "").trim();
+    if (!/^\d{2}$/.test(code)) {
+      throw new ActionError(
+        "A series code must be exactly two digits, like 26.",
+      );
+    }
+    const db = getScheduleDb();
+    try {
+      await db.insert(series).values({ code });
+    } catch (error) {
+      if (errorCode(error) === "23505") {
+        throw new ActionError(`Series ${code} already exists.`);
+      }
+      throw error;
+    }
+    return { code, label: seriesLabel(code) };
+  });
+}
+
+export async function assignRepresentativeAction(input: {
+  seriesCode: string;
+  email: string;
+}): Promise<ActionResult<{ email: string; clerkUserId: string }>> {
+  return runAction(async (access) => {
+    requireAdmin(access);
+    const seriesCode = String(input.seriesCode ?? "").trim();
+    if (!/^\d{2}$/.test(seriesCode)) {
+      throw new ActionError("Choose a valid series.");
+    }
+    const email = String(input.email ?? "")
+      .trim()
+      .toLowerCase();
+    if (!STUDENT_EMAIL_REGEX.test(email)) {
+      throw new ActionError(
+        "Enter a verified RUET Mechatronics student email, like 2208001@student.ruet.ac.bd.",
+      );
+    }
+    const db = getScheduleDb();
+    const [seriesRow] = await db
+      .select()
+      .from(series)
+      .where(eq(series.code, seriesCode))
+      .limit(1);
+    if (!seriesRow) throw new ActionError("That series does not exist.");
+
+    let clerkUserId: string;
+    try {
+      const client = await clerkClient();
+      const { data } = await client.users.getUserList({
+        emailAddress: [email],
+      });
+      const match = data.find((user) => {
+        const primary =
+          user.emailAddresses.find(
+            (entry) => entry.id === user.primaryEmailAddressId,
+          ) ?? user.emailAddresses[0];
+        return (
+          primary?.emailAddress.toLowerCase() === email &&
+          primary?.verification?.status === "verified"
+        );
+      });
+      if (!match) {
+        throw new ActionError(
+          "No verified Clerk student account was found for that email.",
+        );
+      }
+      clerkUserId = match.id;
+    } catch (error) {
+      if (error instanceof ActionError) throw error;
+      throw new ActionError(
+        "Could not verify that account with Clerk right now. Please try again.",
+      );
+    }
+
+    await db
+      .insert(seriesRepresentatives)
+      .values({ seriesCode, clerkUserId })
+      .onConflictDoNothing();
+    return { email, clerkUserId };
+  });
+}
+
+export async function removeRepresentativeAction(input: {
+  seriesCode: string;
+  clerkUserId: string;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireAdmin(access);
+    const db = getScheduleDb();
+    await db
+      .delete(seriesRepresentatives)
+      .where(
+        and(
+          eq(seriesRepresentatives.seriesCode, String(input.seriesCode)),
+          eq(seriesRepresentatives.clerkUserId, String(input.clerkUserId)),
+        ),
+      );
+    return undefined;
+  });
+}
+
+/* ──────────────────────────── Semester setup actions ───────────────────────── */
+
+export async function createSemesterAction(input: {
+  seriesCode: string;
+  level: string;
+  academicSession: string;
+  firstTeachingDate: string;
+  targetTeachingWeeks: number;
+  theoryCourseCount: number;
+  teachersPerCourse: number;
+  testsPerTeacher: number;
+}): Promise<ActionResult<{ semesterId: string }>> {
+  return runAction(async (access) => {
+    const seriesCode = String(input.seriesCode ?? "").trim();
+    requireEditor(access, seriesCode);
+    const level = requireText(input.level, "Level", 3);
+    if (!/^[1-4]-[12]$/.test(level)) {
+      throw new ActionError("Level should look like 1-1 or 3-2.");
+    }
+    const academicSession = requireText(
+      input.academicSession,
+      "Academic session",
+      9,
+    );
+    if (!isDateString(String(input.firstTeachingDate ?? ""))) {
+      throw new ActionError("Enter a valid first teaching date.");
+    }
+    if (input.targetTeachingWeeks !== 13 && input.targetTeachingWeeks !== 14) {
+      throw new ActionError("Target teaching weeks must be 13 or 14.");
+    }
+    const theoryCourseCount = requireInteger(
+      input.theoryCourseCount,
+      "Theory courses",
+      1,
+      12,
+    );
+    const teachersPerCourse = requireInteger(
+      input.teachersPerCourse,
+      "Teachers per course",
+      1,
+      6,
+    );
+    const testsPerTeacher = requireInteger(
+      input.testsPerTeacher,
+      "Tests per teacher",
+      0,
+      6,
+    );
+    const db = getScheduleDb();
+    const semesterId = await db.transaction(async (tx) => {
+      await lockSeries(tx, seriesCode);
+      const [seriesRow] = await tx
+        .select()
+        .from(series)
+        .where(eq(series.code, seriesCode))
+        .limit(1);
+      if (!seriesRow) throw new ActionError("That series does not exist.");
+      const [existing] = await tx
+        .select()
+        .from(semesters)
+        .where(
+          and(
+            eq(semesters.seriesCode, seriesCode),
+            eq(semesters.level, level),
+            eq(semesters.academicSession, academicSession),
+          ),
+        )
+        .limit(1);
+      if (existing) {
+        throw new ActionError(
+          "A semester with that level and academic session already exists for this series.",
+        );
+      }
+      const [created] = await tx
+        .insert(semesters)
+        .values({
+          seriesCode,
+          level,
+          academicSession,
+          firstTeachingDate: input.firstTeachingDate,
+          targetTeachingWeeks: input.targetTeachingWeeks,
+          state: "draft",
+        })
+        .returning({ id: semesters.id });
+      const newSemesterId = created.id;
+
+      for (
+        let courseIndex = 1;
+        courseIndex <= theoryCourseCount;
+        courseIndex += 1
+      ) {
+        const [courseRow] = await tx
+          .insert(courses)
+          .values({
+            semesterId: newSemesterId,
+            code: `TH${courseIndex}`,
+            title: `Theory Course ${courseIndex}`,
+            type: "theory",
+          })
+          .returning({ id: courses.id });
+        for (
+          let teacherIndex = 1;
+          teacherIndex <= teachersPerCourse;
+          teacherIndex += 1
+        ) {
+          const [teacherRow] = await tx
+            .insert(teacherAssignments)
+            .values({
+              courseId: courseRow.id,
+              teacherName: `Teacher ${teacherIndex}`,
+            })
+            .returning({ id: teacherAssignments.id });
+          for (
+            let testIndex = 1;
+            testIndex <= testsPerTeacher;
+            testIndex += 1
+          ) {
+            await tx.insert(classTests).values({
+              courseId: courseRow.id,
+              teacherAssignmentId: teacherRow.id,
+              slotNumber: testIndex,
+              state: "planned",
+            });
+          }
+        }
+      }
+      return newSemesterId;
+    });
+    return { semesterId };
+  });
+}
+
+export async function updateSemesterAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  level: string;
+  academicSession: string;
+  firstTeachingDate: string;
+  targetTeachingWeeks: number;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const level = requireText(input.level, "Level", 3);
+    if (!/^[1-4]-[12]$/.test(level)) {
+      throw new ActionError("Level should look like 1-1 or 3-2.");
+    }
+    const academicSession = requireText(
+      input.academicSession,
+      "Academic session",
+      9,
+    );
+    if (!isDateString(String(input.firstTeachingDate ?? ""))) {
+      throw new ActionError("Enter a valid first teaching date.");
+    }
+    if (input.targetTeachingWeeks !== 13 && input.targetTeachingWeeks !== 14) {
+      throw new ActionError("Target teaching weeks must be 13 or 14.");
+    }
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      const semester = await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const [duplicate] = await tx
+        .select()
+        .from(semesters)
+        .where(
+          and(
+            eq(semesters.seriesCode, input.seriesCode),
+            eq(semesters.level, level),
+            eq(semesters.academicSession, academicSession),
+          ),
+        )
+        .limit(1);
+      if (duplicate && duplicate.id !== semester.id) {
+        throw new ActionError(
+          "Another semester with that level and academic session already exists.",
+        );
+      }
+      await tx
+        .update(semesters)
+        .set({
+          level,
+          academicSession,
+          firstTeachingDate: input.firstTeachingDate,
+          targetTeachingWeeks: input.targetTeachingWeeks,
+          version: sql`${semesters.version} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(semesters.id, semester.id));
+    });
+    return undefined;
+  });
+}
+
+export async function activateSemesterAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      const semester = await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      if (semester.state !== "draft") {
+        throw new ActionError("Only a draft semester can be activated.");
+      }
+      await tx
+        .update(semesters)
+        .set({
+          state: "archived",
+          version: sql`${semesters.version} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(semesters.seriesCode, input.seriesCode),
+            eq(semesters.state, "active"),
+          ),
+        );
+      await tx
+        .update(semesters)
+        .set({
+          state: "active",
+          version: sql`${semesters.version} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(semesters.id, semester.id));
+    });
+    return undefined;
+  });
+}
+
+export async function addCourseAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  code: string;
+  title: string;
+  type: CourseType;
+  expectedVersion: number;
+}): Promise<ActionResult<{ courseId: string }>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const code = requireText(input.code, "Course code", 24);
+    const title = requireText(input.title, "Course title", 160);
+    if (input.type !== "theory" && input.type !== "lab") {
+      throw new ActionError("Course type must be theory or lab.");
+    }
+    const db = getScheduleDb();
+    const courseId = await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const [created] = await tx
+        .insert(courses)
+        .values({ semesterId: input.semesterId, code, title, type: input.type })
+        .returning({ id: courses.id });
+      await bumpSemesterVersion(tx, input.semesterId);
+      return created.id;
+    });
+    return { courseId };
+  });
+}
+
+export async function updateCourseAction(input: {
+  courseId: string;
+  semesterId: string;
+  seriesCode: string;
+  code: string;
+  title: string;
+  type: CourseType;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const code = requireText(input.code, "Course code", 24);
+    const title = requireText(input.title, "Course title", 160);
+    if (input.type !== "theory" && input.type !== "lab") {
+      throw new ActionError("Course type must be theory or lab.");
+    }
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      if (input.type === "lab") {
+        const tests = await tx
+          .select({ id: classTests.id })
+          .from(classTests)
+          .where(eq(classTests.courseId, course.id));
+        if (tests.length > 0) {
+          throw new ActionError(
+            "Labs have no class tests. Remove this course's class tests before changing it to a lab.",
+          );
+        }
+      }
+      await tx
+        .update(courses)
+        .set({
+          code,
+          title,
+          type: input.type,
+          version: sql`${courses.version} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(courses.id, course.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+export async function deleteCourseAction(input: {
+  courseId: string;
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      const tests = await tx
+        .select({ id: classTests.id })
+        .from(classTests)
+        .where(eq(classTests.courseId, course.id));
+      const testIds = tests.map((test) => test.id);
+      if (testIds.length > 0) {
+        const results = await tx
+          .select({ classTestId: privateResults.classTestId })
+          .from(privateResults)
+          .where(inArray(privateResults.classTestId, testIds))
+          .limit(1);
+        if (results.length > 0) {
+          throw new ActionError(
+            "This course has saved student results. Cancel or keep the course instead of deleting it.",
+          );
+        }
+      }
+      const teacherIds = (
+        await tx
+          .select({ id: teacherAssignments.id })
+          .from(teacherAssignments)
+          .where(eq(teacherAssignments.courseId, course.id))
+      ).map((row) => row.id);
+      const meetingIds = (
+        await tx
+          .select({ id: weeklyMeetings.id })
+          .from(weeklyMeetings)
+          .where(eq(weeklyMeetings.courseId, course.id))
+      ).map((row) => row.id);
+      await tx
+        .delete(calendarChanges)
+        .where(eq(calendarChanges.courseId, course.id));
+      if (teacherIds.length > 0) {
+        await tx
+          .delete(calendarChanges)
+          .where(inArray(calendarChanges.teacherAssignmentId, teacherIds));
+      }
+      if (meetingIds.length > 0) {
+        await tx
+          .delete(calendarChanges)
+          .where(inArray(calendarChanges.weeklyMeetingId, meetingIds));
+      }
+      await tx
+        .delete(weeklyMeetings)
+        .where(eq(weeklyMeetings.courseId, course.id));
+      if (testIds.length > 0) {
+        await tx
+          .delete(privateResults)
+          .where(inArray(privateResults.classTestId, testIds));
+        await tx.delete(classTests).where(eq(classTests.courseId, course.id));
+      }
+      await tx.delete(finalExams).where(eq(finalExams.courseId, course.id));
+      await tx
+        .delete(teacherAssignments)
+        .where(eq(teacherAssignments.courseId, course.id));
+      await tx.delete(courses).where(eq(courses.id, course.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+export async function addTeacherAction(input: {
+  courseId: string;
+  semesterId: string;
+  seriesCode: string;
+  teacherName: string;
+  expectedVersion: number;
+}): Promise<ActionResult<{ teacherId: string }>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const teacherName = requireText(input.teacherName, "Teacher name", 160);
+    const db = getScheduleDb();
+    const teacherId = await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      await getCourseForSemester(tx, input.courseId, input.semesterId);
+      const [created] = await tx
+        .insert(teacherAssignments)
+        .values({ courseId: input.courseId, teacherName })
+        .returning({ id: teacherAssignments.id });
+      await bumpSemesterVersion(tx, input.semesterId);
+      return created.id;
+    });
+    return { teacherId };
+  });
+}
+
+export async function updateTeacherAction(input: {
+  teacherId: string;
+  courseId: string;
+  semesterId: string;
+  seriesCode: string;
+  teacherName: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const teacherName = requireText(input.teacherName, "Teacher name", 160);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const teacher = await getTeacherForCourse(
+        tx,
+        input.teacherId,
+        input.courseId,
+      );
+      await tx
+        .update(teacherAssignments)
+        .set({ teacherName, updatedAt: new Date() })
+        .where(eq(teacherAssignments.id, teacher.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+export async function deleteTeacherAction(input: {
+  teacherId: string;
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const [teacher] = await tx
+        .select()
+        .from(teacherAssignments)
+        .where(eq(teacherAssignments.id, input.teacherId))
+        .limit(1);
+      if (!teacher) throw new ActionError("That teacher was not found.");
+      await getCourseForSemester(tx, teacher.courseId, input.semesterId);
+      const usedByMeetings = await tx
+        .select({ id: weeklyMeetings.id })
+        .from(weeklyMeetings)
+        .where(eq(weeklyMeetings.teacherAssignmentId, teacher.id))
+        .limit(1);
+      const usedByTests = await tx
+        .select({ id: classTests.id })
+        .from(classTests)
+        .where(eq(classTests.teacherAssignmentId, teacher.id))
+        .limit(1);
+      const usedByChanges = await tx
+        .select({ id: calendarChanges.id })
+        .from(calendarChanges)
+        .where(eq(calendarChanges.teacherAssignmentId, teacher.id))
+        .limit(1);
+      if (usedByMeetings.length || usedByTests.length || usedByChanges.length) {
+        throw new ActionError(
+          "This teacher is used by routine entries, calendar changes, or class tests. Remove those first.",
+        );
+      }
+      await tx
+        .delete(teacherAssignments)
+        .where(eq(teacherAssignments.id, teacher.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+/* ─────────────────────────── Routine edit actions ─────────────────────────── */
+
+export async function saveWeeklyMeetingAction(input: {
+  id?: string;
+  semesterId: string;
+  seriesCode: string;
+  courseId: string;
+  teacherAssignmentId: string;
+  day: string;
+  firstPeriod: number;
+  periodCount: number;
+  room: string;
+  expectedVersion: number;
+}): Promise<ActionResult<{ id: string }>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    if (!isSchoolDay(input.day)) {
+      throw new ActionError(
+        "Classes can only be scheduled Saturday through Wednesday.",
+      );
+    }
+    const firstPeriod = requireInteger(input.firstPeriod, "First period", 1, 8);
+    const periodCount = requireInteger(input.periodCount, "Period count", 1, 8);
+    if (!validatePeriodSpan(firstPeriod, periodCount)) {
+      throw new ActionError(
+        "Choose periods that stay within P1 through P8 and do not cross break or lunch.",
+      );
+    }
+    const room = requireText(input.room, "Room", 80);
+    const day = input.day as ScheduleDayName;
+    const db = getScheduleDb();
+    const meetingId = await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      await getCourseForSemester(tx, input.courseId, input.semesterId);
+      await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
+
+      const existingMeetings = await tx
+        .select()
+        .from(weeklyMeetings)
+        .where(eq(weeklyMeetings.day, day));
+      const semesterCourseIds = new Set(
+        (
+          await tx
+            .select({ id: courses.id })
+            .from(courses)
+            .where(eq(courses.semesterId, input.semesterId))
+        ).map((row) => row.id),
+      );
+      const conflict = existingMeetings.find((meeting) => {
+        if (meeting.id === input.id) return false;
+        if (!semesterCourseIds.has(meeting.courseId)) return false;
+        return periodRangesOverlap(
+          meeting.firstPeriod,
+          meeting.periodCount,
+          firstPeriod,
+          periodCount,
+        );
+      });
+      if (conflict) {
+        throw new ActionError(
+          "This class overlaps another class in the same series on that day.",
+        );
+      }
+
+      const addChanges = await tx
+        .select()
+        .from(calendarChanges)
+        .where(
+          and(
+            eq(calendarChanges.semesterId, input.semesterId),
+            eq(calendarChanges.action, "add"),
+            eq(calendarChanges.day, day),
+          ),
+        );
+      const changeConflict = addChanges.find(
+        (change) =>
+          change.firstPeriod !== null &&
+          change.periodCount !== null &&
+          periodRangesOverlap(
+            change.firstPeriod,
+            change.periodCount,
+            firstPeriod,
+            periodCount,
+          ),
+      );
+      if (changeConflict) {
+        throw new ActionError(
+          "This class overlaps a replacement class saved in the calendar changes.",
+        );
+      }
+
+      if (input.id) {
+        const [existing] = await tx
+          .select()
+          .from(weeklyMeetings)
+          .where(eq(weeklyMeetings.id, input.id))
+          .limit(1);
+        if (!existing || !semesterCourseIds.has(existing.courseId)) {
+          throw new ActionError(
+            "That routine entry was not found in this semester.",
+          );
+        }
+        await tx
+          .update(weeklyMeetings)
+          .set({
+            courseId: input.courseId,
+            teacherAssignmentId: input.teacherAssignmentId,
+            day,
+            firstPeriod,
+            periodCount,
+            room,
+            version: sql`${weeklyMeetings.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(weeklyMeetings.id, existing.id));
+        await bumpSemesterVersion(tx, input.semesterId);
+        return existing.id;
+      }
+      const [created] = await tx
+        .insert(weeklyMeetings)
+        .values({
+          courseId: input.courseId,
+          teacherAssignmentId: input.teacherAssignmentId,
+          day,
+          firstPeriod,
+          periodCount,
+          room,
+        })
+        .returning({ id: weeklyMeetings.id });
+      await bumpSemesterVersion(tx, input.semesterId);
+      return created.id;
+    });
+    return { id: meetingId };
+  });
+}
+
+export async function deleteWeeklyMeetingAction(input: {
+  id: string;
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const [meeting] = await tx
+        .select()
+        .from(weeklyMeetings)
+        .where(eq(weeklyMeetings.id, input.id))
+        .limit(1);
+      if (!meeting) throw new ActionError("That routine entry was not found.");
+      await getCourseForSemester(tx, meeting.courseId, input.semesterId);
+      await tx
+        .delete(calendarChanges)
+        .where(eq(calendarChanges.weeklyMeetingId, meeting.id));
+      await tx.delete(weeklyMeetings).where(eq(weeklyMeetings.id, meeting.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+export async function addCalendarChangeAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  scope: "date" | "week";
+  targetDate?: string | null;
+  weekStartDate?: string | null;
+  action: "add" | "remove";
+  weeklyMeetingId?: string | null;
+  courseId?: string | null;
+  teacherAssignmentId?: string | null;
+  day?: string | null;
+  firstPeriod?: number | null;
+  periodCount?: number | null;
+  room?: string | null;
+  expectedVersion: number;
+}): Promise<ActionResult<{ id: string }>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    if (input.scope !== "date" && input.scope !== "week") {
+      throw new ActionError("Choose a date or a week for the calendar change.");
+    }
+    if (input.action !== "add" && input.action !== "remove") {
+      throw new ActionError("Choose add or remove.");
+    }
+
+    let targetDate: string | null = null;
+    let weekStartDate: string | null = null;
+    if (input.scope === "date") {
+      if (!input.targetDate || !isDateString(input.targetDate)) {
+        throw new ActionError("Choose a valid date.");
+      }
+      targetDate = input.targetDate;
+    } else {
+      if (!input.weekStartDate || !isDateString(input.weekStartDate)) {
+        throw new ActionError("Choose a valid date inside the week.");
+      }
+      weekStartDate = weekStartFor(input.weekStartDate);
+    }
+
+    const db = getScheduleDb();
+    const changeId = await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const data = await loadSemesterDataFromTx(tx, input.semesterId);
+      const semesterCourseIds = new Set(
+        data.courses.map((course) => course.id),
+      );
+
+      if (input.action === "remove") {
+        if (!input.weeklyMeetingId) {
+          throw new ActionError("Choose a routine entry to remove.");
+        }
+        const meeting = data.weeklyMeetings.find(
+          (entry) => entry.id === input.weeklyMeetingId,
+        );
+        if (!meeting || !semesterCourseIds.has(meeting.courseId)) {
+          throw new ActionError(
+            "That routine entry was not found in this semester.",
+          );
+        }
+        const [created] = await tx
+          .insert(calendarChanges)
+          .values({
+            semesterId: input.semesterId,
+            targetDate,
+            weekStartDate,
+            action: "remove",
+            weeklyMeetingId: input.weeklyMeetingId,
+          })
+          .returning({ id: calendarChanges.id });
+        await bumpSemesterVersion(tx, input.semesterId);
+        return created.id;
+      }
+
+      if (!input.courseId || !input.teacherAssignmentId) {
+        throw new ActionError(
+          "Choose a course and teacher for the added class.",
+        );
+      }
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
+      const firstPeriod = requireInteger(
+        input.firstPeriod,
+        "First period",
+        1,
+        8,
+      );
+      const periodCount = requireInteger(
+        input.periodCount,
+        "Period count",
+        1,
+        8,
+      );
+      if (!validatePeriodSpan(firstPeriod, periodCount)) {
+        throw new ActionError(
+          "Choose periods that stay within P1 through P8 and do not cross break or lunch.",
+        );
+      }
+      const room = requireText(input.room, "Room", 80);
+      let day: ScheduleDayName;
+      if (input.scope === "date" && targetDate) {
+        const derived = dayNameForDate(targetDate);
+        if (!isSchoolDay(derived)) {
+          throw new ActionError(
+            "Thursday and Friday are not teaching days. Choose Saturday through Wednesday.",
+          );
+        }
+        day = derived;
+      } else {
+        if (!input.day || !isSchoolDay(input.day)) {
+          throw new ActionError(
+            "Choose a day from Saturday through Wednesday.",
+          );
+        }
+        day = input.day;
+      }
+
+      const effectiveWeekStart = targetDate
+        ? weekStartFor(targetDate)
+        : (weekStartDate as string);
+      const effectiveDate = targetDate
+        ? targetDate
+        : addDays(effectiveWeekStart, DAY_OFFSETS[day]);
+      const existingEntries = buildRoutineBaseEntries(effectiveWeekStart, data);
+      const conflict = existingEntries.find(
+        (entry) =>
+          entry.date === effectiveDate &&
+          periodRangesOverlap(
+            entry.firstPeriod,
+            entry.periodCount,
+            firstPeriod,
+            periodCount,
+          ),
+      );
+      if (conflict) {
+        throw new ActionError(
+          `This added class overlaps ${conflict.courseCode} on that day.`,
+        );
+      }
+
+      const [created] = await tx
+        .insert(calendarChanges)
+        .values({
+          semesterId: input.semesterId,
+          targetDate,
+          weekStartDate,
+          action: "add",
+          courseId: course.id,
+          teacherAssignmentId: input.teacherAssignmentId,
+          day,
+          firstPeriod,
+          periodCount,
+          room,
+        })
+        .returning({ id: calendarChanges.id });
+      await bumpSemesterVersion(tx, input.semesterId);
+      return created.id;
+    });
+    return { id: changeId };
+  });
+}
+
+export async function deleteCalendarChangeAction(input: {
+  id: string;
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      await tx
+        .delete(calendarChanges)
+        .where(
+          and(
+            eq(calendarChanges.id, input.id),
+            eq(calendarChanges.semesterId, input.semesterId),
+          ),
+        );
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+export async function publishSectionAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  section: "routine" | "tests" | "finals";
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    if (!["routine", "tests", "finals"].includes(input.section)) {
+      throw new ActionError("Choose a section to publish.");
+    }
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      const semester = await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const alreadyPublished =
+        input.section === "routine"
+          ? semester.routinePublishedAt
+          : input.section === "tests"
+            ? semester.testsPublishedAt
+            : semester.finalsPublishedAt;
+      if (!alreadyPublished) {
+        const publishedAt = new Date();
+        if (input.section === "routine") {
+          await tx
+            .update(semesters)
+            .set({
+              routinePublishedAt: publishedAt,
+              version: sql`${semesters.version} + 1`,
+              updatedAt: new Date(),
+            })
+            .where(eq(semesters.id, semester.id));
+        } else if (input.section === "tests") {
+          await tx
+            .update(semesters)
+            .set({
+              testsPublishedAt: publishedAt,
+              version: sql`${semesters.version} + 1`,
+              updatedAt: new Date(),
+            })
+            .where(eq(semesters.id, semester.id));
+        } else {
+          await tx
+            .update(semesters)
+            .set({
+              finalsPublishedAt: publishedAt,
+              version: sql`${semesters.version} + 1`,
+              updatedAt: new Date(),
+            })
+            .where(eq(semesters.id, semester.id));
+        }
+      }
+    });
+    return undefined;
+  });
+}
+
+/* ───────────────────────── Assessment edit actions ─────────────────────────── */
+
+export async function addClassTestAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  courseId: string;
+  teacherAssignmentId: string;
+  plannedWeek: number | null;
+  expectedVersion: number;
+}): Promise<ActionResult<{ testId: string }>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    let plannedWeek: number | null = null;
+    if (input.plannedWeek !== null && input.plannedWeek !== undefined) {
+      plannedWeek = requireInteger(input.plannedWeek, "Planned week", 1, 60);
+    }
+    const db = getScheduleDb();
+    const testId = await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      if (course.type === "lab") {
+        throw new ActionError("Labs do not have class tests.");
+      }
+      await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
+      const existing = await tx
+        .select({ slotNumber: classTests.slotNumber })
+        .from(classTests)
+        .where(eq(classTests.teacherAssignmentId, input.teacherAssignmentId));
+      const nextSlot =
+        existing.reduce((max, row) => Math.max(max, row.slotNumber), 0) + 1;
+      const [created] = await tx
+        .insert(classTests)
+        .values({
+          courseId: input.courseId,
+          teacherAssignmentId: input.teacherAssignmentId,
+          slotNumber: nextSlot,
+          plannedWeek,
+          state: "planned",
+        })
+        .returning({ id: classTests.id });
+      await bumpSemesterVersion(tx, input.semesterId);
+      return created.id;
+    });
+    return { testId };
+  });
+}
+
+export async function saveClassTestAction(input: {
+  id?: string;
+  semesterId: string;
+  seriesCode: string;
+  courseId: string;
+  teacherAssignmentId: string;
+  plannedWeek: number | null;
+  state: ClassTestState;
+  confirmedDate: string | null;
+  timeMode: "period" | "custom";
+  periodStart: number | null;
+  periodCount: number | null;
+  customStartTime: string | null;
+  customEndTime: string | null;
+  room: string | null;
+  topics: string | null;
+  cancellationNotice: string | null;
+  expectedVersion: number;
+}): Promise<ActionResult<{ id: string }>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    if (!["planned", "confirmed", "cancelled"].includes(input.state)) {
+      throw new ActionError("Choose a valid class test state.");
+    }
+    let plannedWeek: number | null = null;
+    if (input.plannedWeek !== null && input.plannedWeek !== undefined) {
+      plannedWeek = requireInteger(input.plannedWeek, "Planned week", 1, 60);
+    }
+    const room = optionalText(input.room, 80);
+    const topics = optionalText(input.topics, 2000);
+
+    let confirmedDate: string | null = null;
+    let periodStart: number | null = null;
+    let periodCount: number | null = null;
+    let customStartTime: string | null = null;
+    let customEndTime: string | null = null;
+    let cancellationNotice: string | null = null;
+
+    const parseSchedule = () => {
+      if (input.timeMode === "period") {
+        const ps = requireInteger(input.periodStart, "Period start", 1, 8);
+        const pc = requireInteger(input.periodCount, "Period count", 1, 8);
+        if (!validatePeriodSpan(ps, pc)) {
+          throw new ActionError(
+            "Choose periods that stay within P1 through P8 and do not cross break or lunch.",
+          );
+        }
+        return {
+          periodStart: ps,
+          periodCount: pc,
+          customStartTime: null,
+          customEndTime: null,
+        };
+      }
+      const start = normalizeTime(input.customStartTime);
+      const end = normalizeTime(input.customEndTime);
+      if (!start || !end || !isTimeString(start) || !isTimeString(end)) {
+        throw new ActionError("Enter valid custom start and end times.");
+      }
+      if (timeToMinutes(end) <= timeToMinutes(start)) {
+        throw new ActionError("Custom end time must be after the start time.");
+      }
+      return {
+        periodStart: null,
+        periodCount: null,
+        customStartTime: start,
+        customEndTime: end,
+      };
+    };
+
+    if (input.state === "confirmed") {
+      if (!input.confirmedDate || !isDateString(input.confirmedDate)) {
+        throw new ActionError("A confirmed class test needs a valid date.");
+      }
+      confirmedDate = input.confirmedDate;
+      const schedule = parseSchedule();
+      periodStart = schedule.periodStart;
+      periodCount = schedule.periodCount;
+      customStartTime = schedule.customStartTime;
+      customEndTime = schedule.customEndTime;
+    } else if (input.state === "planned") {
+      if (
+        input.timeMode === "period" &&
+        input.periodStart &&
+        input.periodCount
+      ) {
+        if (validatePeriodSpan(input.periodStart, input.periodCount)) {
+          periodStart = input.periodStart;
+          periodCount = input.periodCount;
+        }
+      } else if (input.timeMode === "custom") {
+        const start = normalizeTime(input.customStartTime);
+        const end = normalizeTime(input.customEndTime);
+        if (
+          start &&
+          end &&
+          isTimeString(start) &&
+          isTimeString(end) &&
+          timeToMinutes(end) > timeToMinutes(start)
+        ) {
+          customStartTime = start;
+          customEndTime = end;
+        }
+      }
+    } else {
+      cancellationNotice = requireText(
+        input.cancellationNotice,
+        "Cancellation notice",
+        500,
+      );
+      if (input.confirmedDate && isDateString(input.confirmedDate)) {
+        confirmedDate = input.confirmedDate;
+      }
+      if (
+        input.timeMode === "period" &&
+        input.periodStart &&
+        input.periodCount
+      ) {
+        if (validatePeriodSpan(input.periodStart, input.periodCount)) {
+          periodStart = input.periodStart;
+          periodCount = input.periodCount;
+        }
+      } else if (input.timeMode === "custom") {
+        const start = normalizeTime(input.customStartTime);
+        const end = normalizeTime(input.customEndTime);
+        if (
+          start &&
+          end &&
+          isTimeString(start) &&
+          isTimeString(end) &&
+          timeToMinutes(end) > timeToMinutes(start)
+        ) {
+          customStartTime = start;
+          customEndTime = end;
+        }
+      }
+    }
+
+    const db = getScheduleDb();
+    const savedId = await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      if (course.type === "lab") {
+        throw new ActionError("Labs do not have class tests.");
+      }
+      await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
+
+      if (input.state === "confirmed" && confirmedDate) {
+        const range = classTestTimeRange({
+          periodStart,
+          periodCount,
+          customStartTime,
+          customEndTime,
+        });
+        if (!range) {
+          throw new ActionError(
+            "A confirmed class test needs a complete time.",
+          );
+        }
+        await assertNoAssessmentOverlap(tx, input.semesterId, {
+          date: confirmedDate,
+          startTime: range.startTime,
+          endTime: range.endTime,
+          excludeTestId: input.id,
+        });
+      }
+
+      const values = {
+        courseId: input.courseId,
+        teacherAssignmentId: input.teacherAssignmentId,
+        plannedWeek,
+        confirmedDate,
+        periodStart,
+        periodCount,
+        customStartTime,
+        customEndTime,
+        room,
+        topics,
+        state: input.state,
+        cancellationNotice,
+      };
+
+      if (input.id) {
+        const [existing] = await tx
+          .select()
+          .from(classTests)
+          .where(eq(classTests.id, input.id))
+          .limit(1);
+        if (!existing) throw new ActionError("That class test was not found.");
+        const [existingCourse] = await tx
+          .select()
+          .from(courses)
+          .where(eq(courses.id, existing.courseId))
+          .limit(1);
+        if (!existingCourse || existingCourse.semesterId !== input.semesterId) {
+          throw new ActionError(
+            "That class test was not found in this semester.",
+          );
+        }
+        await tx
+          .update(classTests)
+          .set({
+            ...values,
+            version: sql`${classTests.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(classTests.id, existing.id));
+        await bumpSemesterVersion(tx, input.semesterId);
+        return existing.id;
+      }
+
+      const existingTests = await tx
+        .select({ slotNumber: classTests.slotNumber })
+        .from(classTests)
+        .where(eq(classTests.teacherAssignmentId, input.teacherAssignmentId));
+      const slotNumber =
+        existingTests.reduce((max, row) => Math.max(max, row.slotNumber), 0) +
+        1;
+      const [created] = await tx
+        .insert(classTests)
+        .values({ ...values, slotNumber })
+        .returning({ id: classTests.id });
+      await bumpSemesterVersion(tx, input.semesterId);
+      return created.id;
+    });
+    return { id: savedId };
+  });
+}
+
+export async function deleteClassTestAction(input: {
+  id: string;
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const [test] = await tx
+        .select()
+        .from(classTests)
+        .where(eq(classTests.id, input.id))
+        .limit(1);
+      if (!test) throw new ActionError("That class test was not found.");
+      await getCourseForSemester(tx, test.courseId, input.semesterId);
+      const results = await tx
+        .select({ classTestId: privateResults.classTestId })
+        .from(privateResults)
+        .where(eq(privateResults.classTestId, test.id))
+        .limit(1);
+      if (results.length > 0) {
+        throw new ActionError(
+          "This test has saved student results. Cancel it instead of deleting it.",
+        );
+      }
+      await tx.delete(classTests).where(eq(classTests.id, test.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+export async function saveFinalExamAction(input: {
+  id?: string;
+  semesterId: string;
+  seriesCode: string;
+  courseId: string;
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  room: string | null;
+  syllabus: string | null;
+  expectedVersion: number;
+}): Promise<ActionResult<{ id: string }>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    if (!isDateString(String(input.examDate ?? ""))) {
+      throw new ActionError("Enter a valid final exam date.");
+    }
+    const start = normalizeTime(input.startTime);
+    const end = normalizeTime(input.endTime);
+    if (!start || !end || !isTimeString(start) || !isTimeString(end)) {
+      throw new ActionError("Enter valid final exam start and end times.");
+    }
+    if (timeToMinutes(end) <= timeToMinutes(start)) {
+      throw new ActionError(
+        "Final exam end time must be after the start time.",
+      );
+    }
+    const room = optionalText(input.room, 80);
+    const syllabus = optionalText(input.syllabus, 2000);
+    const db = getScheduleDb();
+    const savedId = await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      await getCourseForSemester(tx, input.courseId, input.semesterId);
+
+      let existingId: string | null = null;
+      if (input.id) {
+        const [existing] = await tx
+          .select()
+          .from(finalExams)
+          .where(eq(finalExams.id, input.id))
+          .limit(1);
+        if (!existing) throw new ActionError("That final exam was not found.");
+        await getCourseForSemester(tx, existing.courseId, input.semesterId);
+        existingId = existing.id;
+      } else {
+        const [existingForCourse] = await tx
+          .select()
+          .from(finalExams)
+          .where(eq(finalExams.courseId, input.courseId))
+          .limit(1);
+        if (existingForCourse) existingId = existingForCourse.id;
+      }
+
+      await assertNoAssessmentOverlap(tx, input.semesterId, {
+        date: input.examDate,
+        startTime: start,
+        endTime: end,
+        excludeFinalId: existingId ?? undefined,
+      });
+
+      if (existingId) {
+        await tx
+          .update(finalExams)
+          .set({
+            courseId: input.courseId,
+            examDate: input.examDate,
+            startTime: start,
+            endTime: end,
+            room,
+            syllabus,
+            version: sql`${finalExams.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(finalExams.id, existingId));
+        await bumpSemesterVersion(tx, input.semesterId);
+        return existingId;
+      }
+
+      const [created] = await tx
+        .insert(finalExams)
+        .values({
+          courseId: input.courseId,
+          examDate: input.examDate,
+          startTime: start,
+          endTime: end,
+          room,
+          syllabus,
+        })
+        .returning({ id: finalExams.id });
+      await bumpSemesterVersion(tx, input.semesterId);
+      return created.id;
+    });
+    return { id: savedId };
+  });
+}
+
+export async function deleteFinalExamAction(input: {
+  id: string;
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const [exam] = await tx
+        .select()
+        .from(finalExams)
+        .where(eq(finalExams.id, input.id))
+        .limit(1);
+      if (!exam) throw new ActionError("That final exam was not found.");
+      await getCourseForSemester(tx, exam.courseId, input.semesterId);
+      await tx.delete(finalExams).where(eq(finalExams.id, exam.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+/* ─────────────────────────── Private result actions ────────────────────────── */
+
+export async function savePrivateResultAction(input: {
+  classTestId: string;
+  state: "score" | "absent";
+  score: string | null;
+  expectedVersion: number;
+}): Promise<ActionResult<{ version: number }>> {
+  return runAction(async (access) => {
+    if (access.isAdmin) {
+      throw new ActionError(
+        "Administrator accounts cannot read or change private results.",
+      );
+    }
+    if (input.state !== "score" && input.state !== "absent") {
+      throw new ActionError("Choose a score or Absent.");
+    }
+    let scoreCents: number | null = null;
+    if (input.state === "score") {
+      const parsed = parseScoreToCents(String(input.score ?? ""));
+      if (parsed === null) {
+        throw new ActionError(
+          "Enter a score from 0 to 20 with up to two decimal places, or mark the test Absent.",
+        );
+      }
+      scoreCents = parsed;
+    }
+
+    const db = getScheduleDb();
+    const version = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${`result:${access.userId}:${input.classTestId}`}))`,
+      );
+      const [test] = await tx
+        .select()
+        .from(classTests)
+        .where(eq(classTests.id, input.classTestId))
+        .limit(1);
+      if (!test) throw new ActionError("That class test was not found.");
+      const [course] = await tx
+        .select()
+        .from(courses)
+        .where(eq(courses.id, test.courseId))
+        .limit(1);
+      if (!course) throw new ActionError("That class test was not found.");
+      const [semester] = await tx
+        .select()
+        .from(semesters)
+        .where(eq(semesters.id, course.semesterId))
+        .limit(1);
+      if (!semester) throw new ActionError("That class test was not found.");
+      if (
+        !access.series.some((option) => option.code === semester.seriesCode)
+      ) {
+        throw new ActionError(
+          "That class test is not available for your series.",
+        );
+      }
+      if (semester.state === "archived") {
+        throw new ActionError("Archived semesters are read only.");
+      }
+      if (semester.state !== "active") {
+        throw new ActionError(
+          "Results can only be saved for the active semester.",
+        );
+      }
+      if (test.state === "cancelled") {
+        throw new ActionError(
+          "This class test was cancelled and does not accept results.",
+        );
+      }
+      const [existing] = await tx
+        .select()
+        .from(privateResults)
+        .where(
+          and(
+            eq(privateResults.clerkUserId, access.userId),
+            eq(privateResults.classTestId, input.classTestId),
+          ),
+        )
+        .limit(1);
+      const existingVersion = existing?.version ?? 0;
+      if (existingVersion !== input.expectedVersion) {
+        throw new ActionError(
+          "Your saved result changed elsewhere. Reload the page to see the latest value before saving again.",
+          true,
+        );
+      }
+      const scoreNumeric =
+        input.state === "score" && scoreCents !== null
+          ? roundedScoreCentsToNumeric(scoreCents)
+          : null;
+      if (existing) {
+        await tx
+          .update(privateResults)
+          .set({
+            state: input.state,
+            score: scoreNumeric,
+            version: existingVersion + 1,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(privateResults.clerkUserId, access.userId),
+              eq(privateResults.classTestId, input.classTestId),
+            ),
+          );
+        return existingVersion + 1;
+      }
+      await tx.insert(privateResults).values({
+        clerkUserId: access.userId,
+        classTestId: input.classTestId,
+        state: input.state,
+        score: scoreNumeric,
+        version: 1,
+      });
+      return 1;
+    });
+    return { version };
+  });
+}

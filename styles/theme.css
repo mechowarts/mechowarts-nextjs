@@ -9,7 +9,7 @@
   --popover: #ffffff;
   --popover-foreground: #0f1923;
   --primary: #0d9488;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #0f1923;
   --secondary: #e6f4f3;
   --secondary-foreground: #0d9488;
   --muted: #e4eaeb;
@@ -34,7 +34,7 @@
   --sidebar: #ffffff;
   --sidebar-foreground: #0f1923;
   --sidebar-primary: #0d9488;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: #0f1923;
   --sidebar-accent: #e6f4f3;
   --sidebar-accent-foreground: #0d9488;
   --sidebar-border: rgba(15, 25, 35, 0.08);

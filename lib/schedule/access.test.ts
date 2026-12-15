@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { series, seriesRepresentatives } from "@/db/schema";
+
+const state = vi.hoisted(() => ({
+  series: [] as Array<{ code: string }>,
+  representatives: [] as Array<{ seriesCode: string; clerkUserId: string }>,
+  user: null as null | {
+    id: string;
+    primaryEmailAddress: {
+      emailAddress: string;
+      verification: { status: string };
+    } | null;
+  },
+}));
+
+vi.mock("server-only", () => ({}));
+
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  return { ...actual, cache: <T>(fn: T) => fn };
+});
+
+vi.mock("@/lib/student-session", () => ({
+  STUDENT_EMAIL_REGEX: /^\d{2}08\d{3}@student\.ruet\.ac\.bd$/i,
+}));
+
+vi.mock("@clerk/nextjs/server", () => ({
+  currentUser: async () => state.user,
+}));
+
+vi.mock("@/db", () => ({
+  getScheduleDb: () => ({
+    select: () => ({
+      from: (table: unknown) => ({
+        orderBy: async () => (table === series ? state.series : []),
+        where: async () =>
+          table === seriesRepresentatives ? state.representatives : [],
+      }),
+    }),
+  }),
+}));
+
+const { canEditSeries, canReadSeries, getScheduleAccess } =
+  await import("./access");
+
+function signedIn(email: string, status = "verified", id = "user_1") {
+  state.user = {
+    id,
+    primaryEmailAddress: { emailAddress: email, verification: { status } },
+  };
+}
+
+beforeEach(() => {
+  state.series = [
+    { code: "20" },
+    { code: "21" },
+    { code: "23" },
+    { code: "24" },
+  ];
+  state.representatives = [];
+  state.user = null;
+  process.env.SCHEDULE_ADMIN_EMAIL = "2408020@student.ruet.ac.bd";
+});
+
+afterEach(() => {
+  delete process.env.SCHEDULE_ADMIN_EMAIL;
+});
+
+describe("getScheduleAccess gate (AC-7, AC-8)", () => {
+  it("returns null when nobody is signed in", async () => {
+    expect(await getScheduleAccess()).toBeNull();
+  });
+
+  it("returns null when the primary email is not verified", async () => {
+    signedIn("2408020@student.ruet.ac.bd", "unverified");
+    expect(await getScheduleAccess()).toBeNull();
+  });
+
+  it("returns null for an account that is not a Mechatronics student", async () => {
+    signedIn("hello.tasnimul@gmail.com");
+    expect(await getScheduleAccess()).toBeNull();
+
+    signedIn("2407001@student.ruet.ac.bd");
+    expect(await getScheduleAccess()).toBeNull();
+  });
+
+  it("returns null when the account has no email at all", async () => {
+    state.user = { id: "user_1", primaryEmailAddress: null };
+    expect(await getScheduleAccess()).toBeNull();
+  });
+});
+
+describe("getScheduleAccess series visibility (AC-7)", () => {
+  it("gives the administrator every configured series", async () => {
+    signedIn("2408020@student.ruet.ac.bd");
+    const access = await getScheduleAccess();
+
+    expect(access?.isAdmin).toBe(true);
+    expect(access?.series.map((option) => option.code)).toEqual([
+      "20",
+      "21",
+      "23",
+      "24",
+    ]);
+    expect(access?.editableSeries).toEqual(["20", "21", "23", "24"]);
+    expect(access?.series[3].label).toBe("24 Series");
+  });
+
+  it("gives a plain student only their own series", async () => {
+    signedIn("2308015@student.ruet.ac.bd");
+    const access = await getScheduleAccess();
+
+    expect(access?.isAdmin).toBe(false);
+    expect(access?.ownSeries).toBe("23");
+    expect(access?.series.map((option) => option.code)).toEqual(["23"]);
+    expect(access?.editableSeries).toEqual([]);
+  });
+
+  it("gives a student nothing when their own series is not configured", async () => {
+    signedIn("2508001@student.ruet.ac.bd");
+    const access = await getScheduleAccess();
+
+    expect(access?.ownSeriesConfigured).toBe(false);
+    expect(access?.series).toEqual([]);
+  });
+
+  it("gives a representative their own series plus every assigned series", async () => {
+    signedIn("2408011@student.ruet.ac.bd");
+    state.representatives = [
+      { seriesCode: "21", clerkUserId: "user_1" },
+      { seriesCode: "23", clerkUserId: "user_1" },
+    ];
+    const access = await getScheduleAccess();
+
+    expect(access?.repSeries).toEqual(["21", "23"]);
+    expect(access?.series.map((option) => option.code)).toEqual([
+      "21",
+      "23",
+      "24",
+    ]);
+    expect(access?.editableSeries).toEqual(["21", "23"]);
+  });
+
+  it("ignores an assignment to a series that no longer exists", async () => {
+    signedIn("2408011@student.ruet.ac.bd");
+    state.representatives = [{ seriesCode: "99", clerkUserId: "user_1" }];
+    const access = await getScheduleAccess();
+
+    expect(access?.repSeries).toEqual([]);
+    expect(access?.series.map((option) => option.code)).toEqual(["24"]);
+  });
+
+  it("does not treat a representative as assigned to their own series", async () => {
+    signedIn("2408011@student.ruet.ac.bd");
+    const access = await getScheduleAccess();
+
+    expect(access?.series.map((option) => option.code)).toEqual(["24"]);
+    expect(access?.editableSeries).toEqual([]);
+  });
+});
+
+describe("canEditSeries and canReadSeries (AC-8)", () => {
+  it("lets the administrator edit any series and a representative only assigned ones", async () => {
+    signedIn("2408020@student.ruet.ac.bd");
+    const admin = await getScheduleAccess();
+    expect(admin && canEditSeries(admin, "20")).toBe(true);
+    expect(admin && canReadSeries(admin, "20")).toBe(true);
+
+    signedIn("2308015@student.ruet.ac.bd");
+    state.representatives = [{ seriesCode: "21", clerkUserId: "user_1" }];
+    const representative = await getScheduleAccess();
+    expect(representative && canEditSeries(representative, "21")).toBe(true);
+    expect(representative && canEditSeries(representative, "23")).toBe(false);
+    expect(representative && canReadSeries(representative, "21")).toBe(true);
+    expect(representative && canReadSeries(representative, "24")).toBe(false);
+  });
+});
+
+describe("administrator setting (AC-7)", () => {
+  it("uses the configured email, ignoring letter case", async () => {
+    process.env.SCHEDULE_ADMIN_EMAIL = " 2408020@STUDENT.RUET.AC.BD ";
+    signedIn("2408020@student.ruet.ac.bd", "verified");
+    const access = await getScheduleAccess();
+    expect(access?.isAdmin).toBe(true);
+  });
+
+  it("treats every account as a plain student when the setting is absent", async () => {
+    delete process.env.SCHEDULE_ADMIN_EMAIL;
+    signedIn("2408020@student.ruet.ac.bd");
+    const access = await getScheduleAccess();
+
+    expect(access?.isAdmin).toBe(false);
+    expect(access?.series.map((option) => option.code)).toEqual(["24"]);
+  });
+});

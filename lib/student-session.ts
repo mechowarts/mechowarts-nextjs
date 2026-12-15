@@ -2,18 +2,40 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
-const studentEmail = /^\d{2}08\d{3}@student\.ruet\.ac\.bd$/i;
+export const STUDENT_EMAIL_REGEX = /^\d{2}08\d{3}@student\.ruet\.ac\.bd$/i;
+
+export interface StudentProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  imageUrl: string | null;
+}
 
 export const getStudentSession = cache(async () => {
   const { isAuthenticated, sessionId } = await auth();
   if (!isAuthenticated) return null;
 
-  const email = (await currentUser())?.primaryEmailAddress;
+  const user = await currentUser();
+  const primaryEmail = user?.primaryEmailAddress;
+  const email = primaryEmail?.emailAddress ?? "";
   const allowed =
-    email?.verification?.status === "verified" &&
-    studentEmail.test(email.emailAddress);
+    primaryEmail?.verification?.status === "verified" &&
+    STUDENT_EMAIL_REGEX.test(email);
 
-  return { sessionId, allowed };
+  const profile: StudentProfile | null = user
+    ? {
+        id: user.id,
+        email,
+        fullName:
+          user.fullName?.trim() ||
+          [user.firstName, user.lastName].filter(Boolean).join(" ") ||
+          email ||
+          "Student",
+        imageUrl: user.imageUrl ?? null,
+      }
+    : null;
+
+  return { sessionId, allowed, profile };
 });
 
 export const requireStudent = cache(async () => {

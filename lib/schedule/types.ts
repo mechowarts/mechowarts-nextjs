@@ -1,0 +1,223 @@
+export type ScheduleDayName = "Sat" | "Sun" | "Mon" | "Tue" | "Wed";
+export type SemesterState = "draft" | "active" | "archived";
+export type CourseType = "theory" | "lab";
+export type ClassTestState = "planned" | "confirmed" | "cancelled";
+export type CalendarChangeAction = "add" | "remove";
+export type ResultState = "score" | "absent";
+
+export interface SeriesOption {
+  code: string;
+  label: string;
+}
+
+export interface SemesterOption {
+  id: string;
+  seriesCode: string;
+  level: string;
+  academicSession: string;
+  firstTeachingDate: string;
+  targetTeachingWeeks: number;
+  state: SemesterState;
+  routinePublishedAt: string | null;
+  testsPublishedAt: string | null;
+  finalsPublishedAt: string | null;
+  version: number;
+}
+
+export interface TeacherView {
+  id: string;
+  courseId: string;
+  teacherName: string;
+}
+
+export interface CourseView {
+  id: string;
+  code: string;
+  title: string;
+  type: CourseType;
+  teachers: TeacherView[];
+}
+
+export interface WeeklyMeetingView {
+  id: string;
+  courseId: string;
+  teacherAssignmentId: string;
+  day: ScheduleDayName;
+  firstPeriod: number;
+  periodCount: number;
+  room: string;
+}
+
+export interface CalendarChangeView {
+  id: string;
+  targetDate: string | null;
+  weekStartDate: string | null;
+  action: CalendarChangeAction;
+  weeklyMeetingId: string | null;
+  courseId: string | null;
+  teacherAssignmentId: string | null;
+  day: ScheduleDayName | null;
+  firstPeriod: number | null;
+  periodCount: number | null;
+  room: string | null;
+}
+
+export interface ClassTestView {
+  id: string;
+  courseId: string;
+  teacherAssignmentId: string;
+  slotNumber: number;
+  plannedWeek: number | null;
+  confirmedDate: string | null;
+  periodStart: number | null;
+  periodCount: number | null;
+  customStartTime: string | null;
+  customEndTime: string | null;
+  room: string | null;
+  topics: string | null;
+  state: ClassTestState;
+  cancellationNotice: string | null;
+  version: number;
+}
+
+export interface FinalExamView {
+  id: string;
+  courseId: string;
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  room: string | null;
+  syllabus: string | null;
+  version: number;
+}
+
+export interface PrivateResultView {
+  classTestId: string;
+  state: ResultState;
+  scoreCents: number | null;
+  version: number;
+}
+
+export interface SemesterData {
+  semester: SemesterOption;
+  courses: CourseView[];
+  weeklyMeetings: WeeklyMeetingView[];
+  calendarChanges: CalendarChangeView[];
+  classTests: ClassTestView[];
+  finalExams: FinalExamView[];
+  results: PrivateResultView[];
+}
+
+export interface RoutineGridEntry {
+  key: string;
+  kind: "class" | "lab" | "test";
+  source: "weekly" | "calendar" | "test";
+  courseId: string;
+  courseCode: string;
+  courseTitle: string;
+  teacherName: string;
+  room: string;
+  day: ScheduleDayName;
+  date: string;
+  firstPeriod: number;
+  periodCount: number;
+  topics?: string | null;
+}
+
+export interface TeachingWeekSummary {
+  weekIndex: number;
+  isTeachingWeek: boolean;
+  teachingWeekOrdinal: number;
+  teachingWeeksCounted: number;
+  targetTeachingWeeks: number;
+}
+
+export interface ScheduleAccessView {
+  userId: string;
+  email: string;
+  isAdmin: boolean;
+  ownSeries: string;
+  ownSeriesConfigured: boolean;
+}
+
+export interface AdminSeriesRow {
+  code: string;
+  label: string;
+  representatives: Array<{ clerkUserId: string; email: string | null }>;
+}
+
+export interface ActionResult<T = undefined> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+  stale?: boolean;
+}
+
+export interface AssessmentItemView {
+  id: string;
+  kind: "final" | "test";
+  courseId: string;
+  courseCode: string;
+  courseTitle: string;
+  teacherName: string | null;
+  date: string;
+  dateLabel: string;
+  timeLabel: string;
+  startTime: string;
+  endTime: string;
+  startMs: number;
+  endMs: number;
+  room: string | null;
+  details: string | null;
+}
+
+export interface TestItemView {
+  id: string;
+  courseId: string;
+  courseCode: string;
+  courseTitle: string;
+  teacherName: string;
+  teacherAssignmentId: string;
+  slotNumber: number;
+  plannedWeek: number | null;
+  confirmedDate: string | null;
+  dateLabel: string | null;
+  timeLabel: string | null;
+  room: string | null;
+  topics: string | null;
+  state: ClassTestState;
+  cancellationNotice: string | null;
+  version: number;
+  result: PrivateResultView | null;
+}
+
+export interface TentativeWeekGroup {
+  week: number | null;
+  label: string;
+  tests: TestItemView[];
+}
+
+export interface MarksCourseGroup {
+  courseId: string;
+  courseCode: string;
+  courseTitle: string;
+  tests: TestItemView[];
+  cancelledTests: TestItemView[];
+  average: {
+    status: "none" | "not_enough" | "incomplete" | "provisional" | "final";
+    displayAverage: string | null;
+    counted: number;
+    recordedCount: number;
+    activeCount: number;
+    neededForProvisional: number;
+  };
+}
+
+export interface ExamViewData {
+  upcoming: AssessmentItemView[];
+  past: AssessmentItemView[];
+  tentativeGroups: TentativeWeekGroup[];
+  cancelledTests: TestItemView[];
+  markGroups: MarksCourseGroup[];
+  serverNowMs: number;
+}

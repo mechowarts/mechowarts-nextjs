@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Unwired design prototype. It is not imported by any route.
+    "components/dashboard/figma/**",
+    // Installed agent skill reference material, not app code.
+    ".agents/**",
   ]),
 ]);
 

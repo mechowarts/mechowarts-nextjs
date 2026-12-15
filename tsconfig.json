@@ -31,5 +31,5 @@
     "**/*.mts",
     "app/dashboard/layout.tsx"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "components/dashboard/figma"]
 }

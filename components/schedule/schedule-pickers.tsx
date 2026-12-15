@@ -1,0 +1,105 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { SemesterOption, SeriesOption } from "@/lib/schedule/types";
+
+function semesterLabel(semester: SemesterOption) {
+  const state =
+    semester.state === "active"
+      ? "Active"
+      : semester.state === "draft"
+        ? "Draft"
+        : "Archived";
+  return `${semester.level} · ${semester.academicSession} (${state})`;
+}
+
+export default function SchedulePickers({
+  seriesOptions,
+  selectedSeries,
+  semesterOptions,
+  selectedSemesterId,
+}: {
+  seriesOptions: SeriesOption[];
+  selectedSeries: string;
+  semesterOptions: SemesterOption[];
+  selectedSemesterId: string | null;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const navigate = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null) params.delete(key);
+      else params.set(key, value);
+    }
+    const query = params.toString();
+    router.push(query ? `${pathname}?${query}` : pathname);
+  };
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
+      {seriesOptions.length > 1 ? (
+        <div className="flex min-w-[170px] flex-col gap-1.5">
+          <Label htmlFor="series-picker">Series</Label>
+          <Select
+            value={selectedSeries}
+            onValueChange={(value) =>
+              navigate({ series: value, semester: null, week: null })
+            }
+          >
+            <SelectTrigger
+              id="series-picker"
+              className="border-b-input w-full border-b px-2"
+            >
+              <SelectValue placeholder="Select series" />
+            </SelectTrigger>
+            <SelectContent>
+              {seriesOptions.map((option) => (
+                <SelectItem key={option.code} value={option.code}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+
+      {semesterOptions.length > 1 ? (
+        <div className="flex min-w-[240px] flex-col gap-1.5">
+          <Label htmlFor="semester-picker">Semester</Label>
+          <Select
+            value={selectedSemesterId ?? undefined}
+            onValueChange={(value) =>
+              navigate({ series: selectedSeries, semester: value, week: null })
+            }
+          >
+            <SelectTrigger
+              id="semester-picker"
+              className="border-b-input w-full border-b px-2"
+            >
+              <SelectValue placeholder="Select semester" />
+            </SelectTrigger>
+            <SelectContent>
+              {semesterOptions.map((semester) => (
+                <SelectItem key={semester.id} value={semester.id}>
+                  {semesterLabel(semester)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+    </div>
+  );
+}
