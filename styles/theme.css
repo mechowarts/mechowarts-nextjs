@@ -184,18 +184,8 @@
 }
 
 .login-page {
-  --background: #fff;
-  --foreground: #070b10;
-  --primary: #007592;
-  --primary-hover: #005e76;
-  --primary-foreground: white;
-  --input: #dce4e9;
-  --muted: #f2f6f8;
-  --muted-foreground: #60717e;
-  --destructive: #ae1134;
-  color-scheme: light;
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--card);
+  color: var(--card-foreground);
 }
 .login-art {
   background:
@@ -212,15 +202,6 @@
       transparent 73%
     ),
     linear-gradient(150deg, #10192b, #1d2839);
-}
-.login-page [data-slot="button"] {
-  height: 3rem;
-  border-radius: 0;
-  font-size: 1.0625rem;
-  font-weight: 500;
-}
-.login-page [data-variant="outline"] {
-  border-color: var(--input);
 }
 @layer base {
   * {

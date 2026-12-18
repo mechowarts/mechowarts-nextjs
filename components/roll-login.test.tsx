@@ -8,7 +8,7 @@ vi.mock("@/lib/roll-actions", () => ({ rollLogin: vi.fn() }));
 afterEach(cleanup);
 it("accepts a pasted roll, validates the department and retains the roll on back", () => {
   render(<LoginForm rejected={false} />);
-  const input = screen.getByLabelText("Roll Number");
+  const input = screen.getByLabelText("Roll number");
   fireEvent.change(input, { target: { value: "2407001" } });
   fireEvent.click(screen.getByText("Continue"));
   expect(screen.getByRole("alert")).toBeTruthy();

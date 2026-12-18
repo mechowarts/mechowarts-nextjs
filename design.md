@@ -36,6 +36,6 @@ Use an 8px radius for form controls and buttons, and 12px for cards and dialogs.
 
 - Use Inter for interface text. Use 14px for body copy and actions, 12px for dates and metadata, and 16–24px semibold headings. Use sentence case for actions.
 - Reserve teal fills for primary actions and selected navigation. Pair every status color with a label or icon. Use visible keyboard focus and labels on icon controls.
-- Use the supplied split sign-in design. Center the roll form on white with seven cells grouped 2–2–3 and a separate Google action. Keep its rectangular buttons and cyan accent scoped to this page. The illustration occupies the right half on large screens and disappears on smaller screens.
+- Use the supplied split sign-in design. Center the roll form on the card surface with seven cells grouped 2–2–3 and a separate Google action. Keep the form within 384px. Use the shared teal buttons, 8px control corners, 14px copy and a 20–24px heading. The illustration occupies the right half on large screens and disappears on smaller screens.
 - Use one primary scroll area per screen. Let the calendar own its scroll area, keep day and period headings sticky, and use thin scrollbars. Only constrain sidebar and dialog scrolling when content exceeds the viewport.
 - On Courses, use a responsive card grid and one dashboard per course. Keep bulk controls near the selection. Administration uses one tab row with permissions enforced on the server.

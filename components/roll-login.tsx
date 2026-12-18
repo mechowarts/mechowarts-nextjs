@@ -33,7 +33,7 @@ function GoogleButton() {
         onClick={start}
         disabled={fetchStatus === "fetching"}
       >
-        <svg className="size-5" viewBox="0 0 24 24" aria-hidden="true">
+        <svg className="size-4" viewBox="0 0 24 24" aria-hidden="true">
           <path
             fill="#4285F4"
             d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"
@@ -70,18 +70,18 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
   const [error, setError] = useState("");
   const [active, setActive] = useState(-1);
   return (
-    <section className="w-full max-w-[30rem]">
+    <section className="w-full max-w-sm text-sm">
       <Link
         href="/"
-        className="mx-auto flex w-fit items-center gap-3 text-xl font-semibold tracking-tight sm:text-2xl"
+        className="mx-auto flex w-fit items-center gap-2 text-base font-semibold tracking-tight"
       >
-        <Bot className="bg-primary text-primary-foreground size-9 rounded-xl p-1.5" />
+        <Bot className="bg-primary text-primary-foreground size-8 rounded-lg p-1.5" />
         Mechowarts
       </Link>
-      <h1 className="mt-7 text-center text-[clamp(1.5rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">
+      <h1 className="mt-6 text-center text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
         {step === "register" ? "Request roll access" : "Welcome to Mechowarts"}
       </h1>
-      <p className="text-muted-foreground mt-3 text-center text-base sm:text-xl">
+      <p className="text-muted-foreground mt-2 text-center text-sm">
         {step === "roll"
           ? "Enter your roll number to continue"
           : "Roll number " + roll}
@@ -93,7 +93,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
       )}
       {step === "roll" ? (
         <form
-          className="mt-8"
+          className="mt-6"
           onSubmit={(e) => {
             e.preventDefault();
             if (!/^[0-9]{2}08[0-9]{3}$/.test(roll)) {
@@ -106,10 +106,10 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
             setStep("login");
           }}
         >
-          <Label htmlFor="roll" className="text-base font-normal sm:text-lg">
-            Roll Number
+          <Label htmlFor="roll" className="text-sm font-medium">
+            Roll number
           </Label>
-          <div className="relative mx-auto mt-2 max-w-[29.25rem]">
+          <div className="relative mt-2">
             <input
               className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
               id="roll"
@@ -148,15 +148,19 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
             >
               {[0, 1, -1, 2, 3, -1, 4, 5, 6].map((i, n) =>
                 i < 0 ? (
-                  <span key={n} className="text-center text-xl">
+                  <span
+                    key={n}
+                    className="text-muted-foreground text-center text-sm"
+                  >
                     –
                   </span>
                 ) : (
                   <span
                     key={n}
                     className={
-                      "grid h-[clamp(3rem,12vw,4.5rem)] place-items-center border text-2xl font-medium tabular-nums " +
-                      ([1, 3, 5, 6].includes(i) ? "-ml-px " : "") +
+                      "bg-background grid h-12 place-items-center border text-lg font-medium tabular-nums " +
+                      ([0, 2, 4].includes(i) ? "rounded-l-md " : "-ml-px ") +
+                      ([1, 3, 6].includes(i) ? "rounded-r-md " : "") +
                       (active === i
                         ? "border-primary ring-primary relative ring-1"
                         : "border-input")
@@ -177,7 +181,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
               {error}
             </p>
           )}
-          <Button className="mt-8 w-full" type="submit">
+          <Button className="mt-6 w-full" type="submit">
             Continue
           </Button>
         </form>
@@ -189,21 +193,21 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
           toggle={() => setStep(step === "login" ? "register" : "login")}
         />
       )}
-      <div className="text-muted-foreground before:bg-input after:bg-input my-5 flex items-center gap-3 before:h-px before:flex-1 after:h-px after:flex-1">
+      <div className="text-muted-foreground before:bg-input after:bg-input my-4 flex items-center gap-3 before:h-px before:flex-1 after:h-px after:flex-1">
         or
       </div>
-      <div className="grid gap-3">
+      <div className="grid gap-2.5">
         <GoogleButton />
         {step === "roll" ? (
           <Button asChild variant="outline">
             <Link href="/">
-              <ArrowLeft className="size-5" />
+              <ArrowLeft className="size-4" />
               Go back
             </Link>
           </Button>
         ) : (
           <Button variant="outline" onClick={() => setStep("roll")}>
-            <ArrowLeft className="size-5" />
+            <ArrowLeft className="size-4" />
             Go back
           </Button>
         )}
