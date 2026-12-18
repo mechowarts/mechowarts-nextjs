@@ -8,6 +8,9 @@ import { usePathname } from "next/navigation";
 
 function pageTitle(pathname: string) {
   if (pathname === "/dashboard") return "Home";
+  if (pathname === "/dashboard/family") return "MTE Family";
+  if (pathname === "/dashboard/report-cover") return "Report Cover Generator";
+  if (pathname === "/dashboard/pomodoro") return "Pomodoro Timer";
   if (
     pathname === "/dashboard/admin" ||
     pathname.startsWith("/dashboard/admin/")
