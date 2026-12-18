@@ -1,3 +1,4 @@
+import LoginForm from "@/components/roll-login";
 import { getStudentSession } from "@/lib/student-session";
 import { SignIn } from "@clerk/nextjs";
 import type { Metadata } from "next";
@@ -11,28 +12,20 @@ export const metadata: Metadata = {
 
 export default async function SignInPage({
   searchParams,
+  params,
 }: PageProps<"/sign-in/[[...sign-in]]">) {
   const session = await getStudentSession();
   if (session?.allowed) redirect("/dashboard");
 
   const rejected = session || (await searchParams).error === "student-email";
 
-  return (
-    <div className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
-      {rejected && (
-        <p role="alert" className="text-destructive text-sm font-medium">
-          This account doesn’t have a verified RUET Mechatronics student email.
-        </p>
-      )}
-      <p className="text-muted-foreground text-sm">
-        Use your RUET Mechatronics Google account, for example{" "}
-        <span className="text-foreground">2208001@student.ruet.ac.bd</span>.
-      </p>
-      {session ? (
+  if (session)
+    return (
+      <div className="space-y-3 text-center">
+        <p role="alert">Choose a verified RUET Mechatronics student account.</p>
         <RejectedSession sessionId={session.sessionId} />
-      ) : (
-        <SignIn withSignUp />
-      )}
-    </div>
-  );
+      </div>
+    );
+  if ((await params)["sign-in"]?.length) return <SignIn withSignUp />;
+  return <LoginForm rejected={!!rejected} />;
 }

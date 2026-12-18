@@ -297,3 +297,27 @@ describe("buildExamView marks (AC-5)", () => {
     });
   });
 });
+
+it("sorts tentative tests by teaching day without inventing confirmed dates", () => {
+  const semester = data({ finalExams: [] });
+  const first = semester.classTests[0];
+  semester.classTests = (["Wed", "Sat", "Mon"] as const).map(
+    (plannedDay, i) => ({
+      ...first,
+      id: String(i),
+      state: "planned",
+      confirmedDate: null,
+      plannedDay,
+      plannedWeek: 4,
+      periodStart: null,
+      periodCount: null,
+    }),
+  );
+  const view = buildExamView(semester, NOW);
+  expect(view.tentativeGroups[0].tests.map((t) => t.plannedDay)).toEqual([
+    "Sat",
+    "Mon",
+    "Wed",
+  ]);
+  expect(view.upcoming).toHaveLength(0);
+});

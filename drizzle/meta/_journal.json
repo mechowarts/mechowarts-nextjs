@@ -8,6 +8,48 @@
       "when": 1797297131748,
       "tag": "0000_loose_nightcrawler",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797316021209,
+      "tag": "0001_curriculum_and_routine",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797316514500,
+      "tag": "0002_lab_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797558330934,
+      "tag": "0003_topic_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797561041312,
+      "tag": "0004_roll_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797561447202,
+      "tag": "0005_semester_vacations",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797562574827,
+      "tag": "0006_teacher_profile",
+      "breakpoints": true
     }
   ]
 }

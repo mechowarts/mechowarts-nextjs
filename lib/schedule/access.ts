@@ -1,12 +1,11 @@
 import "server-only";
 
-import { currentUser } from "@clerk/nextjs/server";
 import { asc, eq, inArray } from "drizzle-orm";
 import { cache } from "react";
 
 import { getScheduleDb } from "@/db";
 import { series, seriesRepresentatives } from "@/db/schema";
-import { STUDENT_EMAIL_REGEX } from "@/lib/student-session";
+import { getStudentSession } from "@/lib/student-session";
 
 import { isScheduleAdminEmail, seriesLabel } from "./config";
 import type { SeriesOption } from "./types";
@@ -25,21 +24,12 @@ export interface ScheduleAccess {
 
 export const getScheduleAccess = cache(
   async (): Promise<ScheduleAccess | null> => {
-    const user = await currentUser();
-    if (!user) return null;
-    const primaryEmail = user.primaryEmailAddress;
-    const rawEmail = primaryEmail?.emailAddress;
-    if (
-      !rawEmail ||
-      primaryEmail?.verification?.status !== "verified" ||
-      !STUDENT_EMAIL_REGEX.test(rawEmail)
-    ) {
-      return null;
-    }
-
-    const email = rawEmail.toLowerCase();
-    const isAdmin = isScheduleAdminEmail(email);
-    const ownSeries = email.slice(0, 2);
+    const session = await getStudentSession();
+    if (!session?.allowed || !session.profile) return null;
+    const user = session.profile;
+    const email = user.email.toLowerCase();
+    const isAdmin = !user.roll && isScheduleAdminEmail(email);
+    const ownSeries = (user.roll ?? email).slice(0, 2);
     const db = getScheduleDb();
 
     const [allSeries, repRows] = await Promise.all([
@@ -52,9 +42,11 @@ export const getScheduleAccess = cache(
 
     const configuredSeriesCodes = allSeries.map((row) => row.code);
     const configuredSet = new Set(configuredSeriesCodes);
-    const repSeries = repRows
-      .map((row) => row.seriesCode)
-      .filter((code) => configuredSet.has(code));
+    const repSeries = user.roll
+      ? []
+      : repRows
+          .map((row) => row.seriesCode)
+          .filter((code) => configuredSet.has(code));
     const editableSeries = isAdmin ? [...configuredSeriesCodes] : repSeries;
 
     let availableCodes: string[];

@@ -1,5 +1,8 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { SheetTrigger } from "@/components/ui/sheet";
+
 import { Bell, Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 
@@ -25,38 +28,50 @@ function pageTitle(pathname: string) {
 }
 
 export default function DashboardHeader({
-  onMenuToggle,
+  actionsRef,
 }: {
-  onMenuToggle?: () => void;
+  actionsRef: (node: HTMLDivElement | null) => void;
 }) {
   const pathname = usePathname();
+  const calendar = pathname.startsWith("/dashboard/schedule/class-routine");
   const title = pageTitle(pathname);
-
   return (
-    <header className="border-border bg-card/80 border-b backdrop-blur-sm">
-      <div className="flex h-14 items-center gap-3 px-4 md:px-6">
+    <header className="bg-card sticky top-0 z-40 flex h-12 shrink-0 items-center gap-1 border-b px-1.5 sm:gap-3 sm:px-4">
+      <SheetTrigger asChild>
         <button
           type="button"
-          onClick={onMenuToggle}
-          className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-9 w-9 items-center justify-center rounded-lg transition-colors md:hidden"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors md:hidden"
           aria-label="Open menu"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
         </button>
+      </SheetTrigger>
 
-        <h1 className="text-foreground min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
-          {title}
-        </h1>
-
-        <button
-          type="button"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors"
-          aria-label="Notifications"
-        >
-          <Bell className="h-4 w-4" aria-hidden="true" />
-          <span className="bg-primary absolute top-2 right-2 h-1.5 w-1.5 rounded-full" />
-        </button>
-      </div>
+      <h1
+        className={cn(
+          "min-w-0 shrink-0 truncate text-sm font-semibold tracking-tight max-sm:max-w-[28vw] sm:text-base",
+          calendar && "max-[420px]:sr-only",
+        )}
+      >
+        {title}
+      </h1>
+      <div
+        ref={actionsRef}
+        id="page-actions"
+        className={cn(
+          "flex min-w-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto py-1 whitespace-nowrap sm:gap-1 [&_[data-slot=button]]:rounded-lg [&_[data-slot=button]]:max-sm:size-8 [&_svg]:size-4 [&>*]:shrink-0",
+          calendar ? "flex-1" : "ml-auto",
+        )}
+      />
+      <button
+        type="button"
+        className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors"
+        title="Notifications"
+        aria-label="Notifications"
+      >
+        <Bell className="h-4 w-4" aria-hidden="true" />
+        <span className="bg-primary absolute top-2 right-2 h-1.5 w-1.5 rounded-full" />
+      </button>
     </header>
   );
 }

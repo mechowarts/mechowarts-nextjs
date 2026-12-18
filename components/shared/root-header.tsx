@@ -1,3 +1,4 @@
+import RollLogout from "@/components/roll-logout";
 import { getStudentSession } from "@/lib/student-session";
 import { UserButton } from "@clerk/nextjs";
 import { Bot } from "lucide-react";
@@ -20,7 +21,11 @@ async function RootHeader() {
         </Link>
 
         {session ? (
-          <UserButton />
+          session.profile?.roll ? (
+            <RollLogout />
+          ) : (
+            <UserButton />
+          )
         ) : (
           <Button asChild variant="outline">
             <Link href="/sign-in">Sign in</Link>

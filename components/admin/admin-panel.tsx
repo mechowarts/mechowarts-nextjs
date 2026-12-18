@@ -1,5 +1,15 @@
 "use client";
 
+import HeaderTool from "@/components/dashboard/header-tool";
+import { Plus } from "lucide-react";
+import HeaderActions from "@/components/dashboard/header-actions";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +26,7 @@ import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 
 export default function AdminPanel({ rows }: { rows: AdminSeriesRow[] }) {
+  const [open, setOpen] = useState(false);
   const [newCode, setNewCode] = useState("");
   const [repDrafts, setRepDrafts] = useState<Record<string, string>>({});
   const createAction = useScheduleAction();
@@ -25,7 +36,10 @@ export default function AdminPanel({ rows }: { rows: AdminSeriesRow[] }) {
     const ok = await createAction.run(() =>
       createSeriesAction({ code: newCode }),
     );
-    if (ok) setNewCode("");
+    if (ok) {
+      setNewCode("");
+      setOpen(false);
+    }
   };
 
   const assign = async (seriesCode: string) => {
@@ -44,35 +58,50 @@ export default function AdminPanel({ rows }: { rows: AdminSeriesRow[] }) {
 
   return (
     <div className="space-y-6">
-      <section className="border-border bg-card space-y-3 rounded-xl border p-5">
-        <h2 className="text-foreground text-lg font-semibold">Add a series</h2>
-        <p className="text-muted-foreground text-sm">
-          Series codes are two digits and match the first two digits of student
-          emails. The label is generated from the code, for example 26 becomes
-          26 Series.
-        </p>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="w-28 space-y-1.5">
-            <Label htmlFor="new-series-code">Code</Label>
-            <Input
-              id="new-series-code"
-              inputMode="numeric"
-              maxLength={2}
-              value={newCode}
-              onChange={(event) => setNewCode(event.target.value)}
-              placeholder="26"
-            />
-          </div>
+      <HeaderActions>
+        <HeaderTool label="Add series">
           <Button
-            type="button"
-            onClick={addSeries}
-            disabled={createAction.pending || newCode.length !== 2}
+            size="icon-sm"
+            aria-label="Add series"
+            onClick={() => setOpen(true)}
           >
-            Add series
+            <Plus />
           </Button>
-        </div>
-        <ActionError error={createAction.error} />
-      </section>
+        </HeaderTool>
+      </HeaderActions>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Add a series</SheetTitle>
+            <SheetDescription>
+              Use the first two digits of student emails for the series code.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-6">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="w-28 space-y-1.5">
+                <Label htmlFor="new-series-code">Code</Label>
+                <Input
+                  id="new-series-code"
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={newCode}
+                  onChange={(event) => setNewCode(event.target.value)}
+                  placeholder="26"
+                />
+              </div>
+              <Button
+                type="button"
+                onClick={addSeries}
+                disabled={createAction.pending || newCode.length !== 2}
+              >
+                Add series
+              </Button>
+            </div>
+            <ActionError error={createAction.error} />
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <section className="space-y-3">
         <h2 className="text-foreground text-lg font-semibold">

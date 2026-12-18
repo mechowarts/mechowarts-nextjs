@@ -1,5 +1,6 @@
 import { computeCourseAverage } from "./average";
 import {
+  DAY_OFFSETS,
   classTestTimeRange,
   formatDateLabel,
   formatTimeRange,
@@ -51,6 +52,7 @@ export function buildExamView(data: SemesterData, nowMs: number): ExamViewData {
       teacherAssignmentId: test.teacherAssignmentId,
       slotNumber: test.slotNumber,
       plannedWeek: test.plannedWeek,
+      plannedDay: test.plannedDay,
       confirmedDate: test.confirmedDate,
       dateLabel:
         confirmed && test.confirmedDate
@@ -148,6 +150,8 @@ export function buildExamView(data: SemesterData, nowMs: number): ExamViewData {
       label: week === null ? "Teaching week not set" : `Teaching week ${week}`,
       tests: tests.sort(
         (a, b) =>
+          (a.plannedDay ? DAY_OFFSETS[a.plannedDay] : 7) -
+            (b.plannedDay ? DAY_OFFSETS[b.plannedDay] : 7) ||
           a.courseCode.localeCompare(b.courseCode) ||
           a.teacherName.localeCompare(b.teacherName) ||
           a.slotNumber - b.slotNumber,

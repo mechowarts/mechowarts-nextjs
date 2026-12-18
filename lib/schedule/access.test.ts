@@ -21,14 +21,12 @@ vi.mock("react", async (importOriginal) => {
   return { ...actual, cache: <T>(fn: T) => fn };
 });
 
-vi.mock("@/lib/student-session", () => ({
-  STUDENT_EMAIL_REGEX: /^\d{2}08\d{3}@student\.ruet\.ac\.bd$/i,
-}));
-
+const localSession = vi.hoisted(() => vi.fn().mockResolvedValue(null));
+vi.mock("@/lib/roll-session", () => ({ getRollSession: localSession }));
 vi.mock("@clerk/nextjs/server", () => ({
+  auth: async () => ({ isAuthenticated: !!state.user, sessionId: "session" }),
   currentUser: async () => state.user,
 }));
-
 vi.mock("@/db", () => ({
   getScheduleDb: () => ({
     select: () => ({
@@ -193,4 +191,17 @@ describe("administrator setting (AC-7)", () => {
     expect(access?.isAdmin).toBe(false);
     expect(access?.series.map((option) => option.code)).toEqual(["24"]);
   });
+});
+
+it("does not grant Clerk roles or identity to a matching roll login", async () => {
+  localSession.mockResolvedValueOnce({
+    allowed: true,
+    profile: { id: "roll:example", roll: "2408020", email: "" },
+  });
+  state.representatives = [{ seriesCode: "21", clerkUserId: "roll:example" }];
+  const access = await getScheduleAccess();
+  expect(access?.isAdmin).toBe(false);
+  expect(access?.editableSeries).toEqual([]);
+  expect(access?.series.map((s) => s.code)).toEqual(["24"]);
+  expect(access?.userId).toBe("roll:example");
 });

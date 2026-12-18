@@ -1,39 +1,87 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
-
-import AdminPanel from "@/components/admin/admin-panel";
+import { asc } from "drizzle-orm";
+import { getScheduleDb } from "@/db";
+import { teachers } from "@/db/schema";
+import { requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { getAdminSeries } from "@/lib/schedule/admin-data";
-import { requireStudent } from "@/lib/student-session";
+import AdminPanel from "@/components/admin/admin-panel";
+import TeacherDirectory from "@/components/admin/teacher-directory";
+import SemesterPanel from "./semesters/panel";
+import RollPanel from "./roll-access/panel";
+import { cn } from "@/lib/utils";
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; series?: string; semester?: string }>;
+}) {
   await requireStudent();
   const access = await getScheduleAccess();
-  if (!access) redirect("/sign-in");
-  if (!access.isAdmin) redirect("/dashboard");
-
-  const rows = await getAdminSeries();
-
+  if (!access || (!access.isAdmin && !access.editableSeries.length))
+    redirect("/dashboard");
+  const params = await searchParams;
+  const tabs = [
+    ...(access.editableSeries.length
+      ? [
+          ["semesters", "Semester setup"],
+          ["roll-access", "Roll access"],
+        ]
+      : []),
+    ["teachers", "Teacher directory"],
+    ...(access.isAdmin ? [["series", "Series & roles"]] : []),
+  ];
+  const active =
+    tabs.find(([key]) => key === params.tab)?.[0] ??
+    (access.editableSeries.length ? "semesters" : "series");
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="bg-primary flex h-10 w-10 items-center justify-center rounded-lg">
-          <ShieldCheck
-            className="text-primary-foreground h-5 w-5"
-            aria-hidden="true"
-          />
-        </div>
-        <div>
-          <h1 className="text-foreground text-2xl font-semibold tracking-tight">
-            Administration
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            Manage schedule series and their class representatives.
-          </p>
-        </div>
-      </div>
-
-      <AdminPanel rows={rows} />
+    <div className="mx-auto max-w-6xl space-y-4">
+      <nav
+        aria-label="Administration"
+        className="flex gap-4 overflow-x-auto border-b"
+      >
+        {tabs.map(([key, title]) => {
+          const query = new URLSearchParams({ tab: key });
+          if (params.series) query.set("series", params.series);
+          if (params.semester) query.set("semester", params.semester);
+          return (
+            <Link
+              key={key}
+              href={"/dashboard/admin?" + query}
+              aria-current={key === active ? "page" : undefined}
+              className={cn(
+                "shrink-0 border-b-2 px-1 py-2 text-sm font-medium",
+                key === active
+                  ? "border-primary text-primary"
+                  : "text-muted-foreground hover:text-foreground border-transparent",
+              )}
+            >
+              {title}
+            </Link>
+          );
+        })}
+      </nav>
+      {active === "semesters" ? (
+        <SemesterPanel searchParams={searchParams} />
+      ) : active === "roll-access" ? (
+        <RollPanel />
+      ) : active === "teachers" ? (
+        <TeacherDirectory
+          canEdit={access.isAdmin}
+          directory={await getScheduleDb()
+            .select({
+              name: teachers.name,
+              fullName: teachers.fullName,
+              ruetProfile: teachers.ruetProfile,
+              version: teachers.version,
+            })
+            .from(teachers)
+            .orderBy(asc(teachers.name))}
+        />
+      ) : access.isAdmin ? (
+        <AdminPanel rows={await getAdminSeries()} />
+      ) : null}
     </div>
   );
 }

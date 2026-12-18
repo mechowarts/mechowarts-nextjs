@@ -1,0 +1,285 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { buildWeekEntries } from "@/lib/schedule/routine";
+import TopicTracker from "./topic-tracker";
+import {
+  updateTopicsAction,
+  saveClassTestAction,
+} from "@/lib/schedule/actions";
+import RoutineGrid from "./routine-grid";
+import SemesterSetup from "./semester-setup";
+import ClassRoutineActions from "./class-routine-actions";
+import type { SemesterData } from "@/lib/schedule/types";
+import { updateCourseAction, addTeacherAction } from "@/lib/schedule/actions";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/schedule/actions", () => ({
+  updateTopicsAction: vi.fn().mockResolvedValue({ ok: true }),
+  saveClassTestAction: vi.fn().mockResolvedValue({ ok: true }),
+  updateCourseAction: vi.fn().mockResolvedValue({ ok: true }),
+  addTeacherAction: vi.fn().mockResolvedValue({ ok: true }),
+}));
+
+afterEach(cleanup);
+const data: SemesterData = {
+  semester: {
+    id: "semester",
+    level: "2-2",
+    seriesCode: "24",
+    state: "draft",
+    version: 2,
+    firstTeachingDate: "2026-11-16",
+    academicSession: "2024-2025",
+    targetTeachingWeeks: 13,
+    routinePublishedAt: null,
+    testsPublishedAt: null,
+    finalsPublishedAt: null,
+  },
+  courses: [
+    {
+      id: "course",
+      code: "MTE 2205",
+      title: "Sensors and Instrumentations",
+      type: "theory",
+      teachers: [],
+      credits: "3.00",
+      contact: "3 h/week",
+      syllabus: "Sensors",
+    },
+  ],
+  weeklyMeetings: [],
+  calendarChanges: [],
+  classTests: [],
+  finalExams: [],
+  results: [],
+};
+it("keeps setup and semester creation off the routine toolbar", () => {
+  render(
+    <ClassRoutineActions
+      data={data}
+      seriesCode="24"
+      grid={{ ...grid, entries: [] }}
+    />,
+  );
+  expect(
+    screen.getAllByRole("button").map((b) => b.getAttribute("aria-label")),
+  ).toEqual(["Add entry", "Publish routine"]);
+});
+it("saves semester-specific details and reuses a teacher from the directory", async () => {
+  const user = userEvent.setup();
+  render(
+    <SemesterSetup
+      data={data}
+      seriesCode="24"
+      directory={[{ name: "FRB", fullName: "Faisal Rahman Badal", version: 1 }]}
+    />,
+  );
+  await user.click(screen.getByText("MTE 2205"));
+  await user.click(
+    screen.getByRole("button", { name: "Edit course & syllabus" }),
+  );
+  await user.type(screen.getByLabelText("Syllabus"), " and controls");
+  await user.click(screen.getByRole("button", { name: "Save course" }));
+  expect(updateCourseAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      semesterId: "semester",
+      courseId: "course",
+      seriesCode: "24",
+      type: "theory",
+      syllabus: "Sensors and controls",
+    }),
+  );
+  await user.type(
+    screen.getByLabelText("Assign a teacher"),
+    "Faisal Rahman Badal",
+  );
+  await user.click(screen.getByRole("button", { name: "Assign" }));
+  expect(addTeacherAction).toHaveBeenCalledWith(
+    expect.objectContaining({ courseId: "course", teacherName: "FRB" }),
+  );
+});
+
+const editable: SemesterData = {
+  ...data,
+  courses: [
+    {
+      ...data.courses[0],
+      teachers: [
+        { id: "t1", courseId: "course", teacherName: "MMA" },
+        { id: "t2", courseId: "course", teacherName: "FRB" },
+      ],
+    },
+  ],
+  weeklyMeetings: [
+    {
+      id: "meeting",
+      courseId: "course",
+      teacherAssignmentId: "t2",
+      secondTeacherAssignmentId: "t1",
+      day: "Sun",
+      firstPeriod: 6,
+      periodCount: 1,
+      room: "R-404",
+    },
+  ],
+};
+const weekStart = "2026-12-12";
+const grid = {
+  weekStart,
+  today: weekStart,
+  entries: buildWeekEntries(weekStart, editable),
+};
+it("opens the selected weekly meeting on right-click with its existing details", async () => {
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  const cell = screen.getByRole("button", {
+    name: "Edit weekly class MTE 2205 Sun P6",
+  });
+  expect(fireEvent.contextMenu(cell)).toBe(false);
+  expect(
+    await screen.findByRole("dialog", { name: "Edit weekly class" }),
+  ).toBeTruthy();
+  expect(screen.getByDisplayValue("R-404")).toBeTruthy();
+  expect(
+    screen.getByRole("combobox", { name: "Teacher" }).textContent,
+  ).toContain("FRB");
+  expect(
+    screen.getByRole("combobox", { name: "Second teacher" }).textContent,
+  ).toContain("MMA");
+});
+it("opens an empty period at the selected day and time", async () => {
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  fireEvent.contextMenu(screen.getAllByTitle("Add entry")[8]);
+  expect(await screen.findByRole("dialog")).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "Day" }).textContent).toContain(
+    "Tue",
+  );
+  expect(
+    screen.getByRole("combobox", { name: "Start period" }).textContent,
+  ).toContain("P2");
+});
+it("leaves the browser context menu alone for read-only grids", () => {
+  render(<RoutineGrid {...grid} />);
+  expect(screen.queryByRole("button", { name: /Edit/ })).toBeNull();
+  expect(fireEvent.contextMenu(screen.getByText("MTE 2205"))).toBe(true);
+});
+
+it("shows an individual entry to a student without editing controls", async () => {
+  render(<RoutineGrid {...grid} />);
+  fireEvent.click(screen.getByRole("button", { name: /View MTE/ }));
+  expect(await screen.findByRole("dialog")).toBeTruthy();
+  expect(screen.queryByText("Save entry")).toBeNull();
+});
+it("switches templates and confirms an exam at the selected period", async () => {
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+  fireEvent.click(screen.getByRole("button", { name: "Lab" }));
+  expect(
+    screen.getByRole("combobox", { name: "Periods" }).textContent,
+  ).toContain("3");
+  fireEvent.click(screen.getByRole("button", { name: "Exam" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm test" }));
+  expect(saveClassTestAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      state: "confirmed",
+      confirmedDate: weekStart,
+      periodStart: 1,
+    }),
+  );
+});
+it("assigns an entire chapter without overwriting statuses", () => {
+  render(
+    <TopicTracker
+      chapters={[
+        {
+          title: "Sensors",
+          topics: [
+            { key: "a", text: "Motion" },
+            { key: "b", text: "Light" },
+          ],
+        },
+      ]}
+      teachers={[{ id: "t", teacherName: "MMA" }]}
+      progress={[]}
+      editor={{
+        seriesCode: "24",
+        semesterId: "s",
+        courseId: "c",
+        expectedVersion: 1,
+      }}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Teacher for Sensors"), {
+    target: { value: "t" },
+  });
+  expect(updateTopicsAction).toHaveBeenCalledWith({
+    seriesCode: "24",
+    semesterId: "s",
+    courseId: "c",
+    expectedVersion: 1,
+    keys: ["a", "b"],
+    teacherId: "t",
+  });
+});
+
+it("keeps syllabus previews read only and free of inferred progress", () => {
+  render(
+    <TopicTracker
+      tracked={false}
+      chapters={[{ title: "Sensors", topics: [{ key: "a", text: "Motion" }] }]}
+      teachers={[]}
+      progress={[]}
+    />,
+  );
+  expect(screen.getByText("Motion")).toBeTruthy();
+  expect(screen.queryByText("Not started")).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+});
+
+it("shows both weekend days consistently and keeps them read-only", () => {
+  const view = render(<RoutineGrid {...grid} weekends onAdd={vi.fn()} />);
+  expect(screen.getByText("Thu")).toBeTruthy();
+  expect(screen.getByText("Fri")).toBeTruthy();
+  expect(screen.getAllByTitle("Add entry")).toHaveLength(45);
+  view.rerender(
+    <RoutineGrid
+      {...grid}
+      weeks={[{ week: weekStart, label: "Week 1" }]}
+      view="month"
+    />,
+  );
+  expect(screen.queryByText("Fri")).toBeNull();
+});
+it("lets editors assign selected topics across chapters together", () => {
+  render(
+    <TopicTracker
+      chapters={[
+        {
+          title: "One",
+          topics: [
+            { key: "1", text: "Light" },
+            { key: "2", text: "Sound" },
+          ],
+        },
+        { title: "Two", topics: [{ key: "3", text: "Motion" }] },
+      ]}
+      teachers={[{ id: "t", teacherName: "MMA" }]}
+      progress={[]}
+      editor={{
+        seriesCode: "24",
+        semesterId: "s",
+        courseId: "c",
+        expectedVersion: 1,
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByLabelText("Light"));
+  fireEvent.click(screen.getByLabelText("Motion"));
+  fireEvent.change(screen.getByLabelText("Teacher for selection"), {
+    target: { value: "t" },
+  });
+  expect(updateTopicsAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({ keys: ["1", "3"], teacherId: "t" }),
+  );
+});

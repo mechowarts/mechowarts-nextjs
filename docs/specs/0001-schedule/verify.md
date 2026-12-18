@@ -6,11 +6,11 @@ _Steps derived from spec 0001 acceptance criteria. `/check verify` runs these; `
 
 - [ ] Sign in with a verified student account. Open Dashboard, then Schedule from the sidebar. Expect Class Routine with the compact header, both tabs, and the Clerk profile and account controls in the sidebar. → AC-1
 - [ ] Open Exam Schedule from the tabs, then return to `/dashboard/schedule`. Expect Exam Schedule remembered. Clear the cookie and open `/dashboard/schedule` again. Expect Class Routine. → AC-1
-- [ ] As a student with a configured series, open Class Routine. Expect Saturday to Wednesday columns, P1 to P8 with break and lunch, course, teacher, room, and Class or Lab labels. Use Previous, Today, and Next, including a week with no classes. Scroll and expect day and period headings to stay visible. Use a phone width and expect horizontal scrolling. → AC-2
+- [ ] As a student with a configured series, open Class Routine. Expect Saturday to Wednesday columns, P1 to P9 with break and lunch, course, teacher, room, and Class or Lab labels. Use Previous, Today, and Next, including a week with no classes. As an editor, right-click a weekly meeting to edit it, right-click an empty teaching period to add a class, and tap a meeting on mobile. Scroll and expect day and period headings to stay visible. Use a phone width and expect horizontal scrolling. → AC-2
 - [ ] As a representative, remove a weekly class for one week and add a replacement on a school day. Expect the week to stop or start counting as a teaching week and the 13 or 14 week count to change. Add a Thursday or Friday change and expect it not to appear in the grid. → AC-2
-- [ ] As a representative, create a draft semester. Expect five theory courses, two teachers per course, and two planned tests per teacher, with controls to change the defaults. Add a lab course and expect no class test controls. → AC-3
+- [ ] As a representative, create a draft semester. Expect the selected level’s courses, credits and syllabuses. In fourth year, choose one elective. Add a lab course and expect no class test controls. → AC-3
 - [ ] Publish only the routine. As a student, expect the routine grid and Setup not complete notices for class tests and finals. Save a later routine change and reload. Expect the change without a second publication. → AC-3
-- [ ] On a phone, open Semester setup, Routine entries, Calendar changes, and the exam editors. Expect each side panel to use the full screen. Open Shared setup from Exam Schedule and expect Class Routine setup. → AC-3
+- [ ] On a phone, check the single-row calendar header, open Add entry, try all three templates and tap an event to open its dialog. Check the exam editors from Exam Schedule. Open Semester setup from Exam Schedule and check the same series and semester are selected on the admin page. → AC-3
 - [ ] Confirm a class test that overlaps a lecture on a date. Expect the test in the grid in place of that lecture and the same lecture still present in later weeks. → AC-4
 - [ ] Confirm a final and a class test. Expect both in date and time order with countdowns. Move a final past its end time and expect it in the folded past section. → AC-4
 - [ ] Leave a class test planned. Expect it after confirmed assessments in a teaching week group with no countdown. Cancel a test. Expect a visible notice, no count in the average, and any saved private result still present. → AC-4, AC-5
@@ -30,7 +30,7 @@ _Steps derived from spec 0001 acceptance criteria. `/check verify` runs these; `
 - [ ] Series picker: compare a plain student, a representative assigned to another series, and the administrator. Expect own series, own plus assigned, and all series. → AC-7
 - [ ] Semester state: check a draft, an active semester, an archived semester, and one unpublished section. Expect Draft, Active, Archived, and Setup not complete. → AC-3, AC-6
 - [ ] Routine render: add a course, a teacher, a room, and a two period meeting. Expect all four values in the grid. → AC-2
-- [ ] Period labels: compare the grid headings with `PERIOD_SLOTS`. Expect P1 to P8, break, and lunch at the same times. → AC-2
+- [ ] Period labels: compare the grid headings with `PERIOD_SLOTS`. Expect P1 to P9, break, and lunch at the same times. → AC-2
 - [ ] Teaching week: set the first teaching date to a Sunday, remove all classes in week 2, and expect week 1 to start on the Saturday before and week 2 not to count. → AC-2
 - [ ] One date routine: confirm a test on a lecture date and check the same weekday in the next week. Expect replacement only on the test date. → AC-4
 - [ ] Tentative tests: save planned week 4 and no date. Expect Teaching week 4 and no countdown. Save a date and expect a countdown. → AC-4
@@ -40,7 +40,7 @@ _Steps derived from spec 0001 acceptance criteria. `/check verify` runs these; `
 - [ ] Profile controls: open the sidebar account button. Expect the Clerk profile photo and account actions. → AC-1
 - [ ] Heading and tab: open each Schedule route directly. Expect the header title and selected tab to match. → AC-1
 - [ ] Landing page: set `schedule_last_page` to `exam-schedule`, open `/dashboard/schedule`, then set an invalid value and repeat. Expect Exam Schedule, then Class Routine. → AC-1
-- [ ] Semester defaults: create a semester and count the generated rows. Expect five theory courses, two teachers each, and two planned tests each. → AC-3
+- [ ] Semester defaults: create a semester and count the generated rows. Expect a copy of the selected curriculum with no placeholder teachers or tests. → AC-3
 - [ ] First planned week: check a new planned test. Expect no forced week. Set week 4 and expect the saved value. → AC-3
 
 ## Commands
@@ -58,7 +58,7 @@ Run against `pnpm dev` on `http://localhost:3000`, signed in through a real Cler
 Verified:
 
 - [x] Signed in pages render the compact header, both page tabs, the sidebar, and the Clerk profile name and email; `/dashboard/schedule` opens Class Routine. → AC-1
-- [x] Class Routine renders the Saturday to Wednesday columns, P1 to P8 with break and lunch times, course code, Class or Lab label, teacher, and room. → AC-2
+- [x] Class Routine renders the Saturday to Wednesday columns, P1 to P9 with break and lunch times, course code, Class or Lab label, teacher, and room. → AC-2
 - [x] Previous, Today, and Next change the week; the second week renders as no classes after three removals, and the teaching week count drops from 13 to 12. → AC-2
 - [x] A confirmed class test on a lecture date replaces that lecture in the grid, and the same lecture still appears in later weeks. → AC-4
 - [x] Exam Schedule lists a final and two class tests in date order with countdowns, keeps a past final and a past test in the folded past section, groups a planned test under Teaching week 4 with no countdown, and shows the cancelled test with its notice. → AC-4

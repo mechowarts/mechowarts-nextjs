@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/schedule/actions";
 import {
   formatDateLabel,
+  SCHOOL_DAYS,
   normalizeTime,
   periodLabel,
   periodStartTime,
@@ -35,6 +37,7 @@ import {
 } from "@/lib/schedule/dates";
 import type {
   ClassTestState,
+  ScheduleDayName,
   ClassTestView,
   SemesterData,
 } from "@/lib/schedule/types";
@@ -42,7 +45,7 @@ import type {
 import ActionError from "./action-error";
 import { useScheduleAction } from "./use-schedule-action";
 
-const PERIOD_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+const PERIOD_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 function stateLabel(state: ClassTestState) {
   if (state === "confirmed") return "Confirmed";
@@ -72,12 +75,15 @@ export default function ClassTestEditorSheet({
   const [teacherId, setTeacherId] = useState(
     firstCourse?.teachers[0]?.id ?? "",
   );
+  const [plannedDay, setPlannedDay] = useState<ScheduleDayName | null>(null);
   const [plannedWeek, setPlannedWeek] = useState("4");
 
   const [editing, setEditing] = useState<ClassTestView | null>(null);
   const [state, setState] = useState<ClassTestState>("confirmed");
   const [date, setDate] = useState("");
-  const [timeMode, setTimeMode] = useState<"period" | "custom">("period");
+  const [timeMode, setTimeMode] = useState<"period" | "custom" | "unset">(
+    "period",
+  );
   const [periodStart, setPeriodStart] = useState("1");
   const [periodCount, setPeriodCount] = useState("2");
   const [customStart, setCustomStart] = useState("09:00");
@@ -104,8 +110,35 @@ export default function ClassTestEditorSheet({
       .flatMap((course) => course.teachers)
       .find((item) => item.id === id)?.teacherName ?? "Teacher not set";
 
+  const dayPicker = (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor="planned-day">Planned day</Label>
+      <Select
+        value={plannedDay ?? "unset"}
+        onValueChange={(v) =>
+          setPlannedDay(v === "unset" ? null : (v as ScheduleDayName))
+        }
+      >
+        <SelectTrigger id="planned-day" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value="unset">Not set</SelectItem>
+            {SCHOOL_DAYS.map((d) => (
+              <SelectItem key={d} value={d}>
+                {d}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </div>
+  );
   const resetForm = () => {
     setEditing(null);
+    setPlannedDay(null);
+    setPlannedWeek("4");
     setState("confirmed");
     setDate("");
     setTimeMode("period");
@@ -121,6 +154,8 @@ export default function ClassTestEditorSheet({
 
   const startEdit = (test: ClassTestView) => {
     setEditing(test);
+    requestAnimationFrame(() => document.getElementById("test-state")?.focus());
+    setPlannedDay(test.plannedDay ?? null);
     setCourseId(test.courseId);
     setTeacherId(test.teacherAssignmentId);
     setPlannedWeek(test.plannedWeek ? String(test.plannedWeek) : "");
@@ -131,7 +166,7 @@ export default function ClassTestEditorSheet({
       setCustomStart(normalizeTime(test.customStartTime) ?? "09:00");
       setCustomEnd(normalizeTime(test.customEndTime) ?? "10:00");
     } else {
-      setTimeMode("period");
+      setTimeMode(test.periodStart ? "period" : "unset");
       setPeriodStart(String(test.periodStart ?? 1));
       setPeriodCount(String(test.periodCount ?? 2));
     }
@@ -148,6 +183,7 @@ export default function ClassTestEditorSheet({
         seriesCode,
         courseId,
         teacherAssignmentId: teacherId,
+        plannedDay,
         plannedWeek: plannedWeek ? Number(plannedWeek) : null,
         expectedVersion: semester.version,
       }),
@@ -164,10 +200,11 @@ export default function ClassTestEditorSheet({
         seriesCode,
         courseId: editing.courseId,
         teacherAssignmentId: editing.teacherAssignmentId,
+        plannedDay,
         plannedWeek: plannedWeek ? Number(plannedWeek) : null,
         state,
         confirmedDate: state === "planned" ? null : date,
-        timeMode,
+        timeMode: timeMode === "unset" ? "period" : timeMode,
         periodStart: timeMode === "period" ? Number(periodStart) : null,
         periodCount: timeMode === "period" ? Number(periodCount) : null,
         customStartTime: timeMode === "custom" ? customStart : null,
@@ -212,7 +249,7 @@ export default function ClassTestEditorSheet({
           <ActionError error={createAction.error} />
           <ActionError error={editAction.error} />
 
-          {!archived ? (
+          {!archived && !editing ? (
             <section className="space-y-3">
               <h3 className="text-sm font-semibold tracking-wide uppercase">
                 Add a test slot
@@ -281,6 +318,7 @@ export default function ClassTestEditorSheet({
                     placeholder="4"
                   />
                 </div>
+                {dayPicker}
               </div>
               <Button
                 type="button"
@@ -363,12 +401,13 @@ export default function ClassTestEditorSheet({
                     placeholder="Optional"
                   />
                 </div>
+                {dayPicker}
                 <div className="space-y-1.5">
                   <Label htmlFor="test-time-mode">Time source</Label>
                   <Select
                     value={timeMode}
                     onValueChange={(value) =>
-                      setTimeMode(value as "period" | "custom")
+                      setTimeMode(value as "period" | "custom" | "unset")
                     }
                   >
                     <SelectTrigger
@@ -378,12 +417,13 @@ export default function ClassTestEditorSheet({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="unset">Time not set</SelectItem>
                       <SelectItem value="period">Class periods</SelectItem>
                       <SelectItem value="custom">Custom times</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                {timeMode === "period" ? (
+                {timeMode === "unset" ? null : timeMode === "period" ? (
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="test-period-start">Start period</Label>
@@ -491,9 +531,11 @@ export default function ClassTestEditorSheet({
                 ) : null}
               </div>
               <p className="text-muted-foreground text-xs">
-                {timeMode === "period"
-                  ? `Periods ${periodLabel(Number(periodStart), Number(periodCount))} · ${periodStartTime(Number(periodStart))} to ${periodEndTime(Number(periodStart), Number(periodCount))}`
-                  : "Custom times are used as entered, in Asia/Dhaka."}
+                {timeMode === "unset"
+                  ? "Set a time to confirm this test."
+                  : timeMode === "period"
+                    ? `Periods ${periodLabel(Number(periodStart), Number(periodCount))} · ${periodStartTime(Number(periodStart))} to ${periodEndTime(Number(periodStart), Number(periodCount))}`
+                    : "Custom times are used as entered, in Asia/Dhaka."}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -548,6 +590,9 @@ export default function ClassTestEditorSheet({
                           {courseLabel(test.courseId)} · Slot {test.slotNumber}
                         </p>
                         <p className="text-muted-foreground text-xs">
+                          {test.plannedDay &&
+                            test.state === "planned" &&
+                            test.plannedDay + " · "}
                           {teacherName(test.teacherAssignmentId)} ·{" "}
                           {test.state === "confirmed" && test.confirmedDate
                             ? `${formatDateLabel(test.confirmedDate)} · ${

@@ -93,6 +93,9 @@ function averageText(group: MarksCourseGroup) {
 function TestMeta({ test }: { test: TestItemView }) {
   return (
     <p className="text-muted-foreground text-xs">
+      {test.state === "planned" && test.plannedDay && (
+        <strong>{test.plannedDay} · </strong>
+      )}
       {test.teacherName} · Slot {test.slotNumber}
       {test.confirmedDate && test.dateLabel
         ? ` · ${test.dateLabel}${test.timeLabel ? ` · ${test.timeLabel}` : ""}`
@@ -133,7 +136,6 @@ export default async function ExamSchedulePage({
       <div className="space-y-6">
         <ScheduleHeader
           page="exam-schedule"
-          title="Exam Schedule"
           seriesOptions={seriesOptions}
           selectedSeries={selectedSeries}
           selectedSeriesLabel={selectedSeriesLabel}
@@ -165,7 +167,6 @@ export default async function ExamSchedulePage({
       <div className="space-y-6">
         <ScheduleHeader
           page="exam-schedule"
-          title="Exam Schedule"
           seriesOptions={seriesOptions}
           selectedSeries={selectedSeries}
           selectedSeriesLabel={selectedSeriesLabel}
@@ -208,7 +209,6 @@ export default async function ExamSchedulePage({
     <div className="space-y-6">
       <ScheduleHeader
         page="exam-schedule"
-        title="Exam Schedule"
         subtitle={`${data.semester.level} · ${data.semester.academicSession}`}
         seriesOptions={seriesOptions}
         selectedSeries={selectedSeries}
@@ -230,7 +230,11 @@ export default async function ExamSchedulePage({
       ) : null}
 
       {canEdit && !archived ? (
-        <ExamActions data={data} seriesCode={selectedSeries} />
+        <ExamActions
+          key={data.semester.id}
+          data={data}
+          seriesCode={selectedSeries}
+        />
       ) : null}
 
       {!finalsVisible || !testsVisible ? (

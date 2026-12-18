@@ -1,0 +1,1 @@
+ALTER TABLE "semesters" ADD COLUMN "vacations" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -138,7 +138,8 @@ describe("period timing", () => {
   it("labels one period, a range, and an overflowing span", () => {
     expect(periodLabel(3, 1)).toBe("P3");
     expect(periodLabel(1, 2)).toBe("P1–P2");
-    expect(periodLabel(7, 3)).toBe("P7+3");
+    expect(periodLabel(7, 3)).toBe("P7–P9");
+    expect(periodLabel(8, 3)).toBe("P8+3");
   });
 
   it("converts minutes both ways and clamps the top of the day", () => {
@@ -152,7 +153,7 @@ describe("period timing", () => {
 });
 
 describe("validatePeriodSpan", () => {
-  it("accepts a span inside P1 to P8", () => {
+  it("accepts a span inside P1 to P9", () => {
     expect(validatePeriodSpan(1, 2)).toBe(true);
     expect(validatePeriodSpan(4, 3)).toBe(true);
   });
@@ -161,8 +162,10 @@ describe("validatePeriodSpan", () => {
     expect(validatePeriodSpan(6, 2)).toBe(false);
   });
 
-  it("rejects a span past P8 or outside the period list", () => {
-    expect(validatePeriodSpan(8, 2)).toBe(false);
+  it("rejects a span past P9 or outside the period list", () => {
+    expect(validatePeriodSpan(7, 3)).toBe(true);
+    expect(periodEndTime(7, 3)).toBe("17:00");
+    expect(validatePeriodSpan(9, 2)).toBe(false);
     expect(validatePeriodSpan(0, 1)).toBe(false);
     expect(validatePeriodSpan(1, 9)).toBe(false);
     expect(validatePeriodSpan(1.5, 1)).toBe(false);

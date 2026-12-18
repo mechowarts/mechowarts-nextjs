@@ -1,0 +1,679 @@
+"use client";
+
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  changeVacationAction,
+  deleteWeeklyMeetingAction,
+  addCalendarChangeAction,
+  deleteCalendarChangeAction,
+  saveClassTestAction,
+  deleteClassTestAction,
+  saveWeeklyMeetingAction,
+} from "@/lib/schedule/actions";
+import {
+  DAY_OFFSETS,
+  addDays,
+  SCHOOL_DAYS,
+  validatePeriodSpan,
+} from "@/lib/schedule/dates";
+import LabGroupPicker from "./lab-group-picker";
+
+import type {
+  LabGroup,
+  RoutineGridEntry,
+  ScheduleDayName,
+  SemesterData,
+} from "@/lib/schedule/types";
+
+import ActionError from "./action-error";
+import { useScheduleAction } from "./use-schedule-action";
+
+const PERIOD_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+type Template = "class" | "lab" | "test";
+type Props = {
+  data: SemesterData;
+  initial: {
+    entry?: RoutineGridEntry;
+    day?: ScheduleDayName;
+    firstPeriod?: number;
+  };
+  weekStart: string;
+  close: () => void;
+};
+export default function RoutineEntryDialog(props: Props) {
+  const entry = props.initial.entry;
+  const [template, setTemplate] = useState<Template | "vacation">(
+    entry?.kind ?? "class",
+  );
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.close();
+      }}
+    >
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-xl">
+        <DialogHeader className="pr-9">
+          <DialogTitle>
+            {entry
+              ? "Edit " +
+                (entry.source === "weekly" ? "weekly " : "") +
+                (template === "test" ? "class test" : template)
+              : "Add entry"}
+          </DialogTitle>
+          <DialogDescription>
+            {template === "vacation"
+              ? "Weekly classes pause through the end date. Confirmed tests and one-time sessions stay scheduled."
+              : template === "test"
+                ? "Confirm a class test for this week. Tests are published from Exam Schedule."
+                : template === "lab"
+                  ? "Save a separate entry for each lab group. Leave unknown groups pending."
+                  : "Choose a weekly class or a single date."}
+          </DialogDescription>
+        </DialogHeader>
+        {!entry && (
+          <div className="bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-4">
+            {(["class", "test", "lab", "vacation"] as const).map((t) => (
+              <Button
+                key={t}
+                size="sm"
+                aria-pressed={template === t}
+                variant={template === t ? "default" : "ghost"}
+                onClick={() => setTemplate(t)}
+              >
+                {t === "class"
+                  ? "Class"
+                  : t === "test"
+                    ? "Exam"
+                    : t === "lab"
+                      ? "Lab"
+                      : "Vacation"}
+              </Button>
+            ))}
+          </div>
+        )}
+        {template === "vacation" ? (
+          <VacationFields {...props} />
+        ) : (
+          <EntryFields {...props} key={template} template={template} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+function EntryFields({
+  data,
+  initial,
+  weekStart,
+  close,
+  template,
+}: Props & { template: Template }) {
+  const { semester } = data;
+  const entry = initial.entry;
+  const meeting = data.weeklyMeetings.find(
+    (m) => m.id === entry?.weeklyMeetingId,
+  );
+  const change = data.calendarChanges.find(
+    (c) => "change:" + c.id === entry?.key,
+  );
+  const test = data.classTests.find((t) => "test:" + t.id === entry?.key);
+  const exam = template === "test";
+  const courses = data.courses.filter(
+    (c) => c.type === (template === "lab" ? "lab" : "theory"),
+  );
+  const firstCourse =
+    courses.find((c) => c.id === entry?.courseId) ?? courses[0];
+  const [courseId, setCourseId] = useState(firstCourse?.id ?? "");
+  const [teacherId, setTeacherId] = useState(
+    meeting?.teacherAssignmentId ??
+      change?.teacherAssignmentId ??
+      test?.teacherAssignmentId ??
+      firstCourse?.teachers[0]?.id ??
+      "",
+  );
+  const [day, setDay] = useState<ScheduleDayName>(
+    initial.day ??
+      SCHOOL_DAYS.find(
+        (d) => addDays(weekStart, DAY_OFFSETS[d]) >= semester.firstTeachingDate,
+      ) ??
+      "Sat",
+  );
+  const [firstPeriod, setFirstPeriod] = useState(
+    String(initial.firstPeriod ?? 1),
+  );
+  const [periodCount, setPeriodCount] = useState(
+    String(
+      entry?.periodCount ??
+        (template === "lab" && validatePeriodSpan(initial.firstPeriod ?? 1, 3)
+          ? 3
+          : 1),
+    ),
+  );
+  const [second, setSecond] = useState(
+    meeting?.secondTeacherAssignmentId ?? "",
+  );
+  const [switchWeek, setSwitchWeek] = useState(
+    String(meeting?.switchWeek ?? ""),
+  );
+  const [labGroup, setLabGroup] = useState<LabGroup | null>(
+    entry ? (entry.labGroup ?? null) : "pending",
+  );
+  const [room, setRoom] = useState(entry?.room ?? "");
+  const [once, setOnce] = useState(!!change);
+  const [topics, setTopics] = useState(test?.topics ?? "");
+  const [plan, setPlan] = useState("");
+  const [start, setStart] = useState(test?.customStartTime ?? "");
+  const [end, setEnd] = useState(test?.customEndTime ?? "");
+  const custom = !!test?.customStartTime;
+  const plans = data.classTests.filter(
+    (t) => t.courseId === courseId && t.state === "planned",
+  );
+  const original = test ?? plans.find((t) => t.id === plan);
+  const action = useScheduleAction();
+  const selectedCourse = courses.find((c) => c.id === courseId);
+  const teachers = selectedCourse?.teachers ?? [];
+  const teacherLabel = (id: string) =>
+    teachers.find((t) => t.id === id)?.teacherName;
+  const countOptions = PERIOD_OPTIONS.filter((n) =>
+    validatePeriodSpan(Number(firstPeriod), n),
+  );
+  const targetDate = addDays(weekStart, DAY_OFFSETS[day]);
+  const base = {
+    semesterId: semester.id,
+    seriesCode: semester.seriesCode,
+    expectedVersion: semester.version,
+  };
+  const save = () => {
+    const values = {
+      ...base,
+      courseId,
+      teacherAssignmentId: teacherId,
+      day,
+      firstPeriod: Number(firstPeriod),
+      periodCount: Number(periodCount),
+      labGroup: template === "lab" ? labGroup : null,
+      room,
+    };
+    return action.run(
+      () =>
+        exam
+          ? saveClassTestAction({
+              ...values,
+              id: original?.id,
+              state: "confirmed",
+              confirmedDate: targetDate,
+              plannedDay: original?.plannedDay ?? null,
+              plannedWeek: original?.plannedWeek ?? null,
+              timeMode: custom ? "custom" : "period",
+              periodStart: custom ? null : Number(firstPeriod),
+              periodCount: custom ? null : Number(periodCount),
+              customStartTime: start || null,
+              customEndTime: end || null,
+              topics,
+              cancellationNotice: null,
+            })
+          : once
+            ? addCalendarChangeAction({
+                ...values,
+                scope: "date",
+                targetDate,
+                action: "add",
+                replaceId: change?.id,
+              })
+            : saveWeeklyMeetingAction({
+                ...values,
+                id: meeting?.id,
+                secondTeacherAssignmentId: second || null,
+                switchWeek:
+                  second && switchWeek && template === "class"
+                    ? Number(switchWeek)
+                    : null,
+              }),
+      close,
+    );
+  };
+  const remove = () => {
+    if (
+      !window.confirm(
+        meeting
+          ? "Delete this weekly entry for the whole semester?"
+          : "Delete this entry?",
+      )
+    )
+      return;
+    const fn = meeting
+      ? deleteWeeklyMeetingAction
+      : test
+        ? deleteClassTestAction
+        : deleteCalendarChangeAction;
+    const id = meeting?.id ?? test?.id ?? change?.id;
+    if (id) return action.run(() => fn({ ...base, id }), close);
+  };
+  return (
+    <div className="space-y-4">
+      {!entry && !exam && (
+        <select
+          className="bg-card w-full rounded-md border p-2"
+          aria-label="Repeat"
+          value={once ? "once" : "weekly"}
+          onChange={(e) => setOnce(e.target.value === "once")}
+        >
+          <option value="weekly">Every {day}</option>
+          <option value="once">Only on {targetDate}</option>
+        </select>
+      )}
+      {exam && (
+        <div className="space-y-2">
+          <p>{targetDate}</p>
+          {!test && plans.length > 0 && (
+            <select
+              className="bg-card w-full rounded-md border p-2"
+              aria-label="Class test"
+              value={plan}
+              onChange={(e) => {
+                const t = plans.find((t) => t.id === e.target.value);
+                setPlan(e.target.value);
+                setTopics(t?.topics ?? "");
+                if (t) {
+                  setTeacherId(t.teacherAssignmentId);
+                  setRoom(t.room ?? "");
+                }
+              }}
+            >
+              <option value="">New class test</option>
+              {plans.map((t) => (
+                <option key={t.id} value={t.id}>
+                  CT {t.slotNumber} · {teacherLabel(t.teacherAssignmentId)} ·
+                  Week {t.plannedWeek ?? "TBD"}
+                </option>
+              ))}
+            </select>
+          )}
+          <Input
+            placeholder="Exam topics"
+            aria-label="Exam topics"
+            value={topics}
+            onChange={(e) => setTopics(e.target.value)}
+          />
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="meeting-course">Course</Label>
+          <Select
+            value={courseId || undefined}
+            onValueChange={(value) => {
+              setCourseId(value);
+              setPlan("");
+              setSecond("");
+              setSwitchWeek("");
+              setLabGroup("pending");
+              const course = courses.find((item) => item.id === value);
+              setTeacherId(course?.teachers[0]?.id ?? "");
+            }}
+            disabled={!!test || courses.length === 0}
+          >
+            <SelectTrigger
+              id="meeting-course"
+              className="border-b-input w-full border-b px-2"
+            >
+              <SelectValue placeholder="Choose course" />
+            </SelectTrigger>
+            <SelectContent>
+              {courses.map((course) => (
+                <SelectItem key={course.id} value={course.id}>
+                  {course.code} · {course.title} ({course.type})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="meeting-teacher">Teacher</Label>
+          <Select
+            value={teacherId || undefined}
+            onValueChange={(v) => {
+              if (v === second) setSecond(teacherId);
+              setTeacherId(v);
+            }}
+            disabled={teachers.length === 0}
+          >
+            <SelectTrigger
+              id="meeting-teacher"
+              className="border-b-input w-full border-b px-2"
+            >
+              <SelectValue placeholder="Choose teacher" />
+            </SelectTrigger>
+            <SelectContent>
+              {teachers.map((teacher) => (
+                <SelectItem key={teacher.id} value={teacher.id}>
+                  {teacher.teacherName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {!exam && !once && teachers.length > 1 && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="meeting-second">Second teacher</Label>
+            <Select
+              value={second || "none"}
+              onValueChange={(v) => {
+                setSecond(v === "none" ? "" : v);
+                setSwitchWeek("");
+              }}
+            >
+              <SelectTrigger id="meeting-second" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="none">None</SelectItem>
+                  {teachers
+                    .filter((t) => t.id !== teacherId)
+                    .map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.teacherName}
+                      </SelectItem>
+                    ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {selectedCourse?.type === "lab" && (
+          <LabGroupPicker
+            id="meeting-group"
+            value={labGroup}
+            onChange={setLabGroup}
+          />
+        )}
+        {!once && second && selectedCourse?.type === "theory" && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="switch-week">Switch in teaching week</Label>
+            <Input
+              id="switch-week"
+              type="number"
+              min={2}
+              max={semester.targetTeachingWeeks}
+              placeholder="Show both teachers"
+              value={switchWeek}
+              onChange={(e) => setSwitchWeek(e.target.value)}
+            />
+            <p className="text-muted-foreground text-xs">
+              {switchWeek
+                ? teacherLabel(second) +
+                  " takes over from week " +
+                  switchWeek +
+                  "."
+                : "Leave blank to list both teachers."}
+            </p>
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label htmlFor="meeting-day">Day</Label>
+          <Select
+            value={day}
+            onValueChange={(value) => setDay(value as ScheduleDayName)}
+          >
+            <SelectTrigger
+              id="meeting-day"
+              className="border-b-input w-full border-b px-2"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SCHOOL_DAYS.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {item}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {custom ? (
+          <div className="flex gap-2">
+            <Input
+              type="time"
+              aria-label="Start time"
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
+            <Input
+              type="time"
+              aria-label="End time"
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="meeting-first-period">Start period</Label>
+              <Select
+                value={firstPeriod}
+                onValueChange={(value) => {
+                  setFirstPeriod(value);
+                  const nextNumber = Number(value);
+                  const nextCount = Number(periodCount);
+                  if (!validatePeriodSpan(nextNumber, nextCount)) {
+                    setPeriodCount("1");
+                  }
+                }}
+              >
+                <SelectTrigger
+                  id="meeting-first-period"
+                  className="border-b-input w-full border-b px-2"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PERIOD_OPTIONS.map((period) => (
+                    <SelectItem key={period} value={String(period)}>
+                      P{period}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="meeting-period-count">Periods</Label>
+              <Select value={periodCount} onValueChange={setPeriodCount}>
+                <SelectTrigger
+                  id="meeting-period-count"
+                  className="border-b-input w-full border-b px-2"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {countOptions.map((count) => (
+                    <SelectItem key={count} value={String(count)}>
+                      {count}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="meeting-room">Room</Label>
+          <Input
+            id="meeting-room"
+            value={room}
+            onChange={(event) => setRoom(event.target.value)}
+            placeholder="L-201 or Lab-3"
+          />
+        </div>
+      </div>
+
+      {!teachers.length && (
+        <p className="text-muted-foreground">
+          Add a matching course and teacher in Semester setup.
+        </p>
+      )}
+      {!entry &&
+        data.calendarChanges.map((c) => {
+          const m = data.weeklyMeetings.find((m) => m.id === c.weeklyMeetingId);
+          if (
+            !m ||
+            c.action !== "remove" ||
+            (c.weekStartDate !== weekStart &&
+              c.targetDate !== addDays(weekStart, DAY_OFFSETS[m.day]))
+          )
+            return null;
+          return (
+            <Button
+              key={c.id}
+              disabled={action.pending}
+              variant="outline"
+              onClick={() =>
+                action.run(
+                  () => deleteCalendarChangeAction({ ...base, id: c.id }),
+                  close,
+                )
+              }
+            >
+              Restore{" "}
+              {data.courses.find((course) => course.id === m.courseId)?.code} ·{" "}
+              {m.day} P{m.firstPeriod}
+            </Button>
+          );
+        })}
+      <ActionError error={action.error} />
+      <div className="flex flex-wrap justify-end gap-2">
+        {entry && (
+          <Button variant="ghost" disabled={action.pending} onClick={remove}>
+            Delete
+          </Button>
+        )}
+        {meeting && entry && (
+          <Button
+            variant="outline"
+            disabled={action.pending}
+            onClick={() =>
+              action.run(
+                () =>
+                  addCalendarChangeAction({
+                    ...base,
+                    scope: "date",
+                    action: "remove",
+                    targetDate: entry.date,
+                    weeklyMeetingId: meeting.id,
+                  }),
+                close,
+              )
+            }
+          >
+            Skip {entry.date}
+          </Button>
+        )}
+        <Button
+          disabled={action.pending || !courseId || !teacherId}
+          onClick={save}
+        >
+          {entry ? "Save entry" : exam ? "Confirm test" : "Add entry"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function VacationFields({ data, initial, weekStart, close }: Props) {
+  const { semester } = data;
+  const action = useScheduleAction();
+  const date = addDays(weekStart, DAY_OFFSETS[initial.day ?? "Sat"]);
+  const base = {
+    semesterId: semester.id,
+    seriesCode: semester.seriesCode,
+    expectedVersion: semester.version,
+  };
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        void action.run(
+          () =>
+            changeVacationAction({
+              ...base,
+              name: String(form.get("name")),
+              start: String(form.get("start")),
+              end: String(form.get("end")),
+            }),
+          close,
+        );
+      }}
+    >
+      <Label htmlFor="vacation-name">Vacation name</Label>
+      <Input
+        required
+        maxLength={80}
+        id="vacation-name"
+        name="name"
+        placeholder="Semester break"
+      />
+      <div className="grid grid-cols-2 gap-2">
+        {["start", "end"].map((field) => (
+          <div key={field}>
+            <Label htmlFor={field}>
+              {field === "start" ? "First day" : "Last day"}
+            </Label>
+            <Input
+              required
+              name={field}
+              id={field}
+              type="date"
+              defaultValue={date}
+            />
+          </div>
+        ))}
+      </div>
+      <Button disabled={action.pending}>Add vacation</Button>
+      {semester.vacations?.map((v) => (
+        <div className="flex justify-between gap-2 text-sm" key={v.start}>
+          <span>
+            {v.name} · {v.start} – {v.end}
+          </span>
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            disabled={action.pending}
+            onClick={() => {
+              if (confirm("Remove this vacation and resume classes?"))
+                void action.run(
+                  () => changeVacationAction({ ...base, ...v, remove: true }),
+                  close,
+                );
+            }}
+          >
+            Remove
+          </Button>
+        </div>
+      ))}
+      <ActionError error={action.error} />
+    </form>
+  );
+}

@@ -1,0 +1,280 @@
+"use client";
+import { useActionState, useState } from "react";
+import Link from "next/link";
+import { useSignIn } from "@clerk/nextjs";
+import { ArrowLeft, Bot } from "lucide-react";
+import { rollLogin } from "@/lib/roll-actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+function GoogleButton() {
+  const { signIn, fetchStatus } = useSignIn();
+  const [failed, setFailed] = useState(false);
+  async function start() {
+    setFailed(false);
+    try {
+      const { error } = await signIn.sso({
+        strategy: "oauth_google",
+        redirectCallbackUrl: "/sso-callback",
+        redirectUrl: "/dashboard",
+      });
+      if (error) setFailed(true);
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
+        onClick={start}
+        disabled={fetchStatus === "fetching"}
+      >
+        <svg className="size-5" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="#4285F4"
+            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"
+          />
+          <path
+            fill="#34A853"
+            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.05-3.72 1.05-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M5.84 14.1A6.6 6.6 0 0 1 5.84 9.9V7.06H2.16A11 11 0 0 0 2.16 16.94Z"
+          />
+          <path
+            fill="#EA4335"
+            d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.84 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"
+          />
+        </svg>
+        Continue with Google
+      </Button>
+      {failed && (
+        <p role="alert" className="text-destructive text-sm">
+          Google sign-in couldn’t start.{" "}
+          <Link href="/sign-in/google" className="underline">
+            Try the Clerk sign-in page
+          </Link>
+        </p>
+      )}
+    </>
+  );
+}
+export default function LoginForm({ rejected }: { rejected: boolean }) {
+  const [roll, setRoll] = useState("");
+  const [step, setStep] = useState<"roll" | "login" | "register">("roll");
+  const [error, setError] = useState("");
+  const [active, setActive] = useState(-1);
+  return (
+    <section className="w-full max-w-[30rem]">
+      <Link
+        href="/"
+        className="mx-auto flex w-fit items-center gap-3 text-xl font-semibold tracking-tight sm:text-2xl"
+      >
+        <Bot className="bg-primary text-primary-foreground size-9 rounded-xl p-1.5" />
+        Mechowarts
+      </Link>
+      <h1 className="mt-7 text-center text-[clamp(1.5rem,3vw,2.25rem)] leading-tight font-bold tracking-tight">
+        {step === "register" ? "Request roll access" : "Welcome to Mechowarts"}
+      </h1>
+      <p className="text-muted-foreground mt-3 text-center text-base sm:text-xl">
+        {step === "roll"
+          ? "Enter your roll number to continue"
+          : "Roll number " + roll}
+      </p>
+      {rejected && (
+        <p className="text-destructive mt-3 text-sm" role="alert">
+          Use a verified RUET Mechatronics Google account.
+        </p>
+      )}
+      {step === "roll" ? (
+        <form
+          className="mt-8"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!/^[0-9]{2}08[0-9]{3}$/.test(roll)) {
+              setError(
+                "Enter a seven-digit Mechatronics roll number, such as 2408001.",
+              );
+              return;
+            }
+            setError("");
+            setStep("login");
+          }}
+        >
+          <Label htmlFor="roll" className="text-base font-normal sm:text-lg">
+            Roll Number
+          </Label>
+          <div className="relative mx-auto mt-2 max-w-[29.25rem]">
+            <input
+              className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+              id="roll"
+              name="roll"
+              inputMode="numeric"
+              autoComplete="username"
+              value={roll}
+              aria-invalid={!!error}
+              aria-describedby={error ? "roll-error" : undefined}
+              onChange={(e) => {
+                const digits = e.target.value
+                  .replace(/[^0-9]/g, "")
+                  .slice(0, 7);
+                setRoll(digits);
+                setActive(Math.min(digits.length, 6));
+                setError("");
+              }}
+              onSelect={(e) =>
+                setActive(Math.min(e.currentTarget.selectionStart ?? 0, 6))
+              }
+              onFocus={() => setActive(Math.min(roll.length, 6))}
+              onBlur={() => setActive(-1)}
+              onClick={(e) => {
+                const box = e.currentTarget.getBoundingClientRect();
+                const pos = Math.min(
+                  roll.length,
+                  Math.floor(((e.clientX - box.left) / box.width) * 7),
+                );
+                e.currentTarget.setSelectionRange(pos, pos + 1);
+                setActive(Math.min(pos, 6));
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="grid grid-cols-[repeat(2,1fr)_0.4fr_repeat(2,1fr)_0.4fr_repeat(3,1fr)] items-center"
+            >
+              {[0, 1, -1, 2, 3, -1, 4, 5, 6].map((i, n) =>
+                i < 0 ? (
+                  <span key={n} className="text-center text-xl">
+                    –
+                  </span>
+                ) : (
+                  <span
+                    key={n}
+                    className={
+                      "grid h-[clamp(3rem,12vw,4.5rem)] place-items-center border text-2xl font-medium tabular-nums " +
+                      ([1, 3, 5, 6].includes(i) ? "-ml-px " : "") +
+                      (active === i
+                        ? "border-primary ring-primary relative ring-1"
+                        : "border-input")
+                    }
+                  >
+                    {roll[i]}
+                  </span>
+                ),
+              )}
+            </div>
+          </div>
+          {error && (
+            <p
+              role="alert"
+              id="roll-error"
+              className="text-destructive mt-2 text-sm"
+            >
+              {error}
+            </p>
+          )}
+          <Button className="mt-8 w-full" type="submit">
+            Continue
+          </Button>
+        </form>
+      ) : (
+        <Credentials
+          key={step}
+          roll={roll}
+          register={step === "register"}
+          toggle={() => setStep(step === "login" ? "register" : "login")}
+        />
+      )}
+      <div className="text-muted-foreground before:bg-input after:bg-input my-5 flex items-center gap-3 before:h-px before:flex-1 after:h-px after:flex-1">
+        or
+      </div>
+      <div className="grid gap-3">
+        <GoogleButton />
+        {step === "roll" ? (
+          <Button asChild variant="outline">
+            <Link href="/">
+              <ArrowLeft className="size-5" />
+              Go back
+            </Link>
+          </Button>
+        ) : (
+          <Button variant="outline" onClick={() => setStep("roll")}>
+            <ArrowLeft className="size-5" />
+            Go back
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}
+function Credentials({
+  roll,
+  register,
+  toggle,
+}: {
+  roll: string;
+  register: boolean;
+  toggle: () => void;
+}) {
+  const [message, submit, pending] = useActionState(rollLogin, "");
+  return (
+    <form action={submit} className="mt-5 grid gap-2">
+      <input
+        type="hidden"
+        name="mode"
+        value={register ? "register" : "login"}
+      />
+      <input type="hidden" name="roll" value={roll} autoComplete="username" />
+      {register && (
+        <>
+          <p className="text-muted-foreground text-sm">
+            An administrator or your class representative must verify your
+            identity. Roll accounts have separate marks from Google accounts.
+          </p>
+          <Label htmlFor="fullName">Full name</Label>
+          <Input
+            id="fullName"
+            name="fullName"
+            autoComplete="name"
+            required
+            minLength={2}
+            maxLength={100}
+          />
+        </>
+      )}
+      <Label htmlFor="password">Password</Label>
+      <Input
+        type="password"
+        id="password"
+        name="password"
+        autoComplete={register ? "new-password" : "current-password"}
+        required
+        minLength={12}
+        maxLength={128}
+        placeholder="At least 12 characters"
+      />
+      {message && (
+        <p role="status" className="bg-muted rounded-md p-3 text-sm">
+          {message}
+        </p>
+      )}
+      <Button className="mt-2" disabled={pending}>
+        {pending ? "Please wait…" : register ? "Request approval" : "Sign in"}
+      </Button>
+      <button
+        className="text-primary py-1 text-sm hover:underline"
+        type="button"
+        disabled={pending}
+        onClick={toggle}
+      >
+        {register
+          ? "Already approved? Sign in"
+          : "First time? Request roll access"}
+      </button>
+    </form>
+  );
+}

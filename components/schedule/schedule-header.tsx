@@ -6,7 +6,6 @@ import ScheduleTabs from "./schedule-tabs";
 
 export default function ScheduleHeader({
   page,
-  title,
   subtitle,
   seriesOptions,
   selectedSeries,
@@ -17,7 +16,6 @@ export default function ScheduleHeader({
   isAdmin,
 }: {
   page: "class-routine" | "exam-schedule";
-  title: string;
   subtitle?: string;
   seriesOptions: SeriesOption[];
   selectedSeries: string;
@@ -28,13 +26,10 @@ export default function ScheduleHeader({
   isAdmin: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-foreground text-2xl font-semibold tracking-tight">
-              {title}
-            </h2>
             <Badge className="bg-secondary text-secondary-foreground px-2 py-1">
               {selectedSeriesLabel}
             </Badge>

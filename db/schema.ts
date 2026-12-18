@@ -1,4 +1,6 @@
 import {
+  jsonb,
+  boolean,
   check,
   date,
   foreignKey,
@@ -24,6 +26,7 @@ export const semesterState = pgEnum("semester_state", [
   "archived",
 ]);
 export const courseType = pgEnum("course_type", ["theory", "lab"]);
+export const labGroup = pgEnum("lab_group", ["pending", "first", "second"]);
 export const scheduleDay = pgEnum("schedule_day", [
   "Sat",
   "Sun",
@@ -88,6 +91,10 @@ export const semesters = pgTable(
     level: varchar("level", { length: 3 }).notNull(),
     academicSession: varchar("academic_session", { length: 9 }).notNull(),
     firstTeachingDate: date("first_teaching_date").notNull(),
+    vacations: jsonb("vacations")
+      .$type<import("@/lib/schedule/types").Vacation[]>()
+      .default([])
+      .notNull(),
     targetTeachingWeeks: integer("target_teaching_weeks").notNull(),
     state: semesterState("state").default("draft").notNull(),
     routinePublishedAt: timestamp("routine_published_at", {
@@ -114,6 +121,25 @@ export const semesters = pgTable(
   ],
 );
 
+export const curriculum = pgTable("curriculum", {
+  code: varchar("code", { length: 24 }).primaryKey(),
+  level: varchar("level", { length: 3 }).notNull(),
+  title: varchar("title", { length: 160 }).notNull(),
+  type: courseType("type").notNull(),
+  elective: boolean("elective").notNull().default(false),
+  credits: numeric("credits", { precision: 4, scale: 2 }).notNull(),
+  contact: varchar("contact", { length: 80 }).notNull(),
+  syllabus: text("syllabus").notNull(),
+  ...timestamps,
+});
+
+export const teachers = pgTable("teachers", {
+  ruetProfile: text("ruet_profile"),
+  name: varchar("name", { length: 160 }).primaryKey(),
+  fullName: varchar("full_name", { length: 160 }),
+  ...timestamps,
+});
+
 export const courses = pgTable(
   "courses",
   {
@@ -124,6 +150,9 @@ export const courses = pgTable(
     code: varchar("code", { length: 24 }).notNull(),
     title: varchar("title", { length: 160 }).notNull(),
     type: courseType("type").notNull(),
+    credits: numeric("credits", { precision: 4, scale: 2 }),
+    contact: varchar("contact", { length: 80 }),
+    syllabus: text("syllabus"),
     ...timestamps,
   },
   (table) => [
@@ -139,7 +168,9 @@ export const teacherAssignments = pgTable(
     courseId: uuid("course_id")
       .notNull()
       .references(() => courses.id),
-    teacherName: varchar("teacher_name", { length: 160 }).notNull(),
+    teacherName: varchar("teacher_name", { length: 160 })
+      .notNull()
+      .references(() => teachers.name),
     ...timestamps,
   },
   (table) => [
@@ -161,6 +192,9 @@ export const weeklyMeetings = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     courseId: uuid("course_id").notNull(),
     teacherAssignmentId: uuid("teacher_assignment_id").notNull(),
+    secondTeacherAssignmentId: uuid("second_teacher_assignment_id"),
+    switchWeek: integer("switch_week"),
+    labGroup: labGroup("lab_group"),
     day: scheduleDay("day").notNull(),
     firstPeriod: integer("first_period").notNull(),
     periodCount: integer("period_count").notNull(),
@@ -173,14 +207,25 @@ export const weeklyMeetings = pgTable(
       columns: [table.courseId, table.teacherAssignmentId],
       foreignColumns: [teacherAssignments.courseId, teacherAssignments.id],
     }),
+    foreignKey({
+      name: "weekly_meetings_second_teacher_fk",
+      columns: [table.courseId, table.secondTeacherAssignmentId],
+      foreignColumns: [teacherAssignments.courseId, teacherAssignments.id],
+    }),
+    check(
+      "weekly_meetings_switch_check",
+      sql`(${table.secondTeacherAssignmentId} is null and ${table.switchWeek} is null) or
+    (${table.secondTeacherAssignmentId} is not null and ${table.secondTeacherAssignmentId} <> ${table.teacherAssignmentId}
+    and (${table.switchWeek} is null or ${table.switchWeek} between 2 and 14))`,
+    ),
     index("weekly_meetings_day_period_idx").on(table.day, table.firstPeriod),
     check(
       "weekly_meetings_first_period_check",
-      sql`${table.firstPeriod} between 1 and 8`,
+      sql`${table.firstPeriod} between 1 and 9`,
     ),
     check(
       "weekly_meetings_period_count_check",
-      sql`${table.periodCount} between 1 and 8`,
+      sql`${table.periodCount} between 1 and 9`,
     ),
   ],
 );
@@ -200,6 +245,7 @@ export const calendarChanges = pgTable(
     ),
     courseId: uuid("course_id"),
     teacherAssignmentId: uuid("teacher_assignment_id"),
+    labGroup: labGroup("lab_group"),
     day: scheduleDay("day"),
     firstPeriod: integer("first_period"),
     periodCount: integer("period_count"),
@@ -234,6 +280,7 @@ export const classTests = pgTable(
     courseId: uuid("course_id").notNull(),
     teacherAssignmentId: uuid("teacher_assignment_id").notNull(),
     slotNumber: integer("slot_number").notNull(),
+    plannedDay: scheduleDay("planned_day"),
     plannedWeek: integer("planned_week"),
     confirmedDate: date("confirmed_date"),
     periodStart: integer("period_start"),
@@ -264,7 +311,7 @@ export const classTests = pgTable(
     ),
     check(
       "class_tests_period_pair_check",
-      sql`(${table.periodStart} is null and ${table.periodCount} is null) or (${table.periodStart} is not null and ${table.periodCount} is not null and ${table.periodStart} between 1 and 8 and ${table.periodCount} between 1 and 8)`,
+      sql`(${table.periodStart} is null and ${table.periodCount} is null) or (${table.periodStart} is not null and ${table.periodCount} is not null and ${table.periodStart} between 1 and 9 and ${table.periodCount} between 1 and 9)`,
     ),
     check(
       "class_tests_custom_time_pair_check",
@@ -325,3 +372,58 @@ export const privateResults = pgTable(
     ),
   ],
 );
+
+export const topicProgress = pgTable(
+  "topic_progress",
+  {
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    topicKey: varchar("topic_key", { length: 80 }).notNull(),
+    teacherId: uuid("teacher_id").references(() => teacherAssignments.id, {
+      onDelete: "set null",
+    }),
+    status: text("status").notNull().default("Not started"),
+  },
+  (t) => [primaryKey({ columns: [t.courseId, t.topicKey] })],
+);
+
+export const rollAccounts = pgTable(
+  "roll_accounts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roll: varchar("roll", { length: 7 }).notNull().unique(),
+    seriesCode: varchar("series_code", { length: 2 })
+      .notNull()
+      .references(() => series.code),
+    fullName: varchar("full_name", { length: 100 }).notNull(),
+    passwordHash: text("password_hash").notNull(),
+    requestCode: text("request_code").notNull(),
+    approvedBy: text("approved_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    check(
+      "roll_matches_series",
+      sql`${t.roll} ~ '^[0-9]{2}08[0-9]{3}$' and left(${t.roll},2)=${t.seriesCode}`,
+    ),
+  ],
+);
+export const rollSessions = pgTable(
+  "roll_sessions",
+  {
+    digest: text("digest").primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => rollAccounts.id, { onDelete: "cascade" }),
+    expires: timestamp("expires", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("roll_sessions_account_idx").on(t.accountId)],
+);
+export const rollAttempts = pgTable("roll_attempts", {
+  roll: varchar("roll", { length: 7 }).primaryKey(),
+  attempts: integer("attempts").notNull(),
+  until: timestamp("until", { withTimezone: true }).notNull(),
+});

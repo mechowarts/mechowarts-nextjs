@@ -26,7 +26,7 @@ export default function RootFooter() {
           >
             <Button
               variant="outline"
-              className="hover:text-background gap-2 rounded-full px-8 hover:bg-[#5865F2]"
+              className="gap-2 rounded-full px-8 hover:bg-[#4752c4] hover:text-white dark:hover:bg-[#4752c4]"
             >
               <DiscordIcon />
               Discord Server

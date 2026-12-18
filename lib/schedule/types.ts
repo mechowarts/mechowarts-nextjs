@@ -1,3 +1,4 @@
+export type LabGroup = "pending" | "first" | "second";
 export type ScheduleDayName = "Sat" | "Sun" | "Mon" | "Tue" | "Wed";
 export type SemesterState = "draft" | "active" | "archived";
 export type CourseType = "theory" | "lab";
@@ -10,7 +11,9 @@ export interface SeriesOption {
   label: string;
 }
 
+export type Vacation = { name: string; start: string; end: string };
 export interface SemesterOption {
+  vacations?: Vacation[];
   id: string;
   seriesCode: string;
   level: string;
@@ -35,13 +38,19 @@ export interface CourseView {
   code: string;
   title: string;
   type: CourseType;
+  syllabus?: string | null;
+  credits?: string | null;
+  contact?: string | null;
   teachers: TeacherView[];
 }
 
 export interface WeeklyMeetingView {
+  secondTeacherAssignmentId?: string | null;
+  switchWeek?: number | null;
   id: string;
   courseId: string;
   teacherAssignmentId: string;
+  labGroup?: LabGroup | null;
   day: ScheduleDayName;
   firstPeriod: number;
   periodCount: number;
@@ -56,6 +65,7 @@ export interface CalendarChangeView {
   weeklyMeetingId: string | null;
   courseId: string | null;
   teacherAssignmentId: string | null;
+  labGroup?: LabGroup | null;
   day: ScheduleDayName | null;
   firstPeriod: number | null;
   periodCount: number | null;
@@ -67,6 +77,7 @@ export interface ClassTestView {
   courseId: string;
   teacherAssignmentId: string;
   slotNumber: number;
+  plannedDay?: ScheduleDayName | null;
   plannedWeek: number | null;
   confirmedDate: string | null;
   periodStart: number | null;
@@ -109,6 +120,7 @@ export interface SemesterData {
 }
 
 export interface RoutineGridEntry {
+  weeklyMeetingId?: string;
   key: string;
   kind: "class" | "lab" | "test";
   source: "weekly" | "calendar" | "test";
@@ -117,6 +129,7 @@ export interface RoutineGridEntry {
   courseTitle: string;
   teacherName: string;
   room: string;
+  labGroup?: LabGroup | null;
   day: ScheduleDayName;
   date: string;
   firstPeriod: number;
@@ -179,6 +192,7 @@ export interface TestItemView {
   teacherName: string;
   teacherAssignmentId: string;
   slotNumber: number;
+  plannedDay?: ScheduleDayName | null;
   plannedWeek: number | null;
   confirmedDate: string | null;
   dateLabel: string | null;

@@ -41,6 +41,7 @@ export const PERIOD_SLOTS = [
   { label: "Lunch", time: "13:20", period: -2 },
   { label: "P7", time: "14:30", period: 7 },
   { label: "P8", time: "15:20", period: 8 },
+  { label: "P9", time: "16:10", period: 9 },
 ];
 
 // ─── Notes constants ──────────────────────────────────────────────────────────

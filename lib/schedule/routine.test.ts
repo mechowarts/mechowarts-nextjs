@@ -1,3 +1,5 @@
+import { calendarDate, matchesFilters } from "./calendar";
+import { overviewWeeks } from "./calendar";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -386,4 +388,116 @@ describe("weekHasTeachingClass and getTeachingWeekSummary (AC-2)", () => {
     expect(summary.isTeachingWeek).toBe(false);
     expect(summary.teachingWeekOrdinal).toBe(0);
   });
+});
+
+describe("Shared teaching slots", () => {
+  it("lists both teachers unless a switch is set and skips a fully cancelled week", () => {
+    const data = baseData();
+    const meeting = data.weeklyMeetings[0];
+    meeting.secondTeacherAssignmentId = "t2";
+    expect(buildWeekEntries("2027-01-23", data)[0].teacherName).toBe(
+      "Dr. Farhana Rahman / Md. Shahriar Kabir",
+    );
+    meeting.switchWeek = 7;
+    expect(buildWeekEntries("2027-01-16", data)[0].teacherName).toBe(
+      "Dr. Farhana Rahman",
+    );
+    expect(buildWeekEntries("2027-01-23", data)[0].teacherName).toBe(
+      "Md. Shahriar Kabir",
+    );
+    data.calendarChanges = data.weeklyMeetings.map((m) => ({
+      id: "remove-" + m.id,
+      action: "remove",
+      weeklyMeetingId: m.id,
+      weekStartDate: "2026-12-19",
+      targetDate: null,
+      courseId: null,
+      teacherAssignmentId: null,
+      firstPeriod: null,
+      periodCount: null,
+      day: null,
+      room: null,
+    }));
+    expect(buildWeekEntries("2027-01-23", data)[0].teacherName).toBe(
+      "Dr. Farhana Rahman",
+    );
+    expect(buildWeekEntries("2027-01-30", data)[0].teacherName).toBe(
+      "Md. Shahriar Kabir",
+    );
+  });
+  it("starts on the first teaching date and preserves each lab group", () => {
+    const data = baseData();
+    data.semester.firstTeachingDate = "2026-12-14";
+    data.weeklyMeetings[2].labGroup = "first";
+    data.weeklyMeetings.push({
+      ...data.weeklyMeetings[2],
+      id: "m4",
+      labGroup: "second",
+    });
+    expect(buildWeekEntries("2026-12-12", data).map((e) => e.labGroup)).toEqual(
+      ["first", "second"],
+    );
+  });
+});
+
+it("pauses teaching and rotations during vacation and extends the semester", () => {
+  const data = baseData();
+  data.semester.vacations = [
+    { name: "Break", start: "2026-12-19", end: "2026-12-25" },
+  ];
+  data.weeklyMeetings[0].secondTeacherAssignmentId = "t2";
+  data.weeklyMeetings[0].switchWeek = 3;
+  expect(buildWeekEntries("2026-12-19", data)).toHaveLength(0);
+  expect(getTeachingWeekSummary(data, "2026-12-26").teachingWeekOrdinal).toBe(
+    2,
+  );
+  expect(buildWeekEntries("2026-12-26", data)[0].teacherName).toContain(
+    "Farhana",
+  );
+  expect(buildWeekEntries("2027-01-02", data)[0].teacherName).toContain(
+    "Shahriar",
+  );
+  const weeks = overviewWeeks(data, "semester", "2026-12-12");
+  expect(weeks).toHaveLength(14);
+  expect(weeks[1].label).toBe("Vacation");
+  expect(weeks.at(-1)?.label).toBe("Week 13");
+});
+it("resumes immediately after a partial vacation and keeps confirmed assessments", () => {
+  const data = baseData({ classTests: [confirmedTest] });
+  data.semester.vacations = [
+    { name: "Break", start: "2026-12-12", end: "2026-12-13" },
+  ];
+  expect(
+    buildWeekEntries("2026-12-12", data)
+      .map((e) => e.kind)
+      .sort(),
+  ).toEqual(["lab", "test"]);
+  expect(getTeachingWeekSummary(data, "2026-12-12").teachingWeekOrdinal).toBe(
+    1,
+  );
+  expect(overviewWeeks(data, "month", "2026-12-18")).toHaveLength(5);
+});
+
+it("skips the RUET weekend only when hidden", () => {
+  expect(calendarDate("2026-12-16", 1, false)).toBe("2026-12-19");
+  expect(calendarDate("2026-12-19", -1, false)).toBe("2026-12-16");
+  expect(calendarDate("2026-12-16", 1, true)).toBe("2026-12-17");
+});
+it("combines course, type and exact teacher filters on shared periods", () => {
+  const data = baseData();
+  data.weeklyMeetings[0].secondTeacherAssignmentId = "t2";
+  const entry = buildWeekEntries("2026-12-12", data)[0];
+  const filter = {
+    weekends: false,
+    teacher: "Md. Shahriar Kabir",
+    kind: "class",
+    course: "c1",
+  };
+  expect(matchesFilters(entry, filter)).toBe(true);
+  for (const patch of [
+    { kind: "test" },
+    { teacher: "Kabir" },
+    { course: "c2" },
+  ])
+    expect(matchesFilters(entry, { ...filter, ...patch })).toBe(false);
 });

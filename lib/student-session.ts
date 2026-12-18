@@ -1,3 +1,4 @@
+import { getRollSession } from "./roll-session";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -5,6 +6,7 @@ import { cache } from "react";
 export const STUDENT_EMAIL_REGEX = /^\d{2}08\d{3}@student\.ruet\.ac\.bd$/i;
 
 export interface StudentProfile {
+  roll?: string;
   id: string;
   email: string;
   fullName: string;
@@ -13,7 +15,7 @@ export interface StudentProfile {
 
 export const getStudentSession = cache(async () => {
   const { isAuthenticated, sessionId } = await auth();
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated) return getRollSession();
 
   const user = await currentUser();
   const primaryEmail = user?.primaryEmailAddress;

@@ -1,0 +1,218 @@
+"use client";
+import { useState, useTransition, useOptimistic } from "react";
+import {
+  statuses,
+  type Chapter,
+  type TopicStatus,
+} from "@/lib/schedule/topics";
+import { updateTopicsAction } from "@/lib/schedule/actions";
+import ActionError from "./action-error";
+import { useScheduleAction } from "./use-schedule-action";
+
+type Progress = { topicKey: string; teacherId: string | null; status: string };
+export default function TopicTracker({
+  tracked = true,
+  chapters,
+  teachers,
+  progress,
+  editor,
+}: {
+  tracked?: boolean;
+  chapters: Chapter[];
+  teachers: { id: string; teacherName: string }[];
+  progress: Progress[];
+  editor?: {
+    courseId: string;
+    semesterId: string;
+    seriesCode: string;
+    expectedVersion: number;
+  };
+}) {
+  const action = useScheduleAction();
+  const [saved, setSaved] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [display, apply] = useOptimistic(
+    progress,
+    (
+      rows,
+      patch: {
+        keys: string[];
+        teacherId?: string | null;
+        status?: TopicStatus;
+      },
+    ) => {
+      const next = new Map(rows.map((p) => [p.topicKey, p]));
+      for (const topicKey of patch.keys) {
+        const previous = next.get(topicKey);
+        next.set(topicKey, {
+          topicKey,
+          teacherId:
+            patch.teacherId === undefined
+              ? (previous?.teacherId ?? null)
+              : patch.teacherId,
+          status: patch.status ?? previous?.status ?? statuses[0],
+        });
+      }
+      return [...next.values()];
+    },
+  );
+  const byKey = new Map(display.map((p) => [p.topicKey, p]));
+  const [selected, setSelected] = useState<string[]>([]);
+  const all = chapters.flatMap((c) => c.topics.map((t) => t.key));
+  const keys = selected.filter((key) => all.includes(key));
+  const chosen = new Set(keys);
+  const target = keys.length ? keys : all;
+  const style =
+    "bg-card rounded-md border px-2 py-1.5 text-xs font-medium min-w-0 max-w-40";
+  function toggle(group: string[]) {
+    const remove = group.every((k) => chosen.has(k));
+    const next = new Set(keys);
+    for (const k of group) {
+      if (remove) next.delete(k);
+      else next.add(k);
+    }
+    setSelected([...next]);
+  }
+  function save(
+    keys: string[],
+    change: { teacherId?: string | null; status?: TopicStatus },
+  ) {
+    if (!editor || pending) return;
+    startTransition(async () => {
+      apply({ keys, ...change });
+      const ok = await action.run(() =>
+        updateTopicsAction({ ...editor, keys, ...change }),
+      );
+      setSaved(ok);
+    });
+  }
+  function teacherPicker(group: string[], label: string) {
+    const owners = new Set(group.map((k) => byKey.get(k)?.teacherId ?? ""));
+    return (
+      <select
+        className={style}
+        aria-label={"Teacher for " + label}
+        disabled={pending || !teachers.length}
+        value={owners.size === 1 ? [...owners][0] : "mixed"}
+        onChange={(e) => save(group, { teacherId: e.target.value || null })}
+      >
+        {owners.size > 1 && (
+          <option disabled value="mixed">
+            Mixed teachers
+          </option>
+        )}
+        <option value="">
+          {teachers.length ? "Unassigned" : "No teachers"}
+        </option>
+        {teachers.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.teacherName}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <div className="text-sm">
+      {editor && (
+        <div className="bg-card sticky top-12 z-10 flex flex-wrap items-center gap-2 border-y py-1.5 text-xs">
+          <button
+            className="font-semibold hover:underline"
+            disabled={pending}
+            onClick={() => setSelected(keys.length ? [] : all)}
+          >
+            {keys.length ? keys.length + " selected · Clear" : "Entire course"}
+          </button>
+          {teacherPicker(target, keys.length ? "selection" : "entire course")}
+          <select
+            aria-label="Set progress"
+            className={style}
+            value=""
+            disabled={pending}
+            onChange={(e) =>
+              save(target, { status: e.target.value as TopicStatus })
+            }
+          >
+            <option value="" disabled>
+              Set progress
+            </option>
+            {statuses.map((status) => (
+              <option key={status}>{status}</option>
+            ))}
+          </select>
+          {(pending || saved) && (
+            <span role="status">{pending ? "Saving…" : "Saved"}</span>
+          )}
+          <ActionError error={action.error} />
+        </div>
+      )}
+      {chapters.map((c) => {
+        const group = c.topics.map((t) => t.key);
+        const owners = new Set(group.map((k) => byKey.get(k)?.teacherId));
+        const name = (k: string) =>
+          teachers.find((t) => t.id === byKey.get(k)?.teacherId)?.teacherName;
+        return (
+          <section key={group[0]}>
+            <div className="bg-muted/60 flex items-center gap-2 px-2 py-1.5">
+              {editor && (
+                <input
+                  type="checkbox"
+                  aria-label={"Select chapter " + c.title}
+                  className="accent-primary size-4 shrink-0"
+                  checked={group.every((k) => chosen.has(k))}
+                  ref={(node) => {
+                    if (node)
+                      node.indeterminate =
+                        group.some((k) => chosen.has(k)) &&
+                        !group.every((k) => chosen.has(k));
+                  }}
+                  onChange={() => toggle(group)}
+                />
+              )}
+              <h3 className="flex-1 text-sm font-semibold">{c.title}</h3>
+              {editor
+                ? teacherPicker(group, c.title)
+                : tracked &&
+                  owners.size === 1 && (
+                    <span className="text-xs">{name(group[0])}</span>
+                  )}
+            </div>
+            <ul className="divide-y">
+              {c.topics.map((t) => {
+                const status = byKey.get(t.key)?.status;
+                return (
+                  <li
+                    key={t.key}
+                    className={chosen.has(t.key) ? "bg-secondary" : ""}
+                  >
+                    <label className="has-[input]:hover:bg-muted/50 flex items-center gap-2 px-2 py-1.5 text-sm font-normal has-[input]:cursor-pointer">
+                      {editor && (
+                        <input
+                          type="checkbox"
+                          className="accent-primary size-4 shrink-0"
+                          checked={chosen.has(t.key)}
+                          onChange={() => toggle([t.key])}
+                        />
+                      )}
+                      <span className="min-w-0 flex-1">{t.text}</span>
+                      {owners.size > 1 && (
+                        <span className="text-xs font-medium">
+                          {name(t.key)}
+                        </span>
+                      )}
+                      {status && status !== statuses[0] && (
+                        <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-0.5 text-xs font-medium">
+                          {status}
+                        </span>
+                      )}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

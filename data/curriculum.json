@@ -1,0 +1,862 @@
+[
+  {
+    "level": "1-1",
+    "code": "MTE 1101",
+    "title": "Mechatronic Systems",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction: Definitions of Mechatronics, Overview of different Mechatronic systems, Scope and applications of Mechatronics. Sensors and transducers: Basic principles of potentiometer, op-amps, Wheatstone bridge, introduction to sensors and transducers, sensor terminologies, sensor characteristics, classification of sensors, proximity sensors. System Modeling and Control: Introduction to signals and systems, Modeling of Mechanical, Electrical, Fluid and Thermal systems, Linearization of nonlinear systems, Rotational-translational systems, Electro-Mechanical systems and Hydraulic-Mechanical System. Basic components of Control system, Types of control system, System representation, System responses, Time constant, Measurement of system performance, Transfer function, Block diagram and Illustrative examples. Actuation systems: Linear and rotary actuators. AC and DC motors, Solenoids, Stepper motor, Fluid power actuators and Smart actuators. Recent trends in Mechatronic systems.",
+    "elective": false
+  },
+  {
+    "level": "1-1",
+    "code": "Math 1127",
+    "title": "Calculus and Solid Geometry",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Calculus: Differential Calculus: Limit, continuity and differentiability of functions of single and several variables, Rolle's theorem, Mean value theorem, Taylor's theorem in finite and infinite forms, McLaren’s series in finite and infinite forms, Cauchy's and Lagrange’s forms of remainder, Differentiation of composite and implicit functions, Derivatives of higher order and their commutatively, Partial differentiation. Euler's theorem on homogeneous functions, harmonic functions, Taylor's expansion of function of several variables Maxima and Minima (Single and Several variables), Points of inflection, Tangent, Normal and Asymptotes, Curvature, Concavity and Convexity of curve Integral Calculus: Fundamental theorem of integral calculus, mean value theorems, evaluation of definite integrals -reduction formulae. Solid Geometry: System of co-ordinates, distance between two points; section formula; Projection, direction cosines; Equations of planes and lines.",
+    "elective": false
+  },
+  {
+    "level": "1-1",
+    "code": "Phy 1127",
+    "title": "Physics",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Electricity and Magnetism: Electric charge, Coulomb’s law, Electric flux and Gauss’s law, Application of Gauss’s law, electric potential, electric potential energy, Capacitance, dielectrics; Ohm’s law, Ampere’s law, Faraday’s law. Lenz’s law, self-inductance and mutual inductance, Wheatstone bridge Magnetic properties of matter; magneto-motive force, magnetic field intensity, permeability, susceptibility, classifications of magnetic materials, magnetization curves Waves and Oscillation: Simple harmonic motion, Differential equation of simple harmonic oscillator, vibrations of membranes and columns, progressive wave, power and intensity of wave, stationary wave, energy calculation of progressive and stationary wave, sound waves-Doppler Effect, Sabine’s formula, architected acoustics. Physical optics: Lens Equation, Image Resolution, Depth of Field View, Optical instruments: Compound microscope, polarizing microscope, resolving power of a microscope, camera and photographic techniques, Fiber Optics, Physics of LASER, Photonics. Semiconductor Physics: Semiconductor characteristics, classification of semiconductor, p-type and n-type Semiconductor Diodes, characteristic curve of p-n Junction, Rectifiers, LED, Transistors, FET, IC, Photoelectric effect and Photovoltaics.",
+    "elective": false
+  },
+  {
+    "level": "1-1",
+    "code": "Chem 1127",
+    "title": "Chemistry",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Atomic structure, periodic table, different types of chemical bonds and their properties, molecular structures of compounds, hybridization, selective organic reactions. Different types of solutions and their compositions. Phase rule, phase diagram of monocomponent system. Properties of dilute solutions. Thermochemistry, chemical kinetics, chemical equilibrium. Ionization of water and pH concept. Electrical properties of solution, Electro-chemistry, chemistry regarding etching and metal removal, Coating materials and Lubricants Chemistry of Lasers, Chemistry of silicon technology, Nuclear-chemistry, analytical chemistry",
+    "elective": false
+  },
+  {
+    "level": "1-1",
+    "code": "Hum 1127",
+    "title": "Sociology and Engineering Ethics",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Sociology: Sociology of architecture, Society, groups and sub-groups, group formation and dynamics, culture, elements of culture, cultural systems and sub-systems, lag, Ageing and Society, Civilization, relationship between culture and civilization. Urban culture, ecology, socialization, rural sociology, rural power structure, Institutions: social, political and economic; formal Organization & bureaucracy, Stratification, Status and Role, Social Policy and Planning. Ethics & Technology: Historical Perspectives of Technology, Social Perspectives of Technology, Ethical Perspectives of Technology, Economics, Globalization and Human Rights, Information Systems Technology, Biomedical Technology, Population and The Environment.",
+    "elective": false
+  },
+  {
+    "level": "1-1",
+    "code": "ME 1130",
+    "title": "Engineering Graphics",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Introduction, drawing equipment and use of instruments, Graphical mathematics, Geometrical construction, Lettering, Theory of projection, orthographic projection, Oblique projection, size description, scale, dimensioning rules, Isometric drawing, auxiliary views, Perspective views, sectional views.",
+    "elective": false
+  },
+  {
+    "level": "1-1",
+    "code": "MTE 1102",
+    "title": "Mechatronic Systems Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on MTE 1101.",
+    "elective": false
+  },
+  {
+    "level": "1-1",
+    "code": "Phy 1128",
+    "title": "Physics Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on Phy 1127.",
+    "elective": false
+  },
+  {
+    "level": "1-1",
+    "code": "Chem 1128",
+    "title": "Chemistry Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on Chem 1127.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "ME 1255",
+    "title": "Thermodynamics and Heat Transfer",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Thermodynamics: Systems, Properties, Process and Cycles, Laws of Thermodynamics, Heat and work transfer in flow and non-flow processes, Steady flow energy Equation, Entropy and Enthalpy. Basic Vapor power and Gas Power Cycles: Rankine cycle, Reheat cycle, Thermal efficiency, Otto, Diesel, Dual and Brayton cycles, Air standard efficiency, Boiler, IC Engines. Energy: Concept & Fundamental, Forms & Sources of Energy, Energy Conservation and Conversion techniques, Renewable Energy. Refrigeration and Air Conditioning: Principles of refrigeration and Air conditioning, Vapor compression and Vapor absorption types, HVAC systems. Heat Transfer: Modes of Heat Transfer, steady and unsteady state Heat Conduction, Radiation Heat Transfer, Natural and Forced Convection, Heat exchangers. Phase Changed Convection: Boiling and Condensation. Recent Trends: Recent advancements in Thermodynamics and Heat transfer related applications.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "EEE 1287",
+    "title": "Electrical Circuits",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "DC Networks: Kirchhoff’s laws, node voltage and mesh current methods, Delta-star and star-delta conversion, Superposition principle, Thevenin’s and Norton’s theorems. Single phase AC Circuits: Single phase EMF generation, average and effective values of sinusoids, solution of R,L,C series circuits, the j operator, complex representation of impedances, phasor diagram, power factor, power in complex notation, solution of parallel and series, parallel circuits, power factor correction. Three Phase AC Circuits: Three phase EMF generation, delta and wye connections, line and phase quantities, solution of three phase circuits, balanced supply voltage and balanced load, phasor diagram, measurement of power in three phase circuits, Three phase four wire circuits. Magnetic Circuits: Ampere’s circuital law, B-H curve, solution of magnetic circuits, hysteresis and eddy current losses, relays, applications of magnetic force, resonance.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "CSE 1287",
+    "title": "Computer Fundamentals & Programming",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Computer Fundamentals: Main parts like I/O devices, Memory unit and CPU. Primary and secondary storage devices, different memory types. Number System, Concept of Algorithms: Development of programming logic, algorithm, flow chart; Assembly level language and Machine level language, high level language, Compiler, interpreter, Source and Object programs. Overview of DOS, Windows, Linux, MAC, UNIX operating systems, Essential general purpose packages for word processing, spreadsheet analysis etc. Programming with C/C++ Language: Preliminaries, program construction and data types, I/O statements, Expressions, Decision making, Loops, Function and its Calling procedure, Recursion, Arrays and pointer, structure abdominal, Application of computer programming for solving Mechatronics Engineering problems.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "Math 1227",
+    "title": "Vector, Matrix and Ordinary Differential Equation",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Vector Analysis: Linear dependent and independent vectors, product of vectors; Differentiation and integration of vectors together with elementary application; Line, surface and volume integrals; gradient of a scalar function, divergence and curl of a vector function and their physical significance, Integral forms of gradient, divergence and curl; Divergence theorem, Stokes theorem, Green theorem and Gauss theorem. Matrices: Algebra of matrices; transpose, adjoint and inverse of a matrix; rank and elementary transformations of matrices; Normal and canonical forms, matrix polynomial, quadratic forms. Ordinary Differential Equations: First order differential equations-exact, linear and Bernoulli's form, second order differential equations with constant coefficients, method of variation of parameters, general linear differential equations with constant coefficients, Euler's equations, system of differential equations. Second order equations with variable coefficient; Taylor and Frobenius methods.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "Hum 1227",
+    "title": "Technical English & Communication Skills",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Reading: Review of Basic Grammar; Sentence, Parts of Speech, Tense, Voice; International Phonetics Alphabet, Looking up a Dictionary entry; Vocabulary: Phrases and Idioms, Prepositional Phrases, Analogy, Synonym, Antonym; Reading Comprehension: Techniques of Reading, Skimming, Scanning, SQ3R Technique; Francis Bacon’s Essays: Of Studies, Of Beauty, Of Travel, Of Love, Of Marriage and Single Life; Short stories by Renowned Writers. Writing: Mechanics of Writing; Essay/Paragraph Writing: The Modes of Discourse-Exposition, Description, Narration, Argumentation (EDNA); Letter and Email Writing; Report Writing; Tender and Schedule, Quotation; APA Style Sheet, Product Description; Translation.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "ME 1256",
+    "title": "Thermodynamics and Heat Transfer Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on ME 1255.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "EEE 1288",
+    "title": "Electrical Circuits Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on EEE 1287.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "CSE 1288",
+    "title": "Computer Fundamentals & Programming Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on CSE 1287.",
+    "elective": false
+  },
+  {
+    "level": "1-2",
+    "code": "Hum 1228",
+    "title": "Technical English & Communication Skills Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Listening: Monologue, Conversation (Formal and Informal), Telephoning and Direction, Note Taking Skills. Speaking: Basic Conversation, Job Interview, Seminar and paper Presentation. Formal Speech, Telephoning, Difference between British and American English.",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "ME 2155",
+    "title": "Engineering Mechanics",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Statics: Introduction – Units and Dimensions– Basic concepts of Mechanics, Laws of Mechanics– Lami’s theorem, Parallelogram and triangular Law of forces. Statics of particles and rigid bodies; Friction, Forces in truss and frames; Centroids of lines, areas and volumes; Moments of inertia of areas and masses. Kinematics: Curvilinear motion of particles; Motion relative to frame in translation; Tangential, normal, radial and transverse components, General plane motion; Absolute& Relative velocity and acceleration; Mechanism-Velocity and acceleration analysis. Kinetics: Newton’s second law of motion; linear and angular momentum; Radial and transverse component of motion; Work and kinetic energy; conservative force systems; Work done by a conservative force; potential energy, Principle of conservation of momentum; direct and oblique impact; Plane motion of rigid bodies; Angular momentum and Alembert’s principle; Inertial force and inertia torque; Impulse and momentum of rigid bodies.",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "EEE 2187",
+    "title": "Electronics",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction to Solid State Physics: Classification of Metals, Intrinsic and extrinsic semiconductors, doping, operational principle of p-n junction. Diode: current-voltage characteristics of a diode, Half wave and full wave rectifiers, rectifiers with filter capacitor, characteristics of a Zener diode, Zener shunt regulator, clamping and clipping circuits, Clipper and Clampers. Bipolar Junction Transistor (BJT): Current components, BJT characteristics and regions of operation, BJT as an amplifier, small signal equivalent circuit models, BJT as a switch and amplifier, BJT DC and AC analysis, Multistage Amplifier, loading effect in Amplifier. FET Family: Structure and physical operation, current-voltage characteristics of JFET, MOSFET. CMOS as an inverter. small signal equivalent circuit models, FET DC and AC analysis, Multistage Amplifier, loading effect in Amplifier. Electronic Circuit Design: Operational Amplifiers (Op-Amp), internal design, feedback amplifier and their gain, input and output impedances, offset null adjustment, frequency response and noise, applications of op-amp; Filters, Oscillators: RC phase shift oscillator, Crystal and Wien bridge oscillator",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "CSE 2187",
+    "title": "Software Engineering",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Object Oriented Programming in C++ and JAVA: Class and Object, Inheritance, Arrays of Objects, Pointer to Objects, C++ I/O Libraries, C++ Streams, Polymorphism, OPP with C++. Java: Introduction to Java, Java Development Environment, JVM, Advances of Java Over Computer Programming, Byte Codes, Variable, Operator and Data Types, Classes, Threads, Introduction to Applets, Concept of Threading, Execution of Java Programs in UNIX Operating System. Introduction to application software for Robot Programming. Software Design: Software Life-cycle Models, Software Requirements, Object Oriented Analysis and Design (using UML), Software Integration and Testing, Support Processes and Software Quality. Software Development: Software specification, Software process, Software modularization, Random Access files systems, data structures, linked lists, queues and stacks.",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "Math 2127",
+    "title": "Fourier Series, Laplace Transform and Partial Differential Equation",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Fourier Transform: Periodic functions, Fourier series, Fourier Integral formula, Fourier Transform, Fourier sine and cosine transforms. Linearity, Scaling, frequency shifting and time shifting properties. Self-reciprocity of Fourier Transform. Convolution theorem. Application to boundary value problems. Brief Introduction of Z-Transform and Wavelet Transform. Laplace Transform: Definition of Laplace Transform, Linear properties, condition for existence of Laplace Transform; First & Second Shifting properties, Laplace Transform of derivatives and integrals; Unit step functions, Dirac delta-function, Periodic functions, Differentiation and Integration of transforms, Inversion. Evaluation of integrals by Laplace Transformation, Solution of boundary value problems. Partial Differential Equations: First order Linear and non-linear equations; Standard forms; Linear equation of higher order. Partial differential equations governing transverse vibrations of elastic string its solution. Heat equation, steady-state configuration for heat flow.",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "Hum 2127",
+    "title": "Engineering Economics & Accounting",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Engineering Economics: Definition of Economics, Relation between Economics and Engineering, Engineering economic decisions, Concept of NI, Inflation, Market and effective interest rates; Money management. Economics of Development and Planning: Basic concept, savings, investment, GNP, NNP, per capita income, growth rate, monetary policy, trade policy and their relative applicability in Bangladesh. Business Evaluation from Engineering Perspective: Capital budgeting: Time value of money, Present value calculation, rate-of-return analysis, Benefit-cost analysis, Accounting for depreciation and income tax, Project cash flow analysis; risk analysis, replacement decisions. Accounting: Basic concepts and principles of accounting; Accounts, Transaction, Journal and Ledger. Accounting procedure; financial statement and their analysis, Cost terms and classification; Costing methods; Cost-volume-profit analysis; Standard costing; Relevant cost and profitability analysis for decision making, Standard costing, Material cost variance, Break even analysis.",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "ME 2130",
+    "title": "CAD Practice",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Introduction to Engineering Drawing: Types of lines and usage, Basic geometrical Constructions; CAD tool, Understanding and drawing simple 2D objects. Introduction to AutoCAD software: Graphic coordinate system, Practice of various commands in AutoCAD, Drawing and dimensioning of a Machine Part using AutoCAD, Electrical Circuit drawing, Solid Works: Introduction, Practice of various commands in Solid works, drawing simple 2D and 3D objects. Various applications in mechatronics Engineering. Brief introduction to some design Software’s: CATIA, Pro/Engineer, Uni-graphics NX etc.",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "ME 2156",
+    "title": "Engineering Mechanics Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on ME 2155.",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "EEE 2188",
+    "title": "Electronics Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on EEE 2187.",
+    "elective": false
+  },
+  {
+    "level": "2-1",
+    "code": "CSE 2188",
+    "title": "Software Engineering Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on CSE 2187",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "MTE 2205",
+    "title": "Sensors and Instrumentations",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction: Functional elements of a measurement system, Errors in measurement and its eliminations. Sensors: Selection criteria of sensors for mechatronic systems, Sensor Evolution, Displacement sensors, LVDT, Strain gauge and load cell sensor, Piezo Sensor, RTD, thermistors, radiation pyrometry, Ultrasonic sensors, speed sensor, Optical sensors, Accelerometer and Gyro, Magnetometer, Rotameter, humidity sensor, gas/chemical sensor, UV, Thermal imaging, Finger print sensor, smart sensors and MEMS. Sensor Applications: Automotive sensors, Environmental sensors, sensors for medical diagnosis and patient monitoring, Aerospace sensors. Instrumentations: Definition and Classification of Instruments. Components, Circuits for signal conditioning, Timers: Functional block diagram, working, design and applications of 555 timers Instrumentation amplifier, Active Filters: First order filters, second order active finite and infinite gain low pass, high pass, band pass and band reject filters; Analog signal filters, Analog signal Preprocessing, Analog to digital signal conversion, sampling, digital signal processing, A/D and D/A converters, sample and hold circuits. Modular instrumentation: VXI, PXI, Virtual instrumentation notions. Data Transmission and Telemetry: Methods of data transmission, DC/AC telemetry system and digital data transmission, Recording and display devices, Data acquisition system and microprocessor applications in instrumentation",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "ME 2255",
+    "title": "Manufacturing Processes",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction: Definition, Classification of manufacturing processes. Casting: Patterns and Allowance, Molding tools and operation, casting processes for ferrous and non-ferrous metals; sand, die, centrifugal, slush, plaster mold, loam mold, precision investment casting. Casting defects and remedies. Joining methods: Soldering, brazing, welding, conventional welding processes: Gas, arc, TIG, MIG, Submerged, Resistance, Thermit, LASER, Electron beam etc. Press working processes: Dies, Drawing, Forming and Blanking operations. Metal removal processes: Chip formation and tool design, tool geometry, chip breakers. Cutting forces, metal cutting dynamometers, economics of metal cutting, tool life. Different machining processes: Cutting tools and their analyses in turning, milling, drilling, shaping, grinding, broaching etc. Machine Tools: Types, main parts, power transmission, drives and control systems. Automation and CNC Machine tools. Unconventional Machining Processes, Fabrication process for PCB making. Processes for plastic products: Injection molding, compression molding, blow molding, transfer molding, compounding, extrusion, vacuum forming, thermo-forming etc.",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "EEE 2297",
+    "title": "Signals and Linear Systems",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction to Signals and Systems: Signals-classification, basic operation on signals, elementary signals, representation of signal using impulse function; systems-classification. Properties of Linear Time Invariant (LTI) Systems: Linearity, causality, time invariance, memory, stability, invertibility. Time Domain Analysis of LTI Systems: Differential equations-system representation, order of the system, solution techniques, zero state and zero input response, System properties: impulse response – convolution integral, determination of system properties; state variable-basic concept, static equation and time domain solution. Frequency Domain Analysis of LTI Systems: Fourier series-properties, harmonic representation, system response, frequency response of LTI systems; Fourier transformation-properties, inverse transform, system transfer function, system response and distortion less systems. Laplace Transformation: Properties, inverse transform, solution of system equations, system transfer function, system stability and frequency response and application. Applications of Time and Frequency Domain Analysis: Solution of analog electrical and mechanical systems, amplitude modulation and demodulation, time-division and frequency-division multiplexing. Analogous Systems: Electrical, Mechanical and Electro-Mechanical systems.",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "EEE 2287",
+    "title": "Electro-Mechanical Systems and Drives",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Electro-Mechanical Systems: Definition, analyzing drive systems, selection of drives, sizing of motor drives. Electro-magnetic principle and Transformers. Brushed DC motor: Equivalent circuit, speed-torque characteristics, Coreless Motor, Drives for DC brushed motors. Brushless motors and controllers: Uni-and bi-directional Brushless DC motors, torque-speed characteristics, BLDC motor controller. Induction Motors: Equivalent circuit, starting, braking and speed control of single and 3 phase induction motor, linear induction motor Synchronous Motors: operation of alternator, synchronous motor types and operation, equivalent circuit and method of synchronization Stepper Motors and Drives: method of operation, driver circuits for stepper motors Servo Drives: Operation of servo motors, motion control system, axis of motion, system power up, over travel, distance and position, homing, actuators Special Motors: Switched reluctance motors, universal motor, reluctance motor and electrostatic motor.",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "Math 2227",
+    "title": "Complex Variables and Harmonic Analysis",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Complex Variable: Complex number system; General functions of a complex variable; Limits and continuity of a function of complex variables and related theorems, Complex differentiation and Cauchy-Riemann equation; Line integral of a complex function; Cauchy’s integral formula, Liouville’s theorem; Tailor’s and Laurent’s theorem; Singular points, Residue; Cauchy’s residue theorem; Contour integration; Conformal mapping. Harmonic Analysis: Periodic functions; Fourier series (both real and complex forms); Finite transformation, Harmonic functions, Laplace equations, spherical harmonic, surface zonal harmonic; gravitational potential due to spherical shell and sphere. Power Series Method: Solution of differential equations in series; Bessel’s function, Legendre’s polynomials and their properties. Application of Bessel functions especially in mechanics.",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "MTE 2206",
+    "title": "Sensors and Instrumentations Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on MTE 2205.",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "MTE 2210",
+    "title": "Modeling and Simulation Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Mathematical Models, Mechanical, electrical, Fluid and Thermal system building blocks, Engineering systems, rotational-translational, electromechanical and hydraulic-mechanical systems, Modeling of dynamic systems. Modeling a system with MATLAB and simulate it by SIMULINK.",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "EEE 2288",
+    "title": "Electro-Mechanical Systems and Drives Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on EEE 2287.",
+    "elective": false
+  },
+  {
+    "level": "2-2",
+    "code": "ME 2256",
+    "title": "Manufacturing Processes Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on ME 2255.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "MTE 3101",
+    "title": "Control Systems",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction: Review of different response and stability criterion, State space modeling, linearization of nonlinear systems, Root locus analysis and frequency response analysis, Response of linear systems, Controllability and Observability-concept and test. System Design: Design with gain adjustment, compensator and P, PI & PID controllers. Intelligent Control Systems: Sampling & holding, z-transform, representation of digital system, solution properties, eigenvectors, structural decomposition, controllability/observability, stabilizability /detectability, Optimal control Method (LQR), LQG/Kalman Filtering Robust control and adaptive control approaches, internal stability, small gain theorem, H-infinity control, parameter estimation. Introduction to fuzzy logic with its control structure.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "MTE 3103",
+    "title": "Microcontroller and Interfacing",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction: Definition of Embedded System, PCB Design Technique, Design of DC POWER Supply Unit, microcontroller as a prime member of embedded system; it’s comparison with microprocessor and microcomputer. Microcontroller: ATMEL Microcontroller basics, classification, pin configuration, basic Architecture, memory, registers, I/O ports, Assembly and C programming of microcontroller in Integrated Development Environment (IDE), General Purpose Input/Output, user defined function, binary Counter, Interrupts, Analog to digital Converter, Counter, Timer, reading sensor data, PWM techniques with Timer/Counter Interfacing: Interface of ATMEL microcontroller with external devices such as Seven Segment Display, LCD, DOT Matrix, Touch Screen, Matrix keypad, RTC (Real Time Clock) Module, Bluetooth Module, USB-serial Module, Sonar sensor, Temperature Sensor, IR sensor, Motor Speed Control, Communication protocols such as USART, I2C, and SPI. Introduction to Arduino: Basics and programming with C, interfacing with sensors and Design of Line Follower Robot.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "MTE 3105",
+    "title": "Linear Integrated Circuits and Digital Systems",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction to Digital Logic Families: Diode logic gates, Transistor gates, MOS gates, Properties of Logic Families; TTL, ECL, IIL and CMOS. Design and Implementation of basic logic gates in RTL, DTL, TLT and CMOS Families. Digital Logic Gates and Minimization Techniques: Number system and codes. Boolean algebra, De Morgan’s law, logic gates and truth tables, Minimization of Boolean expressions: Minterm, Maxterm, Sum of Products (SOP), Product of Sums (POS), Karnaugh map Minimization, Don’t care conditions, Quine – Mc Cluskey method of minimization. Combinational Circuits: Design procedure, Half adder, Full Adder, Half subtractor. Full subtractor, Multiplexer, Demultiplexer – Decoder, Encoder. Sequential Circuits: Latches, Flip-flops, SR, JK, D, T, and Master-Slave, Characteristic table and equation, Applications. Asynchronous Ripple or serial counter, Asynchronous Up/Down counter, Synchronous counters, Synchronous Up/Down counters, and Design of Synchronous counters: state diagram, State table, State minimization, State assignment, Excitation table and maps, Circuit implementation. Modulo–n counter, Registers, shift registers, Shift register counters, Ring counter, Johnson Counter. Memory Devices: Classification of memories, ROM, ROM organization, PROM, EPROM, EEPROM, EAPROM, Programmable Logic Devices: Programmable Logic Array (PLA), Programmable Array Logic (PAL), Field Programmable Gate Arrays (FPGA), Implementation of combinational logic circuits using ROM, PLA, PAL.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "ME 3155",
+    "title": "Mechanics of Solids",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Stress analysis: statically indeterminate axially loaded member, axially loaded member, thermal and centrifugal stresses; Stresses in thin and thick walled cylinders and spheres. Torsion: Torsion formula; Angle of twist; Modulus of rupture; Helical springs. Beams: Shear force and bending moment diagrams; various types of stresses in beams; Flexure formula. Deflection of beams: integration and area moment methods; Introduction to reinforced concrete beams and slabs. Combined stresses: principal stress, Mohr's Circle; Columns: Euler's formula, intermediate column formulas, the Secant formula; Flexure formula of curved beams. Failure theories: Introduction to experimental stress analysis techniques; Strain energy; Failure theories.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "Math 3127",
+    "title": "Numerical Analysis & Statistics",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Numerical Analysis: Solutions of transcendental and polynomial equations, Solutions of linear algebraic equations, Curve fitting, interpolation and Fourier approximation; Numerical differentiation and integration; Solutions of Ordinary differential equations: Initial value problems, single step and multistep method, boundary value and eigen value problems; Partial differential equations; finite difference and finite element method for elliptic and parabolic equations. Statistics: Basic laws of probability, conditional probability, Bayes Theorem, Random variables; Measures of central tendency and dispersion. Mathematical expectation; Probability distributions, transformation of variables; Moments and moment generation functions; Sampling; Central limit theorem; Chi-Square distribution, t-distribution, Estimation and confidence interval; Correlation and regression analysis, variance, Introduction to stochastic problems in engineering.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "MTE 3100",
+    "title": "Industrial Training",
+    "type": "lab",
+    "credits": 1.0,
+    "contact": "4 weeks",
+    "syllabus": "Practical hands on case study related to MTE to be done in suitable organization. To be arranged in suitable time in 3rd year.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "MTE 3102",
+    "title": "Control Systems Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on MTE 3101.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "MTE 3104",
+    "title": "Microcontroller and Interfacing Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on MTE 3103.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "MTE 3106",
+    "title": "Linear Integrated Circuits and Digital Systems Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on MTE 3105.",
+    "elective": false
+  },
+  {
+    "level": "3-1",
+    "code": "ME 3156",
+    "title": "Mechanics of Solids Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on ME 3155.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "MTE 3201",
+    "title": "Power Electronics and Drives",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Power Semiconductor Switches: SCR, TRIAC, power BJT, power MOSFET, IGBT: Principle of operation, static and dynamic characteristics, gate characteristics, and turn-on and turn-off methods, protection, commutation Process. Converters: AC-DC Converters: Working and waveforms of: Single phase semi, full converters with R, R-L load. DC-DC converters: Basic principle of step up and step down choppers. Buck, Boost, Buck-Boost, Cuk regulators. Inverters (DC-AC): Single phase half / full bridge voltage source inverters with R load, Voltage control of single phase inverters using PWM techniques. AC-AC Converters: Single phase AC voltage controller with on– off control and phase control technique. single phase Cycloconverter, VFD. Motor Drives: DC Drives: Introduction to Four quadrant operation – Motoring, Plugging, Dynamic and Regenerative Braking. Control of DC Drive by Chopper regulators: Single quadrant, Two –quadrant and four quadrant chopper fed dc separately excited motors, Continuous current operation, Output voltage and current wave forms, Speed torque expressions, speed torque characteristics. AC Drives: Induction Motor Drives: Characteristics, Current Source Inverter fed Induction motor drive, Speed control methods: Stator voltage, Variable frequency, Rotor resistance, V/F control, PWM Control, Closed-loop control. Synchronous Motor Drives: Characteristics, Classification, Open Loop Control and Self-control mode, Special machine drives.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "MTE 3205",
+    "title": "Hydraulic and Pneumatic Control",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Hydraulic Control: Hydraulic Fluids; Hydraulic pumps: Types, Characteristics, Selection; Hydraulic Actuators: Types, Characteristics, Selection; Hydraulic Valves: Pressure, Flow and Direction Controls, Applications; Hydraulic Accumulators; Hydraulic Circuit Symbols, Design of Hydraulic circuits: Selection of components, Hydraulic circuits: Reciprocating, Quick return, Sequencing and synchronizing; Safety of Hydraulic circuits. Pneumatic Control: Pneumatic Compressors: Types, Characteristics, Selection; Fluidics: Control Elements: Sensors, Logic Circuits, Switching; Pneumatic Circuit Symbols; Design of Pneumatic circuits: Selection of components; Pneumatic circuits: Classic, Cascade, Step counter, PLC and Microprocessor control, Safety of Pneumatic Circuits; Electro-Pneumatic, Electro-Hydraulic and Robotic Circuits, Maintenance of Hydraulic and Pneumatic Circuits.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "ME 3255",
+    "title": "Machine Dynamics and Vibrations",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Machine Dynamics: Kinematic link, pair, chain, joints, Mechanisms, Degrees of Freedom and Mobility, Four bar mechanism, Grashof’s law, Inversions of mechanisms, Velocity and Acceleration analysis of mechanisms, Belt, rope and chain drives, Gear systems, Gyroscopic motion, Flywheel, Governors, Cams, Static and Dynamic Balancing, Brakes, dynamometers and clutches. Vibrations: Undammed free vibrations with one and two degrees of freedom; longitudinal, transverse and torsional vibrations; Damped free and forced vibrations with single degrees of freedom; Whirling of shafts and rotors; Torsional Vibrations, Vibration measurement and Applications, Vibration Control Techniques. Application: Active vibration absorber, Conditioning Monitoring.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "ME 3265",
+    "title": "Fluid Mechanics and Machinery",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Fluid Mechanics: Introduction, Continuum, Fluid Classification and Properties, Fluid statics, Fluid Flow Concepts and Basic Equations, Fluid Measurement, Viscous flows, Boundary layers. Machinery: Rotodynamic and positive displacement machines; Operations and Performance Study of Pumps, Turbines and Compressors, Hydraulic Transmissions.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "EEE 3287",
+    "title": "Network and Communication System",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Network: Protocol Hierarchies, Data link Control; HLDC, DLL in Internet; DLL of ATM; LAN Protocols; Standards IEEE 802, Switches and Hubs, Bridges, FDDI, Fast Ethernet; Routing algorithm; Congestion Control, Internetworking, Wireless Networking, GSM, Wireless Access Protocol (WAP), WAN, CAN (Controller Area Network), Wireless Sensor Networks, Network Security and Encryption. Communication System: Digital communication, Topologies, Protocols and Standards, Open Systems Interconnection communication model, Communication Ports: Serial, Parallel, Serial interface: RS family, Parallel interface: GPIB bus, Dedicated interfaces: USB, Ethernet, Industrial Communication Buses, Fiber Optic communication, Satellite communication and Remote Sensing, Wi-Fi and Bluetooth-compatible cellular telephone system, communication system for smart phone and iPhone. Communication systems for distributed Robots: Peer to Peer, Tele-operation with Zigbee Networks, communication protocols for distributed sensors and Ambient Intelligence.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "MTE 3200",
+    "title": "Mechatronics Case Study",
+    "type": "lab",
+    "credits": 1.0,
+    "contact": "2 h/week",
+    "syllabus": "Case study on Mechatronics related problems.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "MTE 3202",
+    "title": "Power Electronics and Drives Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on MTE 3201.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "MTE 3206",
+    "title": "Hydraulic and Pneumatic Control Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on MTE 3205.",
+    "elective": false
+  },
+  {
+    "level": "3-2",
+    "code": "ME 3256",
+    "title": "Machine Dynamics and Vibrations Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on ME 3255.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4101",
+    "title": "Automation",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Programmable Logic Controllers: Hardware, Internal Architecture, Input/Output Devices, I/O Processing, PLC Programming; Ladder and Functional Block Programming, IL, SFC and ST Programming Methods, Internal Relays, Jump and Call, Timer, Counters, Shift Registers, Data Handling. Automation: Automation system components, Application of PLC in Automation, Industrial communications, Continuous control, PID control, overview of SCADA and DCS systems.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4103",
+    "title": "Digital Signal Processing and Machine Vision",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction to Digital Signal Processing (DSP): Discrete-time signals and systems, analog to digital conversion, impulse response, finite impulse response (FIR) and infinite impulse response (IIR) of discrete time systems, difference equation, convolution, transient and steady state response. Discrete Transformations (DTs): Discrete Fourier series, discrete-time Fourier series, discrete Fourier transform (DFT) and properties, fast Fourier transform (FFT), inverse fast Fourier transform, Z-transformation-properties and inverse Z-transform. Design of Digital filters and Implementation: Design of Infinite Impulse Response (IIR) filters using impulse invariant method and bilinear transformation method, Butterworth and Chebyshev filter approximation. Concepts of Finite Impulse Response (FIR) filter, symmetric and anti-symmetric FIR filter, FIR filter design using window method and frequency sampling method. Machine Vision: Introduction, Low level & High level vision, Sensing & Digitizing, Template Matching, Image processing & analysis, Segmentation, Edge detection, Object description& recognition, Interpretation, Noises in Image, Applications. Digital Image Processing: Digital image representation and acquisition; modern techniques for image analysis and enhancement; two dimensional system and transform theory; feature extraction, compression and coding, imaging systems, object recognition and machine learning.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4107",
+    "title": "Design of Mechatronic Systems",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction to Design: Recognition of the need, Design approaches, conceptual design and functional specification, integrated design issues in Mechatronics. Mechanical Systems Design: Elements of Mechanical systems, load conditions, design and flexibility of structures, Man Machine Interface, industrial design and ergonomics, Machine design principles, Design of some machine elements (gear, belt & pulley and bearing). Electrical and Electronic System Design: Sensor modeling: sensor selection and signal conditioning. Actuator design: choice and selection of actuation system, design of drive systems. Control system design: choice of control system, selection and design of controller, embedded design with microcontroller. Real time interfacing: Elements of data acquisition and control, Overview of I/O process, Installation of I/O card and software, networking and communication. Integration and Optimization: Hardware-in-the loop simulation (prototyping), integration of different systems (Mechanical, Electrical and Software), Optimization of the system. Case studies: Strain Gauge weighing system, controlling temperature of a hot/cold reservoir, Pick and place robot, Car park barriers, Autofocus Camera, exposure control, Motion control using D.C. Motor, A.C. Motor and Solenoids, Car engine management, Barcode reader.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "IPE 4155",
+    "title": "Industrial Management",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Management and Organizational Behavior: Management functions, Group behavior and Organizational Behavior, Organization System, Foundation of Organizational Structure, Foundation of Group Behavior, Communication and Dynamics of Organization. Operations Management: Fundamental concepts, Aggregate Planning, MPS, MRP, capacity planning, scheduling, JIT, MRPII, PERT and CPM, Supply Chain Management: Logistics planning, distribution strategies, Global issues in decisions– planning under uncertainty, real time monitoring and control, integrated scheduling. Human-Resource Management: Human Resource Planning, Recruitment, Training and Development, Performance appraisal and wage systems. Management of Creativity and Technology: Traits of creative individuals, Group creativity, Techniques of creative problem solving, Innovation and technology life cycle, Aspects of Technology Policies, Technology Transfer, Technology as strategic components, technological development and planning, Managerial Ethics and Social responsibility. Management Information System: IT in business and management, Database Management System, E-commerce, Internet marketing, Data warehouse and Business Intelligence, Decision Support Systems. Marketing Management: New product strategy, marketing mix, Market behavior and trend, Competitive marketing, consumer market, Sales and Advertising.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4105(a)",
+    "title": "Machine Learning Algorithms",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Neural Networks (NN) associative memories, Vector quantization, Self-organizing feature Maps, Support Vector Machines, Genetic Algorithms, fuzzy NN, Swarm intelligence, Particle Swarm Optimization, Decision trees, nearest neighbor method, Gaussian Mixture Model, Principal Component Analysis, Independent Component Analysis, hill climbing, reinforcement leaning, Markov decision processes, simulated Annealing, Hidden Markov Model, Bayesian Networks.",
+    "elective": true
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4105(b)",
+    "title": "Micro-Nano Technology",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Micro MEMS: Basic of micro-fabrication technology; thin film growth and deposition, photolithography, X-ray lithography, wet and dry chemical etching, electrochemical machining, ultrasonic machining, plasma machining and laser machining, Introduction to MEMS and its applications. Nanotechnology: Scope, Nano-fabrication technology, Carbon Nano Tubes (CNTs), applications of Micro-Nano technology for sensor and actuator design.",
+    "elective": true
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4105(c)",
+    "title": "Aerodynamics & Avionics",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Aerodynamics: subsonic potential flows, source/vortex panel methods; viscous flows, Laminar and turbulent boundary layers; aerodynamics of airfoils and wings, thin airfoil theory, lifting line theory, aircraft propulsion and propeller; static performance problem, introduction to stability and control, Lateral and directional stability and control. Avionics: Avionic Systems, Aircraft Instruments, Aircraft Navigation Systems, Principles of flight, Flight control technology, Autopilot and Control Systems, Introduction to Unmanned Aerial Vehicle (UAV).",
+    "elective": true
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4105(d)",
+    "title": "Finite Element Analysis",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Concepts and Fundamentals: Review of Matrices, Numerical Analysis, Ordinary and Partial Differential Equations, Concept of Discretization, Nodal analysis, Elemental Interpolations. Mathematical Formulation: Methods of discretization; Direct, Variational and weighted residual methods, Finite element analysis for one-dimensional problems, Truss / beam elements and coordinate transformation, Finite element analysis for multi-dimensional problems, Isoparametric formulation, element types: Axisymmetric element, Hexahedral and Tetrahedral elements and their shape functions, numerical integration. Computer Implementation and Applications: Use of ANSYS for mesh/node analysis, modeling and simulation of Multiphysics (solving coupled systems of partial differential equations) problems.",
+    "elective": true
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4105(e)",
+    "title": "Advanced Vehicle Technology",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Engine Systems: Brief introduction to Automotive Engine systems: ignition system, alternative fuels, lubrication, cooling, exhausts systems and their circuits. Control Systems and Equipment: Automatic driving system, auto-gear, auto-skid brake system, safety devices and accessories, navigation system, modern development of economy speed and fuel economy and their electronic controls, Automatic Parking assistance and Balance control technology for cars. Introduction to Autotronics. Emission Control techniques: Causes and Remedies of emission in engines. Fuel modification: Alternative fuels and additives, Exhaust after treatment: Particulate trap, Application of catalysts and modern techniques. Modern engine technology: Hybrid vehicles, electric vehicles (maglev train etc.), fuel cell vehicles, solar energy for vehicle propulsion, Jet propelled Engines.",
+    "elective": true
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4105(f)",
+    "title": "Applied Materials Engineering",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Properties of materials with applications: Structure of materials, chemical composition, phase transformations, corrosion and mechanical properties of metals, ceramics, polymers and related materials, Electrical, thermal, magnetic and optical properties of materials, Materials selection in engineering applications. Bio and Nano materials: Materials for Bio-sensor and their applications, Carbon Nano Tubes and their applications. Smart materials: Fundamental understanding of ferroic materials, ferromagnets, ferroelectric materials, shape memory alloys and multiferroic materials. Magnetostrictive materials and smart structures, Potential applications of smart materials.",
+    "elective": true
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4100",
+    "title": "Project and Thesis",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "In this course, students are required to undertake a major project in engineering analysis, design development of research. The objective is to provide an opportunity to develop initiative, self-reliance, creative ability and engineering judgment. The results must be submitted in a comprehensive report with appropriate drawings, charts, bibliography, etc. along with products if any. Use of locally available materials in manufacturing and feasibility study of local industrial units will be emphasized. In this course, the thesis or project topic will be selected. The literature related to the selected topic will be surveyed. Then design or modeling of the topic will be finished. If the project or thesis contains construction of the setup, then it should be started at least. The course will continue as MTE 4200 in eighth semester.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4110",
+    "title": "Seminar",
+    "type": "lab",
+    "credits": 1.0,
+    "contact": "2 h/week",
+    "syllabus": "This course is intended to develop presentation skills of the students. Students need to present their research work which is based on the courses MTE 4100 for evaluation purpose.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4102",
+    "title": "Automation Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on MTE 4101.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4104",
+    "title": "Digital Signal Processing and Machine Vision Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on MTE 4103.",
+    "elective": false
+  },
+  {
+    "level": "4-1",
+    "code": "MTE 4108",
+    "title": "Design of Mechatronic Systems Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on MTE 4107.",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4203",
+    "title": "Embedded Systems",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Embedded systems, electronic system-level (ESL) design; system-level design languages (SLDLs), SpecC, SystemC; Discrete event simulation semantics; Models of Computation, FSMs, dataflow, process networks; System specification and analysis; System-level design methodologies and tools, partitioning, scheduling, network design, communication synthesis; System platform modeling, processor and RTOS modeling, transaction-level modeling (TLM) for communication; Embedded hardware and software implementation, co-simulation; System design examples and case studies.",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4205",
+    "title": "Robotics",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Definition, Scope and Trends of robotics, Classification of robots, Spatial descriptions and transformations, Kinematics of manipulators; Trajectory generation, Dynamics and Control of manipulators, Actuators and sensors for manipulators, Programming languages for robots, Mobile robots, Multi-robot systems Industrial robots, Service robots, Human-Robot Interaction, Social Robotics.",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4207",
+    "title": "Computer Integrated Manufacturing",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Hardware components of CIM: Fundamental of automation in manufacturing, functions and components of CIMS. CNC Machines, PLC, automated material handling: Robots, Conveyors, AGV and ASRS. Software components of CIM: APT/Part Programming, CAD, CAM and their integration. Product data management: Direct translation between CAD systems; CAD/CAM data exchange, Expert systems. Production process system: Flexible manufacturing cells; Planning and layout of flexible manufacturing system; Agile manufacturing; Lean production system; Reconfigurable manufacturing system. Process planning: Process design and planning; Computer aided process planning; Group technology and cellular manufacturing; Automated quality inspection, quality assurance at TQC, control of accuracy at preasign, Shewart, Concurrent engineering, Shop floor communication and networking, Factory of the future.",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "CSE 4287",
+    "title": "Artificial Intelligence",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Survey of basic AI concepts and controversies; Knowledge representation and reasoning; propositional and first order predicate logic, inconsistencies and uncertainties, structured representation, Knowledge organization and manipulation; search and control strategies, game playing, planning, decision making; perception and communication; natural language processing, visual image understanding; knowledge acquisition (Machine learning: Neural Network, Genetic Algorithms); introduction to knowledge-based systems ( Expert systems).",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4209(a)",
+    "title": "Human-Robot Interaction",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction to Robotics & HRI, Overview of Social Robots, Anthropomorphism and Design, Classifying HRI, Evaluating HRI, Autonomy and Perception, Mental Models, Shared Autonomy, Human-compatible Perception, Emotion and Empathy, HRI Interfaces, Enhancing HRI Interfaces, Robot Teams, Exoskeletons & Assistive Robotics, Museum Robots/Urban Search & Rescue, Educational Robotics.",
+    "elective": true
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4209(b)",
+    "title": "Digital Speech Processing",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Application of digital signal processing to speech signals, Acoustic and aero acoustic theories of speech production leading to linear and nonlinear time-frequency models, Speech analysis-synthesis based on spectrogram, linear prediction, homomorphic, filter bank, and AM/FM sinusoidal representations, Extensions to wavelet, auditory-like and other multiresolution analysis, Waveform and model-based speech coding using scalar and vector quantization, Time-scale and pitch modification; speech restoration; speaker separation; pitch estimation; and speaker recognition. Application to music analysis-synthesis and voice controlled systems.",
+    "elective": true
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4209(c)",
+    "title": "Bio-Medical Engineering",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Biomedical Instrumentation: Medical terminology, cell physiology, membrane potential, action potential and excitation, Rhythmic excitation of heart. Transducers used in medical diagnostics. Cardiovascular system and measurement, Electrocardiography, ECG simulator, Watch filter, ECG Amplifier, pulse beat monitor, measurement of blood flow, blood pressure and cardiac output, galvanic skin resistance detector, respiratory and suction apparatus, Electronic stethoscope, Nervous system, Brain Scanning devices, MRI etc. Patient Care and Monitoring: Diagnosis, calibration and reparability of patient-monitoring equipment, instrumentation for monitoring patients, organization of hospital for patient care monitoring, pace makers, Defibrillators, Electronic clinical thermometer, metabolic rate measurement. Instrumentation for the clinical laboratory. Special topics: Bio-telemetry, Remote Surgery and Robotics in Bio-Medical Engineering, application of ultrasonic and laser in biology and medicine, Clinical X-ray equipment, Fluoroscopy, Infrared heating. Introduction to various sophisticated diagnostics machines, Devices for Rehabilitation and Physical Therapy.",
+    "elective": true
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4209(d)",
+    "title": "Parallel and Distributed Processing",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Parallel Processing: Parallel processing and its Importance, Architectures for parallel processing-Classifications, comparative study of different architectures, PRAM models, parallel memory organizations, Multiprocessor Operating Systems, Hardware issues in parallel processing, Multiprocessing controls and Algorithms, Parallel programming models, Parallel languages and compilers. Distributed Processing: Introduction: Communication Architecture and Protocols, Inter process communication, Remote Procedure Calls, Group Communication, Time and Coordination, Distributed Shared Memory, Distributed Operation Systems, Distributed File Services, Distributed Transactions, Design of Distributed Data, Distributed Database and Network Management, Distributed Objects. Applications: Object recognition and image understanding by processing several data from various sensors.",
+    "elective": true
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4209(e)",
+    "title": "Multimedia Systems and Applications",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Multimedia Systems: Media and data streams. Medium properties of multimedia system, Basic sound concepts, Music, MIDI devices and standards, Speech generation, Speech analysis and transmission. Image manipulation and storage: File formats for BMP, GIF, TIFF, IPEG, MPEG-II etc. Computer Graphics and Animation: Principles of Computer Graphics using various mathematical concepts, Matrices algebra, Basics 3D operations in DirectX/Open GL, 3D Collision Detection and Special Effects. Multimedia Applications: Tele conferencing, Virtual reality and Gaming.",
+    "elective": true
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4209(f)",
+    "title": "Rapid Prototyping",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Introduction: Basic concepts, historical development, Comparison of conventional prototyping methods and rapid prototyping technologies, definition of rapid prototyping, fundamentals of RP, advantages of RP, overview of existing technologies of prototyping and tooling, classifications of RP systems. Product Development: State of the technology, conceptual design, development, detail design, prototype, tooling, limitations. Application of CAD, Techniques, procedures, product slicing, software, applications. Rapid Prototyping Systems: Working principles, advantages and limitations of Fused Deposition Modeling, Laminated Object Manufacturing, Solid Grand Curing, Stereo lithography, Selective Laser Sintering, Laser Engineered Net Shaping, Pro Metal System, Other functional RP processes like Precision Optical Manufacturing, Laser Additive Manufacturing Process, Topographic Shell Fabrication, Direct Shell Production, advantages and limitations. Rapid prototyping data formats, Cost justification of RP. Applications of RP: Casting processes, finishing processes, applications in design, applications in aerospace, automotive, biomedical, jewelry, coin, tableware etc. industries, Rapid tooling, Reverse Engineering using RP, case studies.",
+    "elective": true
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4209(g)",
+    "title": "Advanced Control Theory and Applications",
+    "type": "theory",
+    "credits": 3.0,
+    "contact": "3 h/week",
+    "syllabus": "Multivariable Control: Introduction to multivariable control, Transfer functions for MIMO systems, Multivariable frequency response analysis, Control of multivariable plants, Introduction to multivariable RHP-zeros, Condition number and RGA, Introduction to MIMO robustness, General control problem formulation, Limitations on performance on MIMO systems, Limitations imposed by time delays, Limitations imposed by RHP-zeros, Limitations imposed by unstable (RHP) poles, Limitations imposed by uncertainty, Singular Value Decomposition, Norms, Linear fractional transformations. Controller Design and Applications:Model predictive controller, Sliding Mode Controller, Hard Disk Drive, Piezoelectric Actuator, Flexible Structure, Unmanned Arial Vehicles. Robust Stability and Performance Analysis:General control configuration with uncertainty, Representing uncertainty, Definitions of robust stability and robust performance, Robust stability of the M-structure, The structured singular value, Robust stability with structured uncertainty, Robust performance Nonlinear System Analysis and Control: Introduction to nonlinear systems, Types of common nonlinearities, Stability of nonlinear systems, describing functions analysis, limit cycles, phase plane analysis, phase trajectories.",
+    "elective": true
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4200",
+    "title": "Project and Thesis",
+    "type": "lab",
+    "credits": 3.0,
+    "contact": "6 h/week",
+    "syllabus": "Continuation of research work selected for MTE 4100. In this course, the construction of the setup should be finished. Experimentation and adjustments will be done with the setup. The thesis or project will be finished and thesis report will be submitted at the end of the course.",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4210",
+    "title": "Seminar",
+    "type": "lab",
+    "credits": 1.0,
+    "contact": "2 h/week",
+    "syllabus": "This course is intended to develop presentation skills of the students. Students need to present their research work which is based on the courses MTE 4200 for evaluation purpose.",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4204",
+    "title": "Embedded Systems Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on MTE 4203.",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "MTE 4206",
+    "title": "Robotics Sessional",
+    "type": "lab",
+    "credits": 1.5,
+    "contact": "3 h/week",
+    "syllabus": "Sessional Based on MTE 4205.",
+    "elective": false
+  },
+  {
+    "level": "4-2",
+    "code": "CSE 4288",
+    "title": "Artificial Intelligence Sessional",
+    "type": "lab",
+    "credits": 0.75,
+    "contact": "1.5 h/week",
+    "syllabus": "Sessional Based on CSE 4287.",
+    "elective": false
+  }
+]

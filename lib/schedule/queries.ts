@@ -39,6 +39,7 @@ function mapSemester(row: typeof semesters.$inferSelect): SemesterOption {
     level: row.level,
     academicSession: row.academicSession,
     firstTeachingDate: row.firstTeachingDate,
+    vacations: row.vacations,
     targetTeachingWeeks: row.targetTeachingWeeks,
     state: row.state as SemesterState,
     routinePublishedAt: toIso(row.routinePublishedAt),
@@ -77,61 +78,56 @@ export async function getSemesterOptions(
 }
 
 export async function loadSemesterData(
-  semesterId: string,
+  semester: SemesterOption,
   resultsUserId: string | null,
-): Promise<SemesterData | null> {
+  routineOnly = false,
+): Promise<SemesterData> {
   const db = getScheduleDb();
-  const [semesterRow] = await db
-    .select()
-    .from(semesters)
-    .where(eq(semesters.id, semesterId))
-    .limit(1);
-  if (!semesterRow) return null;
-
+  const semesterId = semester.id;
   const courseRows = await db
     .select()
     .from(courses)
     .where(eq(courses.semesterId, semesterId))
     .orderBy(asc(courses.code));
   const courseIds = courseRows.map((row) => row.id);
+  const [teacherRows, meetingRows, changeRows, testRows, finalRows] =
+    await Promise.all([
+      courseIds.length > 0
+        ? db
+            .select()
+            .from(teacherAssignments)
+            .where(inArray(teacherAssignments.courseId, courseIds))
+            .orderBy(asc(teacherAssignments.teacherName))
+        : [],
 
-  const teacherRows =
-    courseIds.length > 0
-      ? await db
-          .select()
-          .from(teacherAssignments)
-          .where(inArray(teacherAssignments.courseId, courseIds))
-          .orderBy(asc(teacherAssignments.teacherName))
-      : [];
-  const meetingRows =
-    courseIds.length > 0
-      ? await db
-          .select()
-          .from(weeklyMeetings)
-          .where(inArray(weeklyMeetings.courseId, courseIds))
-      : [];
-  const changeRows = await db
-    .select()
-    .from(calendarChanges)
-    .where(eq(calendarChanges.semesterId, semesterId))
-    .orderBy(desc(calendarChanges.createdAt));
-  const testRows =
-    courseIds.length > 0
-      ? await db
-          .select()
-          .from(classTests)
-          .where(inArray(classTests.courseId, courseIds))
-          .orderBy(asc(classTests.slotNumber))
-      : [];
-  const finalRows =
-    courseIds.length > 0
-      ? await db
-          .select()
-          .from(finalExams)
-          .where(inArray(finalExams.courseId, courseIds))
-          .orderBy(asc(finalExams.examDate))
-      : [];
+      courseIds.length > 0
+        ? db
+            .select()
+            .from(weeklyMeetings)
+            .where(inArray(weeklyMeetings.courseId, courseIds))
+        : [],
+      db
+        .select()
+        .from(calendarChanges)
+        .where(eq(calendarChanges.semesterId, semesterId))
+        .orderBy(desc(calendarChanges.createdAt)),
 
+      courseIds.length > 0
+        ? db
+            .select()
+            .from(classTests)
+            .where(inArray(classTests.courseId, courseIds))
+            .orderBy(asc(classTests.slotNumber))
+        : [],
+
+      !routineOnly && courseIds.length > 0
+        ? db
+            .select()
+            .from(finalExams)
+            .where(inArray(finalExams.courseId, courseIds))
+            .orderBy(asc(finalExams.examDate))
+        : [],
+    ]);
   const testIds = testRows.map((row) => row.id);
   const resultRows =
     resultsUserId && testIds.length > 0
@@ -151,6 +147,9 @@ export async function loadSemesterData(
     code: course.code,
     title: course.title,
     type: course.type as CourseType,
+    credits: course.credits,
+    contact: course.contact,
+    syllabus: routineOnly ? undefined : course.syllabus,
     teachers: teacherRows
       .filter((teacher) => teacher.courseId === course.id)
       .map((teacher) => ({
@@ -161,12 +160,15 @@ export async function loadSemesterData(
   }));
 
   return {
-    semester: mapSemester(semesterRow),
+    semester,
     courses: courseViews,
     weeklyMeetings: meetingRows.map((row) => ({
+      secondTeacherAssignmentId: row.secondTeacherAssignmentId,
+      switchWeek: row.switchWeek,
       id: row.id,
       courseId: row.courseId,
       teacherAssignmentId: row.teacherAssignmentId,
+      labGroup: row.labGroup,
       day: row.day,
       firstPeriod: row.firstPeriod,
       periodCount: row.periodCount,
@@ -180,6 +182,7 @@ export async function loadSemesterData(
       weeklyMeetingId: row.weeklyMeetingId,
       courseId: row.courseId,
       teacherAssignmentId: row.teacherAssignmentId,
+      labGroup: row.labGroup,
       day: row.day,
       firstPeriod: row.firstPeriod,
       periodCount: row.periodCount,
@@ -190,6 +193,7 @@ export async function loadSemesterData(
       courseId: row.courseId,
       teacherAssignmentId: row.teacherAssignmentId,
       slotNumber: row.slotNumber,
+      plannedDay: row.plannedDay,
       plannedWeek: row.plannedWeek,
       confirmedDate: row.confirmedDate,
       periodStart: row.periodStart,

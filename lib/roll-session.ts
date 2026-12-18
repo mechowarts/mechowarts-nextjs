@@ -1,0 +1,43 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { and, eq, gt, isNotNull } from "drizzle-orm";
+import { getScheduleDb } from "@/db";
+import { rollAccounts, rollSessions } from "@/db/schema";
+import { digest } from "./roll-credentials";
+
+export const rollCookie =
+  process.env.NODE_ENV === "production"
+    ? "__Host-mechowarts-roll"
+    : "mechowarts-roll";
+export async function getRollSession() {
+  const token = (await cookies()).get(rollCookie)?.value;
+  if (!token) return null;
+  const [account] = await getScheduleDb()
+    .select({
+      id: rollAccounts.id,
+      roll: rollAccounts.roll,
+      fullName: rollAccounts.fullName,
+    })
+    .from(rollSessions)
+    .innerJoin(rollAccounts, eq(rollSessions.accountId, rollAccounts.id))
+    .where(
+      and(
+        eq(rollSessions.digest, digest(token)),
+        gt(rollSessions.expires, new Date()),
+        isNotNull(rollAccounts.approvedBy),
+      ),
+    );
+  if (!account) return null;
+  const id = "roll:" + account.id;
+  return {
+    sessionId: id,
+    allowed: true,
+    profile: {
+      id,
+      roll: account.roll,
+      email: "",
+      fullName: account.fullName,
+      imageUrl: null,
+    },
+  };
+}

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -29,18 +30,21 @@ export default function NewSemesterSheet({
   open,
   onOpenChange,
   seriesCode,
+  electives,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   seriesCode: string;
+  electives: { level: string; code: string; title: string }[];
 }) {
   const [level, setLevel] = useState("1-1");
-  const [session, setSession] = useState("2025-2026");
+  const [session, setSession] = useState(
+    "20" + seriesCode + "-" + (2001 + Number(seriesCode)),
+  );
   const [firstDate, setFirstDate] = useState("");
   const [targetWeeks, setTargetWeeks] = useState("13");
-  const [theoryCourses, setTheoryCourses] = useState("5");
-  const [teachersPerCourse, setTeachersPerCourse] = useState("2");
-  const [testsPerTeacher, setTestsPerTeacher] = useState("2");
+  const [electiveCode, setElectiveCode] = useState("");
+  const options = electives.filter((c) => c.level === level);
   const action = useScheduleAction();
   const router = useRouter();
 
@@ -53,14 +57,12 @@ export default function NewSemesterSheet({
           academicSession: session,
           firstTeachingDate: firstDate,
           targetTeachingWeeks: Number(targetWeeks),
-          theoryCourseCount: Number(theoryCourses),
-          teachersPerCourse: Number(teachersPerCourse),
-          testsPerTeacher: Number(testsPerTeacher),
+          electiveCode,
         }),
       (data) => {
         if (!data) return;
         router.push(
-          `/dashboard/schedule/class-routine?series=${encodeURIComponent(
+          `/dashboard/admin?tab=semesters&series=${encodeURIComponent(
             seriesCode,
           )}&semester=${encodeURIComponent(data.semesterId)}`,
         );
@@ -71,21 +73,6 @@ export default function NewSemesterSheet({
       setFirstDate("");
     }
   };
-
-  const counts = [
-    "1",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-    "7",
-    "8",
-    "9",
-    "10",
-    "11",
-    "12",
-  ];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -102,12 +89,35 @@ export default function NewSemesterSheet({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="new-semester-level">Level</Label>
-              <Input
-                id="new-semester-level"
+              <Select
                 value={level}
-                onChange={(event) => setLevel(event.target.value)}
-                placeholder="1-1"
-              />
+                onValueChange={(v) => {
+                  setLevel(v);
+                  setElectiveCode("");
+                }}
+              >
+                <SelectTrigger id="new-semester-level" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {[
+                      "1-1",
+                      "1-2",
+                      "2-1",
+                      "2-2",
+                      "3-1",
+                      "3-2",
+                      "4-1",
+                      "4-2",
+                    ].map((l) => (
+                      <SelectItem key={l} value={l}>
+                        {l}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="new-semester-session">Academic session</Label>
@@ -146,81 +156,38 @@ export default function NewSemesterSheet({
             </div>
           </div>
 
-          <div className="border-border bg-muted/30 space-y-3 rounded-lg border border-dashed p-3">
-            <p className="text-sm font-semibold">Starting defaults</p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="new-semester-courses">Theory courses</Label>
-                <Select value={theoryCourses} onValueChange={setTheoryCourses}>
-                  <SelectTrigger
-                    id="new-semester-courses"
-                    className="border-b-input w-full border-b px-2"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {counts.map((count) => (
-                      <SelectItem key={count} value={count}>
-                        {count}
+          {options.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="elective">Elective</Label>
+              <Select value={electiveCode} onValueChange={setElectiveCode}>
+                <SelectTrigger id="elective" className="w-full">
+                  <SelectValue placeholder="Choose one elective" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {options.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.code} · {c.title}
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="new-semester-teachers">Teachers each</Label>
-                <Select
-                  value={teachersPerCourse}
-                  onValueChange={setTeachersPerCourse}
-                >
-                  <SelectTrigger
-                    id="new-semester-teachers"
-                    className="border-b-input w-full border-b px-2"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {counts.slice(0, 6).map((count) => (
-                      <SelectItem key={count} value={count}>
-                        {count}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="new-semester-tests">Tests each</Label>
-                <Select
-                  value={testsPerTeacher}
-                  onValueChange={setTestsPerTeacher}
-                >
-                  <SelectTrigger
-                    id="new-semester-tests"
-                    className="border-b-input w-full border-b px-2"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {counts.slice(0, 6).map((count) => (
-                      <SelectItem key={count} value={count}>
-                        {count}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </div>
-            <p className="text-muted-foreground text-xs">
-              Defaults match the common Mechatronics semester shape. You can add
-              or remove courses, teachers, and test slots after creating the
-              draft.
-            </p>
-          </div>
-
+          )}
+          <p className="bg-muted rounded-lg p-3 text-sm">
+            The draft starts with the {level} courses, credits and syllabuses.
+            Assign teachers after creation.
+          </p>
           <Button
             type="button"
             onClick={submit}
-            disabled={action.pending || !firstDate}
+            disabled={
+              action.pending ||
+              !firstDate ||
+              !session ||
+              (options.length > 0 && !electiveCode)
+            }
           >
             Create draft semester
           </Button>

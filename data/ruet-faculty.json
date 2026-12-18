@@ -1,0 +1,1479 @@
+[
+  {
+    "fullName": "Ajay Krishno Sarkar",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/aksarkar",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo187.jpg"
+  },
+  {
+    "fullName": "Dr. Abdul Khaleque",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/abdulkhalequeeee",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo390.jpeg"
+  },
+  {
+    "fullName": "Dr. Abu Sadat Md. Sayem",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sayem-ruet-eee",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo190.JPG"
+  },
+  {
+    "fullName": "Dr. Barun Kumar Das",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/barunruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo181.jpg"
+  },
+  {
+    "fullName": "Dr. G.K.M. Hasanuzzaman",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/gkibria82",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo191.jpg"
+  },
+  {
+    "fullName": "Dr. Ismot Ara Yeasmin",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/ismotyeasmin",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo75.png"
+  },
+  {
+    "fullName": "Dr. Jishan-E-Giti",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/jishan",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo189.jpg"
+  },
+  {
+    "fullName": "Dr. Kaniz Fatema",
+    "designation": "Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/kanizfatema8220",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo289.jpg"
+  },
+  {
+    "fullName": "Dr. Kazi Khairul Islam",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/abc",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo409.jpg"
+  },
+  {
+    "fullName": "Dr. Md . Ashraful Hoque",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mahoque",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo431.jpg"
+  },
+  {
+    "fullName": "Dr. Md Rabiul Islam Sarker",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/islamrabiul98202",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo470.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Abdul Kader",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/kader-042017",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo450.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Abdul Kader Zilani",
+    "designation": "Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/zilani03",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo70.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Abdur Rahim",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/rahimruet05",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo451.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Alal Hosen",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/alalhosen",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo20.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Asadujjaman",
+    "designation": "Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/Asadujjaman",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo164.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Bellal Hossain",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/hossainbellal62",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo223.JPG"
+  },
+  {
+    "fullName": "Dr. Md. Emdadul Hoque",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mehoque",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo128.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Faruk Hossain",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/Prof.Dr.Md.FarukHossain",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo2.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Fayzur Rahman",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/Dr.Md.FayzurRahman",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo399.png"
+  },
+  {
+    "fullName": "Dr. Md. Feruj Alam",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/ferujalam60",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo244.JPG"
+  },
+  {
+    "fullName": "Dr. Md. Helal Uddin Molla",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/helalmathru",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo215.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Johirul Islam",
+    "designation": "Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/johirul",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo69.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Majedur Rahman",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/mdmajedurr",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo218.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Masud Rana",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/prof.dr.masudrana",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo172.png"
+  },
+  {
+    "fullName": "Dr. Md. Mohibul Islam",
+    "designation": "Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/mohibul",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo528.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Mortuza Ali",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mmaliruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo193.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Mosharraf Hossain",
+    "designation": "Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/mosharraf80",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo222.JPG"
+  },
+  {
+    "fullName": "Dr. Md. Nurul Islam",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/nurul93213",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo113.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Nuruzzaman",
+    "designation": "Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/nzaman79",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo81.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Rabiul Islam",
+    "designation": "Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/rabiul",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo135.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Rabiul Islam",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/rabiulbd",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo186.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Rafiqul Islam Sheikh",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mri.sheikh",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Rokunuzzaman",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/rzaman",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo325.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Ruhul Amin",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/profmramin",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo387.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Saifur Rahman",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/saifur",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo49.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Samiul Habib",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/samiulengieee",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo195.png"
+  },
+  {
+    "fullName": "Dr. Md. Sanowar Hossain",
+    "designation": "Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/sanowar-ruet05",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo313.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Sazzad Hossain",
+    "designation": "Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/sazzadphys",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo283.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Selim Hossain",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/enggselim",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo28.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Shahidul Islam",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/siruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo185.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Shamim Akhter",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mdakhter3456",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo329.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Shamim Anower",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/Professor%20Dr.%20Md.%20Shamim%20Anower",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo4.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Shamsul Alam",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/msalam1964",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo274.JPG"
+  },
+  {
+    "fullName": "Dr. Md. Shazib Uddin",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/shazib0397",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo26.jpeg"
+  },
+  {
+    "fullName": "Dr. Md. Sohel Rana",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sohel",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo162.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Yeakub Hussain",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mdyeakubhussain",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo466.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Zahurul Islam Sarkar",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/msarkar01",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo209.jpg"
+  },
+  {
+    "fullName": "Dr. Mhia Md. Zaglul Shahadat",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mhiashahadat",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo133.jpg"
+  },
+  {
+    "fullName": "Dr. Mirza Golam Rabbani",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/rabbaniruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo398.jpg"
+  },
+  {
+    "fullName": "Dr. Mohammad Kamrul Hasan",
+    "designation": "Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/mkh2502",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo19.jpg"
+  },
+  {
+    "fullName": "Dr. Mohammad Rofiqul Islam",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mrislam",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo226.jpg"
+  },
+  {
+    "fullName": "Dr. Mohammad Shahed H K Tushar",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/Mohammad_Shahed",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo117.jpg"
+  },
+  {
+    "fullName": "Dr. Mohammad U. H. Joardder",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/muhjoardder",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo376.jpg"
+  },
+  {
+    "fullName": "Dr. Mohd. Rafiqul Alam Beg",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/rabeg",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo328.JPG"
+  },
+  {
+    "fullName": "Dr. Muhammad Abdul Goffar Khan",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/agmagk",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo188.jpeg"
+  },
+  {
+    "fullName": "Dr. Nirendra Nath Mustafi",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/nnmustafi",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo324.jpg"
+  },
+  {
+    "fullName": "Dr. Saila Ahmed",
+    "designation": "Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/saila-ahmed",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo287.JPG"
+  },
+  {
+    "fullName": "Dr. Shahajada Mahmudul Hasan",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/hasansuclab",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo326.jpg"
+  },
+  {
+    "fullName": "Dr. Shahed Mahmud",
+    "designation": "Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/shahedmahmud",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo491.jpg"
+  },
+  {
+    "fullName": "Dr. Sirajul Karim Choudhury",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/muddin",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1581.jpg"
+  },
+  {
+    "fullName": "Dr. Syed Mamun R Rasid",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/smrasidme",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo32.jpg"
+  },
+  {
+    "fullName": "Dr. Tanvir Ahmed",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/tanvir-eee-ruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo194.jpg"
+  },
+  {
+    "fullName": "Md. Abu Bokar Siddique",
+    "designation": "Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/Md.%20Abu%20Bokar%20Siddique",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo235.jpeg"
+  },
+  {
+    "fullName": "Md. Wahedul Islam",
+    "designation": "Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mdwahedul",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo243.jpg"
+  },
+  {
+    "fullName": "Prof. A.M. Rezaul Karim Talukder",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/rkt946",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo408.jpg"
+  },
+  {
+    "fullName": "Prof. Dr. Sumaiya Kabir",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sumaiyakabir",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo163.jpg"
+  },
+  {
+    "fullName": "S M Abdur Razzak",
+    "designation": "Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sma.razzak",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo170.jpeg"
+  },
+  {
+    "fullName": "Asma-Ul-Husna",
+    "designation": "Associate Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/evume04",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo330.jpg"
+  },
+  {
+    "fullName": "Dr. Dip Kumar Saha",
+    "designation": "Associate Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/dip07me",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo73.jpg"
+  },
+  {
+    "fullName": "Dr. Mahadi Hasan Masud",
+    "designation": "Associate Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/masud.08ruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo166.jpg"
+  },
+  {
+    "fullName": "Dr. Md. Faruk Hossain",
+    "designation": "Associate Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/faruk.apee@gmail.com",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo63.JPG"
+  },
+  {
+    "fullName": "Dr. Mohammod Abdul Motin",
+    "designation": "Associate Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mamotin",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo192.jpg"
+  },
+  {
+    "fullName": "Dr. Monjur Mourshed",
+    "designation": "Associate Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/monjurmourshed",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo167.jpg"
+  },
+  {
+    "fullName": "Dr. Sajal Kumar Das",
+    "designation": "Associate Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/sajal.das",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo76.jpg"
+  },
+  {
+    "fullName": "Dr. Zinat Tasneem",
+    "designation": "Associate Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/tasneemzinat",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo72.png"
+  },
+  {
+    "fullName": "Khairun Nahar",
+    "designation": "Associate Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/nahar",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo309.jpg"
+  },
+  {
+    "fullName": "Md. Abdul Hadi Shah",
+    "designation": "Associate Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/hadi",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo58.jpg"
+  },
+  {
+    "fullName": "Md. Ariful Islam",
+    "designation": "Associate Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/maislam252",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo308.jpg"
+  },
+  {
+    "fullName": "Md. Firoj Ali",
+    "designation": "Associate Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/mfa_mte",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo307.jpg"
+  },
+  {
+    "fullName": "Md. Robiul Islam",
+    "designation": "Associate Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/robiulislamme07",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo68.jpg"
+  },
+  {
+    "fullName": "SONIA AKHTER",
+    "designation": "Associate Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/sonia-ruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo310.jpg"
+  },
+  {
+    "fullName": "Tasnuva Tabashhum Choudhury",
+    "designation": "Associate Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/tasnuvac",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo452.jpg"
+  },
+  {
+    "fullName": "Abdul mojid parvej",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/parvej",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo102.jpg"
+  },
+  {
+    "fullName": "Abdulla-All-Mijan",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/mijan",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo31.jpeg"
+  },
+  {
+    "fullName": "Ahsan Habib",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/habibedru",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo77.jpg"
+  },
+  {
+    "fullName": "Al Momin Md. Tanveer Karim",
+    "designation": "Assistant Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/tanveer",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo71.jpg"
+  },
+  {
+    "fullName": "Alok Kumar Paul",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/alokeee10b",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo210.jpg"
+  },
+  {
+    "fullName": "Belal Hossain",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/belalhossain",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo25.jpg"
+  },
+  {
+    "fullName": "Dr. Amit Roy",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/amitroy",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo33.jpg"
+  },
+  {
+    "fullName": "Dr. Forhad Zaman",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/fzaman",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo227.png"
+  },
+  {
+    "fullName": "Dr. Jannatul Ferdous",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/jfe092016",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo104.jpg"
+  },
+  {
+    "fullName": "Dr. Md Mashum Billal",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/mashum08ipe",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo314.jpg"
+  },
+  {
+    "fullName": "Dr. Sumaiya Sadika Tuly",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/sstuly09",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo168.jpg"
+  },
+  {
+    "fullName": "Dr. Tahmina Khatun",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/tahmina16swapna",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo286.jpeg"
+  },
+  {
+    "fullName": "Durjoy Kumar Paul",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/durjoypaul",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo926.JPG"
+  },
+  {
+    "fullName": "Jannatul Ferdous Mim",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/mim1605008",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1266.jpg"
+  },
+  {
+    "fullName": "kamrun nahar shushama",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/shushamanahar1",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo204.jpg"
+  },
+  {
+    "fullName": "Kusum Tara",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/KusumTara",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo232.jpg"
+  },
+  {
+    "fullName": "Md Firoz Mahmud",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/firozmahmud",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo42.jpg"
+  },
+  {
+    "fullName": "Md Ilias Rahman",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/ilias",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo136.jpg"
+  },
+  {
+    "fullName": "Md Manirul Islam",
+    "designation": "Assistant Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/manirul",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo319.jpg"
+  },
+  {
+    "fullName": "Md Mayenul Islam",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mayenulislam18",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo928.jpeg"
+  },
+  {
+    "fullName": "Md Saiful Islam",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/msislam",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo12.jpg"
+  },
+  {
+    "fullName": "Md Sayeed Anwar",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/anwarengju",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo29.png"
+  },
+  {
+    "fullName": "Md Suzan Ahamed",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/mdsuzanahamed",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo248.jpg"
+  },
+  {
+    "fullName": "Md. Abdul Alim",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/alimmathiu",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo803.jpeg"
+  },
+  {
+    "fullName": "Md. Abdul Malek",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mamalekb88",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo177.jpg"
+  },
+  {
+    "fullName": "Md. Abdullah-Al-Mamun",
+    "designation": "Assistant Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/mamunruphysics4304",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo927.jpeg"
+  },
+  {
+    "fullName": "Md. Abdur Razzak",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/raz_ruet@yahoo.com",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo437.jpg"
+  },
+  {
+    "fullName": "Md. Ahasan Habib",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/habibeee",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo182.jpg"
+  },
+  {
+    "fullName": "Md. Arafat Rahman",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/arafatrueteee",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo98.jpg"
+  },
+  {
+    "fullName": "Md. Ariful Haque",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/arifulhaqueruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo796.jpeg"
+  },
+  {
+    "fullName": "Md. Ariful Islam",
+    "designation": "Assistant Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/arif",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo544.jpg"
+  },
+  {
+    "fullName": "Md. Bakhtierkhalzi",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/khilziruet13",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo22.jpg"
+  },
+  {
+    "fullName": "Md. Dalim Haque",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/dalimru10",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo65.jpg"
+  },
+  {
+    "fullName": "Md. Faisal Rahman Badal",
+    "designation": "Assistant Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/faisalrahman",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo114.jpg"
+  },
+  {
+    "fullName": "Md. Farhamdur Reza",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/farhamdur",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo40.jpg"
+  },
+  {
+    "fullName": "Md. Golam Kibria",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/kibriaruet12",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo118.jpeg"
+  },
+  {
+    "fullName": "Md. Golam Mostakim",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/mgm1976ruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo285.jpeg"
+  },
+  {
+    "fullName": "Md. Hafiz Ahamed",
+    "designation": "Assistant Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/hafiz",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo318.jpg"
+  },
+  {
+    "fullName": "Md. Hasibul Hasan Himel",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/hasibulhasan1602013",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1274.jpg"
+  },
+  {
+    "fullName": "Md. Jubair",
+    "designation": "Assistant Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/jubair016",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo282.png"
+  },
+  {
+    "fullName": "Md. Limonur Rahman Lingkon",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/limonurrahman16",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1265.jpg"
+  },
+  {
+    "fullName": "Md. Mahmudul Hasan",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mahmud",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo771.jpg"
+  },
+  {
+    "fullName": "Md. Mamunur Rashid",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/mrashideee",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo34.jpg"
+  },
+  {
+    "fullName": "Md. Mehedi Hasan",
+    "designation": "Assistant Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/mehedi",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo797.png"
+  },
+  {
+    "fullName": "Md. Mostafa Kamal",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mostafakamal",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo790.jpg"
+  },
+  {
+    "fullName": "Md. Nahid Hossan",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/nahid",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo789.jpg"
+  },
+  {
+    "fullName": "Md. Nazmul Sharif",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/nazmul06024160",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo238.jpg"
+  },
+  {
+    "fullName": "Md. Nuhi-Alamin",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/nuhialaminruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo930.jpg"
+  },
+  {
+    "fullName": "Md. Nuruzzaman",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/mnzaman20",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo78.jpg"
+  },
+  {
+    "fullName": "Md. Rahat Ali",
+    "designation": "Assistant Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/rahatku44",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo43.jpg"
+  },
+  {
+    "fullName": "Md. Rakibul Islam",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/Md%20Rakibul%20Islam",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo61.jpg"
+  },
+  {
+    "fullName": "Md. Rasel Ahmed",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/raselahmedruet13",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1471.jpeg"
+  },
+  {
+    "fullName": "Md. Rasel Sarkar",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/rasel-ipe",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo316.jpg"
+  },
+  {
+    "fullName": "Md. Rashidul Islam",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/rasu-ruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo196.jpg"
+  },
+  {
+    "fullName": "Md. Razon Chowdhury",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/razonruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo119.jpg"
+  },
+  {
+    "fullName": "Md. Roisul Ajom Ruku",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/roisuleee16ruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1461.png"
+  },
+  {
+    "fullName": "Md. Ruhul Amin Ratul",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/ratuleee11",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo178.jpg"
+  },
+  {
+    "fullName": "Md. Sanowar Hossain",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/sanowar122086",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo331.png"
+  },
+  {
+    "fullName": "Md. Sarwar Hosen",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sarwar_hosen",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo44.jpg"
+  },
+  {
+    "fullName": "Md. Sarwar Pervez",
+    "designation": "Assistant Professor",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/sarwarpervez",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo802.png"
+  },
+  {
+    "fullName": "Md. Sazol Ahmmed",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/sazolahmmed1",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo24.jpg"
+  },
+  {
+    "fullName": "Md. Shah Alam",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sumon01146",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo202.jpg"
+  },
+  {
+    "fullName": "Md. Tarek Hossein",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/tarek101008",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo120.jpeg"
+  },
+  {
+    "fullName": "Md. Zahangir Alam",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/zahangirmath",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo105.jpg"
+  },
+  {
+    "fullName": "Md. Zahidul Islam",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/zahid1150",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo62.jpg"
+  },
+  {
+    "fullName": "Miftahul Mobin Chowdhury Shabdik",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/shabdikmobin73",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo792.jpg"
+  },
+  {
+    "fullName": "Mim Mashrur Ahmed",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mashrur.ahmed",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo918.jpg"
+  },
+  {
+    "fullName": "Mohammad Didar Hossain",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/didarsw",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo288.jpg"
+  },
+  {
+    "fullName": "Mohammad Harun Or Rashid",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/harunmr9",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo74.jpg"
+  },
+  {
+    "fullName": "Monira Parvin Kona",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/monira",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo467.jpg"
+  },
+  {
+    "fullName": "Mst. Mitu Pervin",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/mitupervin24",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo809.jpg"
+  },
+  {
+    "fullName": "Mst. Rupale Khatun",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/rupalemathru",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo306.jpg"
+  },
+  {
+    "fullName": "Nusrath Zahan",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/nusrathzahan",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo311.jpg"
+  },
+  {
+    "fullName": "Pejush Chandra Sarkar",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/pejush01",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo277.jpg"
+  },
+  {
+    "fullName": "Prangon Das",
+    "designation": "Assistant Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/prangon",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo788.jpeg"
+  },
+  {
+    "fullName": "Pronob Das",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/pronobdasruet",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo103.jpg"
+  },
+  {
+    "fullName": "Raihan Karal",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/raihankaral",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1576.jpg"
+  },
+  {
+    "fullName": "Reefat Inum",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/romeleee09",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo386.jpg"
+  },
+  {
+    "fullName": "S M NAJMUL HOQUE",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/smnajmulhoque",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo381.jpg"
+  },
+  {
+    "fullName": "Sarafat Hussain Abhi",
+    "designation": "Assistant Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/sarafatrueteee",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo799.jpg"
+  },
+  {
+    "fullName": "Sarjana Shabab",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sarjanashabab",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo780.jpg"
+  },
+  {
+    "fullName": "Shadhon Chandra Mohonta",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/shadhonmohonta",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo82.jpg"
+  },
+  {
+    "fullName": "SHAH MOHAMMED TAKRIM",
+    "designation": "Assistant Professor",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/shahtakrim",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1275.jpg"
+  },
+  {
+    "fullName": "Shoaib Islam",
+    "designation": "Assistant Professor",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/shoaib@hum.ruet.ac.bd",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo806.jpg"
+  },
+  {
+    "fullName": "Sohani Munteha Hiam",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sohanimunteha8686",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo99.jpg"
+  },
+  {
+    "fullName": "Subarto Kumar Ghosh",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/ghoshsk",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo180.jpg"
+  },
+  {
+    "fullName": "Subrata Kumar Sarker",
+    "designation": "Assistant Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/skshuvo138008",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo798.jpg"
+  },
+  {
+    "fullName": "Sumaya Ishrat Moyeen",
+    "designation": "Assistant Professor",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/sumayaishrat",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo317.jpeg"
+  },
+  {
+    "fullName": "Sunjidah Hossain",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sunjidahhossain141120",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo773.jpg"
+  },
+  {
+    "fullName": "Sushanto Bosak",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sushantobosak",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1270.jpg"
+  },
+  {
+    "fullName": "Tamanna Tasnim Prova",
+    "designation": "Assistant Professor",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/tprova",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo214.jpg"
+  },
+  {
+    "fullName": "Tasnim Sarker Joyeeta",
+    "designation": "Assistant Professor",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/tasnimjoyeeta",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo922.jpg"
+  },
+  {
+    "fullName": "Toukir Ahmed",
+    "designation": "Assistant Professor",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/ahmedshotez100",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo259.png"
+  },
+  {
+    "fullName": "Asif Zaman Rizve",
+    "designation": "Lecturer",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/asifzamanrizve",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1267.jpg"
+  },
+  {
+    "fullName": "Asma Akhter",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/asmaakhter",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1276.jpeg"
+  },
+  {
+    "fullName": "Easmin Sultana",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/easminsultana",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1277.jpeg"
+  },
+  {
+    "fullName": "FAZLUR RASHID",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/rashed10@me.ruet.ac.bd",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo211.jpg"
+  },
+  {
+    "fullName": "Kazi Sumaya Islam Payel",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/psumaya36",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1589.jpg"
+  },
+  {
+    "fullName": "Md Zunaid Hossen",
+    "designation": "Lecturer",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/zunaid",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1241.jpg"
+  },
+  {
+    "fullName": "MD. AL-AMIN",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mdalamin",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1590.jpg"
+  },
+  {
+    "fullName": "Md. Ariful Islam",
+    "designation": "Lecturer",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/ariefrose104",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1269.jpeg"
+  },
+  {
+    "fullName": "Md. Khayrul Islam",
+    "designation": "Lecturer",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/md-khayrul-islam",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1463.jpg"
+  },
+  {
+    "fullName": "Md. Mahabur Rahaman",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mahaburrahaman705",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1476.jpeg"
+  },
+  {
+    "fullName": "Md. Meraj Ahmed",
+    "designation": "Lecturer",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/meraj159",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1469.jpg"
+  },
+  {
+    "fullName": "Md. Mushiur Rahman",
+    "designation": "Lecturer",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/mushiur4582",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1605.jpeg"
+  },
+  {
+    "fullName": "Md. Raihan Islam",
+    "designation": "Lecturer",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/raihan",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1484.jpg"
+  },
+  {
+    "fullName": "Md. Rakibul Islam",
+    "designation": "Lecturer",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/rakibul.islam",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1462.jpeg"
+  },
+  {
+    "fullName": "Md. Sajidul Islam",
+    "designation": "Lecturer",
+    "department": "Phy",
+    "profile": "https://www.ruet.ac.bd/sajidul",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1487.jpg"
+  },
+  {
+    "fullName": "Md. Sajjad Hasan",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/hasanmdsajjad",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1587.jpg"
+  },
+  {
+    "fullName": "Md. Sakib Hassan Chowdhury",
+    "designation": "Lecturer",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/sakib",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1242.png"
+  },
+  {
+    "fullName": "Md. Sazan Rahman",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/ms_rahman",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo332.jpeg"
+  },
+  {
+    "fullName": "Md. Tanjeeb Hossen Akash",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/tanjeeb",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1479.php"
+  },
+  {
+    "fullName": "Md. Zakir Hossain",
+    "designation": "Lecturer",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/zakir",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1619.jpeg"
+  },
+  {
+    "fullName": "Md.Muhib Ahsan Chowdhury",
+    "designation": "Lecturer",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/muhibahsan",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1635.jpg"
+  },
+  {
+    "fullName": "Mohammad Raihan",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/mohammad",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1588.jpeg"
+  },
+  {
+    "fullName": "MOMINUL ISLAM",
+    "designation": "Lecturer",
+    "department": "Math",
+    "profile": "https://www.ruet.ac.bd/mominul",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1478.jpg"
+  },
+  {
+    "fullName": "MOMINUL ISLAM",
+    "designation": "Lecturer",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/mominul205ab",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1611.jpg"
+  },
+  {
+    "fullName": "Mst. Nisat Tasnim Sadhona",
+    "designation": "Lecturer",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/nisatsadhona",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1623.jpeg"
+  },
+  {
+    "fullName": "Mst.Sharifa Khatun",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/sharifaruet13",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo97.jpeg"
+  },
+  {
+    "fullName": "Nadim Mahmud",
+    "designation": "Lecturer",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/nadimmahmudnayan27ipe",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1606.jpg"
+  },
+  {
+    "fullName": "Oishwarjya Ferdous",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/oishwarjyaferdous",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo96.jpg"
+  },
+  {
+    "fullName": "Parth Pratim Das Pritam",
+    "designation": "Lecturer",
+    "department": "IPE",
+    "profile": "https://www.ruet.ac.bd/parthipe36",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1607.jpg"
+  },
+  {
+    "fullName": "Safia Ishrak",
+    "designation": "Lecturer",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/ishraksafia",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1636.jpg"
+  },
+  {
+    "fullName": "Safwat Mukarrama Choudhury",
+    "designation": "Lecturer",
+    "department": "MTE",
+    "profile": "https://www.ruet.ac.bd/safwatshifa",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1243.jpeg"
+  },
+  {
+    "fullName": "Sakib Hossen",
+    "designation": "Lecturer",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/sakibhasan1224",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1268.jpg"
+  },
+  {
+    "fullName": "Soumya Mandal",
+    "designation": "Lecturer",
+    "department": "ME",
+    "profile": "https://www.ruet.ac.bd/soumyamandal",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo358.jpg"
+  },
+  {
+    "fullName": "TAHRINA TANZIM TITHI",
+    "designation": "Lecturer",
+    "department": "Hum",
+    "profile": "https://www.ruet.ac.bd/oshetithi",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1637.jpg"
+  },
+  {
+    "fullName": "Zahid Hossain",
+    "designation": "Lecturer",
+    "department": "EEE",
+    "profile": "https://www.ruet.ac.bd/zahidhossain",
+    "photo": "https://www.ruet.ac.bd/public/storage/profile/photo1622.jpg"
+  }
+]

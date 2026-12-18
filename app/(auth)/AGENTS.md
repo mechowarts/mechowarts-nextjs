@@ -2,23 +2,23 @@
 
 ## Overview
 
-A single Clerk page both signs in and signs up, and only RUET Mechatronics student emails are allowed through. Google is the only enabled OAuth provider. `/dashboard` is protected in server components, so unauthenticated visitors are redirected to `/sign-in`.
+The sign-in page offers Clerk Google sign-in and a separate approved roll account for students. Google is the only enabled OAuth provider. `/dashboard` is protected in server components, so unauthenticated visitors are redirected to `/sign-in`.
 
 ## Key files
 
-| File                                                     | Owns                                                                                     |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `app/(auth)/sign-in/[[...sign-in]]/page.tsx`             | Catch-all page: renders `<SignIn withSignUp />`, redirects allowed users to `/dashboard` |
-| `app/(auth)/sign-in/[[...sign-in]]/rejected-session.tsx` | Client-side sign-out for signed-in but disallowed accounts                               |
-| `lib/student-session.ts`                                 | Student email regex, `getStudentSession()`, `requireStudent()`                           |
-| `proxy.ts`                                               | `clerkMiddleware()` only; no route logic                                                 |
-| `next.config.ts`                                         | 307 redirects `/auth/*` and `/sign-up/*` → `/sign-in/*`                                  |
-| `components/shared/root-header.tsx`                      | `UserButton` when signed in, `Sign in` link otherwise                                    |
+| File                                                     | Owns                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------ |
+| `app/(auth)/sign-in/[[...sign-in]]/page.tsx`             | Roll and Google form with Clerk fallback for nested sign-in routes |
+| `app/(auth)/sign-in/[[...sign-in]]/rejected-session.tsx` | Client-side sign-out for signed-in but disallowed accounts         |
+| `lib/student-session.ts`                                 | Student email regex, `getStudentSession()`, `requireStudent()`     |
+| `proxy.ts`                                               | `clerkMiddleware()` only; no route logic                           |
+| `next.config.ts`                                         | 307 redirects `/auth/*` and `/sign-up/*` → `/sign-in/*`            |
+| `components/shared/root-header.tsx`                      | `UserButton` when signed in, `Sign in` link otherwise              |
 
 ## Conventions
 
-- One route for both flows via `withSignUp`. `/auth` and `/sign-up` are redirects, never pages.
-- The email gate is a verified primary email matching `/^\d{2}08\d{3}@student\.ruet\.ac\.bd$/i` (for example `2208001@student.ruet.ac.bd`).
+- Google starts with Clerk SSO and returns through `/sso-callback`. `/auth` and `/sign-up` are redirects, never pages.
+- For Clerk, the email gate is a verified primary email matching `/^\d{2}08\d{3}@student\.ruet\.ac\.bd$/i` (for example `2208001@student.ruet.ac.bd`).
 - Enforce the gate in server components: `requireStudent()` sends unauthenticated users to `redirectToSignIn()` and disallowed users to `/sign-in`.
 - Keep `proxy.ts` as a bare `clerkMiddleware()`; leave its matcher intact.
 - Mirror sign-in/up URL and fallback settings in both `.env.local` and `.env.example`.
@@ -31,3 +31,8 @@ A single Clerk page both signs in and signs up, and only RUET Mechatronics stude
 - Signed-in users with a disallowed email still hit the root header; it redirects them to `/sign-in`.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
+
+## Roll access
+
+- The roll form uses server actions in `lib/roll-actions.ts`. Only a verified Clerk administrator or assigned representative may review a request at `/dashboard/admin`. Verify the student ID and the code supplied by the student.
+- The opaque roll cookie identifies a revocable, student-only account. Keep the separate account ID for private marks. Never derive a Clerk user, email, or editor permissions from the roll.

@@ -2,41 +2,42 @@
 
 :root {
   --font-size: 16px;
-  --background: #f0f4f5;
+  --background: #f5f7f8;
   --foreground: #0f1923;
   --card: #ffffff;
   --card-foreground: #0f1923;
   --popover: #ffffff;
   --popover-foreground: #0f1923;
-  --primary: #0d9488;
-  --primary-foreground: #0f1923;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --primary-foreground: #ffffff;
   --secondary: #e6f4f3;
-  --secondary-foreground: #0d9488;
+  --secondary-foreground: #115e59;
   --muted: #e4eaeb;
-  --muted-foreground: #6b7a7d;
+  --muted-foreground: #53656b;
   --accent: #ccebe9;
-  --accent-foreground: #0b7a70;
-  --destructive: #d4183d;
+  --accent-foreground: #115e59;
+  --destructive: #ae1134;
   --destructive-foreground: #ffffff;
   --border: rgba(15, 25, 35, 0.09);
-  --input: transparent;
+  --input: #c6d2d5;
   --input-background: #f3f3f5;
   --switch-background: #cbced4;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: oklch(0.708 0 0);
+  --ring: var(--primary);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --sidebar: #ffffff;
   --sidebar-foreground: #0f1923;
-  --sidebar-primary: #0d9488;
-  --sidebar-primary-foreground: #0f1923;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: #e6f4f3;
-  --sidebar-accent-foreground: #0d9488;
+  --sidebar-accent-foreground: var(--secondary-foreground);
   --sidebar-border: rgba(15, 25, 35, 0.08);
   --sidebar-ring: #0d9488;
 }
@@ -49,6 +50,7 @@
   --popover: oklch(0.145 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.985 0 0);
+  --primary-hover: oklch(0.9 0 0);
   --primary-foreground: oklch(0.205 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
@@ -56,7 +58,7 @@
   --muted-foreground: oklch(0.708 0 0);
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
+  --destructive: #ff9daa;
   --destructive-foreground: oklch(0.637 0.237 25.331);
   --border: oklch(0.269 0 0);
   --input: oklch(0.269 0 0);
@@ -86,6 +88,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -106,7 +109,7 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --color-sidebar: var(--sidebar);
@@ -177,5 +180,65 @@
     font-size: var(--text-base);
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
+  }
+}
+
+.login-page {
+  --background: #fff;
+  --foreground: #070b10;
+  --primary: #007592;
+  --primary-hover: #005e76;
+  --primary-foreground: white;
+  --input: #dce4e9;
+  --muted: #f2f6f8;
+  --muted-foreground: #60717e;
+  --destructive: #ae1134;
+  color-scheme: light;
+  background: var(--background);
+  color: var(--foreground);
+}
+.login-art {
+  background:
+    radial-gradient(
+      ellipse 45% 44% at 17% 33%,
+      #176a7b 0%,
+      #155061 36%,
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 43% 43% at 79% 35%,
+      #48382c 0%,
+      #322e30 38%,
+      transparent 73%
+    ),
+    linear-gradient(150deg, #10192b, #1d2839);
+}
+.login-page [data-slot="button"] {
+  height: 3rem;
+  border-radius: 0;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+.login-page [data-variant="outline"] {
+  border-color: var(--input);
+}
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(
+        in srgb,
+        var(--muted-foreground) 44%,
+        transparent
+      )
+      transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
   }
 }

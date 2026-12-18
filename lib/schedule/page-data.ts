@@ -20,7 +20,10 @@ export interface SchedulePageContext {
   data: SemesterData | null;
 }
 
-function pickSeries(access: ScheduleAccess, requested: string | undefined) {
+export function pickSeries(
+  access: ScheduleAccess,
+  requested: string | undefined,
+) {
   const options = access.series;
   if (options.length === 0) return "";
   if (requested && options.some((option) => option.code === requested)) {
@@ -49,6 +52,7 @@ export function pickSemester(
 export async function getSchedulePageContext(input: {
   series?: string;
   semester?: string;
+  routineOnly?: boolean;
 }): Promise<SchedulePageContext | null> {
   const access = await getScheduleAccess();
   if (!access) return null;
@@ -63,8 +67,9 @@ export async function getSchedulePageContext(input: {
   const selectedSemester = pickSemester(semesterOptions, input.semester);
   const data = selectedSemester
     ? await loadSemesterData(
-        selectedSemester.id,
-        access.isAdmin ? null : access.userId,
+        selectedSemester,
+        access.isAdmin || input.routineOnly ? null : access.userId,
+        input.routineOnly,
       )
     : null;
 

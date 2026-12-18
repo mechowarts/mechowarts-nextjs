@@ -28,7 +28,7 @@ function buildLookups(data: SemesterData) {
 }
 
 function routineClassEntry(
-  data: SemesterData,
+  { courseById, teacherById }: ReturnType<typeof buildLookups>,
   courseId: string,
   teacherAssignmentId: string,
   day: ScheduleDayName,
@@ -39,7 +39,6 @@ function routineClassEntry(
   source: "weekly" | "calendar",
   key: string,
 ): RoutineGridEntry | null {
-  const { courseById, teacherById } = buildLookups(data);
   const course = courseById.get(courseId);
   if (!course) return null;
   return {
@@ -62,11 +61,30 @@ export function buildRoutineBaseEntries(
   weekStart: string,
   data: SemesterData,
 ): RoutineGridEntry[] {
+  const hasSwitch = data.weeklyMeetings.some((m) => m.switchWeek);
+  const ordinal = hasSwitch
+    ? getTeachingWeekSummary(data, weekStart).teachingWeekOrdinal
+    : 0;
+  return collectEntries(weekStart, data, ordinal);
+}
+
+// Counting teaching weeks must not itself depend on teacher rotations.
+function collectEntries(
+  weekStart: string,
+  data: SemesterData,
+  ordinal: number,
+) {
+  const lookups = buildLookups(data);
   const entries: RoutineGridEntry[] = [];
   const changes = data.calendarChanges;
 
   for (const meeting of data.weeklyMeetings) {
     const date = addDays(weekStart, DAY_OFFSETS[meeting.day]);
+    if (
+      date < data.semester.firstTeachingDate ||
+      data.semester.vacations?.some((v) => v.start <= date && date <= v.end)
+    )
+      continue;
     const removedForWeek = changes.some(
       (c) =>
         c.action === "remove" &&
@@ -80,10 +98,13 @@ export function buildRoutineBaseEntries(
         c.targetDate === date,
     );
     if (removedForWeek || removedForDate) continue;
+    const second = meeting.secondTeacherAssignmentId;
+    const switched =
+      second && meeting.switchWeek && ordinal >= meeting.switchWeek;
     const entry = routineClassEntry(
-      data,
+      lookups,
       meeting.courseId,
-      meeting.teacherAssignmentId,
+      switched ? second : meeting.teacherAssignmentId,
       meeting.day,
       date,
       meeting.firstPeriod,
@@ -92,7 +113,16 @@ export function buildRoutineBaseEntries(
       "weekly",
       `weekly:${meeting.id}:${date}`,
     );
-    if (entry) entries.push(entry);
+    if (entry) {
+      if (second && !meeting.switchWeek) {
+        entry.teacherName += " / " + lookups.teacherById.get(second);
+      }
+      entries.push({
+        ...entry,
+        weeklyMeetingId: meeting.id,
+        labGroup: meeting.labGroup,
+      });
+    }
   }
 
   const weekEnd = addDays(weekStart, 6);
@@ -126,7 +156,7 @@ export function buildRoutineBaseEntries(
 
     if (!date || !day) continue;
     const entry = routineClassEntry(
-      data,
+      lookups,
       change.courseId,
       change.teacherAssignmentId,
       day,
@@ -137,7 +167,7 @@ export function buildRoutineBaseEntries(
       "calendar",
       `change:${change.id}`,
     );
-    if (entry) entries.push(entry);
+    if (entry) entries.push({ ...entry, labGroup: change.labGroup });
   }
 
   return entries;
@@ -209,7 +239,7 @@ export function buildWeekEntries(weekStart: string, data: SemesterData) {
 }
 
 export function weekHasTeachingClass(weekStart: string, data: SemesterData) {
-  return buildRoutineBaseEntries(weekStart, data).some(
+  return collectEntries(weekStart, data, 0).some(
     (entry) => entry.kind === "class" || entry.kind === "lab",
   );
 }

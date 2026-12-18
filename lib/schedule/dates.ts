@@ -26,6 +26,7 @@ export const PERIOD_START_MINUTES: Record<number, number> = {
   6: 12 * 60 + 30,
   7: 14 * 60 + 30,
   8: 15 * 60 + 20,
+  9: 16 * 60 + 10,
 };
 
 export const PERIOD_DURATION_MINUTES = 50;
@@ -183,7 +184,7 @@ export function periodEndTime(periodStart: number, periodCount: number) {
 export function periodLabel(periodStart: number, periodCount: number) {
   const end = periodStart + periodCount - 1;
   if (periodCount <= 1) return `P${periodStart}`;
-  if (end <= 8) return `P${periodStart}–P${end}`;
+  if (end <= 9) return `P${periodStart}–P${end}`;
   return `P${periodStart}+${periodCount}`;
 }
 
@@ -223,9 +224,9 @@ export function formatDhakaDateTime(dateString: string, timeValue: string) {
 export function validatePeriodSpan(firstPeriod: number, periodCount: number) {
   if (!Number.isInteger(firstPeriod) || !Number.isInteger(periodCount))
     return false;
-  if (firstPeriod < 1 || firstPeriod > 8) return false;
-  if (periodCount < 1 || periodCount > 8) return false;
-  if (firstPeriod + periodCount - 1 > 8) return false;
+  if (firstPeriod < 1 || firstPeriod > 9) return false;
+  if (periodCount < 1 || periodCount > 9) return false;
+  if (firstPeriod + periodCount - 1 > 9) return false;
   for (let p = firstPeriod; p < firstPeriod + periodCount - 1; p += 1) {
     const currentStart = PERIOD_START_MINUTES[p];
     const nextStart = PERIOD_START_MINUTES[p + 1];
@@ -258,7 +259,7 @@ export function timeRangeToPeriods(startTime: string, endTime: string) {
   const start = timeToMinutes(startTime);
   const end = timeToMinutes(endTime);
   const periods: number[] = [];
-  for (let p = 1; p <= 8; p += 1) {
+  for (let p = 1; p <= 9; p += 1) {
     const periodStart = PERIOD_START_MINUTES[p];
     const periodEnd = periodStart + PERIOD_DURATION_MINUTES;
     if (periodStart < end && start < periodEnd) {

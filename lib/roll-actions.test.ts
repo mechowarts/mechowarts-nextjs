@@ -1,0 +1,115 @@
+import { expect, it, vi } from "vitest";
+import { randomBytes } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { rollAccounts } from "@/db/schema";
+import { hashPassword, matchesPassword, rollPattern } from "./roll-credentials";
+import { rollLogin, reviewRoll, rollLogout } from "./roll-actions";
+import { getRollSession } from "./roll-session";
+
+const state = vi.hoisted(() => ({
+  db: null as unknown,
+  scope: ["23"],
+  jar: new Map<string, string>(),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/db", () => ({ getScheduleDb: () => state.db }));
+vi.mock("@/lib/schedule/access", () => ({
+  getScheduleAccess: async () => ({
+    editableSeries: state.scope,
+    userId: "test-reviewer",
+  }),
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => ({ value: state.jar.get(name) }),
+    set: (k: string, v: string) => state.jar.set(k, v),
+    delete: (k: string) => state.jar.delete(k),
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw Error("redirect " + path);
+  },
+}));
+
+it("salts roll credentials independently and checks the entire password", async () => {
+  const value = randomBytes(18).toString("hex");
+  const hash = await hashPassword(value);
+  expect(hash).not.toEqual(await hashPassword(value));
+  expect(await matchesPassword(value, hash)).toBe(true);
+  expect(await matchesPassword(value + "x", hash)).toBe(false);
+  expect(await matchesPassword(value)).toBe(false);
+}, 15000);
+it("accepts only seven-digit Mechatronics rolls", () => {
+  expect(rollPattern.test("2408001")).toBe(true);
+  for (const roll of ["2407001", "240800", "24080010", "24A8001"])
+    expect(rollPattern.test(roll)).toBe(false);
+});
+it("denies unassigned reviewers before querying any request", async () => {
+  state.scope = [];
+  expect(await reviewRoll("", new FormData())).toContain("cannot review");
+});
+
+// Opt in only with a configured test series. Every change is rolled back.
+it.runIf(process.env.ROLL_TEST_SERIES)(
+  "checks approval scope, password, sign-out and revocation in a rolled-back transaction",
+  async () => {
+    const { getScheduleDb } =
+      await vi.importActual<typeof import("@/db")>("@/db");
+    const db = getScheduleDb();
+    const series = process.env.ROLL_TEST_SERIES!;
+    const rollback = new Error("rollback");
+    try {
+      await db.transaction(async (tx) => {
+        state.db = tx;
+        const form = new FormData();
+        const roll = series + "08999";
+        const password = randomBytes(18).toString("hex");
+        form.set("roll", roll);
+        form.set("fullName", "Test request");
+        form.set("password", password);
+        form.set("mode", "register");
+        const result = await rollLogin("", form);
+        expect(result).toContain("Pending approval");
+        const [account] = await tx
+          .select()
+          .from(rollAccounts)
+          .where(eq(rollAccounts.roll, roll));
+        form.set("mode", "login");
+        expect(await rollLogin("", form)).toContain("Pending approval");
+        expect(await getRollSession()).toBeNull();
+        const review = new FormData();
+        review.set("id", account.id);
+        review.set("decision", "approve");
+        review.set("code", account.requestCode);
+        state.scope = [series === "23" ? "24" : "23"];
+        expect(await reviewRoll("", review)).not.toBe("");
+        state.scope = [series];
+        review.set("code", "bad");
+        expect(await reviewRoll("", review)).not.toBe("");
+        review.set("code", account.requestCode);
+        expect(await reviewRoll("", review)).toBe("");
+        form.set("password", password + "x");
+        expect(await rollLogin("", form)).toContain("Incorrect");
+        form.set("password", password);
+        await expect(rollLogin("", form)).rejects.toThrow(
+          "redirect /dashboard",
+        );
+        expect((await getRollSession())?.profile.roll).toBe(roll);
+        await expect(rollLogout()).rejects.toThrow("redirect /sign-in");
+        expect(await getRollSession()).toBeNull();
+        await expect(rollLogin("", form)).rejects.toThrow(
+          "redirect /dashboard",
+        );
+        review.set("decision", "revoke");
+        expect(await reviewRoll("", review)).toBe("");
+        expect(await getRollSession()).toBeNull();
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    }
+  },
+  60000,
+);
