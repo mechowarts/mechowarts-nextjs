@@ -9,10 +9,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 function GoogleButton() {
-  const { signIn, fetchStatus } = useSignIn();
+  const { signIn } = useSignIn();
   const [failed, setFailed] = useState(false);
+  const [starting, setStarting] = useState(false);
   async function start() {
     setFailed(false);
+    setStarting(true);
     try {
       const { error } = await signIn.sso({
         strategy: "oauth_google",
@@ -22,6 +24,8 @@ function GoogleButton() {
       if (error) setFailed(true);
     } catch {
       setFailed(true);
+    } finally {
+      setStarting(false);
     }
   }
   return (
@@ -31,7 +35,7 @@ function GoogleButton() {
         variant="outline"
         className="w-full"
         onClick={start}
-        disabled={fetchStatus === "fetching"}
+        disabled={starting}
       >
         <svg className="size-4" viewBox="0 0 24 24" aria-hidden="true">
           <path
