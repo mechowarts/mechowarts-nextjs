@@ -4,9 +4,19 @@ import { usePathname } from "next/navigation";
 import DashboardHeader from "@/components/dashboard/dashboard-header";
 import DashboardSidebar from "@/components/dashboard/dashboard-sidebar";
 import type { StudentProfile } from "@/lib/student-session";
-import { useEffect, useState } from "react";
+import DashboardLoading from "@/app/dashboard/loading";
+import {
+  memo,
+  startTransition,
+  useCallback,
+  useEffect,
+  useOptimistic,
+  useState,
+} from "react";
 import { HeaderActionsTarget } from "./header-actions";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+
+const DesktopSidebar = memo(DashboardSidebar);
 
 export default function DashboardShell({
   children,
@@ -19,13 +29,46 @@ export default function DashboardShell({
   isAdmin: boolean;
   canManage: boolean;
 }>) {
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  const [pathname, setDestination] = useOptimistic(currentPath);
+  const navigating = pathname !== currentPath;
   const calendar = pathname.startsWith("/dashboard/schedule/class-routine");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [menuReady, setMenuReady] = useState(false);
+  useEffect(() => {
+    if (!isMobileSidebarOpen || menuReady) return;
+    let timer: number | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(
+        () => startTransition(() => setMenuReady(true)),
+        0,
+      );
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [isMobileSidebarOpen, menuReady]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
-  const sidebar = { profile, isAdmin, canManage };
+  const sidebar = {
+    profile,
+    isAdmin,
+    canManage,
+    pathname,
+    onNavigate: useCallback(
+      (href: string) => {
+        setIsMobileSidebarOpen(false);
+        startTransition(() => setDestination(href));
+      },
+      [setDestination],
+    ),
+  };
+  const toggleCollapse = useCallback(
+    () => setIsSidebarCollapsed((v) => !v),
+    [],
+  );
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 48rem)");
     const closeOnDesktop = () => {
@@ -37,15 +80,15 @@ export default function DashboardShell({
   return (
     <HeaderActionsTarget value={actions}>
       <div className="text-foreground bg-background flex min-h-dvh items-start">
-        <DashboardSidebar
+        <DesktopSidebar
           {...sidebar}
           collapsed={isSidebarCollapsed}
-          onToggleCollapse={() => setIsSidebarCollapsed((v) => !v)}
+          onToggleCollapse={toggleCollapse}
         />
         <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
           <SheetContent
             side="left"
-            className="h-dvh max-w-[min(20rem,90vw)] gap-0 p-0"
+            className="h-dvh max-w-[min(20rem,90vw)] gap-0 p-0 data-open:animate-none"
             aria-describedby={undefined}
             showCloseButton={false}
           >
@@ -53,6 +96,7 @@ export default function DashboardShell({
             <DashboardSidebar
               {...sidebar}
               mobileOpen
+              loading={!menuReady}
               onMobileClose={() => setIsMobileSidebarOpen(false)}
             />
           </SheetContent>
@@ -63,8 +107,14 @@ export default function DashboardShell({
                 : "min-w-0 flex-1"
             }
           >
-            <DashboardHeader actionsRef={setActions} />
+            <DashboardHeader
+              actionsRef={setActions}
+              pathname={pathname}
+              navigating={navigating}
+            />
+            {navigating && <DashboardLoading />}
             <main
+              hidden={navigating}
               className={
                 calendar
                   ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"

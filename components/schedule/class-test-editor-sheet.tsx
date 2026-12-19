@@ -339,7 +339,7 @@ export default function ClassTestEditorSheet({
 
           {editing ? (
             <section className="border-border bg-muted/20 space-y-3 rounded-lg border p-3">
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold">Edit test</h3>
                   <p className="text-muted-foreground text-xs">
@@ -424,7 +424,7 @@ export default function ClassTestEditorSheet({
                   </Select>
                 </div>
                 {timeMode === "unset" ? null : timeMode === "period" ? (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="test-period-start">Start period</Label>
                       <Select
@@ -479,7 +479,7 @@ export default function ClassTestEditorSheet({
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="test-custom-start">Start time</Label>
                       <Input

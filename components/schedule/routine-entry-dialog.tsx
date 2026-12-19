@@ -33,6 +33,10 @@ import {
   DAY_OFFSETS,
   addDays,
   SCHOOL_DAYS,
+  PERIOD_START_MINUTES,
+  timeRangeToPeriods,
+  timeToMinutes,
+  minutesToTime,
   validatePeriodSpan,
 } from "@/lib/schedule/dates";
 import LabGroupPicker from "./lab-group-picker";
@@ -42,6 +46,7 @@ import type {
   RoutineGridEntry,
   ScheduleDayName,
   SemesterData,
+  Vacation,
 } from "@/lib/schedule/types";
 
 import ActionError from "./action-error";
@@ -53,6 +58,8 @@ type Template = "class" | "lab" | "test";
 type Props = {
   data: SemesterData;
   initial: {
+    vacation?: Vacation;
+    originalStart?: string;
     entry?: RoutineGridEntry;
     day?: ScheduleDayName;
     firstPeriod?: number;
@@ -63,7 +70,7 @@ type Props = {
 export default function RoutineEntryDialog(props: Props) {
   const entry = props.initial.entry;
   const [template, setTemplate] = useState<Template | "vacation">(
-    entry?.kind ?? "class",
+    props.initial.vacation ? "vacation" : (entry?.kind ?? "class"),
   );
   return (
     <Dialog
@@ -72,26 +79,30 @@ export default function RoutineEntryDialog(props: Props) {
         if (!open) props.close();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-xl">
+      <DialogContent className="overflow-y-auto sm:max-h-[90dvh] sm:max-w-xl">
         <DialogHeader className="pr-9">
           <DialogTitle>
-            {entry
-              ? "Edit " +
-                (entry.source === "weekly" ? "weekly " : "") +
-                (template === "test" ? "class test" : template)
-              : "Add entry"}
+            {props.initial.vacation
+              ? "Edit vacation"
+              : entry
+                ? "Edit " +
+                  (entry.source === "weekly" ? "weekly " : "") +
+                  (template === "test" ? "class test" : template)
+                : "Add entry"}
           </DialogTitle>
           <DialogDescription>
             {template === "vacation"
               ? "Weekly classes pause through the end date. Confirmed tests and one-time sessions stay scheduled."
-              : template === "test"
-                ? "Confirm a class test for this week. Tests are published from Exam Schedule."
-                : template === "lab"
-                  ? "Save a separate entry for each lab group. Leave unknown groups pending."
-                  : "Choose a weekly class or a single date."}
+              : entry?.source === "weekly"
+                ? "Saving changes this weekly entry for the entire semester."
+                : template === "test"
+                  ? "Confirm a class test for this week. Tests are published from Exam Schedule."
+                  : template === "lab"
+                    ? "Save a separate entry for each lab group. Leave unknown groups pending."
+                    : "Choose a weekly class or a single date."}
           </DialogDescription>
         </DialogHeader>
-        {!entry && (
+        {!entry && !props.initial.vacation && (
           <div className="bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-4">
             {(["class", "test", "lab", "vacation"] as const).map((t) => (
               <Button
@@ -182,8 +193,20 @@ function EntryFields({
   const [once, setOnce] = useState(!!change);
   const [topics, setTopics] = useState(test?.topics ?? "");
   const [plan, setPlan] = useState("");
-  const [start, setStart] = useState(test?.customStartTime ?? "");
-  const [end, setEnd] = useState(test?.customEndTime ?? "");
+  const originalPeriod =
+    test?.customStartTime && test.customEndTime
+      ? timeRangeToPeriods(test.customStartTime, test.customEndTime)
+          ?.firstPeriod
+      : undefined;
+  const shift =
+    originalPeriod && initial.firstPeriod
+      ? PERIOD_START_MINUTES[initial.firstPeriod] -
+        PERIOD_START_MINUTES[originalPeriod]
+      : 0;
+  const shiftedTime = (time?: string | null) =>
+    time && shift ? minutesToTime(timeToMinutes(time) + shift) : (time ?? "");
+  const [start, setStart] = useState(shiftedTime(test?.customStartTime));
+  const [end, setEnd] = useState(shiftedTime(test?.customEndTime));
   const custom = !!test?.customStartTime;
   const plans = data.classTests.filter(
     (t) => t.courseId === courseId && t.state === "planned",
@@ -452,7 +475,7 @@ function EntryFields({
           </Select>
         </div>
         {custom ? (
-          <div className="flex gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
             <Input
               type="time"
               aria-label="Start time"
@@ -602,6 +625,7 @@ function EntryFields({
 function VacationFields({ data, initial, weekStart, close }: Props) {
   const { semester } = data;
   const action = useScheduleAction();
+  const [editing, setEditing] = useState(initial.vacation);
   const date = addDays(weekStart, DAY_OFFSETS[initial.day ?? "Sat"]);
   const base = {
     semesterId: semester.id,
@@ -610,6 +634,7 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
   };
   return (
     <form
+      key={editing?.start ?? "new"}
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
@@ -618,6 +643,7 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
           () =>
             changeVacationAction({
               ...base,
+              originalStart: initial.originalStart ?? editing?.start,
               name: String(form.get("name")),
               start: String(form.get("start")),
               end: String(form.get("end")),
@@ -632,9 +658,10 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
         maxLength={80}
         id="vacation-name"
         name="name"
+        defaultValue={editing?.name}
         placeholder="Semester break"
       />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
         {["start", "end"].map((field) => (
           <div key={field}>
             <Label htmlFor={field}>
@@ -645,34 +672,75 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
               name={field}
               id={field}
               type="date"
-              defaultValue={date}
+              defaultValue={
+                editing
+                  ? field === "start"
+                    ? editing.start
+                    : editing.end
+                  : date
+              }
             />
           </div>
         ))}
       </div>
-      <Button disabled={action.pending}>Add vacation</Button>
-      {semester.vacations?.map((v) => (
-        <div className="flex justify-between gap-2 text-sm" key={v.start}>
-          <span>
-            {v.name} · {v.start} – {v.end}
-          </span>
-          <Button
-            size="sm"
-            type="button"
-            variant="outline"
-            disabled={action.pending}
-            onClick={() => {
-              if (confirm("Remove this vacation and resume classes?"))
-                void action.run(
-                  () => changeVacationAction({ ...base, ...v, remove: true }),
-                  close,
-                );
-            }}
+      <Button disabled={action.pending}>
+        {action.pending
+          ? "Saving…"
+          : editing
+            ? "Save vacation"
+            : "Add vacation"}
+      </Button>
+      {editing && !initial.vacation && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={action.pending}
+          onClick={() => {
+            setEditing(undefined);
+            action.setError(null);
+          }}
+        >
+          Cancel edit
+        </Button>
+      )}
+      {!initial.vacation &&
+        semester.vacations?.map((v) => (
+          <div
+            className="flex flex-wrap justify-end gap-2 text-sm"
+            key={v.start}
           >
-            Remove
-          </Button>
-        </div>
-      ))}
+            <span className="min-w-0 flex-1 break-words max-sm:basis-full">
+              {v.name} · {v.start} – {v.end}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={action.pending}
+              onClick={() => {
+                setEditing(v);
+                action.setError(null);
+              }}
+            >
+              Edit
+            </Button>
+            <Button
+              size="sm"
+              type="button"
+              variant="outline"
+              disabled={action.pending}
+              onClick={() => {
+                if (confirm("Remove this vacation and resume classes?"))
+                  void action.run(
+                    () => changeVacationAction({ ...base, ...v, remove: true }),
+                    close,
+                  );
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
       <ActionError error={action.error} />
     </form>
   );

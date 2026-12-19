@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { publishSectionAction } from "@/lib/schedule/actions";
 import type {
   SemesterData,
+  Vacation,
   RoutineGridEntry,
   ScheduleDayName,
 } from "@/lib/schedule/types";
@@ -30,6 +31,8 @@ export default function ClassRoutineActions({
   grid: GridData;
 }) {
   const [editor, setEditor] = useState<{
+    vacation?: Vacation;
+    originalStart?: string;
     entry?: RoutineGridEntry;
     day?: ScheduleDayName;
     firstPeriod?: number;
@@ -76,6 +79,9 @@ export default function ClassRoutineActions({
       <ActionError error={action.error} />
       <RoutineGrid
         {...grid}
+        onVacation={(vacation, originalStart) =>
+          setEditor({ vacation, originalStart })
+        }
         onEdit={(entry) =>
           setEditor({ entry, day: entry.day, firstPeriod: entry.firstPeriod })
         }

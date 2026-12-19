@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { buildWeekEntries } from "@/lib/schedule/routine";
 import TopicTracker from "./topic-tracker";
 import {
+  changeVacationAction,
   updateTopicsAction,
   saveClassTestAction,
 } from "@/lib/schedule/actions";
@@ -16,6 +17,7 @@ import { updateCourseAction, addTeacherAction } from "@/lib/schedule/actions";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/schedule/actions", () => ({
+  changeVacationAction: vi.fn().mockResolvedValue({ ok: true }),
   updateTopicsAction: vi.fn().mockResolvedValue({ ok: true }),
   saveClassTestAction: vi.fn().mockResolvedValue({ ok: true }),
   updateCourseAction: vi.fn().mockResolvedValue({ ok: true }),
@@ -162,6 +164,7 @@ it("opens an empty period at the selected day and time", async () => {
 it("leaves the browser context menu alone for read-only grids", () => {
   render(<RoutineGrid {...grid} />);
   expect(screen.queryByRole("button", { name: /Edit/ })).toBeNull();
+  expect(screen.getByText("MTE 2205").closest("[draggable=true]")).toBeNull();
   expect(fireEvent.contextMenu(screen.getByText("MTE 2205"))).toBe(true);
 });
 
@@ -281,5 +284,69 @@ it("lets editors assign selected topics across chapters together", () => {
   });
   expect(updateTopicsAction).toHaveBeenLastCalledWith(
     expect.objectContaining({ keys: ["1", "3"], teacherId: "t" }),
+  );
+});
+
+it("prefills a dropped weekly class and preserves its details", () => {
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  const dataTransfer = { setData: vi.fn() };
+  fireEvent.dragStart(screen.getByText("MTE 2205"), { dataTransfer });
+  fireEvent.drop(screen.getAllByTitle("Add entry")[8], { dataTransfer });
+  expect(screen.getByRole("combobox", { name: "Day" }).textContent).toContain(
+    "Tue",
+  );
+  expect(
+    screen.getByRole("combobox", { name: "Start period" }).textContent,
+  ).toContain("P2");
+  expect(screen.getByDisplayValue("R-404")).toBeTruthy();
+});
+it("rejects a lab drop spanning a break", () => {
+  const onEdit = vi.fn();
+  render(
+    <RoutineGrid
+      {...grid}
+      entries={[
+        { ...grid.entries[0], kind: "lab", firstPeriod: 4, periodCount: 3 },
+      ]}
+      onAdd={vi.fn()}
+      onEdit={onEdit}
+    />,
+  );
+  fireEvent.dragStart(screen.getByText("MTE 2205"), {
+    dataTransfer: { setData: vi.fn() },
+  });
+  fireEvent.drop(screen.getAllByTitle("Add entry")[8]);
+  expect(onEdit).not.toHaveBeenCalled();
+});
+it("moves a vacation by the grabbed date and saves edits against the original range", async () => {
+  const vacations = [{ name: "Break", start: weekStart, end: "2026-12-13" }];
+  render(
+    <ClassRoutineActions
+      data={{ ...editable, semester: { ...editable.semester, vacations } }}
+      seriesCode="24"
+      grid={{ ...grid, vacations, entries: [] }}
+    />,
+  );
+  fireEvent.dragStart(
+    screen.getAllByRole("button", { name: "Vacation · Break" })[1],
+    { dataTransfer: { setData: vi.fn() } },
+  );
+  fireEvent.drop(screen.getAllByTitle("Add entry")[3]);
+  expect(screen.getByDisplayValue("2026-12-14")).toBeTruthy();
+  expect(screen.getByDisplayValue("2026-12-15")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Vacation name"), {
+    target: { value: "Winter break" },
+  });
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "Save vacation" }));
+  expect(changeVacationAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      originalStart: weekStart,
+      name: "Winter break",
+      start: "2026-12-14",
+      end: "2026-12-15",
+      expectedVersion: 2,
+    }),
   );
 });

@@ -21,6 +21,7 @@ import {
   type CalendarView,
 } from "@/lib/schedule/calendar";
 import { addDays } from "@/lib/schedule/dates";
+import WeekPicker from "./week-picker";
 
 export default function CalendarNavigation({
   filters,
@@ -80,27 +81,64 @@ export default function CalendarNavigation({
         : addDays(date, offset * 7);
   const style =
     "bg-card h-8 rounded-md border text-xs font-medium shrink-0 px-1";
+  const viewSelect = (
+    <select
+      aria-label="Calendar view"
+      className={style + " w-full min-w-0"}
+      value={view}
+      onChange={(e) =>
+        router.push(href(date, group, e.target.value as CalendarView))
+      }
+    >
+      {["Day", "Week", "Month", "Semester"].map((v) => (
+        <option value={v.toLowerCase()} key={v}>
+          {v}
+        </option>
+      ))}
+    </select>
+  );
+  const selectors = (
+    <>
+      {options.length > 1 && (
+        <select
+          aria-label="Series"
+          title="Series"
+          value={series}
+          className={style + " w-full min-w-0"}
+          onChange={(e) => router.push(path + e.target.value + "&view=" + view)}
+        >
+          {options.map((o) => (
+            <option key={o.code} value={o.code}>
+              {o.code} Series
+            </option>
+          ))}
+        </select>
+      )}
+      {semesters.length > 1 && (
+        <select
+          aria-label="Semester"
+          value={semester?.id}
+          className={style + " w-full min-w-0"}
+          onChange={(e) => router.push(base + e.target.value + "&view=" + view)}
+        >
+          {semesters.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.level} · {s.state} · {s.academicSession}
+            </option>
+          ))}
+        </select>
+      )}
+    </>
+  );
   return (
     <HeaderActions>
       {week && (
         <>
-          <span className="text-primary px-1 text-xs font-semibold sm:text-sm">
-            {view === "month" || view === "semester" ? label : weekTitle}
-          </span>
-          <select
-            aria-label="Calendar view"
-            className={style + " w-[5.6rem]"}
-            value={view}
-            onChange={(e) =>
-              router.push(href(date, group, e.target.value as CalendarView))
-            }
-          >
-            {["Day", "Week", "Month", "Semester"].map((v) => (
-              <option value={v.toLowerCase()} key={v}>
-                {v}
-              </option>
-            ))}
-          </select>
+          <WeekPicker
+            week={week}
+            label={view === "month" || view === "semester" ? label : weekTitle}
+          />
+          <div className="hidden w-24 min-[500px]:block">{viewSelect}</div>
           {(
             [
               ["Previous " + view, step(-1), ChevronLeft],
@@ -110,7 +148,16 @@ export default function CalendarNavigation({
           ).map(([name, target, Icon]) =>
             view === "semester" && name !== "Today" ? null : (
               <HeaderTool key={name} label={name}>
-                <Button size="icon-sm" variant="ghost" asChild>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className={
+                    name === "Today" && view !== "semester"
+                      ? "max-[365px]:hidden"
+                      : undefined
+                  }
+                  asChild
+                >
                   <Link
                     aria-label={name}
                     href={href(
@@ -133,35 +180,15 @@ export default function CalendarNavigation({
         </>
       )}
       <span className="ml-auto" />
-      {options.length > 1 && (
-        <select
-          aria-label="Series"
-          title="Series"
-          value={series}
-          className={style + " w-12 sm:w-24"}
-          onChange={(e) => router.push(path + e.target.value + "&view=" + view)}
-        >
-          {options.map((o) => (
-            <option key={o.code} value={o.code}>
-              {o.code} Series
-            </option>
-          ))}
-        </select>
-      )}
-      {semesters.length > 1 && (
-        <select
-          aria-label="Semester"
-          value={semester?.id}
-          className={style + " w-14 lg:w-32"}
-          onChange={(e) => router.push(base + e.target.value + "&view=" + view)}
-        >
-          {semesters.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.level} · {s.state} · {s.academicSession}
-            </option>
-          ))}
-        </select>
-      )}
+      <div
+        className={
+          week
+            ? "hidden items-center gap-1 xl:flex [&>select]:w-32"
+            : "flex min-w-0 gap-1 [&>select]:max-w-32"
+        }
+      >
+        {selectors}
+      </div>
       {week && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
@@ -182,7 +209,10 @@ export default function CalendarNavigation({
               <ListFilter />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="max-h-[85dvh] overflow-y-auto">
+          <PopoverContent
+            align="end"
+            className="max-h-[85dvh] max-w-[calc(100vw-1rem)] overflow-y-auto"
+          >
             <form
               className="grid gap-3"
               onSubmit={(e) => {
@@ -201,6 +231,26 @@ export default function CalendarNavigation({
               }}
             >
               <h2 className="text-sm font-semibold">Calendar settings</h2>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-[365px]:hidden"
+                onClick={() => {
+                  router.push(
+                    href(today, group, view === "semester" ? "week" : view),
+                  );
+                  setOpen(false);
+                }}
+              >
+                Today
+              </Button>
+              <label className="grid gap-1 text-xs min-[500px]:hidden">
+                Calendar view{viewSelect}
+              </label>
+              {(options.length > 1 || semesters.length > 1) && (
+                <div className="grid min-w-0 gap-2 xl:hidden">{selectors}</div>
+              )}
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox name="weekends" defaultChecked={filters.weekends} />{" "}
                 Show weekends

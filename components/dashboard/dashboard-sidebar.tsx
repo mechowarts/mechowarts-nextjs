@@ -3,8 +3,7 @@
 import RollLogout from "@/components/roll-logout";
 import { cn } from "@/lib/utils";
 import { UserButton } from "@clerk/nextjs";
-import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "next/link";
 import {
   BookOpen,
   Bot,
@@ -94,16 +93,6 @@ function isItemActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavigationProgress() {
-  const { pending } = useLinkStatus();
-  return pending ? (
-    <span
-      role="status"
-      aria-label="Loading page"
-      className="bg-primary fixed top-0 left-0 z-50 h-0.5 w-1/3 motion-safe:animate-[loading-slide_1s_ease-in-out_infinite]"
-    />
-  ) : null;
-}
 function SidebarLink({
   label,
   href,
@@ -117,14 +106,14 @@ function SidebarLink({
   icon: typeof Home;
   active: boolean;
   collapsed: boolean;
-  onNavigate?: () => void;
+  onNavigate: (href: string) => void;
 }) {
   return (
     <Link
       href={href}
       aria-label={collapsed ? label : undefined}
       title={collapsed ? label : undefined}
-      onClick={onNavigate}
+      onNavigate={() => onNavigate(href)}
       aria-current={active ? "page" : undefined}
       className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
         active
@@ -132,7 +121,6 @@ function SidebarLink({
           : "text-foreground/75 hover:bg-accent hover:text-accent-foreground"
       } ${collapsed ? "justify-center px-2" : ""}`}
     >
-      <NavigationProgress />
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       {!collapsed && <span className="flex-1 text-left">{label}</span>}
     </Link>
@@ -150,7 +138,7 @@ function SidebarSection({
   collapsed: boolean;
   pathname: string;
   items: SidebarItem[];
-  onNavigate?: () => void;
+  onNavigate: (href: string) => void;
 }) {
   return (
     <div className="space-y-1">
@@ -182,9 +170,9 @@ function SidebarSection({
                     <Link
                       key={subitem.href}
                       href={subitem.href}
-                      onClick={() => {
+                      onNavigate={() => {
                         rememberSchedulePage(subitem.page);
-                        onNavigate?.();
+                        onNavigate(subitem.href);
                       }}
                       aria-current={subActive ? "page" : undefined}
                       className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
@@ -193,7 +181,6 @@ function SidebarSection({
                           : "text-foreground/70 hover:bg-accent hover:text-accent-foreground"
                       }`}
                     >
-                      <NavigationProgress />
                       <span className="flex-1">{subitem.label}</span>
                       {subActive ? (
                         <ChevronRight
@@ -214,9 +201,12 @@ function SidebarSection({
 }
 
 type DashboardSidebarProps = {
+  pathname: string;
+  onNavigate: (href: string) => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   mobileOpen?: boolean;
+  loading?: boolean;
   onMobileClose?: () => void;
   profile: StudentProfile | null;
   isAdmin: boolean;
@@ -224,15 +214,17 @@ type DashboardSidebarProps = {
 };
 
 export default function DashboardSidebar({
+  pathname,
+  onNavigate,
   collapsed = false,
   onToggleCollapse,
   mobileOpen = false,
+  loading = false,
   onMobileClose,
   profile,
   isAdmin,
   canManage,
 }: DashboardSidebarProps) {
-  const pathname = usePathname();
   const isCompact = collapsed && !mobileOpen;
 
   return (
@@ -286,74 +278,88 @@ export default function DashboardSidebar({
         </button>
       </div>
 
-      <nav
-        aria-label="Dashboard navigation"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3"
-      >
-        <SidebarSection
-          items={groupItems}
-          collapsed={isCompact}
-          pathname={pathname}
-          onNavigate={onMobileClose}
-        />
-
-        {(canManage || isAdmin) && (
-          <SidebarLink
-            label="Administration"
-            href="/dashboard/admin"
-            icon={ShieldCheck}
-            active={isItemActive(pathname, "/dashboard/admin")}
-            collapsed={isCompact}
-            onNavigate={onMobileClose}
-          />
-        )}
-        <div className="mt-4">
-          <SidebarSection
-            title="Resources"
-            items={resourceItems}
-            collapsed={isCompact}
-            pathname={pathname}
-            onNavigate={onMobileClose}
-          />
+      {loading ? (
+        <div
+          role="status"
+          aria-label="Loading menu"
+          className="space-y-2 p-3 motion-safe:animate-pulse"
+        >
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="bg-muted h-9 rounded-lg" />
+          ))}
         </div>
-
-        <div className="mt-4">
-          <SidebarSection
-            title="Tools"
-            items={toolItems}
-            collapsed={isCompact}
-            pathname={pathname}
-            onNavigate={onMobileClose}
-          />
-        </div>
-      </nav>
-
-      <div className="border-border shrink-0 border-t px-3 py-3">
-        <div className="flex items-center gap-2.5 rounded-lg px-1 py-1">
-          {profile?.roll ? (
-            <RollLogout />
-          ) : (
-            <UserButton
-              appearance={{
-                elements: {
-                  userButtonAvatarBox: "h-8 w-8",
-                  userButtonTrigger: "focus:outline-none",
-                },
-              }}
+      ) : (
+        <>
+          <nav
+            aria-label="Dashboard navigation"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3"
+          >
+            <SidebarSection
+              items={groupItems}
+              collapsed={isCompact}
+              pathname={pathname}
+              onNavigate={onNavigate}
             />
-          )}
-          {!isCompact ? (
-            <div className="min-w-0 flex-1">
-              <p className="text-foreground truncate text-sm font-semibold">
-                {profile?.fullName ?? "Student"}
-              </p>
-              <p className="text-muted-foreground truncate text-[11px]">
-                {profile?.roll ?? profile?.email ?? ""}
-              </p>
+
+            {(canManage || isAdmin) && (
+              <SidebarLink
+                label="Administration"
+                href="/dashboard/admin"
+                icon={ShieldCheck}
+                active={isItemActive(pathname, "/dashboard/admin")}
+                collapsed={isCompact}
+                onNavigate={onNavigate}
+              />
+            )}
+            <div className="mt-4">
+              <SidebarSection
+                title="Resources"
+                items={resourceItems}
+                collapsed={isCompact}
+                pathname={pathname}
+                onNavigate={onNavigate}
+              />
             </div>
-          ) : null}
-        </div>
-      </div>
+
+            <div className="mt-4">
+              <SidebarSection
+                title="Tools"
+                items={toolItems}
+                collapsed={isCompact}
+                pathname={pathname}
+                onNavigate={onNavigate}
+              />
+            </div>
+          </nav>
+
+          <div className="border-border shrink-0 border-t px-3 py-3">
+            <div className="flex items-center gap-2.5 rounded-lg px-1 py-1">
+              {profile?.roll ? (
+                <RollLogout />
+              ) : (
+                <UserButton
+                  appearance={{
+                    elements: {
+                      userButtonAvatarBox: "h-8 w-8",
+                      userButtonTrigger: "focus:outline-none",
+                    },
+                  }}
+                />
+              )}
+              {!isCompact ? (
+                <div className="min-w-0 flex-1">
+                  <p className="text-foreground truncate text-sm font-semibold">
+                    {profile?.fullName ?? "Student"}
+                  </p>
+                  <p className="text-muted-foreground truncate text-[11px]">
+                    {profile?.roll ?? profile?.email ?? ""}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </>
+      )}
     </aside>
   );
 }

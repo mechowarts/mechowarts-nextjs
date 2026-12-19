@@ -2375,6 +2375,7 @@ export async function changeVacationAction(input: {
   start: string;
   end: string;
   name: string;
+  originalStart?: string;
   remove?: boolean;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
@@ -2392,9 +2393,19 @@ export async function changeVacationAction(input: {
         input.expectedVersion,
       );
       let vacations = semester.vacations;
-      if (input.remove) {
-        vacations = vacations.filter((v) => v.start !== start || v.end !== end);
-      } else {
+      if (input.remove || input.originalStart !== undefined) {
+        const original = vacations.find((v) =>
+          input.remove
+            ? v.start === start && v.end === end
+            : v.start === input.originalStart,
+        );
+        if (!original)
+          throw new ActionError(
+            "Vacation no longer exists. Refresh the calendar.",
+          );
+        vacations = vacations.filter((v) => v !== original);
+      }
+      if (!input.remove) {
         if (vacations.some((v) => v.start <= end && start <= v.end))
           throw new ActionError(
             "A vacation already covers part of that range.",

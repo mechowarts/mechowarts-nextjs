@@ -6,11 +6,13 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { BookOpen, FlaskConical } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type DragEvent } from "react";
 
 import { PERIOD_SLOTS } from "@/constants";
 import {
   addDays,
+  daysBetween,
+  validatePeriodSpan,
   DAY_OFFSETS as teachingOffsets,
   isSchoolDay,
   dayNameForDate,
@@ -22,6 +24,22 @@ import type { Vacation } from "@/lib/schedule/types";
 import type { CalendarView } from "@/lib/schedule/calendar";
 import { labLabels } from "@/lib/schedule/groups";
 import { cn } from "@/lib/utils";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import WeekPicker from "./week-picker";
+
+function measureCorner(corner: HTMLDivElement | null) {
+  if (!corner) return;
+  const viewport = corner.closest<HTMLElement>(".calendar-scroll");
+  if (!viewport || typeof ResizeObserver === "undefined") return;
+  const measure = () => {
+    viewport.style.setProperty("--calendar-header", corner.offsetHeight + "px");
+    viewport.style.setProperty("--calendar-axis", corner.offsetWidth + "px");
+  };
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(corner, { box: "border-box" });
+  return () => observer.disconnect();
+}
 
 const DAY_OFFSETS = { ...teachingOffsets, Thu: 5, Fri: 6 };
 const schoolDays: ScheduleDayName[] = ["Sat", "Sun", "Mon", "Tue", "Wed"];
@@ -50,8 +68,10 @@ export default function RoutineGrid({
   entries,
   today,
   onEdit,
+  onVacation,
   onAdd,
 }: GridData & {
+  onVacation?: (vacation: Vacation, originalStart: string) => void;
   onEdit?: (entry: RoutineGridEntry) => void;
   onAdd?: (day: ScheduleDayName, firstPeriod: number) => void;
 }) {
@@ -67,6 +87,94 @@ export default function RoutineGrid({
     vacations.find((v) => v.start <= date && date <= v.end);
   const openEntry = (entry: RoutineGridEntry) =>
     onEdit ? onEdit(entry) : setDetail(entry);
+
+  type DragItem = RoutineGridEntry | { vacation: Vacation; date: string };
+  const [drag, setDrag] = useState<DragItem | null>(null);
+  const [hover, setHover] = useState<string>();
+  function resetDrag() {
+    setDrag(null);
+    setHover(undefined);
+  }
+  function draggable(item: DragItem) {
+    if (!("vacation" in item ? onVacation : onEdit)) return {};
+    return {
+      draggable: true,
+      title: "Drag to move or click to edit",
+      onDragStart(event: DragEvent) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(
+          "text/plain",
+          "vacation" in item ? item.vacation.name : item.courseCode,
+        );
+        setDrag(item);
+      },
+      onDragEnd: resetDrag,
+    };
+  }
+  function target(date: string, period?: number) {
+    if (!drag) return {};
+    const day = dayNameForDate(date);
+    const key = date + "/" + period;
+    const firstPeriod = period ?? ("vacation" in drag ? 0 : drag.firstPeriod);
+    if (
+      !("vacation" in drag) &&
+      (!isSchoolDay(day) ||
+        (drag.source === "weekly" && vacation(date)) ||
+        (period !== undefined &&
+          !validatePeriodSpan(firstPeriod, drag.periodCount)))
+    )
+      return {};
+    return {
+      "data-over": hover === key || undefined,
+      onDragOver(event: DragEvent) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setHover(key);
+      },
+      onDragLeave() {
+        setHover((current) => (current === key ? undefined : current));
+      },
+      onDrop(event: DragEvent) {
+        event.preventDefault();
+        resetDrag();
+        if ("vacation" in drag) {
+          const shift = daysBetween(drag.date, date);
+          const v = drag.vacation;
+          if (shift)
+            onVacation?.(
+              {
+                ...v,
+                start: addDays(v.start, shift),
+                end: addDays(v.end, shift),
+              },
+              v.start,
+            );
+        } else if (
+          isSchoolDay(day) &&
+          (drag.date !== date || drag.firstPeriod !== firstPeriod)
+        ) {
+          onEdit?.({ ...drag, date, day, firstPeriod });
+        }
+      },
+    };
+  }
+  function vacationLabel(date: string) {
+    const v = vacation(date);
+    if (!v) return null;
+    const label = "Vacation · " + v.name;
+    return onVacation ? (
+      <button
+        type="button"
+        {...draggable({ vacation: v, date })}
+        className="cursor-grab text-left font-medium underline-offset-2 hover:underline"
+        onClick={() => onVacation(v, v.start)}
+      >
+        {label}
+      </button>
+    ) : (
+      <span>{label}</span>
+    );
+  }
   const parallel = entries
     .filter((a) => a.labGroup === "first" || a.labGroup === "second")
     .filter((a) =>
@@ -97,38 +205,43 @@ export default function RoutineGrid({
   return (
     <div className="bg-card h-full">
       {weeks.length ? (
-        <div className="h-full overflow-auto">
+        <ScrollArea horizontal className="calendar-scroll h-full">
           <div
             className="grid min-h-full min-w-[790px] text-xs"
             style={{
               gridTemplateColumns:
-                "5.5rem repeat(" + visibleDays.length + ",minmax(0,1fr))",
+                "7rem repeat(" + visibleDays.length + ",minmax(0,1fr))",
             }}
           >
             {["Week", ...visibleDays].map((d) => (
               <div
                 key={d}
-                className="bg-card sticky top-0 z-10 border-r border-b p-2 text-center font-semibold"
+                ref={d === "Week" ? measureCorner : undefined}
+                className={cn(
+                  "bg-card sticky top-0 z-10 border-r border-b p-2 text-center font-semibold",
+                  d === "Week" && "left-0 z-20",
+                )}
               >
                 {d}
               </div>
             ))}
             {weeks.map(({ week, label }) => (
               <Fragment key={week}>
-                <div className="bg-card sticky left-0 border-r border-b px-2 py-3 font-medium">
-                  {label}
+                <div className="bg-card sticky left-0 border-r border-b px-1 py-2 text-center font-medium">
+                  <WeekPicker week={week} label={label} />
                 </div>
                 {Array.from({ length: visibleDays.length }, (_, i) => {
                   const date = addDays(week, i);
-                  const holiday = vacation(date);
+
                   const items = entries
                     .filter((e) => e.date === date)
                     .sort((a, b) => a.firstPeriod - b.firstPeriod);
                   return (
                     <div
                       key={date}
+                      {...target(date)}
                       className={cn(
-                        "flex min-h-24 flex-col gap-1 border-r border-b p-1",
+                        "data-over:ring-primary flex min-h-24 flex-col gap-1 border-r border-b p-1 data-over:ring-2 data-over:ring-inset",
                         i > 4 && "bg-muted/50",
                         today === date && "bg-primary/10",
                         view === "month" &&
@@ -144,16 +257,13 @@ export default function RoutineGrid({
                       >
                         {formatShortDate(date)}
                       </span>
-                      {holiday && (
-                        <span className="bg-muted p-1 font-medium">
-                          Vacation · {holiday.name}
-                        </span>
-                      )}
+                      {vacationLabel(date)}
                       {items.map((item) => (
                         <button
                           key={item.key}
+                          {...draggable(item)}
                           className={cn(
-                            "rounded-sm px-1 py-0.5 text-left text-xs hover:underline",
+                            "rounded-sm px-1 py-0.5 text-left text-xs hover:underline [&[draggable=true]]:cursor-grab",
                             item.kind === "test"
                               ? "bg-destructive/20 font-semibold"
                               : item.kind === "lab"
@@ -181,14 +291,14 @@ export default function RoutineGrid({
               </Fragment>
             ))}
           </div>
-        </div>
+        </ScrollArea>
       ) : !DAYS.length ? (
         <p className="text-muted-foreground p-6 text-center">
           {formatShortDate(anchor ?? weekStart)} ·{" "}
           {vacation(anchor ?? weekStart)?.name ?? "No teaching periods"}
         </p>
       ) : (
-        <div className="h-full overflow-auto">
+        <ScrollArea horizontal className="calendar-scroll h-full">
           <div
             className={cn(
               "grid min-h-full text-sm",
@@ -199,7 +309,10 @@ export default function RoutineGrid({
               gridTemplateRows: rowTemplate,
             }}
           >
-            <div className="bg-card border-border text-muted-foreground sticky top-0 left-0 z-30 flex items-center border-r border-b px-2 py-2 text-[11px] font-semibold tracking-wide uppercase">
+            <div
+              ref={measureCorner}
+              className="bg-card border-border text-muted-foreground sticky top-0 left-0 z-30 flex items-center border-r border-b px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
+            >
               Period
             </div>
             {DAYS.map((day) => {
@@ -208,9 +321,10 @@ export default function RoutineGrid({
               return (
                 <div
                   key={day}
+                  {...(drag && "vacation" in drag ? target(date) : {})}
                   style={{ gridColumn: "span 2" }}
                   className={cn(
-                    "bg-card border-border sticky top-0 z-20 flex items-center justify-center gap-2 border-r border-b px-2 py-2 last:border-r-0",
+                    "data-over:ring-primary bg-card border-border sticky top-0 z-20 flex items-center justify-center gap-2 border-r border-b px-2 py-2 last:border-r-0 data-over:ring-2 data-over:ring-inset",
                     isToday && "bg-primary text-primary-foreground",
                   )}
                 >
@@ -222,7 +336,12 @@ export default function RoutineGrid({
                     )}
                   >
                     {formatShortDate(date)}
-                    {vacation(date) && " · Vacation · " + vacation(date)?.name}
+                    {vacation(date) && (
+                      <>
+                        <br />
+                        {vacationLabel(date)}
+                      </>
+                    )}
                   </span>
                 </div>
               );
@@ -255,6 +374,12 @@ export default function RoutineGrid({
                   {DAYS.map((day, dayIndex) => (
                     <div
                       key={`${slot.label}-${day}`}
+                      {...(!isBreak
+                        ? target(
+                            addDays(weekStart, DAY_OFFSETS[day]),
+                            slot.period,
+                          )
+                        : {})}
                       style={{
                         gridRow,
                         gridColumn: dayIndex * 2 + 2 + " / span 2",
@@ -278,7 +403,7 @@ export default function RoutineGrid({
                           : undefined
                       }
                       className={cn(
-                        "border-border border-r last:border-r-0",
+                        "data-over:ring-primary border-border border-r last:border-r-0 data-over:ring-2 data-over:ring-inset",
                         vacation(addDays(weekStart, DAY_OFFSETS[day])) &&
                           "bg-muted/60",
                         isBreak
@@ -322,8 +447,10 @@ export default function RoutineGrid({
                 <div
                   key={entry.key}
                   style={style}
+                  {...draggable(entry)}
                   className={cn(
-                    "relative z-[15] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l-4 px-2 py-1 text-xs",
+                    drag && "pointer-events-none",
+                    "group relative z-[15] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l-4 px-2 py-1 text-xs",
                     entry.kind === "class" &&
                       "border-primary bg-secondary text-secondary-foreground",
                     entry.kind === "lab" &&
@@ -346,7 +473,7 @@ export default function RoutineGrid({
                       " P" +
                       entry.firstPeriod
                     }
-                    className="hover:bg-foreground/5 focus-visible:ring-primary absolute inset-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-inset"
+                    className="hover:bg-foreground/5 focus-visible:ring-primary absolute inset-0 cursor-pointer group-[[draggable=true]]:cursor-grab focus-visible:ring-2 focus-visible:ring-inset"
                     onClick={edit}
                     onContextMenu={
                       onEdit
@@ -402,7 +529,7 @@ export default function RoutineGrid({
               );
             })}
           </div>
-        </div>
+        </ScrollArea>
       )}
       {detail && (
         <Dialog
@@ -411,7 +538,7 @@ export default function RoutineGrid({
             if (!v) setDetail(null);
           }}
         >
-          <DialogContent className="rounded-xl">
+          <DialogContent>
             <DialogTitle className="pr-9">
               {detail.courseCode} · {detail.courseTitle}
             </DialogTitle>

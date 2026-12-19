@@ -1,12 +1,29 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { startTransition, type ComponentProps } from "react";
 import { userEvent } from "@testing-library/user-event";
 import DashboardShell from "./dashboard-shell";
 import HeaderActions from "./header-actions";
 
 vi.mock("@/lib/roll-actions", () => ({ rollLogout: vi.fn() }));
 vi.mock("@clerk/nextjs", () => ({ UserButton: () => null }));
+const navigate = vi.fn<() => Promise<void>>();
+vi.mock("next/link", () => ({
+  default: ({
+    onNavigate,
+    ...props
+  }: ComponentProps<"a"> & { onNavigate?: () => void }) => (
+    <a
+      {...props}
+      onClick={(event) => {
+        event.preventDefault();
+        onNavigate?.();
+        startTransition(() => navigate());
+      }}
+    />
+  ),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard/schedule/class-routine",
 }));
@@ -44,13 +61,27 @@ it("renders page actions once in the header and removes them on navigation", () 
   view.rerender(shell(false));
   expect(screen.queryByText("Edit routine")).toBeNull();
 });
+it("opens the mobile sheet before rendering its links", async () => {
+  vi.stubGlobal(
+    "requestAnimationFrame",
+    vi.fn(() => 1),
+  );
+  render(shell(false));
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "Open menu" }));
+  const menu = within(screen.getByRole("dialog"));
+  expect(menu.getByRole("status", { name: "Loading menu" })).toBeTruthy();
+  expect(menu.queryByRole("link")).toBeNull();
+  expect(menu.getByRole("button", { name: "Close menu" })).toBeTruthy();
+});
 it("opens mobile navigation and dismisses it with Escape or a navigation link", async () => {
   const user = userEvent.setup();
   render(shell(false));
   await user.click(screen.getByRole("button", { name: "Open menu" }));
   const menu = await screen.findByRole("dialog", { name: "Dashboard menu" });
   expect(
-    within(menu).getByRole("link", { name: "Class Routine" }),
+    await within(menu).findByRole("link", { name: "Class Routine" }),
   ).toBeTruthy();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -58,10 +89,38 @@ it("opens mobile navigation and dismisses it with Escape or a navigation link", 
   const link = within(screen.getByRole("dialog")).getByRole("link", {
     name: "Exam Schedule",
   });
-  link.addEventListener("click", (e) => e.preventDefault());
   await user.click(link);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+it.each(["Courses", "Exam Schedule"])(
+  "highlights %s while navigation is pending",
+  async (name) => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    navigate.mockReturnValueOnce(pending);
+    render(shell(false));
+    const previous = screen.getByRole("link", { name: "Class Routine" });
+    const target = screen.getByRole("link", { name });
+    await user.click(target);
+    try {
+      expect(target.getAttribute("aria-current")).toBe("page");
+      expect(previous.hasAttribute("aria-current")).toBe(false);
+      expect(screen.getByRole("status", { name: "Loading page" })).toBeTruthy();
+      expect(screen.getByRole("heading").textContent).toBe(name);
+    } finally {
+      await act(async () => {
+        finish();
+        await pending;
+      });
+    }
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(previous.getAttribute("aria-current")).toBe("page");
+  },
+);
 
 it("keeps the calendar flush and places actions next to notifications without an Actions toggle", () => {
   render(shell(true));

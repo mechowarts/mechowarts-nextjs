@@ -180,7 +180,7 @@ export default function FinalEditorSheet({
                   disabled={archived}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="final-start">Start</Label>
                   <Input

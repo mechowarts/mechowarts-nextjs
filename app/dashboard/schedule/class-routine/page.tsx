@@ -7,6 +7,7 @@ import {
 } from "@/lib/schedule/calendar";
 import { redirect } from "next/navigation";
 import CalendarNavigation from "@/components/schedule/calendar-navigation";
+import { WeekOptions } from "@/components/schedule/week-picker";
 import ClassRoutineActions from "@/components/schedule/class-routine-actions";
 import { groupsOverlap } from "@/lib/schedule/groups";
 import RoutineGrid from "@/components/schedule/routine-grid";
@@ -90,7 +91,15 @@ export default async function ClassRoutinePage({
   const date =
     view === "day" ? calendarDate(anchor, 0, filters.weekends) : anchor;
   const weekStart = weekStartFor(date);
-  const weeks = calendar ? overviewWeeks(calendar, view, date) : [];
+  const semesterWeeks = calendar
+    ? overviewWeeks(calendar, "semester", date)
+    : [];
+  const weeks =
+    view === "semester"
+      ? semesterWeeks
+      : calendar
+        ? overviewWeeks(calendar, view, date)
+        : [];
   const all = calendar
     ? (weeks.length ? weeks.map((w) => w.week) : [weekStart]).flatMap((start) =>
         buildWeekEntries(start, calendar),
@@ -126,7 +135,13 @@ export default async function ClassRoutinePage({
           : formatWeekRange(weekStart);
   const editable = canEdit && !isArchived(context);
   return (
-    <>
+    <WeekOptions
+      value={{
+        weeks: semesterWeeks,
+        series: selectedSeries,
+        semester: data?.semester.id ?? "",
+      }}
+    >
       <CalendarNavigation
         filters={filters}
         courses={courses}
@@ -167,6 +182,6 @@ export default async function ClassRoutinePage({
       ) : (
         <RoutineGrid {...grid} />
       )}
-    </>
+    </WeekOptions>
   );
 }

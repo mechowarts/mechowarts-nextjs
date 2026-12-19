@@ -20,6 +20,9 @@ export function weekLabel(data: SemesterData, start: string) {
   const summary = getTeachingWeekSummary(data, start);
   if (summary.weekIndex < 1) return "Before semester";
   if (summary.isTeachingWeek) return "Week " + summary.teachingWeekOrdinal;
+  return inactiveWeekLabel(data, start);
+}
+function inactiveWeekLabel(data: SemesterData, start: string) {
   if (
     data.semester.vacations?.some(
       (v) => v.start <= addDays(start, 4) && v.end >= start,
@@ -48,10 +51,13 @@ export function overviewWeeks(
   let ordinal = 0;
   for (let i = 0; i < limit; i++) {
     const week = addDays(start, i * 7);
-    const label = weekLabel(data, week);
+    const label = month
+      ? weekLabel(data, week)
+      : weekHasTeachingClass(week, data)
+        ? "Week " + ++ordinal
+        : inactiveWeekLabel(data, week);
     weeks.push({ week, label });
-    if (!month && weekHasTeachingClass(week, data) && ++ordinal === target)
-      break;
+    if (!month && ordinal === target) break;
   }
   return weeks;
 }

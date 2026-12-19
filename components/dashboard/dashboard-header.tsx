@@ -4,7 +4,6 @@ import { cn } from "@/lib/utils";
 import { SheetTrigger } from "@/components/ui/sheet";
 
 import { Bell, Menu } from "lucide-react";
-import { usePathname } from "next/navigation";
 
 function pageTitle(pathname: string) {
   if (pathname === "/dashboard") return "Home";
@@ -32,10 +31,13 @@ function pageTitle(pathname: string) {
 
 export default function DashboardHeader({
   actionsRef,
+  pathname,
+  navigating,
 }: {
+  pathname: string;
+  navigating: boolean;
   actionsRef: (node: HTMLDivElement | null) => void;
 }) {
-  const pathname = usePathname();
   const calendar = pathname.startsWith("/dashboard/schedule/class-routine");
   const title = pageTitle(pathname);
   return (
@@ -53,7 +55,7 @@ export default function DashboardHeader({
       <h1
         className={cn(
           "min-w-0 shrink-0 truncate text-sm font-semibold tracking-tight max-sm:max-w-[28vw] sm:text-base",
-          calendar && "max-[420px]:sr-only",
+          calendar && "max-lg:sr-only",
         )}
       >
         {title}
@@ -61,9 +63,10 @@ export default function DashboardHeader({
       <div
         ref={actionsRef}
         id="page-actions"
+        hidden={navigating}
         className={cn(
-          "flex min-w-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto py-1 whitespace-nowrap sm:gap-1 [&_[data-slot=button]]:rounded-lg [&_[data-slot=button]]:max-sm:size-8 [&_svg]:size-4 [&>*]:shrink-0",
-          calendar ? "flex-1" : "ml-auto",
+          "flex min-w-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto py-1 whitespace-nowrap sm:gap-1 [&_[data-size=icon-sm]]:max-sm:size-8 [&_[data-slot=button]]:rounded-lg [&_svg]:size-4 [&>*]:shrink-0",
+          calendar ? "flex-1 max-sm:gap-0" : "ml-auto",
         )}
       />
       <button
