@@ -14,10 +14,13 @@ import { redirect } from "next/navigation";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { curriculum, topicProgress, courses } from "@/db/schema";
-import { requireStudent } from "@/lib/student-session";
 import { getScheduleAccess, canEditSeries } from "@/lib/schedule/access";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
-import { getCourseTeachers, getSemesterOptions } from "@/lib/schedule/queries";
+import {
+  getCourseTeachers,
+  getSemesterOptions,
+  getLectureSlides,
+} from "@/lib/schedule/queries";
 import { pickSeries, pickSemester } from "@/lib/schedule/page-data";
 import { levels, visibleLevel } from "@/lib/schedule/topics";
 import { splitSyllabus } from "@/lib/schedule/syllabus";
@@ -31,13 +34,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import LectureSlides from "./lecture-slides";
 
-export default async function CoursesPage({
+export default async function CourseResourceView({
+  type,
   searchParams,
 }: {
+  type: "theory" | "lab";
   searchParams: Promise<{ series?: string; level?: string; course?: string }>;
 }) {
-  await requireStudent();
   const { series, level, course } = await searchParams;
   const access = await getScheduleAccess();
   if (!access) redirect("/dashboard");
@@ -84,19 +89,25 @@ export default async function CoursesPage({
           .where(inArray(topicProgress.courseId, ids)),
       ])
     : [[], []];
-  const rows = here
+  let rows = here
     ? local.map((c) => ({
         ...c,
         teachers: teachers.filter((t) => t.courseId === c.id),
       }))
     : catalog;
+  rows = rows.filter((row) => row.type === type);
   const editable =
     here && here.id === semester?.id && canEdit && here.state !== "archived";
+  const basePath =
+    type === "theory" ? "/dashboard/theories" : "/dashboard/sessional";
   const base =
-    "/dashboard/courses?" +
+    basePath +
+    "?" +
     new URLSearchParams({ series: selectedSeries, level: selected });
   const dashboard = rows.some((c) => c.code === course) ? course : undefined;
   const index = levels.indexOf(selected);
+  const localIds = rows.filter((row) => "id" in row).map((row) => row.id);
+  const slides = localIds.length ? await getLectureSlides(localIds) : [];
   function arrow(offset: number) {
     const target = levels[index + offset];
     if (!target || visibleLevel(current, target) !== target) return null;
@@ -106,9 +117,7 @@ export default async function CoursesPage({
         <Button variant="ghost" size="icon-sm" asChild>
           <Link
             aria-label={offset < 0 ? "Previous semester" : "Next semester"}
-            href={
-              "/dashboard/courses?series=" + selectedSeries + "&level=" + target
-            }
+            href={basePath + "?series=" + selectedSeries + "&level=" + target}
           >
             <Icon />
           </Link>
@@ -130,31 +139,6 @@ export default async function CoursesPage({
         <span className="text-sm font-semibold">{selected}</span>
         {arrow(1)}
       </HeaderActions>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <p>
-          {selectedSeries && selectedSeries + " Series · "}Semester {selected} ·{" "}
-          {dashboard ? (
-            <Link
-              className="text-primary inline-flex items-center gap-1"
-              href={base}
-            >
-              <ArrowLeft size={14} />
-              All courses
-            </Link>
-          ) : (
-            rows.length + " courses"
-          )}{" "}
-          {here && " · " + here.academicSession}{" "}
-          {here && here.state !== "active" && " · " + here.state}
-        </p>
-        {!here && (
-          <span className="text-muted-foreground">
-            {semester
-              ? "Semester preview · Read only"
-              : "No current semester · Catalogue preview"}
-          </span>
-        )}
-      </div>
       {!rows.length && <p>No courses have been added for this semester.</p>}
       {renderCourses()}
     </div>
@@ -163,31 +147,29 @@ export default async function CoursesPage({
   function renderCourses() {
     if (dashboard)
       return rows.filter((row) => row.code === dashboard).map(renderCourse);
-    return (["theory", "lab"] as const).map((type) => {
-      const group = rows.filter((row) => row.type === type);
-      if (!group.length) return null;
-      const Icon = type === "lab" ? FlaskConical : BookOpen;
-      return (
-        <Collapsible defaultOpen key={selectedSeries + selected + type}>
-          <h2>
-            <CollapsibleTrigger className="group hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold focus-visible:ring-2">
-              <Icon className="text-primary size-4" aria-hidden />
-              {type === "lab" ? "Sessional (Lab)" : "Theory"}
-              <span className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs tabular-nums">
-                {group.length}
-              </span>
-              <ChevronDown
-                className="text-muted-foreground ml-auto size-4 transition-transform group-data-[state=closed]:-rotate-90"
-                aria-hidden
-              />
-            </CollapsibleTrigger>
-          </h2>
-          <CollapsibleContent className="grid gap-3 pt-1 pb-2 sm:grid-cols-2 xl:grid-cols-3">
-            {group.map(renderCourse)}
-          </CollapsibleContent>
-        </Collapsible>
-      );
-    });
+    const group = rows;
+    if (!group.length) return null;
+    const Icon = type === "lab" ? FlaskConical : BookOpen;
+    return (
+      <Collapsible defaultOpen key={selectedSeries + selected + type}>
+        <h2>
+          <CollapsibleTrigger className="group hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold focus-visible:ring-2">
+            <Icon className="text-primary size-4" aria-hidden />
+            {type === "lab" ? "Sessional (Lab)" : "Theory"}
+            <span className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs tabular-nums">
+              {group.length}
+            </span>
+            <ChevronDown
+              className="text-muted-foreground ml-auto size-4 transition-transform group-data-[state=closed]:-rotate-90"
+              aria-hidden
+            />
+          </CollapsibleTrigger>
+        </h2>
+        <CollapsibleContent className="grid gap-3 pt-1 pb-2 sm:grid-cols-2 xl:grid-cols-3">
+          {group.map(renderCourse)}
+        </CollapsibleContent>
+      </Collapsible>
+    );
   }
 
   function renderCourse(c: (typeof rows)[number]) {
@@ -210,6 +192,8 @@ export default async function CoursesPage({
           }
         : undefined;
     const assigned = "teachers" in c ? c.teachers : [];
+    const courseSlides =
+      "id" in c ? slides.filter((s) => s.courseId === c.id) : [];
     const routine =
       here && "id" in c
         ? "/dashboard/schedule/class-routine?" +
@@ -341,6 +325,15 @@ export default async function CoursesPage({
         key={c.code}
         className="bg-card mx-auto max-w-5xl rounded-xl border p-3"
       >
+        <p className="text-sm">
+          <Link
+            className="text-primary inline-flex items-center gap-1"
+            href={base}
+          >
+            <ArrowLeft size={14} /> All{" "}
+            {type === "lab" ? "sessional" : "theory"} courses
+          </Link>
+        </p>
         {info}
         {actions}
         <div className="space-y-2">
@@ -359,6 +352,15 @@ export default async function CoursesPage({
             <summary className="cursor-pointer">Full syllabus</summary>
             <p className="mt-2 leading-7 whitespace-pre-line">{c.syllabus}</p>
           </details>
+          {courseSlides.length > 0 && (
+            <LectureSlides
+              slides={courseSlides}
+              teachers={assigned}
+              topics={chapters}
+              canEdit={!!editor}
+              editor={editor}
+            />
+          )}
           {editor && "id" in c && (
             <CurriculumEditor
               course={{ ...c, version: editor.expectedVersion }}

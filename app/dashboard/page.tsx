@@ -20,7 +20,16 @@ export default async function DashboardPage() {
           "Check upcoming tests, finals and marks.",
           "/dashboard/schedule/exam-schedule",
         ],
-        ["Courses", "Browse courses and syllabuses.", "/dashboard/courses"],
+        [
+          "Theories",
+          "Browse theory courses and syllabuses.",
+          "/dashboard/theories",
+        ],
+        [
+          "Sessionals",
+          "Browse sessional courses and labs.",
+          "/dashboard/sessional",
+        ],
       ].map(([name, detail, href]) => (
         <Link
           key={href}

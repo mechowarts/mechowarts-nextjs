@@ -78,7 +78,14 @@ function testEntry(test: TestItemView, timing?: AssessmentItemView): Entry {
     ]
       .filter(Boolean)
       .join(" · "),
-    details: test.cancellationNotice || test.topics,
+    details:
+      test.cancellationNotice ||
+      test.topics ||
+      (test.slideCount != null
+        ? test.slideCount +
+          (test.slideCount === 1 ? " slide" : " slides") +
+          " to study"
+        : null),
     result: test.result,
     cancelled: test.state === "cancelled",
     timing,

@@ -232,6 +232,7 @@ export function applyTestReplacements(
       firstPeriod: range.firstPeriod,
       periodCount: range.periodCount,
       topics: test.topics,
+      slideCount: test.slideCount ?? null,
     });
   }
 

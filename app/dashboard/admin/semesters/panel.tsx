@@ -88,13 +88,13 @@ export default async function SemesterPage({
             </Link>
             <Link
               href={
-                "/dashboard/courses?series=" +
+                "/dashboard/theories?series=" +
                 selectedSeries +
                 "&level=" +
                 data.semester.level
               }
             >
-              View courses
+              View theories
             </Link>
           </div>
           <SemesterSetup

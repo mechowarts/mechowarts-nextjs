@@ -17,6 +17,19 @@ import type {
   TestItemView,
 } from "./types";
 
+function testDetails(test: ClassTestView) {
+  const parts: string[] = [];
+  if (test.topics) parts.push(test.topics);
+  if (test.slideCount != null) {
+    parts.push(
+      test.slideCount +
+        (test.slideCount === 1 ? " slide" : " slides") +
+        " to study",
+    );
+  }
+  return parts.length ? parts.join(" · ") : null;
+}
+
 export function currentDhakaNowMs() {
   return Date.now();
 }
@@ -64,6 +77,8 @@ export function buildExamView(data: SemesterData, nowMs: number): ExamViewData {
       timeLabel: range ? formatTimeRange(range.startTime, range.endTime) : null,
       room: test.room,
       topics: test.topics,
+      topicKeys: test.topicKeys ?? [],
+      slideCount: test.slideCount ?? null,
       state: test.state,
       cancellationNotice: test.cancellationNotice,
       version: test.version,
@@ -123,7 +138,7 @@ export function buildExamView(data: SemesterData, nowMs: number): ExamViewData {
       startMs,
       endMs,
       room: test.room,
-      details: test.topics,
+      details: testDetails(test),
     };
     if (nowMs > endMs) past.push(item);
     else upcoming.push(item);

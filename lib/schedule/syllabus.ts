@@ -1,6 +1,20 @@
 import { createHash } from "node:crypto";
 import type { Chapter } from "./topics";
 
+// Keep acronyms and mixed-case product names intact while fixing the first
+// letter of a lowercase topic label (for example, "introduction" -> "Introduction").
+export function fixTopicCasing(value: string): string {
+  const text = value.trim().replace(/\s+/g, " ");
+  if (!text) return text;
+  const match = /[A-Za-z0-9][A-Za-z0-9'’-]*/.exec(text);
+  if (!match || !/^[a-z]/.test(match[0])) return text;
+  if (/[A-Z]/.test(match[0].slice(1))) return text;
+  const index = match.index;
+  return (
+    text.slice(0, index) + match[0][0].toUpperCase() + text.slice(index + 1)
+  );
+}
+
 // Keep decimals, abbreviations and parenthesized lists intact.
 export function splitSyllabus(source: string | null): Chapter[] {
   const chapters: Chapter[] = [];
@@ -31,7 +45,11 @@ export function splitSyllabus(source: string | null): Chapter[] {
         .digest("hex");
       const ordinal = seen.get(hash) ?? 0;
       seen.set(hash, ordinal + 1);
-      chapter.topics.push({ text, key: hash + "-" + ordinal });
+      // Hash the original text so saved progress keys remain stable.
+      chapter.topics.push({
+        text: fixTopicCasing(text),
+        key: hash + "-" + ordinal,
+      });
     }
   }
   return chapters;

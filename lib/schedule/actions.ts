@@ -21,6 +21,7 @@ import {
   seriesRepresentatives,
   teacherAssignments,
   weeklyMeetings,
+  lectureSlides,
 } from "@/db/schema";
 import { STUDENT_EMAIL_REGEX } from "@/lib/student-session";
 
@@ -45,6 +46,7 @@ import {
 } from "./dates";
 import { groupsOverlap, alternatingLab, groupForWeek } from "./groups";
 import { buildRoutineBaseEntries, getTeachingWeekSummary } from "./routine";
+import { canonicalDriveUrl, parseDriveLink } from "./drive";
 import type {
   ActionResult,
   CalendarChangeAction,
@@ -281,6 +283,7 @@ async function loadSemesterDataFromTx(
       credits: course.credits,
       contact: course.contact,
       syllabus: course.syllabus,
+      chapters: splitSyllabus(course.syllabus ?? null),
       teachers: teacherRows
         .filter((teacher) => teacher.courseId === course.id)
         .map((teacher) => ({
@@ -329,6 +332,8 @@ async function loadSemesterDataFromTx(
       customEndTime: normalizeTime(row.customEndTime),
       room: row.room,
       topics: row.topics,
+      topicKeys: row.topicKeys ?? [],
+      slideCount: row.slideCount ?? null,
       state: row.state as ClassTestState,
       cancellationNotice: row.cancellationNotice,
       version: row.version,
@@ -1815,7 +1820,8 @@ export async function saveClassTestAction(input: {
   customStartTime: string | null;
   customEndTime: string | null;
   room: string | null;
-  topics: string | null;
+  topicKeys?: string[];
+  slideCount?: number | null;
   cancellationNotice: string | null;
   expectedVersion: number;
 }): Promise<ActionResult<{ id: string }>> {
@@ -1832,7 +1838,13 @@ export async function saveClassTestAction(input: {
       plannedWeek = requireInteger(input.plannedWeek, "Planned week", 1, 60);
     }
     const room = optionalText(input.room, 80);
-    const topics = optionalText(input.topics, 2000);
+    let slideCount: number | null = null;
+    if (input.slideCount != null) {
+      slideCount = requireInteger(input.slideCount, "Slides to study", 0, 999);
+    }
+    if (input.topicKeys != null && !Array.isArray(input.topicKeys)) {
+      throw new ActionError("Choose topics from the course syllabus.");
+    }
 
     let confirmedDate: string | null = null;
     let periodStart: number | null = null;
@@ -1960,6 +1972,32 @@ export async function saveClassTestAction(input: {
       }
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
 
+      const topicTextByKey = new Map<string, string>();
+      for (const chapter of splitSyllabus(course.syllabus ?? null)) {
+        for (const topic of chapter.topics) {
+          topicTextByKey.set(topic.key, topic.text);
+        }
+      }
+      const requestedKeys = input.topicKeys ?? [];
+      if (!Array.isArray(requestedKeys)) {
+        throw new ActionError("Choose topics from the course syllabus.");
+      }
+      const seenKeys = new Set<string>();
+      const topicKeys: string[] = [];
+      for (const key of requestedKeys) {
+        if (typeof key !== "string" || !topicTextByKey.has(key)) {
+          throw new ActionError("Choose topics from this course's syllabus.");
+        }
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        topicKeys.push(key);
+      }
+      const topics =
+        topicKeys
+          .map((key) => topicTextByKey.get(key))
+          .filter((text): text is string => !!text)
+          .join("; ") || null;
+
       if (input.state === "confirmed" && confirmedDate) {
         const range = classTestTimeRange({
           periodStart,
@@ -1993,6 +2031,8 @@ export async function saveClassTestAction(input: {
         customEndTime,
         room,
         topics,
+        topicKeys,
+        slideCount,
         state: input.state,
         cancellationNotice,
       };
@@ -2079,6 +2119,161 @@ export async function deleteClassTestAction(input: {
         );
       }
       await tx.delete(classTests).where(eq(classTests.id, test.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+function syllabusTopicTextByKey(syllabus: string | null) {
+  const map = new Map<string, string>();
+  for (const chapter of splitSyllabus(syllabus ?? null)) {
+    for (const topic of chapter.topics) {
+      map.set(topic.key, topic.text);
+    }
+  }
+  return map;
+}
+
+export async function saveLectureSlideAction(input: {
+  id?: string;
+  semesterId: string;
+  seriesCode: string;
+  courseId: string;
+  teacherAssignmentId: string;
+  title: string;
+  driveUrl: string;
+  topicKeys?: string[];
+  expectedVersion: number;
+}): Promise<ActionResult<{ id: string }>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const title = requireText(input.title, "Slide title", 160);
+    const parsedLink = parseDriveLink(input.driveUrl);
+    if (!parsedLink) {
+      throw new ActionError("Enter a valid Google Drive link.");
+    }
+    const driveUrl = canonicalDriveUrl(parsedLink);
+    const db = getScheduleDb();
+    const savedId = await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
+      const topicTextByKey = syllabusTopicTextByKey(course.syllabus);
+      const requestedKeys = input.topicKeys ?? [];
+      if (!Array.isArray(requestedKeys)) {
+        throw new ActionError("Choose topics from this course's syllabus.");
+      }
+      const seenKeys = new Set<string>();
+      const topicKeys: string[] = [];
+      for (const key of requestedKeys) {
+        if (typeof key !== "string" || !topicTextByKey.has(key)) {
+          throw new ActionError("Choose topics from this course's syllabus.");
+        }
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        topicKeys.push(key);
+      }
+      if (input.id) {
+        const [slide] = await tx
+          .select()
+          .from(lectureSlides)
+          .where(eq(lectureSlides.id, input.id))
+          .limit(1);
+        if (!slide) throw new ActionError("That lecture slide was not found.");
+        if (
+          slide.courseId !== input.courseId ||
+          slide.teacherAssignmentId !== input.teacherAssignmentId
+        ) {
+          throw new ActionError(
+            "That lecture slide belongs to a different course.",
+          );
+        }
+        await tx
+          .update(lectureSlides)
+          .set({
+            title,
+            driveUrl,
+            topicKeys,
+            updatedAt: new Date(),
+          })
+          .where(eq(lectureSlides.id, slide.id));
+        await bumpSemesterVersion(tx, input.semesterId);
+        return slide.id;
+      }
+      const [existing] = await tx
+        .select({ sortOrder: lectureSlides.sortOrder })
+        .from(lectureSlides)
+        .where(eq(lectureSlides.courseId, input.courseId))
+        .orderBy(desc(lectureSlides.sortOrder))
+        .limit(1);
+      const sortOrder = existing ? existing.sortOrder + 1 : 0;
+      const [created] = await tx
+        .insert(lectureSlides)
+        .values({
+          courseId: input.courseId,
+          teacherAssignmentId: input.teacherAssignmentId,
+          title,
+          driveUrl,
+          topicKeys,
+          sortOrder,
+        })
+        .returning({ id: lectureSlides.id });
+      await bumpSemesterVersion(tx, input.semesterId);
+      return created.id;
+    });
+    return { id: savedId };
+  });
+}
+
+export async function deleteLectureSlideAction(input: {
+  id: string;
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    const db = getScheduleDb();
+    await db.transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const [slide] = await tx
+        .select()
+        .from(lectureSlides)
+        .where(eq(lectureSlides.id, input.id))
+        .limit(1);
+      if (!slide) throw new ActionError("That lecture slide was not found.");
+      const [course] = await tx
+        .select({ id: courses.id })
+        .from(courses)
+        .where(
+          and(
+            eq(courses.id, slide.courseId),
+            eq(courses.semesterId, input.semesterId),
+          ),
+        )
+        .limit(1);
+      if (!course)
+        throw new ActionError(
+          "That lecture slide was not found in this semester.",
+        );
+      await tx.delete(lectureSlides).where(eq(lectureSlides.id, slide.id));
       await bumpSemesterVersion(tx, input.semesterId);
     });
     return undefined;

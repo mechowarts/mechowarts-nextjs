@@ -16,11 +16,13 @@ import {
   series,
   teacherAssignments,
   weeklyMeetings,
+  lectureSlides,
 } from "@/db/schema";
 
 import faculty from "@/data/ruet-faculty.json";
 import { numericStringToCents } from "./average";
 import { normalizeTime } from "./dates";
+import { splitSyllabus } from "./syllabus";
 import type {
   CalendarChangeAction,
   ClassTestState,
@@ -98,6 +100,25 @@ export async function getCourseTeachers(courseIds: string[]) {
   return rows.map(({ profile, ...assignment }) => ({
     ...assignment,
     photo: photos.get(profile ?? ""),
+  }));
+}
+export async function getLectureSlides(courseIds: string[]) {
+  if (!courseIds.length) return [];
+  const db = getScheduleDb();
+  const rows = await db
+    .select()
+    .from(lectureSlides)
+    .where(inArray(lectureSlides.courseId, courseIds))
+    .orderBy(asc(lectureSlides.courseId), asc(lectureSlides.sortOrder));
+  return rows.map((row) => ({
+    id: row.id,
+    courseId: row.courseId,
+    teacherAssignmentId: row.teacherAssignmentId,
+    title: row.title,
+    driveUrl: row.driveUrl,
+    topicKeys: row.topicKeys ?? [],
+    sortOrder: row.sortOrder,
+    version: row.version,
   }));
 }
 export async function loadSemesterData(
@@ -206,6 +227,7 @@ export async function loadSemesterData(
     credits: course.credits,
     contact: course.contact,
     syllabus: routineOnly ? undefined : course.syllabus,
+    chapters: splitSyllabus(course.syllabus ?? null),
     teachers: teacherRows
       .filter((teacher) => teacher.courseId === course.id)
       .map((teacher) => ({
@@ -260,6 +282,8 @@ export async function loadSemesterData(
       customEndTime: normalizeTime(row.customEndTime),
       room: row.room,
       topics: row.topics,
+      topicKeys: row.topicKeys ?? [],
+      slideCount: row.slideCount ?? null,
       state: row.state as ClassTestState,
       cancellationNotice: row.cancellationNotice,
       version: row.version,

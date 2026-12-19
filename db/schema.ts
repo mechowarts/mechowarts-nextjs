@@ -290,6 +290,8 @@ export const classTests = pgTable(
     customEndTime: time("custom_end_time"),
     room: varchar("room", { length: 80 }),
     topics: text("topics"),
+    topicKeys: jsonb("topic_keys").$type<string[]>().default([]).notNull(),
+    slideCount: integer("slide_count"),
     state: classTestState("state").default("planned").notNull(),
     cancellationNotice: text("cancellation_notice"),
     ...timestamps,
@@ -307,6 +309,10 @@ export const classTests = pgTable(
     index("class_tests_course_id_idx").on(table.courseId),
     check("class_tests_slot_number_check", sql`${table.slotNumber} > 0`),
     check(
+      "class_tests_slide_count_check",
+      sql`${table.slideCount} is null or ${table.slideCount} between 0 and 999`,
+    ),
+    check(
       "class_tests_planned_week_check",
       sql`${table.plannedWeek} is null or ${table.plannedWeek} > 0`,
     ),
@@ -322,6 +328,29 @@ export const classTests = pgTable(
       "class_tests_confirmed_schedule_check",
       sql`${table.state} <> 'confirmed' or (${table.confirmedDate} is not null and ((${table.periodStart} is not null and ${table.periodCount} is not null and ${table.customStartTime} is null and ${table.customEndTime} is null) or (${table.periodStart} is null and ${table.periodCount} is null and ${table.customStartTime} is not null and ${table.customEndTime} is not null)))`,
     ),
+  ],
+);
+
+export const lectureSlides = pgTable(
+  "lecture_slides",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    teacherAssignmentId: uuid("teacher_assignment_id")
+      .notNull()
+      .references(() => teacherAssignments.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 160 }).notNull(),
+    driveUrl: text("drive_url").notNull(),
+    topicKeys: jsonb("topic_keys").$type<string[]>().default([]).notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    index("lecture_slides_course_id_idx").on(table.courseId),
+    index("lecture_slides_teacher_id_idx").on(table.teacherAssignmentId),
+    index("lecture_slides_course_sort_idx").on(table.courseId, table.sortOrder),
   ],
 );
 

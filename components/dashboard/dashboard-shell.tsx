@@ -118,9 +118,7 @@ export default function DashboardShell({
               className={
                 calendar
                   ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
-                  : pathname === "/dashboard/courses"
-                    ? "min-w-0 p-2 sm:p-3"
-                    : "min-w-0 px-4 py-5 md:px-6 lg:px-8"
+                  : "min-w-0 px-4 py-5 md:px-6 lg:px-8"
               }
             >
               {children}

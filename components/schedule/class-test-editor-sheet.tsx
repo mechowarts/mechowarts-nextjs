@@ -44,6 +44,7 @@ import type {
 } from "@/lib/schedule/types";
 
 import TeacherAvatar from "./teacher-avatar";
+import SyllabusTopicsPicker from "./syllabus-topics-picker";
 import { classTestSlot, teachingWeekStarts } from "@/lib/schedule/calendar";
 import ActionError from "./action-error";
 import { useScheduleAction } from "./use-schedule-action";
@@ -136,10 +137,17 @@ export default function ClassTestEditorSheet({
   );
   const [roomOverride, setRoom] = useState(editing?.room ?? undefined);
   const room = roomOverride ?? meeting?.room ?? "";
-  const [topics, setTopics] = useState(editing?.topics ?? "");
+  const [topicKeys, setTopicKeys] = useState<string[]>(
+    editing?.topicKeys ?? [],
+  );
+  const [slideCountInput, setSlideCountInput] = useState(
+    editing?.slideCount != null ? String(editing.slideCount) : "",
+  );
   const [notice, setNotice] = useState(editing?.cancellationNotice ?? "");
   const editAction = useScheduleAction();
   const teachers = theoryCourses.find((c) => c.id === courseId)?.teachers ?? [];
+  const selectedCourse = theoryCourses.find((c) => c.id === courseId);
+  const chapters = selectedCourse?.chapters ?? [];
   const countOptions = PERIOD_OPTIONS.filter((n) =>
     validatePeriodSpan(Number(periodStart), n),
   );
@@ -190,7 +198,8 @@ export default function ClassTestEditorSheet({
         customStartTime: timeMode === "custom" ? customStart : null,
         customEndTime: timeMode === "custom" ? customEnd : null,
         room,
-        topics,
+        topicKeys,
+        slideCount: slideCountInput ? Number(slideCountInput) : null,
         cancellationNotice: state === "cancelled" ? notice : null,
         expectedVersion: semester.version,
       }),
@@ -238,6 +247,7 @@ export default function ClassTestEditorSheet({
                 value={courseId || undefined}
                 onValueChange={(value) => {
                   setCourseId(value);
+                  setTopicKeys([]);
                   const course = theoryCourses.find(
                     (item) => item.id === value,
                   );
@@ -445,12 +455,23 @@ export default function ClassTestEditorSheet({
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="test-topics">Topics</Label>
+              <Label htmlFor="test-topics">Syllabus topics</Label>
+              <SyllabusTopicsPicker
+                chapters={chapters}
+                value={topicKeys}
+                onChange={setTopicKeys}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="test-slide-count">Lecture slides to study</Label>
               <Input
-                id="test-topics"
-                value={topics}
-                onChange={(event) => setTopics(event.target.value)}
-                placeholder="Chapters 1 to 3"
+                id="test-slide-count"
+                type="number"
+                min={0}
+                max={999}
+                value={slideCountInput}
+                onChange={(event) => setSlideCountInput(event.target.value)}
+                placeholder="Optional"
               />
             </div>
             {state === "cancelled" ? (

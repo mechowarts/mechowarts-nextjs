@@ -26,7 +26,12 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/dashboard/curriculum",
-        destination: "/dashboard/courses",
+        destination: "/dashboard/theories",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/courses",
+        destination: "/dashboard/theories",
         permanent: false,
       },
       {

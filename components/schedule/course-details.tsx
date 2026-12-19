@@ -35,6 +35,7 @@ export type CourseInfo = {
     date: string | null;
     week: number | null;
     topics: string | null;
+    slideCount?: number | null;
     result: PrivateMark | null;
     canMark: boolean;
   }[];
@@ -252,6 +253,11 @@ export default function CourseDetails({
                     {test.date ??
                       (test.week ? "Week " + test.week : "Date pending")}{" "}
                     · {test.topics || "Topic pending"}
+                    {test.slideCount != null &&
+                      " · " +
+                        test.slideCount +
+                        (test.slideCount === 1 ? " slide" : " slides") +
+                        " to study"}
                   </p>
                 </div>
               );

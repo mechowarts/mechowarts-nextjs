@@ -1,3 +1,5 @@
+import type { Chapter } from "./topics";
+
 export type LabGroup = "pending" | "first" | "second";
 export type ScheduleDayName = "Sat" | "Sun" | "Mon" | "Tue" | "Wed";
 export type SemesterState = "draft" | "active" | "archived";
@@ -43,6 +45,7 @@ export interface CourseView {
   credits?: string | null;
   contact?: string | null;
   teachers: TeacherView[];
+  chapters?: Chapter[];
 }
 
 export interface WeeklyMeetingView {
@@ -88,6 +91,8 @@ export interface ClassTestView {
   customEndTime: string | null;
   room: string | null;
   topics: string | null;
+  topicKeys?: string[];
+  slideCount?: number | null;
   state: ClassTestState;
   cancellationNotice: string | null;
   version: number;
@@ -112,6 +117,17 @@ export interface PrivateResultView extends PrivateMark {
 export interface PrivateMark {
   state: ResultState;
   scoreCents: number | null;
+  version: number;
+}
+
+export interface LectureSlideView {
+  id: string;
+  courseId: string;
+  teacherAssignmentId: string;
+  title: string;
+  driveUrl: string;
+  topicKeys: string[];
+  sortOrder: number;
   version: number;
 }
 
@@ -142,6 +158,7 @@ export interface RoutineGridEntry {
   firstPeriod: number;
   periodCount: number;
   topics?: string | null;
+  slideCount?: number | null;
 }
 
 export interface TeachingWeekSummary {
@@ -207,6 +224,8 @@ export interface TestItemView {
   timeLabel: string | null;
   room: string | null;
   topics: string | null;
+  topicKeys?: string[];
+  slideCount?: number | null;
   state: ClassTestState;
   cancellationNotice: string | null;
   version: number;

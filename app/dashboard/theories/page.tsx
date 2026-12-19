@@ -1,14 +1,13 @@
-import { BookOpen } from "lucide-react";
-import ComingSoon from "@/components/dashboard/coming-soon";
 import { requireStudent } from "@/lib/student-session";
+import CourseResourceView from "@/components/schedule/course-resource-view";
 
 export const metadata = { title: "Theories | Mechowarts" };
 
-export default async function TheoriesPage() {
+export default async function TheoriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ series?: string; level?: string; course?: string }>;
+}) {
   await requireStudent();
-  return (
-    <ComingSoon icon={BookOpen}>
-      Reading materials and references for your theory courses.
-    </ComingSoon>
-  );
+  return <CourseResourceView type="theory" searchParams={searchParams} />;
 }

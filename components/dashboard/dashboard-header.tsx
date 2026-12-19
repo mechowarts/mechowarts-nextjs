@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { SheetTrigger } from "@/components/ui/sheet";
 
@@ -9,7 +10,6 @@ function pageTitle(pathname: string) {
   if (pathname === "/dashboard") return "Home";
   if (pathname === "/dashboard/family") return "MTE Family";
   if (pathname === "/dashboard/report-cover") return "Report Cover Generator";
-  if (pathname === "/dashboard/pomodoro") return "Pomodoro Timer";
   if (
     pathname === "/dashboard/admin" ||
     pathname.startsWith("/dashboard/admin/")
@@ -29,17 +29,62 @@ function pageTitle(pathname: string) {
     .join(" ");
 }
 
+const SEGMENT_LABELS: Record<string, string> = {
+  schedule: "Schedule",
+  "class-routine": "Class Routine",
+  "exam-schedule": "Exam Schedule",
+  theories: "Theories",
+  sessional: "Sessionals",
+  admin: "Administration",
+  family: "MTE Family",
+  notes: "Notes",
+  chat: "Chat",
+  "grade-calculator": "Grade Calculator",
+  "report-cover": "Report Cover Generator",
+  pomodoro: "Pomodoro Timer",
+};
+
+function segmentLabel(segment: string) {
+  if (SEGMENT_LABELS[segment]) return SEGMENT_LABELS[segment];
+  return segment
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+type Crumb = { label: string; href?: string };
+
+function breadcrumbTrail(pathname: string): Crumb[] {
+  const segments = pathname.split("/").filter(Boolean);
+  if (segments.length === 0) return [];
+  const trail: Crumb[] = [{ label: "Dashboard", href: "/dashboard" }];
+  for (let i = 1; i < segments.length; i++) {
+    const segment = segments[i];
+    if (segment === "schedule") {
+      trail.push({ label: "Schedule", href: "/dashboard/schedule" });
+      continue;
+    }
+    if (segment === "admin") {
+      trail.push({ label: "Administration", href: "/dashboard/admin" });
+      continue;
+    }
+    trail.push({ label: segmentLabel(segment) });
+  }
+  return trail;
+}
+
 export default function DashboardHeader({
   actionsRef,
   pathname,
   navigating,
 }: {
+  actionsRef: (node: HTMLDivElement | null) => void;
   pathname: string;
   navigating: boolean;
-  actionsRef: (node: HTMLDivElement | null) => void;
 }) {
   const calendar = pathname.startsWith("/dashboard/schedule/class-routine");
   const title = pageTitle(pathname);
+  const crumbs = breadcrumbTrail(pathname);
   return (
     <header className="bg-card sticky top-0 z-40 flex h-12 shrink-0 items-center gap-1 border-b px-1.5 sm:gap-3 sm:px-4">
       <SheetTrigger asChild>
@@ -52,14 +97,49 @@ export default function DashboardHeader({
         </button>
       </SheetTrigger>
 
-      <h1
-        className={cn(
-          "min-w-0 shrink-0 truncate text-sm font-semibold tracking-tight max-sm:max-w-[28vw] sm:text-base",
-          calendar && "max-lg:sr-only",
-        )}
-      >
-        {title}
-      </h1>
+      <div className="flex min-w-0 flex-col justify-center">
+        <h1
+          className={cn(
+            "min-w-0 shrink-0 truncate text-sm font-semibold tracking-tight max-sm:max-w-[28vw] sm:text-base",
+            calendar && "max-lg:sr-only",
+          )}
+        >
+          {title}
+        </h1>
+        <nav
+          aria-label="Breadcrumb"
+          className="text-muted-foreground min-w-0 overflow-hidden text-[10px] leading-tight"
+        >
+          <ol className="flex items-center gap-1 whitespace-nowrap">
+            {crumbs.map((crumb, index) => {
+              const isLast = index === crumbs.length - 1;
+              return (
+                <li
+                  key={crumb.label}
+                  className="flex min-w-0 items-center gap-1"
+                >
+                  {index > 0 && <span aria-hidden="true">/</span>}
+                  {crumb.href && !isLast ? (
+                    <Link
+                      href={crumb.href}
+                      className="hover:text-foreground truncate underline underline-offset-4"
+                    >
+                      {crumb.label}
+                    </Link>
+                  ) : (
+                    <span
+                      aria-current={isLast ? "page" : undefined}
+                      className="truncate"
+                    >
+                      {crumb.label}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      </div>
       <div
         ref={actionsRef}
         id="page-actions"

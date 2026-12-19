@@ -53,7 +53,6 @@ const groupItems: SidebarItem[] = [
       },
     ],
   },
-  { label: "Courses", href: "/dashboard/courses", icon: BookOpen },
   { label: "MTE Family", href: "/dashboard/family", icon: Users },
   { label: "Chat", href: "/dashboard/chat", icon: MessageSquare },
 ];

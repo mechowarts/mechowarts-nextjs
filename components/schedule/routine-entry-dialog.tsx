@@ -41,6 +41,7 @@ import {
 } from "@/lib/schedule/dates";
 import { alternatingLab, groupForWeek, labLabels } from "@/lib/schedule/groups";
 import LabGroupPicker from "./lab-group-picker";
+import SyllabusTopicsPicker from "./syllabus-topics-picker";
 
 import type {
   LabGroup,
@@ -192,7 +193,10 @@ function EntryFields({
   );
   const [room, setRoom] = useState(entry?.room ?? "");
   const [once, setOnce] = useState(!!change);
-  const [topics, setTopics] = useState(test?.topics ?? "");
+  const [topicKeys, setTopicKeys] = useState<string[]>(test?.topicKeys ?? []);
+  const [slideCountInput, setSlideCountInput] = useState(
+    test?.slideCount != null ? String(test.slideCount) : "",
+  );
   const [plan, setPlan] = useState("");
   const originalPeriod =
     test?.customStartTime && test.customEndTime
@@ -253,7 +257,8 @@ function EntryFields({
               periodCount: custom ? null : Number(periodCount),
               customStartTime: start || null,
               customEndTime: end || null,
-              topics,
+              topicKeys,
+              slideCount: slideCountInput ? Number(slideCountInput) : null,
               cancellationNotice: null,
             })
           : once
@@ -317,10 +322,13 @@ function EntryFields({
               onChange={(e) => {
                 const t = plans.find((t) => t.id === e.target.value);
                 setPlan(e.target.value);
-                setTopics(t?.topics ?? "");
                 if (t) {
                   setTeacherId(t.teacherAssignmentId);
                   setRoom(t.room ?? "");
+                  setTopicKeys(t.topicKeys ?? []);
+                  setSlideCountInput(
+                    t.slideCount != null ? String(t.slideCount) : "",
+                  );
                 }
               }}
             >
@@ -333,12 +341,26 @@ function EntryFields({
               ))}
             </select>
           )}
-          <Input
-            placeholder="Exam topics"
-            aria-label="Exam topics"
-            value={topics}
-            onChange={(e) => setTopics(e.target.value)}
-          />
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Syllabus topics</p>
+            <SyllabusTopicsPicker
+              chapters={selectedCourse?.chapters ?? []}
+              value={topicKeys}
+              onChange={setTopicKeys}
+            />
+            <div className="space-y-1.5">
+              <Label htmlFor="test-slide-count">Lecture slides to study</Label>
+              <Input
+                id="test-slide-count"
+                type="number"
+                min={0}
+                max={999}
+                value={slideCountInput}
+                onChange={(e) => setSlideCountInput(e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+          </div>
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">

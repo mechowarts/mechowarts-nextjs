@@ -173,6 +173,7 @@ export default async function ClassRoutinePage({
                 date: test.confirmedDate,
                 week: test.plannedWeek,
                 topics: test.topics,
+                slideCount: test.slideCount ?? null,
                 result: result ?? null,
                 canMark:
                   !!personal &&
