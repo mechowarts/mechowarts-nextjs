@@ -33,10 +33,12 @@ export default function FinalEditorSheet({
   editing,
   close,
   data,
+  initialDate,
 }: {
   editing?: FinalExamView;
   close: () => void;
   data: SemesterData;
+  initialDate?: string;
 }) {
   const { semester } = data;
   const courses = data.courses.filter(
@@ -47,7 +49,9 @@ export default function FinalEditorSheet({
   const [courseId, setCourseId] = useState(
     editing?.courseId ?? courses[0]?.id ?? "",
   );
-  const [examDate, setExamDate] = useState(editing?.examDate ?? "");
+  const [examDate, setExamDate] = useState(
+    editing?.examDate ?? initialDate ?? "",
+  );
   const [startTime, setStartTime] = useState(
     normalizeTime(editing?.startTime) ?? "09:00",
   );

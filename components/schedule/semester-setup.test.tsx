@@ -415,6 +415,7 @@ function exams(admin: boolean, schedule = examData) {
 it("opens a complete class test form from the empty section", async () => {
   const user = userEvent.setup();
   render(exams(true, editable));
+  await user.click(screen.getByRole("button", { name: "Cards" }));
   expect(screen.getAllByRole("button", { name: /^Add / })).toHaveLength(3);
   await user.click(screen.getByRole("button", { name: "Add class test" }));
   expect(screen.queryByLabelText("Date")).toBeNull();
@@ -445,6 +446,7 @@ it("opens a complete class test form from the empty section", async () => {
 it("edits the selected semester exam in place", async () => {
   const user = userEvent.setup();
   render(exams(true));
+  await user.click(screen.getByRole("button", { name: "Cards" }));
   await user.click(
     within(screen.getByRole("region", { name: "Semester exams" })).getByRole(
       "button",

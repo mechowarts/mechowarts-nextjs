@@ -54,10 +54,14 @@ export default function ClassTestEditorSheet({
   editing,
   close,
   data,
+  initialWeek,
+  initialDay,
 }: {
   editing?: ClassTestView;
   close: () => void;
   data: SemesterData;
+  initialWeek?: number | null;
+  initialDay?: ScheduleDayName | null;
 }) {
   const { semester } = data;
   const theoryCourses = data.courses.filter((c) => c.type === "theory");
@@ -79,10 +83,10 @@ export default function ClassTestEditorSheet({
   const [plannedDay, setPlannedDay] = useState<ScheduleDayName | null>(
     originalDay && isSchoolDay(originalDay)
       ? originalDay
-      : (editing?.plannedDay ?? null),
+      : (editing?.plannedDay ?? initialDay ?? null),
   );
   const [plannedWeek, setPlannedWeek] = useState(
-    String(originalWeek || editing?.plannedWeek || ""),
+    String(originalWeek || editing?.plannedWeek || initialWeek || ""),
   );
   const [state, setState] = useState<ClassTestState>(
     editing?.state ?? "confirmed",

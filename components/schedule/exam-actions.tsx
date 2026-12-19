@@ -8,6 +8,8 @@ import {
   CalendarDays,
   Pencil,
   ChevronRight,
+  Table2,
+  LayoutList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +28,7 @@ import type {
   AssessmentItemView,
 } from "@/lib/schedule/types";
 import ClassTestEditorSheet from "./class-test-editor-sheet";
+import ExamTableView from "./exam-table-view";
 import FinalEditorSheet from "./final-editor-sheet";
 import TeacherAvatar from "./teacher-avatar";
 import Countdown from "./countdown";
@@ -96,6 +99,9 @@ export default function ExamActions({
   active: boolean;
 }) {
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [viewMode, setViewMode] = useState<"table" | "cards">(
+    editorData ? "table" : "cards",
+  );
   const [folded, setFolded] = useState<
     Partial<Record<Selection["kind"], boolean>>
   >({});
@@ -159,206 +165,255 @@ export default function ExamActions({
   const RowIcon = editorData ? Pencil : ChevronRight;
   return (
     <>
-      {sections.map(({ kind, title, Icon, items, add }) => (
-        <section key={kind} aria-label={title} className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1">
-              <button
-                type="button"
-                aria-expanded={!folded[kind]}
-                aria-controls={"exam-section-" + kind}
-                onClick={() =>
-                  setFolded((current) => ({
-                    ...current,
-                    [kind]: !current[kind],
-                  }))
-                }
-                className="group hover:text-primary flex min-h-10 w-full items-center gap-2 rounded-md text-left text-base font-semibold sm:text-lg"
-              >
-                <Icon
-                  className="text-primary size-4 shrink-0"
-                  aria-hidden="true"
-                />
-                {title}
-                <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
-                  {items.length}
-                </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="text-muted-foreground size-4 shrink-0 group-aria-expanded:rotate-90 motion-safe:transition-transform"
-                />
-              </button>
-            </h2>
-            {editorData && (
-              <Button
-                className="ml-auto"
-                size="sm"
-                aria-label={add}
-                onClick={() => {
-                  setFolded((current) => ({ ...current, [kind]: false }));
-                  setSelection({ kind });
-                }}
-              >
-                <Plus aria-hidden="true" />
-                Add
-              </Button>
-            )}
-          </div>
+      {editorData && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-muted-foreground text-xs sm:text-sm">
+            {viewMode === "table"
+              ? "Drag a chip between cells to reschedule, or click a chip to edit."
+              : "Switch to Table to add or move assessments on a day-by-week board."}
+          </p>
           <div
-            id={"exam-section-" + kind}
-            hidden={!!folded[kind]}
-            className="space-y-3 empty:hidden"
+            role="group"
+            aria-label="Exam schedule view"
+            className="bg-muted inline-flex rounded-lg p-1"
           >
-            {items.length ? (
-              <ul className="grid gap-2">
-                {items.map((item) => (
-                  <li key={item.kind + item.id}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelection({ kind: item.kind, id: item.id })
-                      }
-                      className="bg-card hover:border-primary/60 flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm shadow-sm transition-colors sm:p-4"
-                    >
-                      {item.teacher && <TeacherAvatar {...item.teacher} />}
-                      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
-                        <span className="flex min-w-0 flex-col gap-1 wrap-anywhere">
-                          <span className="font-semibold">
-                            {item.code} · {item.title}
-                          </span>
-                          <span className="text-muted-foreground text-xs">
-                            {item.description}
-                          </span>
-                          {item.details && (
-                            <span className="line-clamp-2">{item.details}</span>
-                          )}
-                        </span>
-                        {kind === "assessment" && item.timing ? (
-                          <Countdown
-                            startMs={item.timing.startMs}
-                            endMs={item.timing.endMs}
-                            serverNowMs={view.serverNowMs}
-                          />
-                        ) : !isAdmin && item.result ? (
-                          <span className="text-primary font-semibold">
-                            {markText(item.result, item.kind)}
-                          </span>
-                        ) : null}
-                      </span>
-                      <RowIcon
-                        className="text-muted-foreground size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              !editorData && (
-                <p className="text-muted-foreground text-sm">
-                  No {title.toLowerCase()}.
-                </p>
-              )
-            )}
-            {kind === "test" &&
-              !isAdmin &&
-              view.markGroups.map(
-                (group) =>
-                  group.average.displayAverage && (
-                    <p key={group.courseId} className="text-sm">
-                      {group.courseCode} ·{" "}
-                      {group.average.status === "provisional"
-                        ? "Provisional average"
-                        : "Average"}{" "}
-                      {group.average.displayAverage} / 20 (
-                      {group.average.counted} counted)
-                    </p>
-                  ),
-              )}
-          </div>
-        </section>
-      ))}
-      {editorData && selection?.kind === "assessment" && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) close();
-          }}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add assessment</DialogTitle>
-              <DialogDescription>
-                Choose the type of assessment.
-              </DialogDescription>
-            </DialogHeader>
-            <Button onClick={() => setSelection({ kind: "test" })}>
-              Class test
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === "table" ? "default" : "ghost"}
+              aria-pressed={viewMode === "table"}
+              onClick={() => setViewMode("table")}
+            >
+              <Table2 aria-hidden="true" />
+              Table
             </Button>
             <Button
-              variant="outline"
-              onClick={() => setSelection({ kind: "final" })}
+              type="button"
+              size="sm"
+              variant={viewMode === "cards" ? "default" : "ghost"}
+              aria-pressed={viewMode === "cards"}
+              onClick={() => setViewMode("cards")}
             >
-              Semester exam
+              <LayoutList aria-hidden="true" />
+              Cards
             </Button>
-          </DialogContent>
-        </Dialog>
+          </div>
+        </div>
       )}
-      {editorData && selection?.kind === "test" && (
-        <ClassTestEditorSheet
-          data={editorData}
-          editing={editorData.classTests.find((t) => t.id === selection.id)}
-          close={close}
-        />
-      )}
-      {editorData && selection?.kind === "final" && (
-        <FinalEditorSheet
-          data={editorData}
-          editing={editorData.finalExams.find((t) => t.id === selection.id)}
-          close={close}
-        />
-      )}
-      {!editorData && selected && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) close();
-          }}
-        >
-          <DialogContent>
-            <DialogHeader className="pr-8">
-              <DialogTitle>
-                {selected.code} · {selected.title}
-              </DialogTitle>
-              <DialogDescription className="flex items-center gap-2">
-                {selected.teacher && <TeacherAvatar {...selected.teacher} />}
-                {selected.description}
-              </DialogDescription>
-            </DialogHeader>
-            {selected.details && (
-              <p className="whitespace-pre-wrap">{selected.details}</p>
-            )}
-            {!isAdmin && (
-              <div className="flex flex-col gap-3">
-                <h3 className="font-semibold">
-                  My marks{" "}
-                  {selected.result &&
-                    " · " + markText(selected.result, selected.kind)}
-                </h3>
-                {active && !selected.cancelled ? (
-                  <ResultEntry
-                    kind={selected.kind}
-                    assessmentId={selected.id}
-                    result={selected.result}
-                    close={close}
-                  />
-                ) : (
-                  <p>Marks are read only.</p>
+      {editorData && viewMode === "table" ? (
+        <ExamTableView data={editorData} />
+      ) : (
+        <>
+          {sections.map(({ kind, title, Icon, items, add }) => (
+            <section
+              key={kind}
+              aria-label={title}
+              className="flex flex-col gap-3"
+            >
+              <div className="flex items-center gap-2">
+                <h2 className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    aria-expanded={!folded[kind]}
+                    aria-controls={"exam-section-" + kind}
+                    onClick={() =>
+                      setFolded((current) => ({
+                        ...current,
+                        [kind]: !current[kind],
+                      }))
+                    }
+                    className="group hover:text-primary flex min-h-10 w-full items-center gap-2 rounded-md text-left text-base font-semibold sm:text-lg"
+                  >
+                    <Icon
+                      className="text-primary size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    {title}
+                    <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
+                      {items.length}
+                    </span>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="text-muted-foreground size-4 shrink-0 group-aria-expanded:rotate-90 motion-safe:transition-transform"
+                    />
+                  </button>
+                </h2>
+                {editorData && (
+                  <Button
+                    className="ml-auto"
+                    size="sm"
+                    aria-label={add}
+                    onClick={() => {
+                      setFolded((current) => ({ ...current, [kind]: false }));
+                      setSelection({ kind });
+                    }}
+                  >
+                    <Plus aria-hidden="true" />
+                    Add
+                  </Button>
                 )}
               </div>
-            )}
-          </DialogContent>
-        </Dialog>
+              <div
+                id={"exam-section-" + kind}
+                hidden={!!folded[kind]}
+                className="space-y-3 empty:hidden"
+              >
+                {items.length ? (
+                  <ul className="grid gap-2">
+                    {items.map((item) => (
+                      <li key={item.kind + item.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelection({ kind: item.kind, id: item.id })
+                          }
+                          className="bg-card hover:border-primary/60 flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm shadow-sm transition-colors sm:p-4"
+                        >
+                          {item.teacher && <TeacherAvatar {...item.teacher} />}
+                          <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+                            <span className="flex min-w-0 flex-col gap-1 wrap-anywhere">
+                              <span className="font-semibold">
+                                {item.code} · {item.title}
+                              </span>
+                              <span className="text-muted-foreground text-xs">
+                                {item.description}
+                              </span>
+                              {item.details && (
+                                <span className="line-clamp-2">
+                                  {item.details}
+                                </span>
+                              )}
+                            </span>
+                            {kind === "assessment" && item.timing ? (
+                              <Countdown
+                                startMs={item.timing.startMs}
+                                endMs={item.timing.endMs}
+                                serverNowMs={view.serverNowMs}
+                              />
+                            ) : !isAdmin && item.result ? (
+                              <span className="text-primary font-semibold">
+                                {markText(item.result, item.kind)}
+                              </span>
+                            ) : null}
+                          </span>
+                          <RowIcon
+                            className="text-muted-foreground size-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  !editorData && (
+                    <p className="text-muted-foreground text-sm">
+                      No {title.toLowerCase()}.
+                    </p>
+                  )
+                )}
+                {kind === "test" &&
+                  !isAdmin &&
+                  view.markGroups.map(
+                    (group) =>
+                      group.average.displayAverage && (
+                        <p key={group.courseId} className="text-sm">
+                          {group.courseCode} ·{" "}
+                          {group.average.status === "provisional"
+                            ? "Provisional average"
+                            : "Average"}{" "}
+                          {group.average.displayAverage} / 20 (
+                          {group.average.counted} counted)
+                        </p>
+                      ),
+                  )}
+              </div>
+            </section>
+          ))}
+          {editorData && selection?.kind === "assessment" && (
+            <Dialog
+              open
+              onOpenChange={(open) => {
+                if (!open) close();
+              }}
+            >
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add assessment</DialogTitle>
+                  <DialogDescription>
+                    Choose the type of assessment.
+                  </DialogDescription>
+                </DialogHeader>
+                <Button onClick={() => setSelection({ kind: "test" })}>
+                  Class test
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setSelection({ kind: "final" })}
+                >
+                  Semester exam
+                </Button>
+              </DialogContent>
+            </Dialog>
+          )}
+          {editorData && selection?.kind === "test" && (
+            <ClassTestEditorSheet
+              data={editorData}
+              editing={editorData.classTests.find((t) => t.id === selection.id)}
+              close={close}
+            />
+          )}
+          {editorData && selection?.kind === "final" && (
+            <FinalEditorSheet
+              data={editorData}
+              editing={editorData.finalExams.find((t) => t.id === selection.id)}
+              close={close}
+            />
+          )}
+          {!editorData && selected && (
+            <Dialog
+              open
+              onOpenChange={(open) => {
+                if (!open) close();
+              }}
+            >
+              <DialogContent>
+                <DialogHeader className="pr-8">
+                  <DialogTitle>
+                    {selected.code} · {selected.title}
+                  </DialogTitle>
+                  <DialogDescription className="flex items-center gap-2">
+                    {selected.teacher && (
+                      <TeacherAvatar {...selected.teacher} />
+                    )}
+                    {selected.description}
+                  </DialogDescription>
+                </DialogHeader>
+                {selected.details && (
+                  <p className="whitespace-pre-wrap">{selected.details}</p>
+                )}
+                {!isAdmin && (
+                  <div className="flex flex-col gap-3">
+                    <h3 className="font-semibold">
+                      My marks{" "}
+                      {selected.result &&
+                        " · " + markText(selected.result, selected.kind)}
+                    </h3>
+                    {active && !selected.cancelled ? (
+                      <ResultEntry
+                        kind={selected.kind}
+                        assessmentId={selected.id}
+                        result={selected.result}
+                        close={close}
+                      />
+                    ) : (
+                      <p>Marks are read only.</p>
+                    )}
+                  </div>
+                )}
+              </DialogContent>
+            </Dialog>
+          )}
+        </>
       )}
     </>
   );
