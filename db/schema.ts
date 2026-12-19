@@ -279,6 +279,7 @@ export const classTests = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     courseId: uuid("course_id").notNull(),
     teacherAssignmentId: uuid("teacher_assignment_id").notNull(),
+    published: boolean("published").notNull().default(false),
     slotNumber: integer("slot_number").notNull(),
     plannedDay: scheduleDay("planned_day"),
     plannedWeek: integer("planned_week"),
@@ -331,6 +332,7 @@ export const finalExams = pgTable(
     courseId: uuid("course_id")
       .notNull()
       .references(() => courses.id),
+    published: boolean("published").notNull().default(false),
     examDate: date("exam_date").notNull(),
     startTime: time("start_time").notNull(),
     endTime: time("end_time").notNull(),
@@ -373,6 +375,42 @@ export const privateResults = pgTable(
   ],
 );
 
+export const privateFinalResults = pgTable(
+  "private_final_results",
+  {
+    clerkUserId: text("clerk_user_id").notNull(),
+    finalExamId: uuid("final_exam_id")
+      .notNull()
+      .references(() => finalExams.id),
+    state: resultState("state").notNull(),
+    score: numeric("score", { precision: 6, scale: 2 }),
+    ...timestamps,
+  },
+  (table) => [
+    primaryKey({ columns: [table.clerkUserId, table.finalExamId] }),
+    index("private_final_results_exam_idx").on(table.finalExamId),
+    check(
+      "private_final_results_score_check",
+      sql`(${table.state} = 'score' and ${table.score} is not null and ${table.score} >= 0) or (${table.state} = 'absent' and ${table.score} is null)`,
+    ),
+  ],
+);
+
+export const attendance = pgTable(
+  "private_attendance",
+  {
+    userId: text("user_id").notNull(),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    occurrence: text("occurrence").notNull(),
+    present: boolean("present").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.courseId, table.occurrence] }),
+  ],
+);
+
 export const topicProgress = pgTable(
   "topic_progress",
   {
@@ -398,7 +436,6 @@ export const rollAccounts = pgTable(
       .references(() => series.code),
     fullName: varchar("full_name", { length: 100 }).notNull(),
     passwordHash: text("password_hash").notNull(),
-    requestCode: text("request_code").notNull(),
     approvedBy: text("approved_by"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()

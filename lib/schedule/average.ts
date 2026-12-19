@@ -20,14 +20,14 @@ export function formatAverageCents(cents: number) {
   return (cents / 100).toFixed(2);
 }
 
-export function parseScoreToCents(raw: string): number | null {
+export function parseScoreToCents(raw: string, maximum = 20): number | null {
   const trimmed = raw.trim();
-  if (!/^(?:[0-9]|1[0-9]|20)(?:\.[0-9]{1,2})?$/.test(trimmed)) {
+  if (!/^(?:0|[1-9][0-9]{0,3})(?:\.[0-9]{1,2})?$/.test(trimmed)) {
     return null;
   }
   const [whole, fraction = ""] = trimmed.split(".");
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  if (cents < 0 || cents > 2000) return null;
+  if (cents < 0 || cents > maximum * 100) return null;
   return cents;
 }
 

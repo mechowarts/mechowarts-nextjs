@@ -241,7 +241,8 @@ function Credentials({
         <>
           <p className="text-muted-foreground text-sm">
             An administrator or your class representative must verify your
-            identity. Roll accounts have separate marks from Google accounts.
+            identity before you can use the dashboard. Roll accounts have
+            separate marks from Google accounts.
           </p>
           <Label htmlFor="fullName">Full name</Label>
           <Input
@@ -261,9 +262,9 @@ function Credentials({
         name="password"
         autoComplete={register ? "new-password" : "current-password"}
         required
-        minLength={12}
+        minLength={4}
         maxLength={128}
-        placeholder="At least 12 characters"
+        placeholder="Password"
       />
       {message && (
         <p role="status" className="bg-muted rounded-md p-3 text-sm">

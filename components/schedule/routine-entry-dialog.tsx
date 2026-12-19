@@ -39,6 +39,7 @@ import {
   minutesToTime,
   validatePeriodSpan,
 } from "@/lib/schedule/dates";
+import { alternatingLab, groupForWeek, labLabels } from "@/lib/schedule/groups";
 import LabGroupPicker from "./lab-group-picker";
 
 import type {
@@ -96,9 +97,9 @@ export default function RoutineEntryDialog(props: Props) {
               : entry?.source === "weekly"
                 ? "Saving changes this weekly entry for the entire semester."
                 : template === "test"
-                  ? "Confirm a class test for this week. Tests are published from Exam Schedule."
+                  ? "Confirm a class test for this week. Saving makes this test visible to students."
                   : template === "lab"
-                    ? "Save a separate entry for each lab group. Leave unknown groups pending."
+                    ? "A weekly 0.75-credit lab alternates groups every teaching week."
                     : "Choose a weekly class or a single date."}
           </DialogDescription>
         </DialogHeader>
@@ -187,7 +188,7 @@ function EntryFields({
     String(meeting?.switchWeek ?? ""),
   );
   const [labGroup, setLabGroup] = useState<LabGroup | null>(
-    entry ? (entry.labGroup ?? null) : "pending",
+    entry ? (meeting?.labGroup ?? entry.labGroup ?? null) : "pending",
   );
   const [room, setRoom] = useState(entry?.room ?? "");
   const [once, setOnce] = useState(!!change);
@@ -425,11 +426,26 @@ function EntryFields({
           </div>
         )}
         {selectedCourse?.type === "lab" && (
-          <LabGroupPicker
-            id="meeting-group"
-            value={labGroup}
-            onChange={setLabGroup}
-          />
+          <div className="flex flex-col gap-1">
+            <LabGroupPicker
+              label={
+                !once && alternatingLab(selectedCourse)
+                  ? "Lab group on even weeks"
+                  : "Lab group"
+              }
+              id="meeting-group"
+              value={labGroup}
+              onChange={setLabGroup}
+            />
+            {!once &&
+              alternatingLab(selectedCourse) &&
+              labGroup &&
+              labGroup !== "pending" && (
+                <p className="text-muted-foreground text-xs">
+                  {labLabels[groupForWeek(labGroup, 1)!]} on odd teaching weeks.
+                </p>
+              )}
+          </div>
         )}
         {!once && second && selectedCourse?.type === "theory" && (
           <div className="flex flex-col gap-1.5">

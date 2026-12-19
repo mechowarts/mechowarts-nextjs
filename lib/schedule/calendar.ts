@@ -1,5 +1,7 @@
 import {
   addDays,
+  DAY_OFFSETS,
+  SCHOOL_DAYS,
   dayNameForDate,
   isSchoolDay,
   daysBetween,
@@ -7,8 +9,12 @@ import {
   parseDateOnly,
   weekStartFor,
 } from "./dates";
-import { getTeachingWeekSummary, weekHasTeachingClass } from "./routine";
-import type { SemesterData } from "./types";
+import {
+  buildRoutineBaseEntries,
+  getTeachingWeekSummary,
+  weekHasTeachingClass,
+} from "./routine";
+import type { SemesterData, ScheduleDayName } from "./types";
 
 export type CalendarView = "day" | "week" | "month" | "semester";
 export function moveMonth(date: string, offset: number) {
@@ -83,4 +89,65 @@ export function matchesFilters(
     (!filters.course || e.courseId === filters.course) &&
     (!filters.teacher || e.teacherName.split(" / ").includes(filters.teacher))
   );
+}
+
+export function teachingWeekStarts(data: SemesterData) {
+  const start = weekStartFor(data.semester.firstTeachingDate);
+  const weeks: string[] = [];
+  for (
+    let i = 0;
+    i < 260 && weeks.length < data.semester.targetTeachingWeeks;
+    i++
+  ) {
+    const week = addDays(start, i * 7);
+    if (
+      data.weeklyMeetings.length
+        ? weekHasTeachingClass(week, data)
+        : availableDays(data, week).length > 0
+    )
+      weeks.push(week);
+  }
+  return weeks;
+}
+
+function availableDays(data: SemesterData, week: string) {
+  return SCHOOL_DAYS.map((day) => addDays(week, DAY_OFFSETS[day])).filter(
+    (date) =>
+      date >= data.semester.firstTeachingDate &&
+      !data.semester.vacations?.some((v) => v.start <= date && date <= v.end),
+  );
+}
+
+export function classTestSlot(
+  data: SemesterData,
+  week: string | undefined,
+  courseId: string,
+  day: ScheduleDayName | null,
+  teacherId?: string,
+) {
+  if (!week) return null;
+  const days = availableDays(data, week);
+  const requested = day ? addDays(week, DAY_OFFSETS[day]) : null;
+  if (requested && !days.includes(requested)) return null;
+  const teacher = data.courses
+    .find((c) => c.id === courseId)
+    ?.teachers.find((t) => t.id === teacherId);
+  const matches = buildRoutineBaseEntries(week, data)
+    .filter(
+      (e) =>
+        e.courseId === courseId &&
+        days.includes(e.date) &&
+        (!requested || e.date === requested),
+    )
+    .sort(
+      (a, b) => a.date.localeCompare(b.date) || a.firstPeriod - b.firstPeriod,
+    );
+  const meeting =
+    (teacher &&
+      matches.find((e) =>
+        e.teacherName.split(" / ").includes(teacher.teacherName),
+      )) ||
+    matches[0];
+  const date = requested ?? meeting?.date ?? days[0];
+  return date ? { date, meeting } : null;
 }

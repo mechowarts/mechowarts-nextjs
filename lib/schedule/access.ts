@@ -25,7 +25,8 @@ export interface ScheduleAccess {
 export const getScheduleAccess = cache(
   async (): Promise<ScheduleAccess | null> => {
     const session = await getStudentSession();
-    if (!session?.allowed || !session.profile) return null;
+    if (!session?.allowed || !session.profile || session.pendingApproval)
+      return null;
     const user = session.profile;
     const email = user.email.toLowerCase();
     const isAdmin = !user.roll && isScheduleAdminEmail(email);

@@ -1,19 +1,22 @@
+import SchedulePickers from "@/components/schedule/schedule-pickers";
 import HeaderTool from "@/components/dashboard/header-tool";
 import CourseQuickActions from "@/components/schedule/course-quick-actions";
-import { CalendarDays, ArrowLeft, ArrowRight } from "lucide-react";
+import {
+  CalendarDays,
+  ArrowLeft,
+  BookOpen,
+  FlaskConical,
+  CheckCircle2,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import {
-  curriculum,
-  topicProgress,
-  courses,
-  teacherAssignments,
-} from "@/db/schema";
+import { curriculum, topicProgress, courses } from "@/db/schema";
 import { requireStudent } from "@/lib/student-session";
 import { getScheduleAccess, canEditSeries } from "@/lib/schedule/access";
-import { getSemesterOptions } from "@/lib/schedule/queries";
+import TeacherAvatar from "@/components/schedule/teacher-avatar";
+import { getCourseTeachers, getSemesterOptions } from "@/lib/schedule/queries";
 import { pickSeries, pickSemester } from "@/lib/schedule/page-data";
 import { levels, visibleLevel } from "@/lib/schedule/topics";
 import { splitSyllabus } from "@/lib/schedule/syllabus";
@@ -31,7 +34,7 @@ export default async function CoursesPage({
   await requireStudent();
   const { series, level, course } = await searchParams;
   const access = await getScheduleAccess();
-  if (!access) redirect("/sign-in");
+  if (!access) redirect("/dashboard");
   const seriesOptions = access.series;
   const selectedSeries = pickSeries(access, series);
   const canEdit = !!selectedSeries && canEditSeries(access, selectedSeries);
@@ -67,15 +70,7 @@ export default async function CoursesPage({
   const ids = local.map((c) => c.id);
   const [teachers, progress] = ids.length
     ? await Promise.all([
-        db
-          .select({
-            id: teacherAssignments.id,
-            teacherName: teacherAssignments.teacherName,
-            courseId: teacherAssignments.courseId,
-          })
-          .from(teacherAssignments)
-          .where(inArray(teacherAssignments.courseId, ids))
-          .orderBy(asc(teacherAssignments.teacherName)),
+        getCourseTeachers(ids),
         db
           .select()
           .from(topicProgress)
@@ -118,30 +113,11 @@ export default async function CoursesPage({
     <div className="space-y-2">
       <HeaderActions>
         {seriesOptions.length > 1 && (
-          <form className="flex gap-1" action="/dashboard/courses">
-            <select
-              className="bg-card rounded-md border px-2 text-sm"
-              name="series"
-              aria-label="Series"
-              defaultValue={selectedSeries}
-            >
-              {seriesOptions.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-            <HeaderTool label="View series">
-              <Button
-                type="submit"
-                size="icon-sm"
-                aria-label="View series"
-                variant="outline"
-              >
-                <ArrowRight />
-              </Button>
-            </HeaderTool>
-          </form>
+          <SchedulePickers
+            compact
+            seriesOptions={seriesOptions}
+            selectedSeries={selectedSeries}
+          />
         )}
         {arrow(-1)}
         <span className="text-sm font-semibold">{selected}</span>
@@ -206,11 +182,19 @@ export default async function CoursesPage({
                   course: c.id,
                 })
               : null;
+
+          const CourseIcon = c.type === "lab" ? FlaskConical : BookOpen;
+          const percent = topics.length
+            ? Math.floor((count * 100) / topics.length)
+            : 0;
           const info = (
             <>
-              <div className="text-primary flex items-center justify-between gap-2 text-xs font-semibold">
-                <span>{c.code}</span>
-                <span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-primary text-sm font-semibold tracking-wide">
+                  {c.code}
+                </span>
+                <span className="bg-secondary text-secondary-foreground inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium">
+                  <CourseIcon className="size-3.5" aria-hidden="true" />
                   {"elective" in c && c.elective
                     ? "Elective"
                     : c.type === "lab"
@@ -218,25 +202,54 @@ export default async function CoursesPage({
                       : "Theory"}
                 </span>
               </div>
-              <h2 className="mt-1 text-base font-semibold">{c.title}</h2>
+              <h2 className="mt-2 text-lg leading-snug font-semibold tracking-tight">
+                {c.title}
+              </h2>
               <p className="text-muted-foreground mt-1 text-xs">
                 {[
-                  c.credits && Number(c.credits) + " credits",
+                  c.credits &&
+                    Number(c.credits) +
+                      (Number(c.credits) === 1 ? " credit" : " credits"),
                   c.contact,
-                  assigned.map((t) => t.teacherName).join(" / "),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {assigned.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+                  {assigned.map((t) => (
+                    <span
+                      key={t.id}
+                      className="inline-flex min-w-0 items-center gap-2 text-sm font-medium"
+                    >
+                      <TeacherAvatar name={t.teacherName} photo={t.photo} />
+                      <span className="truncate">{t.teacherName}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
               {here && topics.length > 0 && (
-                <div className="mt-auto flex items-center gap-2 pt-3 text-xs">
+                <div className="mt-auto flex flex-col gap-2 pt-5">
+                  <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <span className="text-muted-foreground">
+                      <strong className="text-foreground font-semibold">
+                        {count} of {topics.length}
+                      </strong>{" "}
+                      topics taught
+                    </span>
+                    <span className="text-primary inline-flex items-center gap-1 text-sm font-semibold">
+                      {count === topics.length && (
+                        <CheckCircle2 aria-hidden="true" className="size-4" />
+                      )}
+                      {percent}%
+                    </span>
+                  </div>
                   <progress
-                    className="accent-primary h-2 min-w-0 flex-1"
+                    className="course-progress"
+                    aria-label={"Topics taught in " + c.code}
                     value={count}
                     max={topics.length}
-                    aria-label={"Taught in " + c.code}
                   />
-                  {count} / {topics.length} taught
                 </div>
               )}
             </>
@@ -266,17 +279,23 @@ export default async function CoursesPage({
             return (
               <article
                 key={c.code}
-                className="bg-card hover:border-primary/50 flex flex-col rounded-xl border shadow-sm"
+                className="bg-card hover:border-primary/50 flex min-w-0 flex-col rounded-xl border shadow-sm transition-[border-color,box-shadow] hover:shadow-md"
               >
                 <Link
                   href={base + "&course=" + encodeURIComponent(c.code)}
-                  className="flex flex-1 flex-col p-4 pb-1"
+                  className="flex min-w-0 flex-1 flex-col rounded-t-xl p-4 sm:p-5"
                 >
                   {info}
                 </Link>
-                <div className="flex items-center justify-between px-3 pb-1">
+                <div className="flex items-center justify-between gap-2 border-t px-4 py-1.5">
                   <span className="text-muted-foreground text-xs">
-                    {chapters.length} chapters · {topics.length} topics
+                    {chapters.length
+                      ? chapters.length +
+                        (chapters.length === 1 ? " chapter" : " chapters")
+                      : "No syllabus yet"}
+                    {!here &&
+                      topics.length > 0 &&
+                      " · " + topics.length + " topics"}
                   </span>
                   {actions}
                 </div>

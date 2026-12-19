@@ -143,3 +143,10 @@ describe("computeCourseAverage (AC-5)", () => {
     expect(summary.recordedCount).toBe(2);
   });
 });
+
+it("accepts semester marks beyond the class test maximum without changing the class test limit", () => {
+  expect(parseScoreToCents("152.25", 9999.99)).toBe(15225);
+  expect(parseScoreToCents("152.25")).toBeNull();
+  expect(parseScoreToCents("-1", 9999.99)).toBeNull();
+  expect(parseScoreToCents("99.999", 9999.99)).toBeNull();
+});

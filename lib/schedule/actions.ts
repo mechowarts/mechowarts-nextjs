@@ -15,6 +15,7 @@ import {
   teachers,
   finalExams,
   privateResults,
+  privateFinalResults,
   semesters,
   series,
   seriesRepresentatives,
@@ -42,8 +43,8 @@ import {
   validatePeriodSpan,
   weekStartFor,
 } from "./dates";
-import { groupsOverlap } from "./groups";
-import { buildRoutineBaseEntries } from "./routine";
+import { groupsOverlap, alternatingLab, groupForWeek } from "./groups";
+import { buildRoutineBaseEntries, getTeachingWeekSummary } from "./routine";
 import type {
   ActionResult,
   CalendarChangeAction,
@@ -1046,6 +1047,19 @@ export async function deleteCourseAction(input: {
           .where(inArray(privateResults.classTestId, testIds));
         await tx.delete(classTests).where(eq(classTests.courseId, course.id));
       }
+      const [savedFinal] = await tx
+        .select({ id: finalExams.id })
+        .from(finalExams)
+        .innerJoin(
+          privateFinalResults,
+          eq(privateFinalResults.finalExamId, finalExams.id),
+        )
+        .where(eq(finalExams.courseId, course.id))
+        .limit(1);
+      if (savedFinal)
+        throw new ActionError(
+          "This course has saved semester exam marks and cannot be deleted.",
+        );
       await tx.delete(finalExams).where(eq(finalExams.courseId, course.id));
       await tx
         .delete(teacherAssignments)
@@ -1278,18 +1292,24 @@ export async function saveWeeklyMeetingAction(input: {
         .select()
         .from(weeklyMeetings)
         .where(eq(weeklyMeetings.day, day));
-      const semesterCourseIds = new Set(
-        (
-          await tx
-            .select({ id: courses.id })
-            .from(courses)
-            .where(eq(courses.semesterId, input.semesterId))
-        ).map((row) => row.id),
+      const semesterCourses = await tx
+        .select({
+          id: courses.id,
+          type: courses.type,
+          credits: courses.credits,
+        })
+        .from(courses)
+        .where(eq(courses.semesterId, input.semesterId));
+      const semesterCourseIds = new Set(semesterCourses.map((row) => row.id));
+      const alternatingIds = new Set(
+        semesterCourses.filter(alternatingLab).map((c) => c.id),
       );
+      const rotates = alternatingIds.has(course.id);
       const conflict = existingMeetings.find((meeting) => {
         if (
           meeting.id === input.id ||
-          !groupsOverlap(labGroup, meeting.labGroup)
+          (rotates === alternatingIds.has(meeting.courseId) &&
+            !groupsOverlap(labGroup, meeting.labGroup))
         )
           return false;
         if (!semesterCourseIds.has(meeting.courseId)) return false;
@@ -1316,9 +1336,24 @@ export async function saveWeeklyMeetingAction(input: {
             eq(calendarChanges.day, day),
           ),
         );
+      const rotationData =
+        rotates && addChanges.length
+          ? await loadSemesterDataFromTx(tx, input.semesterId)
+          : null;
       const changeConflict = addChanges.find(
         (change) =>
-          groupsOverlap(labGroup, change.labGroup) &&
+          groupsOverlap(
+            rotationData
+              ? groupForWeek(
+                  labGroup,
+                  getTeachingWeekSummary(
+                    rotationData,
+                    change.weekStartDate ?? weekStartFor(change.targetDate!),
+                  ).teachingWeekOrdinal,
+                )
+              : labGroup,
+            change.labGroup,
+          ) &&
           change.firstPeriod !== null &&
           change.periodCount !== null &&
           periodRangesOverlap(
@@ -1950,6 +1985,7 @@ export async function saveClassTestAction(input: {
         teacherAssignmentId: input.teacherAssignmentId,
         plannedWeek,
         plannedDay,
+        published: true,
         confirmedDate,
         periodStart,
         periodCount,
@@ -2062,7 +2098,7 @@ export async function saveFinalExamAction(input: {
   expectedVersion: number;
 }): Promise<ActionResult<{ id: string }>> {
   return runAction(async (access) => {
-    requireEditor(access, input.seriesCode);
+    requireAdmin(access);
     if (!isDateString(String(input.examDate ?? ""))) {
       throw new ActionError("Enter a valid final exam date.");
     }
@@ -2098,6 +2134,8 @@ export async function saveFinalExamAction(input: {
           .limit(1);
         if (!existing) throw new ActionError("That final exam was not found.");
         await getCourseForSemester(tx, existing.courseId, input.semesterId);
+        if (existing.courseId !== input.courseId)
+          throw new ActionError("This exam belongs to another course.");
         existingId = existing.id;
       } else {
         const [existingForCourse] = await tx
@@ -2105,7 +2143,10 @@ export async function saveFinalExamAction(input: {
           .from(finalExams)
           .where(eq(finalExams.courseId, input.courseId))
           .limit(1);
-        if (existingForCourse) existingId = existingForCourse.id;
+        if (existingForCourse)
+          throw new ActionError(
+            "This course already has an exam. Open it to edit the details.",
+          );
       }
 
       await assertNoAssessmentOverlap(tx, input.semesterId, {
@@ -2121,6 +2162,7 @@ export async function saveFinalExamAction(input: {
           .set({
             courseId: input.courseId,
             examDate: input.examDate,
+            published: true,
             startTime: start,
             endTime: end,
             room,
@@ -2138,6 +2180,7 @@ export async function saveFinalExamAction(input: {
         .values({
           courseId: input.courseId,
           examDate: input.examDate,
+          published: true,
           startTime: start,
           endTime: end,
           room,
@@ -2158,7 +2201,7 @@ export async function deleteFinalExamAction(input: {
   expectedVersion: number;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
-    requireEditor(access, input.seriesCode);
+    requireAdmin(access);
     const db = getScheduleDb();
     await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
@@ -2175,6 +2218,15 @@ export async function deleteFinalExamAction(input: {
         .limit(1);
       if (!exam) throw new ActionError("That final exam was not found.");
       await getCourseForSemester(tx, exam.courseId, input.semesterId);
+      const [saved] = await tx
+        .select({ id: privateFinalResults.finalExamId })
+        .from(privateFinalResults)
+        .where(eq(privateFinalResults.finalExamId, exam.id))
+        .limit(1);
+      if (saved)
+        throw new ActionError(
+          "This exam has saved student marks and cannot be deleted.",
+        );
       await tx.delete(finalExams).where(eq(finalExams.id, exam.id));
       await bumpSemesterVersion(tx, input.semesterId);
     });
@@ -2185,7 +2237,8 @@ export async function deleteFinalExamAction(input: {
 /* ─────────────────────────── Private result actions ────────────────────────── */
 
 export async function savePrivateResultAction(input: {
-  classTestId: string;
+  kind: "test" | "final";
+  assessmentId: string;
   state: "score" | "absent";
   score: string | null;
   expectedVersion: number;
@@ -2199,12 +2252,20 @@ export async function savePrivateResultAction(input: {
     if (input.state !== "score" && input.state !== "absent") {
       throw new ActionError("Choose a score or Absent.");
     }
+    if (input.kind !== "test" && input.kind !== "final")
+      throw new ActionError("Invalid assessment.");
+    const final = input.kind === "final";
     let scoreCents: number | null = null;
     if (input.state === "score") {
-      const parsed = parseScoreToCents(String(input.score ?? ""));
+      const parsed = parseScoreToCents(
+        String(input.score ?? ""),
+        final ? 9999.99 : 20,
+      );
       if (parsed === null) {
         throw new ActionError(
-          "Enter a score from 0 to 20 with up to two decimal places, or mark the test Absent.",
+          final
+            ? "Enter a non-negative mark with up to four digits and two decimal places."
+            : "Enter a score from 0 to 20 with up to two decimal places, or mark the test Absent.",
         );
       }
       scoreCents = parsed;
@@ -2213,92 +2274,76 @@ export async function savePrivateResultAction(input: {
     const db = getScheduleDb();
     const version = await db.transaction(async (tx) => {
       await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${`result:${access.userId}:${input.classTestId}`}))`,
+        sql`select pg_advisory_xact_lock(hashtext(${`result:${access.userId}:${input.assessmentId}`}))`,
       );
-      const [test] = await tx
-        .select()
-        .from(classTests)
-        .where(eq(classTests.id, input.classTestId))
-        .limit(1);
-      if (!test) throw new ActionError("That class test was not found.");
-      const [course] = await tx
-        .select()
-        .from(courses)
-        .where(eq(courses.id, test.courseId))
-        .limit(1);
-      if (!course) throw new ActionError("That class test was not found.");
-      const [semester] = await tx
-        .select()
-        .from(semesters)
-        .where(eq(semesters.id, course.semesterId))
-        .limit(1);
-      if (!semester) throw new ActionError("That class test was not found.");
+
+      const assessment = final ? finalExams : classTests;
+      const [row] = await tx
+        .select({
+          semester: semesters,
+          published: assessment.published,
+          cancelled: final
+            ? sql<boolean>`false`
+            : eq(classTests.state, "cancelled"),
+        })
+        .from(assessment)
+        .innerJoin(courses, eq(courses.id, assessment.courseId))
+        .innerJoin(semesters, eq(semesters.id, courses.semesterId))
+        .where(eq(assessment.id, input.assessmentId))
+        .limit(1)
+        .for("share");
       if (
-        !access.series.some((option) => option.code === semester.seriesCode)
-      ) {
-        throw new ActionError(
-          "That class test is not available for your series.",
-        );
-      }
-      if (semester.state === "archived") {
-        throw new ActionError("Archived semesters are read only.");
-      }
-      if (semester.state !== "active") {
+        !row ||
+        !access.series.some((s) => s.code === row.semester.seriesCode) ||
+        (!row.published &&
+          !(final
+            ? row.semester.finalsPublishedAt
+            : row.semester.testsPublishedAt))
+      )
+        throw new ActionError("That assessment is unavailable.");
+      if (row.semester.state !== "active")
         throw new ActionError(
           "Results can only be saved for the active semester.",
         );
-      }
-      if (test.state === "cancelled") {
-        throw new ActionError(
-          "This class test was cancelled and does not accept results.",
-        );
-      }
+      if (row.cancelled)
+        throw new ActionError("Cancelled tests do not accept marks.");
+      const table = final ? privateFinalResults : privateResults;
+      const idColumn = final
+        ? privateFinalResults.finalExamId
+        : privateResults.classTestId;
+      const where = and(
+        eq(table.clerkUserId, access.userId),
+        eq(idColumn, input.assessmentId),
+      );
       const [existing] = await tx
-        .select()
-        .from(privateResults)
-        .where(
-          and(
-            eq(privateResults.clerkUserId, access.userId),
-            eq(privateResults.classTestId, input.classTestId),
-          ),
-        )
+        .select({ version: table.version })
+        .from(table)
+        .where(where)
         .limit(1);
-      const existingVersion = existing?.version ?? 0;
-      if (existingVersion !== input.expectedVersion) {
+      const current = existing?.version ?? 0;
+      if (current !== input.expectedVersion)
         throw new ActionError(
-          "Your saved result changed elsewhere. Reload the page to see the latest value before saving again.",
+          "Your marks changed elsewhere. Reload before saving again.",
           true,
         );
-      }
-      const scoreNumeric =
-        input.state === "score" && scoreCents !== null
-          ? roundedScoreCentsToNumeric(scoreCents)
-          : null;
-      if (existing) {
-        await tx
-          .update(privateResults)
-          .set({
-            state: input.state,
-            score: scoreNumeric,
-            version: existingVersion + 1,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(privateResults.clerkUserId, access.userId),
-              eq(privateResults.classTestId, input.classTestId),
-            ),
-          );
-        return existingVersion + 1;
-      }
-      await tx.insert(privateResults).values({
+      const values = {
         clerkUserId: access.userId,
-        classTestId: input.classTestId,
         state: input.state,
-        score: scoreNumeric,
-        version: 1,
-      });
-      return 1;
+        score:
+          scoreCents === null ? null : roundedScoreCentsToNumeric(scoreCents),
+        version: current + 1,
+        updatedAt: new Date(),
+      };
+      if (existing) await tx.update(table).set(values).where(where);
+      else if (final)
+        await tx
+          .insert(privateFinalResults)
+          .values({ ...values, finalExamId: input.assessmentId });
+      else
+        await tx
+          .insert(privateResults)
+          .values({ ...values, classTestId: input.assessmentId });
+      return values.version;
     });
     return { version };
   });

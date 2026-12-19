@@ -196,6 +196,7 @@ describe("administrator setting (AC-7)", () => {
 it("does not grant Clerk roles or identity to a matching roll login", async () => {
   localSession.mockResolvedValueOnce({
     allowed: true,
+    pendingApproval: false,
     profile: { id: "roll:example", roll: "2408020", email: "" },
   });
   state.representatives = [{ seriesCode: "21", clerkUserId: "roll:example" }];
@@ -204,4 +205,13 @@ it("does not grant Clerk roles or identity to a matching roll login", async () =
   expect(access?.editableSeries).toEqual([]);
   expect(access?.series.map((s) => s.code)).toEqual(["24"]);
   expect(access?.userId).toBe("roll:example");
+});
+
+it("gives a pending roll account no schedule access", async () => {
+  localSession.mockResolvedValueOnce({
+    allowed: true,
+    pendingApproval: true,
+    profile: { id: "roll:example", roll: "2408020", email: "" },
+  });
+  expect(await getScheduleAccess()).toBeNull();
 });

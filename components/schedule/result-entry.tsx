@@ -14,17 +14,21 @@ import {
 } from "@/components/ui/select";
 import { savePrivateResultAction } from "@/lib/schedule/actions";
 import { formatScoreCents } from "@/lib/schedule/average";
-import type { PrivateResultView } from "@/lib/schedule/types";
+import type { PrivateMark } from "@/lib/schedule/types";
 
 import ActionError from "./action-error";
 import { useScheduleAction } from "./use-schedule-action";
 
 export default function ResultEntry({
-  classTestId,
+  assessmentId,
+  kind,
+  close,
   result,
 }: {
-  classTestId: string;
-  result: PrivateResultView | null;
+  assessmentId: string;
+  kind: "test" | "final";
+  close: () => void;
+  result: PrivateMark | null;
 }) {
   const [state, setState] = useState<"score" | "absent">(
     result?.state ?? "score",
@@ -37,13 +41,16 @@ export default function ResultEntry({
   const action = useScheduleAction();
 
   const save = async () => {
-    await action.run(() =>
-      savePrivateResultAction({
-        classTestId,
-        state,
-        score: state === "score" ? score : null,
-        expectedVersion: result?.version ?? 0,
-      }),
+    await action.run(
+      () =>
+        savePrivateResultAction({
+          assessmentId,
+          kind,
+          state,
+          score: state === "score" ? score : null,
+          expectedVersion: result?.version ?? 0,
+        }),
+      close,
     );
   };
 
@@ -51,7 +58,7 @@ export default function ResultEntry({
     <div className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-[108px] space-y-1">
-          <Label htmlFor={`result-state-${classTestId}`} className="text-xs">
+          <Label htmlFor={`result-state-${assessmentId}`} className="text-xs">
             Result
           </Label>
           <Select
@@ -59,7 +66,7 @@ export default function ResultEntry({
             onValueChange={(value) => setState(value as "score" | "absent")}
           >
             <SelectTrigger
-              id={`result-state-${classTestId}`}
+              id={`result-state-${assessmentId}`}
               className="border-b-input w-full border-b px-2"
             >
               <SelectValue />
@@ -72,16 +79,18 @@ export default function ResultEntry({
         </div>
         {state === "score" ? (
           <div className="w-[92px] space-y-1">
-            <Label htmlFor={`result-score-${classTestId}`} className="text-xs">
-              Out of 20
+            <Label htmlFor={`result-score-${assessmentId}`} className="text-xs">
+              {kind === "test" ? "Out of 20" : "Marks"}
             </Label>
             <Input
-              id={`result-score-${classTestId}`}
+              id={`result-score-${assessmentId}`}
               inputMode="decimal"
               value={score}
               onChange={(event) => setScore(event.target.value)}
               placeholder="15.50"
-              aria-label="Score out of 20"
+              aria-label={
+                kind === "test" ? "Score out of 20" : "Semester exam marks"
+              }
             />
           </div>
         ) : null}
@@ -91,7 +100,7 @@ export default function ResultEntry({
           onClick={save}
           disabled={action.pending}
         >
-          Save
+          {action.pending ? "Saving…" : "Save marks"}
         </Button>
         {result ? (
           <span className="text-muted-foreground pb-2 text-xs">

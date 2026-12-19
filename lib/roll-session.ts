@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { and, eq, gt, isNotNull } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { rollAccounts, rollSessions } from "@/db/schema";
 import { digest } from "./roll-credentials";
@@ -17,6 +17,7 @@ export async function getRollSession() {
       id: rollAccounts.id,
       roll: rollAccounts.roll,
       fullName: rollAccounts.fullName,
+      approvedBy: rollAccounts.approvedBy,
     })
     .from(rollSessions)
     .innerJoin(rollAccounts, eq(rollSessions.accountId, rollAccounts.id))
@@ -24,7 +25,6 @@ export async function getRollSession() {
       and(
         eq(rollSessions.digest, digest(token)),
         gt(rollSessions.expires, new Date()),
-        isNotNull(rollAccounts.approvedBy),
       ),
     );
   if (!account) return null;
@@ -32,6 +32,7 @@ export async function getRollSession() {
   return {
     sessionId: id,
     allowed: true,
+    pendingApproval: !account.approvedBy,
     profile: {
       id,
       roll: account.roll,

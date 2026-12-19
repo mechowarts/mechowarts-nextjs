@@ -5,6 +5,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import CourseDetails, { type CourseInfo } from "./course-details";
 import { BookOpen, FlaskConical } from "lucide-react";
 import { Fragment, useState, type DragEvent } from "react";
 
@@ -24,6 +25,7 @@ import type { Vacation } from "@/lib/schedule/types";
 import type { CalendarView } from "@/lib/schedule/calendar";
 import { labLabels } from "@/lib/schedule/groups";
 import { cn } from "@/lib/utils";
+import TeacherAvatar from "./teacher-avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import WeekPicker from "./week-picker";
 
@@ -55,6 +57,7 @@ export interface GridData {
   date?: string;
   view?: CalendarView;
   weeks?: { week: string; label: string }[];
+  courseInfo?: Record<string, CourseInfo>;
   vacations?: Vacation[];
   weekends?: boolean;
 }
@@ -63,6 +66,7 @@ export default function RoutineGrid({
   date: anchor,
   weeks = [],
   vacations = [],
+  courseInfo = {},
   weekends = false,
   weekStart,
   entries,
@@ -86,7 +90,9 @@ export default function RoutineGrid({
   const vacation = (date: string) =>
     vacations.find((v) => v.start <= date && date <= v.end);
   const openEntry = (entry: RoutineGridEntry) =>
-    onEdit ? onEdit(entry) : setDetail(entry);
+    onEdit && !courseInfo[entry.courseId]?.semesterId
+      ? onEdit(entry)
+      : setDetail(entry);
 
   type DragItem = RoutineGridEntry | { vacation: Vacation; date: string };
   const [drag, setDrag] = useState<DragItem | null>(null);
@@ -166,13 +172,40 @@ export default function RoutineGrid({
       <button
         type="button"
         {...draggable({ vacation: v, date })}
-        className="cursor-grab text-left font-medium underline-offset-2 hover:underline"
+        className="max-w-full cursor-grab truncate text-left align-middle font-medium underline-offset-2 hover:underline"
         onClick={() => onVacation(v, v.start)}
       >
         {label}
       </button>
     ) : (
       <span>{label}</span>
+    );
+  }
+  function creditLabel(entry: RoutineGridEntry) {
+    const value = courseInfo[entry.courseId]?.credits;
+    return value ? (
+      <span className="shrink-0 text-[11px] font-medium">
+        {Number(value)} cr
+      </span>
+    ) : null;
+  }
+  function teacherLine(entry: RoutineGridEntry) {
+    return (
+      <span
+        title={entry.teacherName}
+        className="flex min-w-0 items-center gap-1 font-semibold"
+      >
+        {entry.teacherName.split(" / ").map((name, index) => (
+          <span key={index} className="flex min-w-0 items-center gap-1">
+            <TeacherAvatar
+              compact
+              name={name}
+              photo={courseInfo[entry.courseId]?.photos[name]}
+            />
+            <span className="truncate">{name}</span>
+          </span>
+        ))}
+      </span>
     );
   }
   const parallel = entries
@@ -197,9 +230,9 @@ export default function RoutineGrid({
       : "repeat(2,minmax(84px,1fr))",
   );
   const rowTemplate = [
-    "auto",
+    "40px",
     ...PERIOD_SLOTS.map((slot) =>
-      slot.period < 0 ? "34px" : "minmax(86px,1fr)",
+      slot.period < 0 ? "34px" : "minmax(96px,1fr)",
     ),
   ].join(" ");
   return (
@@ -209,6 +242,7 @@ export default function RoutineGrid({
           <div
             className="grid min-h-full min-w-[790px] text-xs"
             style={{
+              gridTemplateRows: "36px",
               gridTemplateColumns:
                 "7rem repeat(" + visibleDays.length + ",minmax(0,1fr))",
             }}
@@ -282,7 +316,7 @@ export default function RoutineGrid({
                         >
                           P{item.firstPeriod}{" "}
                           {item.kind === "test" ? "Class test · " : ""}
-                          {item.courseCode}
+                          {item.courseCode} {creditLabel(item)}
                         </button>
                       ))}
                     </div>
@@ -324,14 +358,14 @@ export default function RoutineGrid({
                   {...(drag && "vacation" in drag ? target(date) : {})}
                   style={{ gridColumn: "span 2" }}
                   className={cn(
-                    "data-over:ring-primary bg-card border-border sticky top-0 z-20 flex items-center justify-center gap-2 border-r border-b px-2 py-2 last:border-r-0 data-over:ring-2 data-over:ring-inset",
+                    "data-over:ring-primary bg-card border-border sticky top-0 z-20 flex min-w-0 items-center justify-center gap-2 overflow-hidden border-r border-b px-2 py-0.5 last:border-r-0 data-over:ring-2 data-over:ring-inset",
                     isToday && "bg-primary text-primary-foreground",
                   )}
                 >
                   <span className="text-sm font-semibold">{day}</span>
                   <span
                     className={cn(
-                      "text-xs",
+                      "min-w-0 truncate text-xs",
                       isToday ? "font-semibold" : "text-muted-foreground",
                     )}
                   >
@@ -436,7 +470,7 @@ export default function RoutineGrid({
                   : entry.kind === "test"
                     ? "Class test"
                     : "Class";
-              const edit = () => (onEdit ? onEdit(entry) : setDetail(entry));
+              const edit = () => openEntry(entry);
               const style = {
                 gridColumn: parallel.includes(entry)
                   ? dayIndex * 2 + (entry.labGroup === "second" ? 3 : 2)
@@ -473,7 +507,7 @@ export default function RoutineGrid({
                       " P" +
                       entry.firstPeriod
                     }
-                    className="hover:bg-foreground/5 focus-visible:ring-primary absolute inset-0 cursor-pointer group-[[draggable=true]]:cursor-grab focus-visible:ring-2 focus-visible:ring-inset"
+                    className="hover:bg-foreground/5 focus-visible:ring-primary absolute inset-0 z-10 cursor-pointer group-[[draggable=true]]:cursor-grab focus-visible:ring-2 focus-visible:ring-inset"
                     onClick={edit}
                     onContextMenu={
                       onEdit
@@ -485,12 +519,17 @@ export default function RoutineGrid({
                     }
                   />
                   <div className="flex items-start justify-between gap-1">
-                    <span className="truncate font-semibold">
-                      {entry.courseCode}
+                    <span className="flex min-w-0 items-baseline gap-1 font-semibold">
+                      <span className="truncate">{entry.courseCode}</span>
+                      {creditLabel(entry)}
                     </span>
                     {entry.kind === "test" ? (
-                      <strong className="bg-destructive shrink-0 rounded px-1 text-xs text-white">
-                        Class test
+                      <strong
+                        title="Class test"
+                        aria-label="Class test"
+                        className="bg-destructive shrink-0 rounded px-1 text-xs text-white"
+                      >
+                        CT
                       </strong>
                     ) : (
                       <KindIcon
@@ -500,15 +539,12 @@ export default function RoutineGrid({
                       />
                     )}
                   </div>
-                  <p className="text-foreground truncate font-medium">
-                    {entry.courseTitle}
+                  <p className="text-foreground flex min-w-0 items-center gap-1 font-medium">
+                    <span className="truncate" title={entry.courseTitle}>
+                      {entry.courseTitle}
+                    </span>
                   </p>
-                  <p
-                    title={entry.teacherName}
-                    className="truncate font-semibold"
-                  >
-                    {entry.teacherName}
-                  </p>
+                  {teacherLine(entry)}
                   {entry.labGroup && (
                     <p className="font-medium">{labLabels[entry.labGroup]}</p>
                   )}
@@ -538,9 +574,9 @@ export default function RoutineGrid({
             if (!v) setDetail(null);
           }}
         >
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
             <DialogTitle className="pr-9">
-              {detail.courseCode} · {detail.courseTitle}
+              {detail.courseCode} {creditLabel(detail)} · {detail.courseTitle}
             </DialogTitle>
             <DialogDescription>
               {detail.kind === "test"
@@ -553,11 +589,26 @@ export default function RoutineGrid({
                 "–P" + (detail.firstPeriod + detail.periodCount - 1)}
             </DialogDescription>
             <div className="space-y-2">
-              <p>{detail.teacherName}</p>
+              {teacherLine(detail)}
               <p>{detail.room || "Room not set"}</p>
               {detail.labGroup && <p>{labLabels[detail.labGroup]}</p>}
               <p>{detail.topics}</p>
             </div>
+            {today && courseInfo[detail.courseId] && (
+              <CourseDetails
+                entry={detail}
+                info={courseInfo[detail.courseId]}
+                today={today}
+                onEdit={
+                  onEdit
+                    ? () => {
+                        setDetail(null);
+                        onEdit(detail);
+                      }
+                    : undefined
+                }
+              />
+            )}
           </DialogContent>
         </Dialog>
       )}

@@ -21,6 +21,7 @@ import {
   type CalendarView,
 } from "@/lib/schedule/calendar";
 import { addDays } from "@/lib/schedule/dates";
+import { labLabels } from "@/lib/schedule/groups";
 import WeekPicker from "./week-picker";
 
 export default function CalendarNavigation({
@@ -305,8 +306,8 @@ export default function CalendarNavigation({
                     className={style}
                   >
                     <option value="">All rolls</option>
-                    <option value="first">01–30</option>
-                    <option value="second">31–60</option>
+                    <option value="first">{labLabels.first}</option>
+                    <option value="second">{labLabels.second}</option>
                   </select>
                 </label>
               )}

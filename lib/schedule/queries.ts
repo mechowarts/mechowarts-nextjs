@@ -8,13 +8,17 @@ import {
   classTests,
   courses,
   finalExams,
+  attendance,
   privateResults,
+  privateFinalResults,
+  teachers,
   semesters,
   series,
   teacherAssignments,
   weeklyMeetings,
 } from "@/db/schema";
 
+import faculty from "@/data/ruet-faculty.json";
 import { numericStringToCents } from "./average";
 import { normalizeTime } from "./dates";
 import type {
@@ -28,6 +32,7 @@ import type {
 } from "./types";
 import { seriesLabel } from "./config";
 
+const photos = new Map(faculty.map((p) => [p.profile, p.photo]));
 function toIso(value: Date | null) {
   return value ? value.toISOString() : null;
 }
@@ -77,6 +82,24 @@ export async function getSemesterOptions(
     });
 }
 
+export async function getCourseTeachers(courseIds: string[]) {
+  if (!courseIds.length) return [];
+  const rows = await getScheduleDb()
+    .select({
+      id: teacherAssignments.id,
+      courseId: teacherAssignments.courseId,
+      teacherName: teacherAssignments.teacherName,
+      profile: teachers.ruetProfile,
+    })
+    .from(teacherAssignments)
+    .leftJoin(teachers, eq(teachers.name, teacherAssignments.teacherName))
+    .where(inArray(teacherAssignments.courseId, courseIds))
+    .orderBy(asc(teacherAssignments.teacherName));
+  return rows.map(({ profile, ...assignment }) => ({
+    ...assignment,
+    photo: photos.get(profile ?? ""),
+  }));
+}
 export async function loadSemesterData(
   semester: SemesterOption,
   resultsUserId: string | null,
@@ -92,13 +115,7 @@ export async function loadSemesterData(
   const courseIds = courseRows.map((row) => row.id);
   const [teacherRows, meetingRows, changeRows, testRows, finalRows] =
     await Promise.all([
-      courseIds.length > 0
-        ? db
-            .select()
-            .from(teacherAssignments)
-            .where(inArray(teacherAssignments.courseId, courseIds))
-            .orderBy(asc(teacherAssignments.teacherName))
-        : [],
+      getCourseTeachers(courseIds),
 
       courseIds.length > 0
         ? db
@@ -129,9 +146,38 @@ export async function loadSemesterData(
         : [],
     ]);
   const testIds = testRows.map((row) => row.id);
-  const resultRows =
+  const [attendanceRows, finalMarks, resultRows] = await Promise.all([
+    routineOnly && resultsUserId && courseIds.length
+      ? db
+          .select({
+            courseId: attendance.courseId,
+            occurrence: attendance.occurrence,
+            present: attendance.present,
+          })
+          .from(attendance)
+          .where(
+            and(
+              eq(attendance.userId, resultsUserId),
+              inArray(attendance.courseId, courseIds),
+            ),
+          )
+      : [],
+    resultsUserId && finalRows.length
+      ? db
+          .select()
+          .from(privateFinalResults)
+          .where(
+            and(
+              eq(privateFinalResults.clerkUserId, resultsUserId),
+              inArray(
+                privateFinalResults.finalExamId,
+                finalRows.map((r) => r.id),
+              ),
+            ),
+          )
+      : [],
     resultsUserId && testIds.length > 0
-      ? await db
+      ? db
           .select()
           .from(privateResults)
           .where(
@@ -140,8 +186,18 @@ export async function loadSemesterData(
               inArray(privateResults.classTestId, testIds),
             ),
           )
-      : [];
-
+      : [],
+  ]);
+  const marksByExam = new Map(
+    finalMarks.map((r) => [
+      r.finalExamId,
+      {
+        state: r.state,
+        scoreCents: numericStringToCents(r.score),
+        version: r.version,
+      },
+    ]),
+  );
   const courseViews = courseRows.map((course) => ({
     id: course.id,
     code: course.code,
@@ -156,6 +212,7 @@ export async function loadSemesterData(
         id: teacher.id,
         courseId: teacher.courseId,
         teacherName: teacher.teacherName,
+        photo: teacher.photo,
       })),
   }));
 
@@ -193,6 +250,7 @@ export async function loadSemesterData(
       courseId: row.courseId,
       teacherAssignmentId: row.teacherAssignmentId,
       slotNumber: row.slotNumber,
+      published: row.published,
       plannedDay: row.plannedDay,
       plannedWeek: row.plannedWeek,
       confirmedDate: row.confirmedDate,
@@ -210,12 +268,15 @@ export async function loadSemesterData(
       id: row.id,
       courseId: row.courseId,
       examDate: row.examDate,
+      published: row.published,
+      result: marksByExam.get(row.id) ?? null,
       startTime: normalizeTime(row.startTime) ?? "00:00",
       endTime: normalizeTime(row.endTime) ?? "00:00",
       room: row.room,
       syllabus: row.syllabus,
       version: row.version,
     })),
+    attendance: attendanceRows,
     results: resultRows.map((row) => ({
       classTestId: row.classTestId,
       state: row.state === "absent" ? "absent" : "score",

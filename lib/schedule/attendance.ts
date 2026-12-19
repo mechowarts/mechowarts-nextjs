@@ -1,0 +1,48 @@
+import { overviewWeeks } from "./calendar";
+import { buildWeekEntries } from "./routine";
+import type { RoutineGridEntry, SemesterData } from "./types";
+
+export function semesterClasses(data: SemesterData) {
+  const visible = data.semester.testsPublishedAt
+    ? data
+    : {
+        ...data,
+        classTests: data.classTests.filter((test) => test.published),
+      };
+  return overviewWeeks(visible, "semester", visible.semester.firstTeachingDate)
+    .flatMap(({ week }) => buildWeekEntries(week, visible))
+    .filter((entry) => entry.kind !== "test");
+}
+
+export function occurrenceId(entry: RoutineGridEntry) {
+  return entry.key + "/" + entry.date;
+}
+
+export type Session = { id: string; date: string; present?: boolean };
+
+export function attendanceStats(
+  sessions: Session[],
+  today: string,
+  target: number,
+) {
+  const past = sessions.filter((session) => session.date <= today);
+  const attended = past.filter((session) => session.present === true).length;
+  const recorded = past.filter(
+    (session) => session.present !== undefined,
+  ).length;
+  const future = sessions.length - past.length;
+  const unmarked = past.length - recorded;
+  const needed = Math.max(
+    0,
+    Math.ceil((sessions.length * target) / 100) - attended,
+  );
+  return {
+    attended,
+    recorded,
+    future,
+    unmarked,
+    needed,
+    rate: recorded ? attended / recorded : null,
+    canMiss: Math.max(0, future - needed),
+  };
+}

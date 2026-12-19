@@ -1,143 +1,365 @@
 "use client";
 
-import HeaderTool from "@/components/dashboard/header-tool";
-import {
-  ClipboardPen,
-  GraduationCap,
-  Send,
-  BookUp,
-  Settings2,
-} from "lucide-react";
-import HeaderActions from "@/components/dashboard/header-actions";
-import Link from "next/link";
 import { useState } from "react";
-
+import {
+  Plus,
+  ClipboardList,
+  GraduationCap,
+  CalendarDays,
+  Pencil,
+  ChevronRight,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { publishSectionAction } from "@/lib/schedule/actions";
-import type { SemesterData } from "@/lib/schedule/types";
-
-import ActionError from "./action-error";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogHeader,
+} from "@/components/ui/dialog";
+import { formatScoreCents } from "@/lib/schedule/average";
+import type {
+  ExamViewData,
+  SemesterData,
+  PrivateMark,
+  TestItemView,
+  AssessmentItemView,
+} from "@/lib/schedule/types";
 import ClassTestEditorSheet from "./class-test-editor-sheet";
 import FinalEditorSheet from "./final-editor-sheet";
-import { useScheduleAction } from "./use-schedule-action";
+import TeacherAvatar from "./teacher-avatar";
+import Countdown from "./countdown";
+import ResultEntry from "./result-entry";
+
+type Kind = "test" | "final";
+type Selection = { kind: Kind | "assessment"; id?: string };
+type Entry = {
+  id: string;
+  kind: Kind;
+  code: string;
+  title: string;
+  description: string;
+  details?: string | null;
+  result: PrivateMark | null;
+  cancelled?: boolean;
+  timing?: AssessmentItemView;
+  teacher?: { name: string; photo?: string };
+};
+function markText(result: PrivateMark | null, kind: Kind) {
+  if (!result) return null;
+  if (result.state === "absent") return "Absent";
+  return (
+    formatScoreCents(result.scoreCents ?? 0) +
+    (kind === "test" ? " / 20" : " marks")
+  );
+}
+function testEntry(test: TestItemView, timing?: AssessmentItemView): Entry {
+  const status =
+    test.state === "cancelled"
+      ? "Cancelled"
+      : test.state === "planned"
+        ? "Tentative"
+        : "Class test";
+  return {
+    id: test.id,
+    kind: "test",
+    code: test.courseCode,
+    title: test.courseTitle,
+    teacher: { name: test.teacherName, photo: test.teacherPhoto },
+    description: [
+      status + " · " + test.teacherName + " · Slot " + test.slotNumber,
+      test.dateLabel ?? (test.plannedWeek ? "Week " + test.plannedWeek : null),
+      test.state === "planned" && test.plannedDay,
+      test.timeLabel,
+      test.room,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    details: test.cancellationNotice || test.topics,
+    result: test.result,
+    cancelled: test.state === "cancelled",
+    timing,
+  };
+}
 
 export default function ExamActions({
-  data,
-  seriesCode,
+  view,
+  editorData,
+  finalMarks,
+  isAdmin,
+  active,
 }: {
-  data: SemesterData;
-  seriesCode: string;
+  view: ExamViewData;
+  editorData: SemesterData | null;
+  finalMarks: Record<string, PrivateMark | null>;
+  isAdmin: boolean;
+  active: boolean;
 }) {
-  const [testsOpen, setTestsOpen] = useState(false);
-  const [finalsOpen, setFinalsOpen] = useState(false);
-  const action = useScheduleAction();
-  const testsPublished = Boolean(data.semester.testsPublishedAt);
-  const finalsPublished = Boolean(data.semester.finalsPublishedAt);
-
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [folded, setFolded] = useState<
+    Partial<Record<Selection["kind"], boolean>>
+  >({});
+  const close = () => setSelection(null);
+  const scheduled = [...view.upcoming, ...view.past];
+  const times = new Map(
+    scheduled
+      .filter((item) => item.kind === "test")
+      .map((item) => [item.id, item]),
+  );
+  const tests = view.markGroups.flatMap((group) =>
+    [...group.tests, ...group.cancelledTests].map((test) =>
+      testEntry(test, times.get(test.id)),
+    ),
+  );
+  const finals: Entry[] = scheduled
+    .filter((item) => item.kind === "final")
+    .map((item) => ({
+      id: item.id,
+      kind: "final",
+      code: item.courseCode,
+      title: item.courseTitle,
+      description: ["Semester exam", item.dateLabel, item.timeLabel, item.room]
+        .filter(Boolean)
+        .join(" · "),
+      details: item.details,
+      result: finalMarks[item.id] ?? null,
+      timing: item,
+    }));
+  const entries = [...tests, ...finals];
+  const byId = new Map(entries.map((item) => [item.kind + item.id, item]));
+  const upcoming = view.upcoming.flatMap(
+    (item) => byId.get(item.kind + item.id) ?? [],
+  );
+  const selected = selection?.id
+    ? byId.get(selection.kind + selection.id)
+    : undefined;
+  const sections = [
+    {
+      kind: "assessment",
+      title: "Upcoming assessments",
+      Icon: CalendarDays,
+      items: upcoming,
+      add: "Add assessment",
+    },
+    {
+      kind: "test",
+      title: "Class tests",
+      Icon: ClipboardList,
+      items: tests,
+      add: "Add class test",
+    },
+    {
+      kind: "final",
+      title: "Semester exams",
+      Icon: GraduationCap,
+      items: finals,
+      add: "Add semester exam",
+    },
+  ] as const;
+  const RowIcon = editorData ? Pencil : ChevronRight;
   return (
     <>
-      <HeaderActions>
-        <HeaderTool label="Manage class tests">
-          <Button
-            size="icon-sm"
-            aria-label="Manage class tests"
-            type="button"
-            variant="outline"
-            onClick={() => setTestsOpen(true)}
+      {sections.map(({ kind, title, Icon, items, add }) => (
+        <section key={kind} aria-label={title} className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 flex-1">
+              <button
+                type="button"
+                aria-expanded={!folded[kind]}
+                aria-controls={"exam-section-" + kind}
+                onClick={() =>
+                  setFolded((current) => ({
+                    ...current,
+                    [kind]: !current[kind],
+                  }))
+                }
+                className="group hover:text-primary flex min-h-10 w-full items-center gap-2 rounded-md text-left text-base font-semibold sm:text-lg"
+              >
+                <Icon
+                  className="text-primary size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {title}
+                <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
+                  {items.length}
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4 shrink-0 group-aria-expanded:rotate-90 motion-safe:transition-transform"
+                />
+              </button>
+            </h2>
+            {editorData && (
+              <Button
+                className="ml-auto"
+                size="sm"
+                aria-label={add}
+                onClick={() => {
+                  setFolded((current) => ({ ...current, [kind]: false }));
+                  setSelection({ kind });
+                }}
+              >
+                <Plus aria-hidden="true" />
+                Add
+              </Button>
+            )}
+          </div>
+          <div
+            id={"exam-section-" + kind}
+            hidden={!!folded[kind]}
+            className="space-y-3 empty:hidden"
           >
-            <ClipboardPen />
-          </Button>
-        </HeaderTool>
-        <HeaderTool label="Manage finals">
-          <Button
-            size="icon-sm"
-            aria-label="Manage finals"
-            type="button"
-            variant="outline"
-            onClick={() => setFinalsOpen(true)}
-          >
-            <GraduationCap />
-          </Button>
-        </HeaderTool>
-        {!testsPublished && (
-          <HeaderTool label="Publish class tests">
-            <Button
-              size="icon-sm"
-              aria-label="Publish class tests"
-              type="button"
-              onClick={() =>
-                action.run(() =>
-                  publishSectionAction({
-                    semesterId: data.semester.id,
-                    seriesCode,
-                    section: "tests",
-                    expectedVersion: data.semester.version,
-                  }),
-                )
-              }
-              disabled={action.pending}
-            >
-              <Send />
+            {items.length ? (
+              <ul className="grid gap-2">
+                {items.map((item) => (
+                  <li key={item.kind + item.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelection({ kind: item.kind, id: item.id })
+                      }
+                      className="bg-card hover:border-primary/60 flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm shadow-sm transition-colors sm:p-4"
+                    >
+                      {item.teacher && <TeacherAvatar {...item.teacher} />}
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+                        <span className="flex min-w-0 flex-col gap-1 wrap-anywhere">
+                          <span className="font-semibold">
+                            {item.code} · {item.title}
+                          </span>
+                          <span className="text-muted-foreground text-xs">
+                            {item.description}
+                          </span>
+                          {item.details && (
+                            <span className="line-clamp-2">{item.details}</span>
+                          )}
+                        </span>
+                        {kind === "assessment" && item.timing ? (
+                          <Countdown
+                            startMs={item.timing.startMs}
+                            endMs={item.timing.endMs}
+                            serverNowMs={view.serverNowMs}
+                          />
+                        ) : !isAdmin && item.result ? (
+                          <span className="text-primary font-semibold">
+                            {markText(item.result, item.kind)}
+                          </span>
+                        ) : null}
+                      </span>
+                      <RowIcon
+                        className="text-muted-foreground size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              !editorData && (
+                <p className="text-muted-foreground text-sm">
+                  No {title.toLowerCase()}.
+                </p>
+              )
+            )}
+            {kind === "test" &&
+              !isAdmin &&
+              view.markGroups.map(
+                (group) =>
+                  group.average.displayAverage && (
+                    <p key={group.courseId} className="text-sm">
+                      {group.courseCode} ·{" "}
+                      {group.average.status === "provisional"
+                        ? "Provisional average"
+                        : "Average"}{" "}
+                      {group.average.displayAverage} / 20 (
+                      {group.average.counted} counted)
+                    </p>
+                  ),
+              )}
+          </div>
+        </section>
+      ))}
+      {editorData && selection?.kind === "assessment" && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) close();
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add assessment</DialogTitle>
+              <DialogDescription>
+                Choose the type of assessment.
+              </DialogDescription>
+            </DialogHeader>
+            <Button onClick={() => setSelection({ kind: "test" })}>
+              Class test
             </Button>
-          </HeaderTool>
-        )}
-        {!finalsPublished && (
-          <HeaderTool label="Publish finals">
             <Button
-              size="icon-sm"
-              aria-label="Publish finals"
-              type="button"
-              onClick={() =>
-                action.run(() =>
-                  publishSectionAction({
-                    semesterId: data.semester.id,
-                    seriesCode,
-                    section: "finals",
-                    expectedVersion: data.semester.version,
-                  }),
-                )
-              }
-              disabled={action.pending}
+              variant="outline"
+              onClick={() => setSelection({ kind: "final" })}
             >
-              <BookUp />
+              Semester exam
             </Button>
-          </HeaderTool>
-        )}
-        <HeaderTool label="Semester setup">
-          <Button
-            size="icon-sm"
-            aria-label="Semester setup"
-            variant="ghost"
-            asChild
-          >
-            <Link
-              href={
-                "/dashboard/admin?tab=semesters&" +
-                new URLSearchParams({
-                  series: seriesCode,
-                  semester: data.semester.id,
-                })
-              }
-            >
-              <Settings2 />
-            </Link>
-          </Button>
-        </HeaderTool>
-      </HeaderActions>
-      <ActionError error={action.error} />
-
-      <ClassTestEditorSheet
-        open={testsOpen}
-        onOpenChange={setTestsOpen}
-        data={data}
-        seriesCode={seriesCode}
-      />
-      <FinalEditorSheet
-        open={finalsOpen}
-        onOpenChange={setFinalsOpen}
-        data={data}
-        seriesCode={seriesCode}
-      />
+          </DialogContent>
+        </Dialog>
+      )}
+      {editorData && selection?.kind === "test" && (
+        <ClassTestEditorSheet
+          data={editorData}
+          editing={editorData.classTests.find((t) => t.id === selection.id)}
+          close={close}
+        />
+      )}
+      {editorData && selection?.kind === "final" && (
+        <FinalEditorSheet
+          data={editorData}
+          editing={editorData.finalExams.find((t) => t.id === selection.id)}
+          close={close}
+        />
+      )}
+      {!editorData && selected && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) close();
+          }}
+        >
+          <DialogContent>
+            <DialogHeader className="pr-8">
+              <DialogTitle>
+                {selected.code} · {selected.title}
+              </DialogTitle>
+              <DialogDescription className="flex items-center gap-2">
+                {selected.teacher && <TeacherAvatar {...selected.teacher} />}
+                {selected.description}
+              </DialogDescription>
+            </DialogHeader>
+            {selected.details && (
+              <p className="whitespace-pre-wrap">{selected.details}</p>
+            )}
+            {!isAdmin && (
+              <div className="flex flex-col gap-3">
+                <h3 className="font-semibold">
+                  My marks{" "}
+                  {selected.result &&
+                    " · " + markText(selected.result, selected.kind)}
+                </h3>
+                {active && !selected.cancelled ? (
+                  <ResultEntry
+                    kind={selected.kind}
+                    assessmentId={selected.id}
+                    result={selected.result}
+                    close={close}
+                  />
+                ) : (
+                  <p>Marks are read only.</p>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }

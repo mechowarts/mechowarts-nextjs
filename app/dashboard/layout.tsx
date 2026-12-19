@@ -1,4 +1,5 @@
 import DashboardShell from "@/components/dashboard/dashboard-shell";
+import PendingApproval from "@/components/dashboard/pending-approval";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
 
@@ -10,6 +11,7 @@ export default async function DashboardLayout({
   await requireStudent();
   const session = await getStudentSession();
   const profile = session?.profile ?? null;
+  if (session?.pendingApproval) return <PendingApproval profile={profile} />;
   const access = await getScheduleAccess();
 
   return (

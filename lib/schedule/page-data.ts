@@ -68,7 +68,9 @@ export async function getSchedulePageContext(input: {
   const data = selectedSemester
     ? await loadSemesterData(
         selectedSemester,
-        access.isAdmin || input.routineOnly ? null : access.userId,
+        access.isAdmin || access.ownSeries !== selectedSeries
+          ? null
+          : access.userId,
         input.routineOnly,
       )
     : null;

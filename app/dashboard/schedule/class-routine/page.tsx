@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import CalendarNavigation from "@/components/schedule/calendar-navigation";
 import { WeekOptions } from "@/components/schedule/week-picker";
 import ClassRoutineActions from "@/components/schedule/class-routine-actions";
-import { groupsOverlap } from "@/lib/schedule/groups";
+import { alternatingLab, groupsOverlap } from "@/lib/schedule/groups";
 import RoutineGrid from "@/components/schedule/routine-grid";
 import SectionLocked from "@/components/schedule/section-locked";
 import {
@@ -25,6 +25,7 @@ import {
   getSchedulePageContext,
   isArchived,
 } from "@/lib/schedule/page-data";
+import { occurrenceId, semesterClasses } from "@/lib/schedule/attendance";
 import { buildWeekEntries } from "@/lib/schedule/routine";
 import { requireStudent } from "@/lib/student-session";
 
@@ -44,7 +45,7 @@ export default async function ClassRoutinePage({
     series: value(params.series),
     semester: value(params.semester),
   });
-  if (!context) redirect("/sign-in");
+  if (!context) redirect("/dashboard");
 
   const { canEdit, seriesOptions, selectedSeries, semesterOptions, data } =
     context;
@@ -68,7 +69,7 @@ export default async function ClassRoutinePage({
     visible && data
       ? canEdit || data.semester.testsPublishedAt
         ? data
-        : { ...data, classTests: [] }
+        : { ...data, classTests: data.classTests.filter((t) => t.published) }
       : null;
   const courses =
     calendar?.courses.map((c) => ({
@@ -105,6 +106,15 @@ export default async function ClassRoutinePage({
         buildWeekEntries(start, calendar),
       )
     : [];
+  const personal =
+    calendar &&
+    !context.access.isAdmin &&
+    context.access.ownSeries === selectedSeries &&
+    calendar.semester.routinePublishedAt;
+  const sessions = personal ? semesterClasses(calendar) : [];
+  const marks = new Map(
+    calendar?.results.map((result) => [result.classTestId, result]),
+  );
   const grid = {
     weekStart,
     today,
@@ -112,6 +122,71 @@ export default async function ClassRoutinePage({
     date,
     weeks,
     weekends: filters.weekends,
+    courseInfo: Object.fromEntries(
+      (calendar?.courses ?? []).map((c) => [
+        c.id,
+        {
+          credits: c.credits,
+          semesterId:
+            personal && calendar?.semester.state === "active"
+              ? calendar.semester.id
+              : undefined,
+          sessions: sessions
+            .filter(
+              (entry) =>
+                entry.courseId === c.id && groupsOverlap(group, entry.labGroup),
+            )
+            .map((entry) => ({
+              id: occurrenceId(entry),
+              date: entry.date,
+              group: entry.labGroup,
+              present: calendar?.attendance?.find(
+                (row) =>
+                  row.courseId === c.id &&
+                  row.occurrence === occurrenceId(entry),
+              )?.present,
+            })),
+          periods: calendar!.weeklyMeetings
+            .filter(
+              (meeting) =>
+                meeting.courseId === c.id &&
+                (alternatingLab(c) || groupsOverlap(group, meeting.labGroup)),
+            )
+            .map(
+              (meeting) =>
+                meeting.day +
+                " · P" +
+                meeting.firstPeriod +
+                (meeting.periodCount > 1
+                  ? "–P" + (meeting.firstPeriod + meeting.periodCount - 1)
+                  : ""),
+            ),
+          tests: calendar!.classTests
+            .filter(
+              (test) => test.courseId === c.id && test.state !== "cancelled",
+            )
+            .map((test) => {
+              const result = marks.get(test.id);
+              return {
+                id: test.id,
+                slot: test.slotNumber,
+                date: test.confirmedDate,
+                week: test.plannedWeek,
+                topics: test.topics,
+                score:
+                  result?.state === "absent"
+                    ? "Absent"
+                    : result?.scoreCents != null
+                      ? result.scoreCents / 100 + " / 20"
+                      : null,
+              };
+            }),
+          photos: Object.fromEntries(
+            c.teachers.map((t) => [t.teacherName, t.photo]),
+          ),
+        },
+      ]),
+    ),
     vacations: calendar?.semester.vacations ?? [],
     entries: all.filter(
       (e) =>

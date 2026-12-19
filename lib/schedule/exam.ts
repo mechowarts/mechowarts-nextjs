@@ -50,6 +50,9 @@ export function buildExamView(data: SemesterData, nowMs: number): ExamViewData {
       teacherName:
         teacherById.get(test.teacherAssignmentId) ?? "Teacher not set",
       teacherAssignmentId: test.teacherAssignmentId,
+      teacherPhoto: course?.teachers.find(
+        (t) => t.id === test.teacherAssignmentId,
+      )?.photo,
       slotNumber: test.slotNumber,
       plannedWeek: test.plannedWeek,
       plannedDay: test.plannedDay,

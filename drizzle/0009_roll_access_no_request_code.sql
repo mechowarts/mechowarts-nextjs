@@ -1,0 +1,1 @@
+ALTER TABLE "roll_accounts" DROP COLUMN "request_code";

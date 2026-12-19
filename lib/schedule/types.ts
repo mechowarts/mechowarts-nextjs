@@ -28,6 +28,7 @@ export interface SemesterOption {
 }
 
 export interface TeacherView {
+  photo?: string;
   id: string;
   courseId: string;
   teacherName: string;
@@ -73,6 +74,7 @@ export interface CalendarChangeView {
 }
 
 export interface ClassTestView {
+  published?: boolean;
   id: string;
   courseId: string;
   teacherAssignmentId: string;
@@ -92,6 +94,8 @@ export interface ClassTestView {
 }
 
 export interface FinalExamView {
+  published?: boolean;
+  result?: PrivateMark | null;
   id: string;
   courseId: string;
   examDate: string;
@@ -102,14 +106,17 @@ export interface FinalExamView {
   version: number;
 }
 
-export interface PrivateResultView {
+export interface PrivateResultView extends PrivateMark {
   classTestId: string;
+}
+export interface PrivateMark {
   state: ResultState;
   scoreCents: number | null;
   version: number;
 }
 
 export interface SemesterData {
+  attendance?: { courseId: string; occurrence: string; present: boolean }[];
   semester: SemesterOption;
   courses: CourseView[];
   weeklyMeetings: WeeklyMeetingView[];
@@ -185,6 +192,7 @@ export interface AssessmentItemView {
 }
 
 export interface TestItemView {
+  teacherPhoto?: string;
   id: string;
   courseId: string;
   courseCode: string;

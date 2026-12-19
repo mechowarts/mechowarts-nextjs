@@ -25,13 +25,15 @@ function semesterLabel(semester: SemesterOption) {
 export default function SchedulePickers({
   seriesOptions,
   selectedSeries,
-  semesterOptions,
+  semesterOptions = [],
   selectedSemesterId,
+  compact = false,
 }: {
   seriesOptions: SeriesOption[];
   selectedSeries: string;
-  semesterOptions: SemesterOption[];
-  selectedSemesterId: string | null;
+  semesterOptions?: SemesterOption[];
+  selectedSemesterId?: string | null;
+  compact?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -48,19 +50,45 @@ export default function SchedulePickers({
   };
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
+    <div
+      className={
+        compact
+          ? "flex items-center"
+          : "flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5"
+      }
+    >
       {seriesOptions.length > 1 ? (
-        <div className="flex min-w-[170px] flex-col gap-1.5">
-          <Label htmlFor="series-picker">Series</Label>
+        <div
+          className={
+            compact ? "w-24 sm:w-28" : "flex min-w-[170px] flex-col gap-1.5"
+          }
+        >
+          <Label
+            className={compact ? "sr-only" : undefined}
+            htmlFor="series-picker"
+          >
+            Series
+          </Label>
           <Select
             value={selectedSeries}
             onValueChange={(value) =>
-              navigate({ series: value, semester: null, week: null })
+              navigate({
+                series: value,
+                semester: null,
+                week: null,
+                level: null,
+                course: null,
+              })
             }
           >
             <SelectTrigger
               id="series-picker"
-              className="border-b-input w-full border-b px-2"
+              size={compact ? "sm" : "default"}
+              className={
+                compact
+                  ? "w-full px-2 text-xs"
+                  : "border-b-input w-full border-b px-2"
+              }
             >
               <SelectValue placeholder="Select series" />
             </SelectTrigger>

@@ -1,3 +1,4 @@
+import { alternatingLab, groupForWeek } from "./groups";
 import {
   addDays,
   classTestTimeRange,
@@ -61,7 +62,9 @@ export function buildRoutineBaseEntries(
   weekStart: string,
   data: SemesterData,
 ): RoutineGridEntry[] {
-  const hasSwitch = data.weeklyMeetings.some((m) => m.switchWeek);
+  const hasSwitch =
+    data.weeklyMeetings.some((m) => m.switchWeek) ||
+    data.courses.some(alternatingLab);
   const ordinal = hasSwitch
     ? getTeachingWeekSummary(data, weekStart).teachingWeekOrdinal
     : 0;
@@ -120,7 +123,9 @@ function collectEntries(
       entries.push({
         ...entry,
         weeklyMeetingId: meeting.id,
-        labGroup: meeting.labGroup,
+        labGroup: alternatingLab(lookups.courseById.get(meeting.courseId))
+          ? groupForWeek(meeting.labGroup, ordinal)
+          : meeting.labGroup,
       });
     }
   }

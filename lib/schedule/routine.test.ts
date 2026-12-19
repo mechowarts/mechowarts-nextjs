@@ -1,5 +1,6 @@
+import { attendanceStats, semesterClasses } from "./attendance";
 import { calendarDate, matchesFilters } from "./calendar";
-import { overviewWeeks } from "./calendar";
+import { overviewWeeks, teachingWeekStarts, classTestSlot } from "./calendar";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -81,6 +82,46 @@ function baseData(overrides: Partial<SemesterData> = {}): SemesterData {
     ...overrides,
   };
 }
+
+describe("personal attendance", () => {
+  const today = "2026-12-19";
+  const future = { id: "next", date: "2026-12-20" };
+  const attended = { id: "first", date: today, present: true };
+  const missed = { id: "second", date: today, present: false };
+
+  it("counts each scheduled entry once, even across multiple periods", () => {
+    const data = baseData();
+    data.semester.targetTeachingWeeks = 2;
+    data.semester.vacations = [
+      { name: "Break", start: "2026-12-12", end: "2026-12-18" },
+    ];
+    const classes = semesterClasses(data);
+    expect(classes).toHaveLength(6);
+    expect(classes.every((entry) => entry.date >= today)).toBe(true);
+  });
+
+  it("rounds the final target up, not the recorded percentage", () => {
+    expect(
+      attendanceStats([attended, missed, future], today, 50),
+    ).toMatchObject({ rate: 0.5, needed: 1, canMiss: 0 });
+    expect(attendanceStats([attended, future], today, 50)).toMatchObject({
+      needed: 0,
+      canMiss: 1,
+    });
+  });
+
+  it("keeps unmarked classes out of the mark estimate and flags shortfalls", () => {
+    expect(
+      attendanceStats([{ id: "unknown", date: today }, future], today, 75),
+    ).toMatchObject({
+      rate: null,
+      unmarked: 1,
+      needed: 2,
+      future: 1,
+      canMiss: 0,
+    });
+  });
+});
 
 const confirmedTest = {
   id: "ct1",
@@ -500,4 +541,46 @@ it("combines course, type and exact teacher filters on shared periods", () => {
     { course: "c2" },
   ])
     expect(matchesFilters(entry, { ...filter, ...patch })).toBe(false);
+});
+
+it("rotates 0.75-credit labs by teaching week and skips full vacations", () => {
+  const data = baseData();
+  data.courses[1].credits = "0.75";
+  data.weeklyMeetings[2].labGroup = "second";
+  const lab = (date: string) =>
+    buildWeekEntries(date, data).find((e) => e.kind === "lab");
+  expect(lab("2027-01-09")?.labGroup).toBe("first");
+  expect(lab("2027-01-16")?.labGroup).toBe("second");
+  data.semester.vacations = [
+    { name: "Break", start: "2027-01-16", end: "2027-01-22" },
+  ];
+  expect(lab("2027-01-16")).toBeUndefined();
+  expect(lab("2027-01-23")?.labGroup).toBe("second");
+  expect(lab("2027-01-30")?.labGroup).toBe("first");
+  data.courses[1].credits = "1.50";
+  expect(lab("2027-01-30")?.labGroup).toBe("second");
+});
+
+it("resolves test dates by teaching week, honoring the planned weekday and skipping vacations", () => {
+  const data = baseData();
+  data.semester.vacations = [
+    { start: "2026-12-19", end: "2026-12-25", name: "Break" },
+    { start: "2026-12-26", end: "2026-12-26", name: "Holiday" },
+  ];
+  const weeks = teachingWeekStarts(data);
+  expect(weeks[1]).toBe("2026-12-26");
+  expect(classTestSlot(data, weeks[1], "c1", null)?.date).toBe("2026-12-27");
+  expect(classTestSlot(data, weeks[1], "c1", "Tue")?.date).toBe("2026-12-29");
+  expect(classTestSlot(data, weeks[1], "c1", "Sat")).toBeNull();
+  expect(classTestSlot(data, weeks[99], "c1", null)).toBeNull();
+});
+
+it("prefers the selected teacher's class and respects an explicit weekday", () => {
+  const data = baseData();
+  expect(
+    classTestSlot(data, "2026-12-12", "c1", null, "t2")?.meeting,
+  ).toMatchObject({ day: "Sun", firstPeriod: 3, room: "Room 302" });
+  expect(
+    classTestSlot(data, "2026-12-12", "c1", "Sat", "t2")?.meeting,
+  ).toMatchObject({ day: "Sat", firstPeriod: 1, periodCount: 2 });
 });

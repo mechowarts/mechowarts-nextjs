@@ -42,8 +42,8 @@ export async function rollLogin(
   const register = form.get("mode") === "register";
   if (!rollPattern.test(roll))
     return "Enter a seven-digit Mechatronics roll number.";
-  if (password.length < 12 || password.length > 128)
-    return "Use a password between 12 and 128 characters.";
+  if (password.length < 4 || password.length > 128)
+    return "Use a password between 4 and 128 characters.";
   if (register && (fullName.length < 2 || fullName.length > 100))
     return "Enter your full name.";
   try {
@@ -56,12 +56,8 @@ export async function rollLogin(
     if (!configured) return "Your series has not been set up yet.";
     if (!(await allowAttempt(roll)))
       return "Too many attempts. Try again in 15 minutes.";
-    const pending = (code: string) =>
-      "Pending approval. Share code " +
-      code +
-      " with your administrator or class representative when they verify your identity. Sign in again after approval.";
+    let account: { id: string };
     if (register) {
-      const requestCode = randomBytes(5).toString("hex").toUpperCase();
       const [created] = await db
         .insert(rollAccounts)
         .values({
@@ -69,21 +65,23 @@ export async function rollLogin(
           seriesCode,
           fullName,
           passwordHash: await hashPassword(password),
-          requestCode,
         })
         .onConflictDoNothing()
         .returning({ id: rollAccounts.id });
-      return created
-        ? pending(requestCode)
-        : "This roll already has a request or account. Sign in or contact your representative.";
+      if (!created) return "This roll is already registered. Sign in instead.";
+      account = { id: created.id };
+    } else {
+      const [existing] = await db
+        .select()
+        .from(rollAccounts)
+        .where(eq(rollAccounts.roll, roll));
+      if (
+        !(await matchesPassword(password, existing?.passwordHash)) ||
+        !existing
+      )
+        return "Incorrect roll number or password.";
+      account = existing;
     }
-    const [account] = await db
-      .select()
-      .from(rollAccounts)
-      .where(eq(rollAccounts.roll, roll));
-    if (!(await matchesPassword(password, account?.passwordHash)) || !account)
-      return "Incorrect roll number or password.";
-    if (!account.approvedBy) return pending(account.requestCode);
     const token = randomBytes(32).toString("base64url");
     const expires = new Date(Date.now() + 7 * 86400000);
     await db.transaction(async (tx) => {
@@ -127,22 +125,13 @@ export async function reviewRoll(_prev: string, form: FormData) {
   const db = getScheduleDb();
   const fields = { id: rollAccounts.id };
   if (decision === "approve") {
-    const code = String(form.get("code") ?? "")
-      .trim()
-      .toUpperCase();
     const [approved] = await db
       .update(rollAccounts)
       .set({ approvedBy: access.userId })
-      .where(
-        and(
-          scope,
-          isNull(rollAccounts.approvedBy),
-          eq(rollAccounts.requestCode, code),
-        ),
-      )
+      .where(and(scope, isNull(rollAccounts.approvedBy)))
       .returning(fields);
     if (!approved)
-      return "Check the student’s request code and refresh the list.";
+      return "This request is no longer pending. Refresh the list.";
   } else if (decision === "reject" || decision === "revoke") {
     const [removed] = await db
       .delete(rollAccounts)

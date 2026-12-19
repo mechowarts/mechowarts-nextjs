@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { buildWeekEntries } from "@/lib/schedule/routine";
+import ExamActions from "./exam-actions";
+import { buildExamView } from "@/lib/schedule/exam";
 import TopicTracker from "./topic-tracker";
 import {
   changeVacationAction,
+  savePrivateResultAction,
+  saveFinalExamAction,
   updateTopicsAction,
   saveClassTestAction,
 } from "@/lib/schedule/actions";
@@ -15,8 +25,13 @@ import ClassRoutineActions from "./class-routine-actions";
 import type { SemesterData } from "@/lib/schedule/types";
 import { updateCourseAction, addTeacherAction } from "@/lib/schedule/actions";
 
+vi.mock("@/lib/schedule/attendance-action", () => ({
+  recordAttendance: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/schedule/actions", () => ({
+  savePrivateResultAction: vi.fn().mockResolvedValue({ ok: true }),
+  saveFinalExamAction: vi.fn().mockResolvedValue({ ok: true }),
   changeVacationAction: vi.fn().mockResolvedValue({ ok: true }),
   updateTopicsAction: vi.fn().mockResolvedValue({ ok: true }),
   saveClassTestAction: vi.fn().mockResolvedValue({ ok: true }),
@@ -349,4 +364,170 @@ it("moves a vacation by the grabbed date and saves edits against the original ra
       expectedVersion: 2,
     }),
   );
+});
+
+const examData: SemesterData = {
+  ...editable,
+  semester: { ...editable.semester, state: "active" },
+  classTests: [
+    {
+      id: "test",
+      courseId: "course",
+      teacherAssignmentId: "t1",
+      slotNumber: 1,
+      plannedWeek: null,
+      confirmedDate: "2026-12-13",
+      periodStart: 1,
+      periodCount: 1,
+      customStartTime: null,
+      customEndTime: null,
+      room: "Room 3",
+      topics: "Sensors",
+      state: "confirmed",
+      cancellationNotice: null,
+      version: 1,
+    },
+  ],
+  finalExams: [
+    {
+      id: "exam",
+      courseId: "course",
+      examDate: "2026-12-22",
+      startTime: "09:00",
+      endTime: "12:00",
+      room: "Hall 1",
+      syllabus: "All chapters",
+      version: 1,
+    },
+  ],
+};
+function exams(admin: boolean, schedule = examData) {
+  return (
+    <ExamActions
+      active
+      isAdmin={admin}
+      editorData={admin ? schedule : null}
+      view={buildExamView(schedule, Date.parse("2026-12-10"))}
+      finalMarks={{ exam: { state: "score", scoreCents: 7250, version: 2 } }}
+    />
+  );
+}
+it("opens a complete class test form from the empty section", async () => {
+  const user = userEvent.setup();
+  render(exams(true, editable));
+  expect(screen.getAllByRole("button", { name: /^Add / })).toHaveLength(3);
+  await user.click(screen.getByRole("button", { name: "Add class test" }));
+  expect(screen.queryByLabelText("Date")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Planned week"), {
+    target: { value: "4" },
+  });
+  expect(screen.getByDisplayValue("R-404")).toBeTruthy();
+  expect(
+    screen.getByRole("combobox", { name: "Start period" }).textContent,
+  ).toContain("P6");
+  fireEvent.change(screen.getByLabelText("Room"), {
+    target: { value: "Other room" },
+  });
+  await user.click(screen.getByRole("button", { name: "Save test" }));
+  expect(saveClassTestAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      courseId: "course",
+      teacherAssignmentId: "t1",
+      confirmedDate: "2026-12-13",
+      periodStart: 6,
+      periodCount: 1,
+      room: "Other room",
+      state: "confirmed",
+    }),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+it("edits the selected semester exam in place", async () => {
+  const user = userEvent.setup();
+  render(exams(true));
+  await user.click(
+    within(screen.getByRole("region", { name: "Semester exams" })).getByRole(
+      "button",
+      { name: /Hall 1/ },
+    ),
+  );
+  expect(screen.getByDisplayValue("All chapters")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Save semester exam" }));
+  expect(saveFinalExamAction).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "exam", courseId: "course", room: "Hall 1" }),
+  );
+});
+it.each([
+  ["Semester exams", "final", "exam", "Semester exam marks", "78.5", 2],
+  ["Class tests", "test", "test", "Score out of 20", "17", 0],
+] as const)(
+  "keeps %s private and hides management buttons",
+  async (section, kind, assessmentId, label, score, expectedVersion) => {
+    const user = userEvent.setup();
+    render(exams(false));
+    expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
+    await user.click(
+      within(screen.getByRole("region", { name: section })).getByRole(
+        "button",
+        { name: /MTE 2205/ },
+      ),
+    );
+    if (kind === "final") expect(screen.getByDisplayValue("72.5")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(label), {
+      target: { value: score },
+    });
+    await user.click(screen.getByRole("button", { name: "Save marks" }));
+    expect(savePrivateResultAction).toHaveBeenCalledWith({
+      kind,
+      assessmentId,
+      state: "score",
+      score,
+      expectedVersion,
+    });
+  },
+);
+it("keeps credits next to the course code and shows both teacher avatars", () => {
+  render(
+    <RoutineGrid
+      {...grid}
+      courseInfo={{ course: { credits: "3.00", photos: {} } }}
+    />,
+  );
+  expect(screen.getByText("3 cr").parentElement?.textContent).toContain(
+    "MTE 2205",
+  );
+  expect(document.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2);
+});
+
+it("shows the assigned teacher on the test card and in the student dialog", async () => {
+  const user = userEvent.setup();
+  render(exams(false));
+  const card = within(
+    screen.getByRole("region", { name: "Class tests" }),
+  ).getByRole("button", { name: /MTE 2205/ });
+  expect(card.querySelector('[data-slot="avatar"]')).toBeTruthy();
+  await user.click(card);
+  expect(
+    screen.getByRole("dialog").querySelector('[data-slot="avatar"]'),
+  ).toBeTruthy();
+});
+
+it("folds exam sections independently and restores the entries", async () => {
+  const user = userEvent.setup();
+  render(exams(false));
+  for (const title of [
+    "Upcoming assessments",
+    "Class tests",
+    "Semester exams",
+  ]) {
+    const section = within(screen.getByRole("region", { name: title }));
+    const toggle = section.getByRole("button", { expanded: true });
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(section.queryAllByRole("listitem")).toHaveLength(0);
+  }
+  const tests = within(screen.getByRole("region", { name: "Class tests" }));
+  await user.click(tests.getByRole("button", { expanded: false }));
+  expect(tests.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getAllByRole("button", { expanded: false })).toHaveLength(2);
 });

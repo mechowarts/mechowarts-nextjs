@@ -37,7 +37,7 @@ export const getStudentSession = cache(async () => {
       }
     : null;
 
-  return { sessionId, allowed, profile };
+  return { sessionId, allowed, pendingApproval: false, profile };
 });
 
 export const requireStudent = cache(async () => {

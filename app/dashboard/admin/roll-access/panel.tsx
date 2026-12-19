@@ -23,8 +23,8 @@ export default async function RollAccessPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <p className="text-muted-foreground text-sm">
-        Verify the student’s name and roll against their ID, then ask them for
-        their request code. Never ask for their password.
+        Verify the student’s name and roll against their ID, then approve or
+        reject the request. Never ask for their password.
       </p>
       {[false, true].map((approved) => {
         const rows = accounts.filter((a) => !!a.approvedBy === approved);

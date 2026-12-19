@@ -46,6 +46,17 @@ it("accepts only seven-digit Mechatronics rolls", () => {
   for (const roll of ["2407001", "240800", "24080010", "24A8001"])
     expect(rollPattern.test(roll)).toBe(false);
 });
+it("accepts four-character passwords and rejects shorter ones", async () => {
+  const form = new FormData();
+  form.set("roll", "2408001");
+  form.set("mode", "login");
+  form.set("password", "123");
+  expect(await rollLogin("", form)).toContain(
+    "password between 4 and 128 characters",
+  );
+  form.set("password", "1234");
+  expect(await rollLogin("", form)).not.toContain("password between");
+});
 it("denies unassigned reviewers before querying any request", async () => {
   state.scope = [];
   expect(await reviewRoll("", new FormData())).toContain("cannot review");
@@ -65,31 +76,32 @@ it.runIf(process.env.ROLL_TEST_SERIES)(
         state.db = tx;
         const form = new FormData();
         const roll = series + "08999";
-        const password = randomBytes(18).toString("hex");
+        const password = randomBytes(2).toString("hex");
         form.set("roll", roll);
         form.set("fullName", "Test request");
         form.set("password", password);
         form.set("mode", "register");
-        const result = await rollLogin("", form);
-        expect(result).toContain("Pending approval");
+        await expect(rollLogin("", form)).rejects.toThrow(
+          "redirect /dashboard",
+        );
         const [account] = await tx
           .select()
           .from(rollAccounts)
           .where(eq(rollAccounts.roll, roll));
+        expect((await getRollSession())?.profile.roll).toBe(roll);
+        expect((await getRollSession())?.pendingApproval).toBe(true);
         form.set("mode", "login");
-        expect(await rollLogin("", form)).toContain("Pending approval");
-        expect(await getRollSession()).toBeNull();
+        await expect(rollLogin("", form)).rejects.toThrow(
+          "redirect /dashboard",
+        );
         const review = new FormData();
         review.set("id", account.id);
         review.set("decision", "approve");
-        review.set("code", account.requestCode);
         state.scope = [series === "23" ? "24" : "23"];
         expect(await reviewRoll("", review)).not.toBe("");
         state.scope = [series];
-        review.set("code", "bad");
-        expect(await reviewRoll("", review)).not.toBe("");
-        review.set("code", account.requestCode);
         expect(await reviewRoll("", review)).toBe("");
+        expect((await getRollSession())?.pendingApproval).toBe(false);
         form.set("password", password + "x");
         expect(await rollLogin("", form)).toContain("Incorrect");
         form.set("password", password);

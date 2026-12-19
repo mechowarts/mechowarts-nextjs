@@ -6,6 +6,9 @@ import WeekPicker, { WeekOptions } from "./week-picker";
 import RoutineGrid from "./routine-grid";
 
 const push = vi.fn();
+vi.mock("@/lib/schedule/attendance-action", () => ({
+  recordAttendance: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const weeks = [
   { week: "2026-12-12", label: "Week 1" },

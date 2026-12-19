@@ -50,6 +50,34 @@
       "when": 1797562574827,
       "tag": "0006_teacher_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797687648320,
+      "tag": "0007_private_final_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797688039244,
+      "tag": "0008_individual_assessment_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797689392194,
+      "tag": "0009_roll_access_no_request_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797689670642,
+      "tag": "0010_private_attendance",
+      "breakpoints": true
     }
   ]
 }
