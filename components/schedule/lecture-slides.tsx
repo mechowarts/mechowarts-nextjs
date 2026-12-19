@@ -1,17 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import {
-  ChevronDown,
-  Folder,
-  Download,
-  ExternalLink,
-  FileText,
-  Pencil,
-  Plus,
-  Presentation,
-  Trash2,
-} from "lucide-react";
+import { ResourceSection, ResourceRow } from "./resource-section";
+import { useId, useState } from "react";
+import { ChevronDown, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -27,16 +18,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  parseDriveLink,
-  drivePreviewUrl,
-  driveDownloadUrl,
-} from "@/lib/schedule/drive";
+import { parseDriveLink } from "@/lib/schedule/drive";
 import {
   deleteLectureSlideAction,
   saveLectureSlideAction,
 } from "@/lib/schedule/actions";
-import type { Chapter } from "@/lib/schedule/topics";
+import {
+  topicStudySummary,
+  type TopicStudy,
+  type Chapter,
+} from "@/lib/schedule/topics";
 import type { LectureSlideView, TeacherView } from "@/lib/schedule/types";
 import ActionError from "./action-error";
 import SyllabusTopicsPicker from "./syllabus-topics-picker";
@@ -56,7 +47,64 @@ type Resources = {
   topics: Chapter[];
 };
 
-type Assignment = { topicKey: string; teacherId: string | null };
+type Assignment = {
+  topicKey: string;
+  teacherId: string | null;
+  status?: string;
+};
+
+function SlideTopics({
+  slide,
+  labels,
+}: {
+  slide: LectureSlideView;
+  labels: Map<string, string>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const extra = slide.topicKeys.length - 2;
+  if (!slide.topicKeys.length) return null;
+  return (
+    <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1">
+      <ul
+        id={id}
+        aria-label={"Topics for " + slide.title}
+        className="flex min-w-0 flex-wrap gap-1"
+      >
+        {(expanded ? slide.topicKeys : slide.topicKeys.slice(0, 2)).map(
+          (key) => (
+            <li
+              key={key}
+              className="bg-secondary text-secondary-foreground max-w-full rounded-md px-2 py-0.5 text-xs wrap-anywhere"
+            >
+              {labels.get(key) ?? "Topic removed from syllabus"}
+            </li>
+          ),
+        )}
+      </ul>
+      {extra > 0 && (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="text-primary h-6 px-1.5 text-xs"
+          aria-expanded={expanded}
+          aria-controls={id}
+          aria-label={
+            expanded
+              ? "Show fewer topics for " + slide.title
+              : "Show " +
+                extra +
+                (extra === 1 ? " more topic for " : " more topics for ") +
+                slide.title
+          }
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show less" : "+" + extra}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 function groupChapters(
   teacherId: string,
@@ -81,16 +129,33 @@ function groupChapters(
     )
       return [];
     for (const resource of resources) placed.add(resource.id);
-    return [{ key: chapter.topics[0].key, title: chapter.title, resources }];
+    const linked = new Set(resources.flatMap((resource) => resource.topicKeys));
+    const topicKeys = [...keys].filter(
+      (key) => assigned.has(key) || linked.has(key),
+    );
+    return [
+      {
+        key: chapter.topics[0].key,
+        title: chapter.title,
+        resources,
+        topicKeys,
+      },
+    ];
   });
   const other = slides.filter((slide) => !placed.has(slide.id));
   if (other.length)
-    groups.push({ key: "other", title: "Other resources", resources: other });
+    groups.push({
+      key: "other",
+      title: "Other resources",
+      resources: other,
+      topicKeys: [],
+    });
   return groups;
 }
 
 export default function LectureSlides({
   canStudy = false,
+  study,
   slides,
   assignments = [],
   teachers,
@@ -99,11 +164,18 @@ export default function LectureSlides({
 }: Resources & {
   slides: LectureSlideView[];
   canStudy?: boolean;
+  study?: TopicStudy;
   assignments?: Assignment[];
   editor?: EditorInfo;
 }) {
   const action = useScheduleAction();
   const [editing, setEditing] = useState<LectureSlideView | "new" | null>(null);
+  const taught = new Set([
+    ...assignments
+      .filter((item) => item.status === "Taught")
+      .map((item) => item.topicKey),
+    ...slides.flatMap((slide) => slide.taughtTopicKeys),
+  ]);
   const labels = new Map(
     topics.flatMap((chapter) =>
       chapter.topics.map((topic) => [topic.key, topic.text] as const),
@@ -123,121 +195,53 @@ export default function LectureSlides({
   }
 
   function renderSlide(slide: LectureSlideView) {
-    const preview = drivePreviewUrl(slide.driveUrl);
-    const download = driveDownloadUrl(slide.driveUrl);
+    const keys = slide.topicKeys.filter((key) => labels.has(key));
+    const { learned, studying } = topicStudySummary(keys, study ?? new Map());
+    const studyStatus =
+      study && keys.length
+        ? learned === keys.length
+          ? "Done"
+          : learned || studying
+            ? "In progress"
+            : null
+        : slide.studyStatus;
     return (
-      <li
+      <ResourceRow
         key={slide.id}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
+        kind="slide"
+        title={slide.title}
+        url={slide.driveUrl}
+        details={
+          slide.topicKeys.length > 0 && (
+            <SlideTopics slide={slide} labels={labels} />
+          )
+        }
+        controls={
+          editor
+            ? {
+                edit: () => setEditing(slide),
+                remove: () => removeSlide(slide.id),
+                pending: action.pending,
+              }
+            : undefined
+        }
       >
-        <div className="flex min-w-0 flex-[1_1_14rem] items-start gap-3">
-          <span className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
-            <FileText aria-hidden className="size-4" />
-          </span>
-          <div className="min-w-0 self-center">
-            <p className="text-sm font-medium wrap-anywhere">{slide.title}</p>
-            {!!slide.topicKeys.length && (
-              <ul
-                aria-label={"Topics for " + slide.title}
-                className="mt-1.5 flex flex-wrap gap-1"
-              >
-                {slide.topicKeys.map((key) => (
-                  <li
-                    key={key}
-                    className="bg-secondary text-secondary-foreground max-w-full rounded-md px-2 py-0.5 text-xs wrap-anywhere"
-                  >
-                    {labels.get(key) ?? "Topic removed from syllabus"}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-        <div className="ml-auto flex items-center gap-1">
-          {preview && (
-            <Button size="xs" variant="secondary" asChild>
-              <a
-                href={preview}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={"Preview " + slide.title}
-              >
-                <ExternalLink aria-hidden /> Preview
-              </a>
-            </Button>
-          )}
-          {download && (
-            <Button variant="ghost" size="icon-sm" asChild>
-              <a
-                href={download}
-                title="Download"
-                aria-label={"Download " + slide.title}
-              >
-                <Download />
-              </a>
-            </Button>
-          )}
-          {editor && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title="Edit slide"
-                aria-label={"Edit " + slide.title}
-                onClick={() => setEditing(slide)}
-              >
-                <Pencil />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title="Delete slide"
-                aria-label={"Delete " + slide.title}
-                className="hover:text-destructive"
-                disabled={action.pending}
-                onClick={() => removeSlide(slide.id)}
-              >
-                <Trash2 />
-              </Button>
-            </>
-          )}
-        </div>
         <SlideProgress
-          slide={slide}
+          slide={{ ...slide, studyStatus }}
           labels={labels}
           editor={editor}
           canStudy={canStudy}
         />
-      </li>
+      </ResourceRow>
     );
   }
-
   return (
-    <section className="space-y-4" aria-label="Lecture slides">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <Presentation className="text-primary size-5" aria-hidden />
-          Lecture slides
-          <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs tabular-nums">
-            {slides.length}
-          </span>
-        </h3>
-        {editor && teachers.length > 0 && (
-          <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
-            <Plus aria-hidden /> Add slide
-          </Button>
-        )}
-      </div>
+    <ResourceSection
+      kind="slide"
+      count={slides.length}
+      onAdd={editor && teachers.length ? () => setEditing("new") : undefined}
+    >
       <ActionError error={action.error} />
-      {slides.some((slide) => slide.studyStatus) && (
-        <p className="text-muted-foreground text-xs">
-          My progress ·{" "}
-          {slides.filter((slide) => slide.studyStatus === "Done").length} of{" "}
-          {slides.length} slides done ·{" "}
-          {slides.filter((slide) => slide.studyStatus === "In progress").length}{" "}
-          in progress
-        </p>
-      )}
       {!teachers.length && (
         <p className="text-muted-foreground text-sm">
           {editor
@@ -301,8 +305,41 @@ export default function LectureSlides({
                           aria-hidden
                           className="text-primary size-4 shrink-0"
                         />
-                        <span className="min-w-0 flex-1 font-medium wrap-anywhere">
-                          {group.title}
+                        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                          <span className="font-medium wrap-anywhere">
+                            {group.title}
+                          </span>
+                          <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs tabular-nums">
+                            {group.topicKeys.length > 0 ? (
+                              <span>
+                                {
+                                  group.topicKeys.filter((key) =>
+                                    taught.has(key),
+                                  ).length
+                                }
+                                /{group.topicKeys.length} topics taught
+                              </span>
+                            ) : (
+                              <span>
+                                {
+                                  group.resources.filter(
+                                    (resource) => resource.taughtWithoutTopics,
+                                  ).length
+                                }
+                                /{group.resources.length} taught
+                              </span>
+                            )}
+                            {study && group.topicKeys.length > 0 && (
+                              <span className="text-primary">
+                                You ·{" "}
+                                {
+                                  topicStudySummary(group.topicKeys, study)
+                                    .learned
+                                }
+                                /{group.topicKeys.length} topics learned
+                              </span>
+                            )}
+                          </span>
                         </span>
                         <span className="text-muted-foreground text-xs tabular-nums">
                           {group.resources.length}{" "}
@@ -334,6 +371,7 @@ export default function LectureSlides({
       </div>
       {editor && editing && (
         <SlideEditor
+          assignments={assignments}
           editor={editor}
           teachers={teachers}
           topics={topics}
@@ -341,22 +379,36 @@ export default function LectureSlides({
           close={() => setEditing(null)}
         />
       )}
-    </section>
+    </ResourceSection>
   );
 }
 
 function SlideEditor({
+  assignments,
   editor,
   teachers,
   topics,
   slide,
   close,
 }: Resources & {
+  assignments: Assignment[];
   editor: EditorInfo;
   slide?: LectureSlideView;
   close: () => void;
 }) {
   const action = useScheduleAction();
+  const [teacherId, setTeacherId] = useState(
+    slide?.teacherAssignmentId ?? teachers[0]?.id ?? "",
+  );
+  const owners = new Map(
+    assignments.map((row) => [row.topicKey, row.teacherId]),
+  );
+  const eligible = topics.flatMap((chapter) => {
+    const available = chapter.topics.filter(
+      (topic) => !owners.get(topic.key) || owners.get(topic.key) === teacherId,
+    );
+    return available.length ? [{ ...chapter, topics: available }] : [];
+  });
   const [selected, setSelected] = useState(() => {
     const valid = new Set(
       topics.flatMap((chapter) => chapter.topics.map((topic) => topic.key)),
@@ -425,7 +477,16 @@ function SlideEditor({
                 id="slide-teacher"
                 required
                 className="bg-card min-w-0 rounded-lg border p-2 text-sm"
-                defaultValue={slide?.teacherAssignmentId ?? teachers[0]?.id}
+                value={teacherId}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setTeacherId(next);
+                  setSelected((current) =>
+                    current.filter(
+                      (key) => !owners.get(key) || owners.get(key) === next,
+                    ),
+                  );
+                }}
               >
                 {teachers.map((teacher) => (
                   <option key={teacher.id} value={teacher.id}>
@@ -445,8 +506,13 @@ function SlideEditor({
               placeholder="https://drive.google.com/file/d/…/view"
             />
           </div>
+          <p className="text-muted-foreground text-xs">
+            Only this teacher’s topics and unassigned topics are shown. Saving
+            assigns selected topics to this teacher.
+          </p>
           <SyllabusTopicsPicker
-            chapters={topics}
+            key={teacherId}
+            chapters={eligible}
             value={selected}
             onChange={setSelected}
           />

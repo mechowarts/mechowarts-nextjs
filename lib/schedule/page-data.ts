@@ -46,12 +46,15 @@ export function pickSemester(
   return options[0];
 }
 
-export async function getSchedulePageContext(input: {
-  series?: string;
-  semester?: string;
-  routineOnly?: boolean;
-}): Promise<SchedulePageContext | null> {
-  const access = await getDashboardAccess();
+export async function getSchedulePageContext(
+  input: {
+    series?: string;
+    semester?: string;
+    routineOnly?: boolean;
+  },
+  adminAccess?: ScheduleAccess,
+): Promise<SchedulePageContext | null> {
+  const access = adminAccess ?? (await getDashboardAccess());
   if (!access) return null;
 
   const selectedSeries = pickSeries(access, input.series);

@@ -120,12 +120,12 @@ export interface PrivateMark {
   version: number;
 }
 
-export type StudyStatus = "Planned" | "In progress" | "Done";
+export type StudyStatus = "In progress" | "Done";
 
 export interface LectureSlideView {
   taughtTopicKeys: string[];
   taughtWithoutTopics: boolean;
-  studyStatus?: StudyStatus;
+  studyStatus?: StudyStatus | null;
   id: string;
   courseId: string;
   teacherAssignmentId: string;

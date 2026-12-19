@@ -29,7 +29,7 @@ export default async function SemesterPage({
         : access.editableSeries[0];
   const db = getScheduleDb();
   const [context, directory, electives] = await Promise.all([
-    getSchedulePageContext({ series: selectedSeries, semester }),
+    getSchedulePageContext({ series: selectedSeries, semester }, access),
     db
       .select({
         name: teachers.name,
@@ -63,12 +63,7 @@ export default async function SemesterPage({
           electives={electives}
         />
       </HeaderActions>
-      <p className="text-muted-foreground text-sm">
-        {selectedSeries} Series ·{" "}
-        {data
-          ? data.semester.level + " · " + data.semester.academicSession
-          : "No semester yet"}
-      </p>
+
       <SchedulePickers
         seriesOptions={seriesOptions.filter((s) =>
           access.editableSeries.includes(s.code),
@@ -79,12 +74,12 @@ export default async function SemesterPage({
       />
       {data ? (
         <>
-          <div className="flex flex-wrap gap-4 text-sm font-medium underline underline-offset-4">
+          <div className="text-primary flex flex-wrap gap-4 text-xs font-medium [&_a:hover]:underline">
             <Link href={"/dashboard/schedule/class-routine?" + query}>
-              Class routine · {data.weeklyMeetings.length} entries
+              Calendar · {data.weeklyMeetings.length} entries
             </Link>
             <Link href={"/dashboard/schedule/exam-schedule?" + query}>
-              Exam schedule · {data.classTests.length} tests
+              Routine · {data.classTests.length} tests
             </Link>
             <Link
               href={

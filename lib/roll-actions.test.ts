@@ -1,13 +1,19 @@
 import { expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { rollAccounts } from "@/db/schema";
+import { rollAccounts, rollSessions } from "@/db/schema";
 import { hashPassword, matchesPassword, rollPattern } from "./roll-credentials";
-import { rollLogin, reviewRoll, rollLogout } from "./roll-actions";
+import {
+  resetRollPassword,
+  rollLogin,
+  reviewRoll,
+  rollLogout,
+} from "./roll-actions";
 import { getRollSession } from "./roll-session";
 
 const state = vi.hoisted(() => ({
   db: null as unknown,
+  admin: false,
   scope: ["23"],
   jar: new Map<string, string>(),
 }));
@@ -15,6 +21,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ getScheduleDb: () => state.db }));
 vi.mock("@/lib/schedule/access", () => ({
   getScheduleAccess: async () => ({
+    isAdmin: state.admin,
     editableSeries: state.scope,
     userId: "test-reviewer",
   }),
@@ -125,3 +132,29 @@ it.runIf(process.env.ROLL_TEST_SERIES)(
   },
   60000,
 );
+it("requires an admin and a matching confirmation for resets", async () => {
+  state.scope = ["24"];
+  const form = new FormData();
+  form.set("id", "7561b482-696a-43b6-8aee-170f574022e2");
+  form.set("password", "abcd");
+  expect(await resetRollPassword(form)).toContain("Only administrators");
+  state.admin = true;
+  expect(await resetRollPassword(form)).toContain("do not match");
+  form.set("confirm", "abcd");
+  const returning = vi
+    .fn()
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ id: form.get("id") }]);
+  const set = vi.fn(() => ({ where: () => ({ returning }) }));
+  const remove = vi.fn(() => ({ where: vi.fn() }));
+  const tx = { update: () => ({ set }), delete: remove };
+  state.db = { transaction: (fn: (db: typeof tx) => unknown) => fn(tx) };
+  expect(await resetRollPassword(form)).toContain("unavailable");
+  expect(remove).not.toHaveBeenCalled();
+  expect(await resetRollPassword(form)).toBe("");
+  expect(set).toHaveBeenCalledWith({ passwordHash: expect.any(String) });
+  expect(remove).toHaveBeenCalledWith(rollSessions);
+  state.admin = false;
+  state.jar.clear();
+  state.db = null;
+});

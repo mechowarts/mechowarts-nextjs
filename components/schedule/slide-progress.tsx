@@ -23,7 +23,7 @@ import {
   setSlideCoverageAction,
   setStudyProgressAction,
 } from "@/lib/schedule/actions";
-import type { LectureSlideView, StudyStatus } from "@/lib/schedule/types";
+import type { LectureSlideView } from "@/lib/schedule/types";
 import { cn } from "@/lib/utils";
 import ActionError from "./action-error";
 import { useScheduleAction } from "./use-schedule-action";
@@ -95,7 +95,7 @@ export default function SlideProgress({
     );
   }
   return (
-    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:pl-12">
+    <div className="col-span-full flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:pl-12">
       <div className="flex items-center gap-2">
         <span className="text-muted-foreground">Class</span>
         {!editor ? (
@@ -195,18 +195,21 @@ export default function SlideProgress({
           </Dialog>
         )}
       </div>
-      {slide.studyStatus && (
+      {(canStudy || slide.studyStatus) && (
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground">My progress</span>
           {canStudy ? (
             <Select
               disabled={action.pending}
-              value={slide.studyStatus}
+              value={slide.studyStatus ?? ""}
               onValueChange={(value) =>
                 void action.run(() =>
                   setStudyProgressAction({
                     slideId: slide.id,
-                    status: value as StudyStatus,
+                    status:
+                      value === "Done" || value === "In progress"
+                        ? value
+                        : null,
                   }),
                 )
               }
@@ -215,14 +218,17 @@ export default function SlideProgress({
                 className="h-7 gap-1 rounded-md border px-2 text-xs"
                 aria-label={"My progress for " + slide.title}
               >
-                <SelectValue />
+                <SelectValue placeholder="Set progress" />
               </SelectTrigger>
               <SelectContent>
-                {(["Planned", "In progress", "Done"] as const).map((value) => (
+                {(["In progress", "Done"] as const).map((value) => (
                   <SelectItem key={value} value={value}>
                     {value}
                   </SelectItem>
                 ))}
+                {slide.studyStatus && (
+                  <SelectItem value="clear">Clear progress</SelectItem>
+                )}
               </SelectContent>
             </Select>
           ) : (

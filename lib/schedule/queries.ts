@@ -18,6 +18,7 @@ import {
   weeklyMeetings,
   lectureSlides,
   privateSlideProgress,
+  privateTopicProgress,
   topicProgress,
 } from "@/db/schema";
 
@@ -124,6 +125,22 @@ export async function getClassProgress(courseIds: string[]) {
   return mergeClassProgress(manual, coverage);
 }
 
+export async function getTopicStudy(courseId: string, userId: string) {
+  const rows = await getScheduleDb()
+    .select({
+      key: privateTopicProgress.topicKey,
+      status: privateTopicProgress.status,
+    })
+    .from(privateTopicProgress)
+    .where(
+      and(
+        eq(privateTopicProgress.userId, userId),
+        eq(privateTopicProgress.courseId, courseId),
+      ),
+    );
+  return new Map(rows.map((row) => [row.key, row.status]));
+}
+
 export async function getLectureSlides(
   courseIds: string[],
   userId: string | null,
@@ -162,7 +179,7 @@ export async function getLectureSlides(
     driveUrl: row.driveUrl,
     taughtTopicKeys: row.taughtTopicKeys,
     taughtWithoutTopics: row.taughtWithoutTopics,
-    studyStatus: userId ? (study.get(row.id) ?? "Planned") : undefined,
+    studyStatus: userId ? (study.get(row.id) ?? null) : undefined,
     topicKeys: row.topicKeys ?? [],
     sortOrder: row.sortOrder,
     version: row.version,

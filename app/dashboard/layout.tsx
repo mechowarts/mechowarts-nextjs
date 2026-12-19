@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-react";
 import DashboardShell from "@/components/dashboard/dashboard-shell";
 import PendingApproval from "@/components/dashboard/pending-approval";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
@@ -23,18 +24,24 @@ export default async function DashboardLayout({
   return (
     <DashboardShell
       profile={profile}
-      isAdmin={!!dashboard?.isAdmin}
-      canManage={!!dashboard?.editableSeries.length}
+      isAdmin={!!access?.isAdmin}
+      canManage={!!access?.editableSeries.length}
       editToggle={
         access?.isAdmin && (
           <form action={toggleDashboardEdit}>
             <Button
-              size="xs"
+              size="icon-sm"
+              aria-label="Admin editing"
+              title={
+                dashboard?.isAdmin
+                  ? "Turn off admin editing"
+                  : "Turn on admin editing"
+              }
               type="submit"
               variant={dashboard?.isAdmin ? "default" : "outline"}
               aria-pressed={dashboard?.isAdmin}
             >
-              {dashboard?.isAdmin ? "Done" : "Edit"}
+              <ShieldCheck aria-hidden />
             </Button>
           </form>
         )

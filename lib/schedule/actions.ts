@@ -1,7 +1,7 @@
 "use server";
 
 import { splitSyllabus } from "./syllabus";
-import { statuses, type TopicStatus } from "./topics";
+import { statuses, type TopicStudyStatus, type TopicStatus } from "./topics";
 import { clerkClient } from "@clerk/nextjs/server";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 
@@ -21,8 +21,10 @@ import {
   seriesRepresentatives,
   teacherAssignments,
   weeklyMeetings,
+  courseBooks,
   lectureSlides,
   privateSlideProgress,
+  privateTopicProgress,
 } from "@/db/schema";
 import { STUDENT_EMAIL_REGEX } from "@/lib/student-session";
 
@@ -2139,6 +2141,60 @@ function syllabusTopicTextByKey(syllabus: string | null) {
   return map;
 }
 
+export async function changeCourseBookAction(
+  input: {
+    courseId: string;
+    semesterId: string;
+    seriesCode: string;
+    expectedVersion: number;
+  } & (
+    | { remove: true; id: string }
+    | { remove: false; id?: string; title: string; author: string; url: string }
+  ),
+): Promise<ActionResult<void>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    await getScheduleDb().transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      await getCourseForSemester(tx, input.courseId, input.semesterId);
+      const scope = (id: string) =>
+        and(eq(courseBooks.id, id), eq(courseBooks.courseId, input.courseId));
+      if (input.remove === true) {
+        const [removed] = await tx
+          .delete(courseBooks)
+          .where(scope(input.id))
+          .returning({ id: courseBooks.id });
+        if (!removed) throw new ActionError("Book unavailable.");
+      } else {
+        const title = requireText(input.title, "Book title", 200);
+        const author = optionalText(input.author, 200);
+        const url = optionalText(input.url, 2048);
+        if (url && (!URL.canParse(url) || new URL(url).protocol !== "https:"))
+          throw new ActionError("Enter a valid HTTPS link.");
+        const fields = { title, author, url };
+        if (input.id) {
+          const [updated] = await tx
+            .update(courseBooks)
+            .set(fields)
+            .where(scope(input.id))
+            .returning({ id: courseBooks.id });
+          if (!updated) throw new ActionError("Book unavailable.");
+        } else
+          await tx
+            .insert(courseBooks)
+            .values({ ...fields, courseId: input.courseId });
+      }
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+  });
+}
+
 export async function saveLectureSlideAction(input: {
   id?: string;
   semesterId: string;
@@ -2187,6 +2243,39 @@ export async function saveLectureSlideAction(input: {
         if (seenKeys.has(key)) continue;
         seenKeys.add(key);
         topicKeys.push(key);
+      }
+      if (topicKeys.length) {
+        const owners = await tx
+          .select({ teacherId: topicProgress.teacherId })
+          .from(topicProgress)
+          .where(
+            and(
+              eq(topicProgress.courseId, course.id),
+              inArray(topicProgress.topicKey, topicKeys),
+            ),
+          );
+        if (
+          owners.some(
+            (owner) =>
+              owner.teacherId && owner.teacherId !== input.teacherAssignmentId,
+          )
+        )
+          throw new ActionError(
+            "One or more topics belong to another teacher. Change their assignment in Manage topics first.",
+          );
+        await tx
+          .insert(topicProgress)
+          .values(
+            topicKeys.map((topicKey) => ({
+              courseId: course.id,
+              topicKey,
+              teacherId: input.teacherAssignmentId,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: [topicProgress.courseId, topicProgress.topicKey],
+            set: { teacherId: input.teacherAssignmentId },
+          });
       }
       if (input.id) {
         const [slide] = await tx
@@ -2302,17 +2391,84 @@ export async function setSlideCoverageAction(input: {
   });
 }
 
+async function writeTopicStudy(
+  tx: ScheduleTx,
+  userId: string,
+  courseId: string,
+  keys: string[],
+  status: TopicStudyStatus | null,
+  preserveLearned = false,
+) {
+  const table = privateTopicProgress;
+  if (status === null) {
+    await tx
+      .delete(table)
+      .where(
+        and(
+          eq(table.userId, userId),
+          eq(table.courseId, courseId),
+          inArray(table.topicKey, keys),
+        ),
+      );
+    return;
+  }
+  const insert = tx
+    .insert(table)
+    .values(keys.map((topicKey) => ({ userId, courseId, topicKey, status })));
+  if (preserveLearned && status === "Studying")
+    await insert.onConflictDoNothing();
+  else
+    await insert.onConflictDoUpdate({
+      target: [table.userId, table.courseId, table.topicKey],
+      set: { status },
+    });
+}
+
+export async function setTopicStudyAction(input: {
+  courseId: string;
+  topicKey: string;
+  status: TopicStudyStatus | null;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    const { courseId, topicKey, status } = input;
+    if (status !== null && status !== "Studying" && status !== "Learned")
+      throw new ActionError("Invalid topic status.");
+    await getScheduleDb().transaction(async (tx) => {
+      const [course] = await tx
+        .select({ syllabus: courses.syllabus })
+        .from(courses)
+        .innerJoin(semesters, eq(semesters.id, courses.semesterId))
+        .where(
+          and(
+            eq(courses.id, courseId),
+            eq(semesters.seriesCode, access.ownSeries),
+            eq(semesters.state, "active"),
+          ),
+        )
+        .for("share");
+      if (!course || !syllabusTopicTextByKey(course.syllabus).has(topicKey))
+        throw new ActionError("Choose a topic in your active semester.");
+      await writeTopicStudy(tx, access.userId, courseId, [topicKey], status);
+    });
+    return undefined;
+  });
+}
+
 export async function setStudyProgressAction(input: {
   slideId: string;
-  status: StudyStatus;
+  status: StudyStatus | null;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
     const { slideId, status } = input;
-    if (!["Planned", "In progress", "Done"].includes(status))
+    if (status !== null && status !== "In progress" && status !== "Done")
       throw new ActionError("Invalid study status.");
     await getScheduleDb().transaction(async (tx) => {
       const [slide] = await tx
-        .select({ id: lectureSlides.id })
+        .select({
+          courseId: lectureSlides.courseId,
+          keys: lectureSlides.topicKeys,
+          syllabus: courses.syllabus,
+        })
         .from(lectureSlides)
         .innerJoin(courses, eq(courses.id, lectureSlides.courseId))
         .innerJoin(semesters, eq(semesters.id, courses.semesterId))
@@ -2328,7 +2484,26 @@ export async function setStudyProgressAction(input: {
       if (!slide)
         throw new ActionError("Choose a slide in your active semester.");
       const userId = access.userId;
-      if (status === "Planned") {
+      const syllabus = syllabusTopicTextByKey(slide.syllabus);
+      const keys = [
+        ...new Set(slide.keys.filter((key) => syllabus.has(key))),
+      ].sort();
+      if (keys.length) {
+        await writeTopicStudy(
+          tx,
+          userId,
+          slide.courseId,
+          keys,
+          status === "Done"
+            ? "Learned"
+            : status === "In progress"
+              ? "Studying"
+              : null,
+          true,
+        );
+        return;
+      }
+      if (status === null) {
         await tx
           .delete(privateSlideProgress)
           .where(
@@ -2703,6 +2878,28 @@ export async function updateTopicsAction(input: {
         keys.some((k) => !valid.has(k))
       )
         throw new ActionError("Reload to see the latest syllabus.");
+      if (teacherId !== undefined) {
+        const selected = new Set(keys);
+        const linked = await tx
+          .select({
+            title: lectureSlides.title,
+            teacher: lectureSlides.teacherAssignmentId,
+            keys: lectureSlides.topicKeys,
+          })
+          .from(lectureSlides)
+          .where(eq(lectureSlides.courseId, courseId));
+        const conflict = linked.find(
+          (slide) =>
+            slide.teacher !== teacherId &&
+            slide.keys.some((key) => selected.has(key)),
+        );
+        if (conflict)
+          throw new ActionError(
+            "Remove the selected topics from “" +
+              conflict.title +
+              "” before changing their teacher.",
+          );
+      }
       if (status && status !== "Taught") {
         const selected = new Set(keys);
         const slides = await tx

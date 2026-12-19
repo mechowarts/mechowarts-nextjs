@@ -92,6 +92,20 @@
       "when": 1797705388222,
       "tag": "0012_slide_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797706736866,
+      "tag": "0013_course_books",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797707314975,
+      "tag": "0014_private_topic_progress",
+      "breakpoints": true
     }
   ]
 }

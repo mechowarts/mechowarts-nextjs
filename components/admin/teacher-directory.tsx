@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import faculty from "@/data/ruet-faculty.json";
 import Image from "next/image";
 import { ExternalLink, Pencil } from "lucide-react";
@@ -54,7 +61,7 @@ export default function TeacherDirectory({
           RUET faculty directory <ExternalLink size={14} />
         </a>
       </div>
-      <ActionError error={action.error} />
+
       {!rows.length && <p>No matching teachers.</p>}
       <ul className="grid gap-3 lg:grid-cols-2">
         {rows.map((t) => {
@@ -73,10 +80,10 @@ export default function TeacherDirectory({
                   unoptimized
                   referrerPolicy="no-referrer"
                   onError={() => setFailed((f) => [...f, profile.photo])}
-                  className="h-20 w-16 rounded-lg object-cover object-top"
+                  className="h-14 w-12 rounded-lg object-cover object-top"
                 />
               ) : (
-                <span className="bg-secondary text-secondary-foreground flex h-20 w-16 shrink-0 items-center justify-center rounded-lg text-center text-xs font-semibold">
+                <span className="bg-secondary text-secondary-foreground flex h-14 w-12 shrink-0 items-center justify-center rounded-lg text-center text-xs font-semibold">
                   {t.name}
                 </span>
               )}
@@ -99,64 +106,88 @@ export default function TeacherDirectory({
                   </a>
                 )}
                 {editing === t.name && (
-                  <form
-                    className="grid gap-2 pt-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const form = new FormData(e.currentTarget);
-                      void action.run(
-                        () =>
-                          updateTeacherProfileAction({
-                            name: t.name,
-                            fullName: String(form.get("fullName")),
-                            ruetProfile: String(form.get("profile")) || null,
-                            expectedVersion: t.version,
-                          }),
-                        () => setEditing(""),
-                      );
+                  <Dialog
+                    open
+                    onOpenChange={(open) => {
+                      if (!open && !action.pending) setEditing("");
                     }}
                   >
-                    <Input
-                      name="fullName"
-                      required
-                      aria-label={"Full name for " + t.name}
-                      defaultValue={t.fullName ?? ""}
-                      maxLength={160}
-                    />
-                    <select
-                      aria-label="RUET profile"
-                      className="bg-card w-full min-w-0 rounded-md border p-2"
-                      name="profile"
-                      defaultValue={t.ruetProfile ?? ""}
-                    >
-                      <option value="">Unconfirmed</option>
-                      {faculty.map((p) => (
-                        <option key={p.profile} value={p.profile}>
-                          {p.fullName} · {p.department}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="flex gap-1">
-                      <Button size="sm" disabled={action.pending}>
-                        Save
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setEditing("")}
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Edit {t.name}</DialogTitle>
+                        <DialogDescription>
+                          Update this teacher across all series.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <ActionError error={action.error} />
+                      <form
+                        className="grid gap-2 pt-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const form = new FormData(e.currentTarget);
+                          void action.run(
+                            () =>
+                              updateTeacherProfileAction({
+                                name: t.name,
+                                fullName: String(form.get("fullName")),
+                                ruetProfile:
+                                  String(form.get("profile")) || null,
+                                expectedVersion: t.version,
+                              }),
+                            () => setEditing(""),
+                          );
+                        }}
                       >
-                        Cancel
-                      </Button>
-                    </div>
-                  </form>
+                        <label htmlFor="teacher-name">Full name</label>
+                        <Input
+                          id="teacher-name"
+                          name="fullName"
+                          required
+                          aria-label={"Full name for " + t.name}
+                          defaultValue={t.fullName ?? ""}
+                          maxLength={160}
+                        />
+                        <label htmlFor="teacher-profile">RUET profile</label>
+                        <select
+                          id="teacher-profile"
+                          aria-label="RUET profile"
+                          className="bg-card w-full min-w-0 rounded-md border p-2"
+                          name="profile"
+                          defaultValue={t.ruetProfile ?? ""}
+                        >
+                          <option value="">Unconfirmed</option>
+                          {faculty.map((p) => (
+                            <option key={p.profile} value={p.profile}>
+                              {p.fullName} · {p.department}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="flex gap-1">
+                          <Button size="sm" disabled={action.pending}>
+                            Save
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditing("")}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
                 )}
               </div>
               {canEdit && editing !== t.name && (
                 <Button
                   size="icon-sm"
                   variant="ghost"
-                  onClick={() => setEditing(t.name)}
+                  onClick={() => {
+                    action.setError(null);
+                    setEditing(t.name);
+                  }}
                   aria-label={"Edit " + t.name}
                 >
                   <Pencil />

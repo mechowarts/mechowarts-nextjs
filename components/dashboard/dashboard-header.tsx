@@ -14,7 +14,7 @@ function pageTitle(pathname: string) {
     pathname === "/dashboard/admin" ||
     pathname.startsWith("/dashboard/admin/")
   ) {
-    return "Administration";
+    return segmentLabel(pathname.split("/").at(-1)!);
   }
   if (pathname === "/dashboard/schedule") return "Schedule";
   if (pathname.startsWith("/dashboard/schedule/class-routine"))
@@ -36,6 +36,10 @@ const SEGMENT_LABELS: Record<string, string> = {
   theories: "Theories",
   sessionals: "Sessionals",
   admin: "Administration",
+  semesters: "Semester setup",
+  "roll-access": "Users",
+  teachers: "Teacher directory",
+  series: "Series & roles",
   family: "MTE Family",
   notes: "Notes",
   chat: "Chat",

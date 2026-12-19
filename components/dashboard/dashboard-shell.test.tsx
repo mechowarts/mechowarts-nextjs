@@ -158,3 +158,25 @@ it("keeps the calendar flush and places actions next to notifications without an
   expect(banner.classList.contains("flex-wrap")).toBe(false);
   expect(screen.getByRole("main").classList.contains("p-0")).toBe(true);
 });
+it("collapses admin navigation and limits roles to admins", async () => {
+  const user = userEvent.setup();
+  const view = render(
+    <DashboardShell profile={null} isAdmin={false} canManage>
+      <p>Page</p>
+    </DashboardShell>,
+  );
+  const toggle = screen.getByRole("button", { name: "Administration" });
+  await user.click(toggle);
+  expect(screen.getByRole("link", { name: "Users" }).getAttribute("href")).toBe(
+    "/dashboard/admin/roll-access",
+  );
+  expect(screen.queryByText("Series & roles")).toBeNull();
+  view.rerender(
+    <DashboardShell profile={null} isAdmin canManage>
+      <p>Page</p>
+    </DashboardShell>,
+  );
+  expect(screen.getByRole("link", { name: "Series & roles" })).toBeTruthy();
+  await user.click(toggle);
+  expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
+});

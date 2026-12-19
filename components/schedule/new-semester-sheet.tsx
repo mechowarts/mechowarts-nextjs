@@ -62,7 +62,7 @@ export default function NewSemesterSheet({
       (data) => {
         if (!data) return;
         router.push(
-          `/dashboard/admin?tab=semesters&series=${encodeURIComponent(
+          `/dashboard/admin/semesters?series=${encodeURIComponent(
             seriesCode,
           )}&semester=${encodeURIComponent(data.semesterId)}`,
         );

@@ -51,3 +51,15 @@ export function visibleLevel(current: string, requested?: string) {
     ? requested
     : current;
 }
+export type TopicStudyStatus = "Studying" | "Learned";
+export type TopicStudy = ReadonlyMap<string, TopicStudyStatus>;
+export function topicStudySummary(keys: string[], study: TopicStudy) {
+  let learned = 0,
+    studying = 0;
+  for (const key of new Set(keys)) {
+    const status = study.get(key);
+    if (status === "Learned") learned++;
+    if (status === "Studying") studying++;
+  }
+  return { learned, studying };
+}

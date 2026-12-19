@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { LectureSlideView } from "@/lib/schedule/types";
+import type { TopicStudy } from "@/lib/schedule/topics";
 import { cn } from "@/lib/utils";
 import TopicTracker from "./topic-tracker";
 
@@ -32,25 +32,19 @@ const studying =
 export default function CourseSyllabus({
   code,
   syllabus,
-  slides = [],
+  study,
+  studyCourseId,
   ...tracker
 }: ComponentProps<typeof TopicTracker> & {
   code: string;
   syllabus?: string | null;
-  slides?: LectureSlideView[];
+  study?: TopicStudy;
+  studyCourseId?: string;
 }) {
   const statuses = new Map(
     tracker.progress.map((row) => [row.topicKey, row.status]),
   );
-  const study = new Map<string, string>();
-  for (const slide of slides) {
-    if (!slide.studyStatus || slide.studyStatus === "Planned") continue;
-    for (const key of slide.topicKeys) {
-      if (study.get(key) !== "Learned")
-        study.set(key, slide.studyStatus === "Done" ? "Learned" : "Studying");
-    }
-  }
-  const personal = slides.some((slide) => slide.studyStatus !== undefined);
+  const personal = study && study.size > 0;
   return (
     <>
       <Dialog>
@@ -117,7 +111,7 @@ export default function CourseSyllabus({
                         const status = tracker.tracked
                           ? (statuses.get(topic.key) ?? "Planned")
                           : undefined;
-                        const mine = study.get(topic.key);
+                        const mine = study?.get(topic.key);
                         const description = [status, mine]
                           .filter(Boolean)
                           .join(" · ");

@@ -1,5 +1,14 @@
 "use client";
 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { ChevronRight, Plus, Settings2 } from "lucide-react";
 import { useState } from "react";
 
 import type { DirectoryEntry } from "@/components/admin/teacher-directory";
@@ -60,6 +69,8 @@ export default function SemesterSetup({
   const [newCourseTitle, setNewCourseTitle] = useState("");
   const [newCourseType, setNewCourseType] = useState<CourseType>("theory");
 
+  const [details, setDetails] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
   const [saved, setSaved] = useState(false);
   const action = useScheduleAction();
@@ -78,7 +89,10 @@ export default function SemesterSetup({
         expectedVersion: semester.version,
       }),
     );
-    if (ok) setSaved(true);
+    if (ok) {
+      setSaved(true);
+      setDetails(false);
+    }
   };
 
   const activate = async () => {
@@ -115,7 +129,10 @@ export default function SemesterSetup({
         setNewCourseType("theory");
       },
     );
-    if (ok) setAdded(true);
+    if (ok) {
+      setAdded(true);
+      setAdding(false);
+    }
   };
   return (
     <div className="flex flex-col gap-5">
@@ -147,107 +164,205 @@ export default function SemesterSetup({
           ) : null}
         </div>
 
-        <ActionError error={action.error} />
-
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold tracking-wide uppercase">
-            Semester details
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="setup-level">Level</Label>
-              <Input
-                id="setup-level"
-                value={level}
-                onChange={(event) => setLevel(event.target.value)}
-                placeholder="1-1"
-                disabled={archived}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="setup-session">Academic session</Label>
-              <Input
-                id="setup-session"
-                value={session}
-                onChange={(event) => setSession(event.target.value)}
-                placeholder="2025-2026"
-                disabled={archived}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="setup-first-date">First teaching date</Label>
-              <Input
-                id="setup-first-date"
-                type="date"
-                value={firstDate}
-                onChange={(event) => setFirstDate(event.target.value)}
-                disabled={archived}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="setup-weeks">Target teaching weeks</Label>
-              <Select
-                value={targetWeeks}
-                onValueChange={setTargetWeeks}
-                disabled={archived}
-              >
-                <SelectTrigger
-                  id="setup-weeks"
-                  className="border-b-input w-full border-b px-2"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="13">13 weeks</SelectItem>
-                    <SelectItem value="14">14 weeks</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          {!archived ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                onClick={saveSemester}
-                disabled={action.pending}
-              >
-                {action.pending ? "Saving…" : "Save semester details"}
-              </Button>
-              {saved && (
-                <span role="status" className="text-sm">
-                  Saved
-                </span>
-              )}
-              {semester.state === "draft" ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={activate}
-                  disabled={action.pending}
-                >
-                  Activate semester
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-muted-foreground flex-1 text-sm">
+            {semester.targetTeachingWeeks} weeks from{" "}
+            {semester.firstTeachingDate}
+          </p>
+          {saved && (
+            <span role="status" className="text-primary text-xs">
+              Saved
+            </span>
+          )}
+          {!archived && (
+            <Dialog
+              open={details}
+              onOpenChange={(open) => {
+                if (action.pending) return;
+                if (open) {
+                  setLevel(semester.level);
+                  setSession(semester.academicSession);
+                  setFirstDate(semester.firstTeachingDate);
+                  setTargetWeeks(String(semester.targetTeachingWeeks));
+                  action.setError(null);
+                }
+                setDetails(open);
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button size="sm" variant="outline">
+                  <Settings2 />
+                  Edit semester
                 </Button>
-              ) : null}
-            </div>
-          ) : null}
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                  <DialogTitle>Semester details</DialogTitle>
+                  <DialogDescription>
+                    {seriesCode} Series · {semester.academicSession}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="setup-level">Level</Label>
+                    <Input
+                      id="setup-level"
+                      value={level}
+                      onChange={(event) => setLevel(event.target.value)}
+                      placeholder="1-1"
+                      disabled={archived}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="setup-session">Academic session</Label>
+                    <Input
+                      id="setup-session"
+                      value={session}
+                      onChange={(event) => setSession(event.target.value)}
+                      placeholder="2025-2026"
+                      disabled={archived}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="setup-first-date">
+                      First teaching date
+                    </Label>
+                    <Input
+                      id="setup-first-date"
+                      type="date"
+                      value={firstDate}
+                      onChange={(event) => setFirstDate(event.target.value)}
+                      disabled={archived}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="setup-weeks">Target teaching weeks</Label>
+                    <Select
+                      value={targetWeeks}
+                      onValueChange={setTargetWeeks}
+                      disabled={archived}
+                    >
+                      <SelectTrigger
+                        id="setup-weeks"
+                        className="border-b-input w-full border-b px-2"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="13">13 weeks</SelectItem>
+                          <SelectItem value="14">14 weeks</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <ActionError error={action.error} />
+                <Button onClick={saveSemester} disabled={action.pending}>
+                  {action.pending ? "Saving…" : "Save semester details"}
+                </Button>
+              </DialogContent>
+            </Dialog>
+          )}
           {semester.state === "draft" ? (
-            <p className="text-muted-foreground text-xs">
-              Activating this draft archives any currently active semester for
-              this series in the same step.
-            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={activate}
+              disabled={action.pending}
+            >
+              Activate semester
+            </Button>
           ) : null}
-        </section>
+        </div>
+        {!details && <ActionError error={action.error} />}
       </div>
       <section className="flex flex-col gap-3">
-        <h2 className="font-semibold">
-          Courses and teachers · {data.courses.length}
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          Open a course to review the syllabus or assign teachers. Edits apply
-          only to this semester.
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold">
+            Courses and teachers · {data.courses.length}
+          </h2>
+          {!archived && (
+            <Dialog
+              open={adding}
+              onOpenChange={(open) => {
+                if (courseAction.pending) return;
+                courseAction.setError(null);
+                setAdding(open);
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button size="sm">
+                  <Plus />
+                  Add course
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add a course</DialogTitle>
+                  <DialogDescription>
+                    Only this semester will change.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="new-course-code">Code</Label>
+                    <Input
+                      id="new-course-code"
+                      value={newCourseCode}
+                      onChange={(event) => setNewCourseCode(event.target.value)}
+                      placeholder="ME 301"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="new-course-title">Title</Label>
+                    <Input
+                      id="new-course-title"
+                      value={newCourseTitle}
+                      onChange={(event) =>
+                        setNewCourseTitle(event.target.value)
+                      }
+                      placeholder="Thermodynamics"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="new-course-type">Type</Label>
+                    <Select
+                      value={newCourseType}
+                      onValueChange={(value) =>
+                        setNewCourseType(value as CourseType)
+                      }
+                    >
+                      <SelectTrigger
+                        id="new-course-type"
+                        className="border-b-input w-full border-b px-2"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="theory">Theory</SelectItem>
+                          <SelectItem value="lab">Lab</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={addCourse}
+                  disabled={courseAction.pending}
+                >
+                  Add course
+                </Button>
+
+                <ActionError error={courseAction.error} />
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
         <div className="bg-card divide-y rounded-xl border">
           {data.courses.map((course) => (
             <CourseRow
@@ -258,67 +373,11 @@ export default function SemesterSetup({
             />
           ))}
         </div>
-        <ActionError error={courseAction.error} />
         {added && (
-          <p role="status" className="text-sm">
+          <p role="status" className="text-primary text-sm">
             Course added.
           </p>
         )}
-        {!archived ? (
-          <div className="border-border bg-muted/30 space-y-2 rounded-lg border border-dashed p-3">
-            <p className="text-sm font-semibold">Add a course</p>
-            <div className="grid gap-2 sm:grid-cols-[120px_1fr_120px]">
-              <div className="space-y-1">
-                <Label htmlFor="new-course-code">Code</Label>
-                <Input
-                  id="new-course-code"
-                  value={newCourseCode}
-                  onChange={(event) => setNewCourseCode(event.target.value)}
-                  placeholder="ME 301"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="new-course-title">Title</Label>
-                <Input
-                  id="new-course-title"
-                  value={newCourseTitle}
-                  onChange={(event) => setNewCourseTitle(event.target.value)}
-                  placeholder="Thermodynamics"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="new-course-type">Type</Label>
-                <Select
-                  value={newCourseType}
-                  onValueChange={(value) =>
-                    setNewCourseType(value as CourseType)
-                  }
-                >
-                  <SelectTrigger
-                    id="new-course-type"
-                    className="border-b-input w-full border-b px-2"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="theory">Theory</SelectItem>
-                      <SelectItem value="lab">Lab</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={addCourse}
-              disabled={courseAction.pending}
-            >
-              Add course
-            </Button>
-          </div>
-        ) : null}
       </section>
     </div>
   );
@@ -346,223 +405,253 @@ function CourseRow({
   };
   const summary = course.teachers.map((t) => t.teacherName).join(" · ");
   return (
-    <details className="p-4">
-      <summary className="marker:text-muted-foreground cursor-pointer text-sm">
-        <span className="font-semibold">{course.code}</span> · {course.title}
-        <span className="text-muted-foreground mt-1 block pl-4">
-          {course.type === "lab" ? "Sessional" : "Theory"}{" "}
-          {course.credits && " · " + course.credits + " credits"}{" "}
-          {course.contact && " · " + course.contact} ·{" "}
-          {summary || "No teachers assigned"}
-        </span>
-      </summary>
-      <div className="mt-4 flex flex-col gap-4 text-sm">
-        <ActionError error={action.error} />
-        {notice && !action.error && <p role="status">{notice}</p>}
-        {editing ? (
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = new FormData(e.currentTarget);
-              void action.run(
-                () =>
-                  updateCourseAction({
-                    ...ids,
-                    ...readCourseFields(form),
-                    code: String(form.get("code")),
-                    type: form.get("type") as CourseType,
-                  }),
-                () => {
-                  setEditing(false);
-                  setNotice("Course saved.");
-                },
-              );
-            }}
-          >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor={course.id + "-code"}>Code</Label>
-                <Input
-                  id={course.id + "-code"}
-                  name="code"
-                  defaultValue={course.code}
-                  required
-                  maxLength={24}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor={course.id + "-type"}>Type</Label>
-                <Select name="type" defaultValue={course.type}>
-                  <SelectTrigger id={course.id + "-type"} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="theory">Theory</SelectItem>
-                      <SelectItem value="lab">Sessional</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <CourseFields course={course} />
-            <div className="flex gap-2">
-              <Button size="sm" disabled={action.pending}>
-                Save course
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setEditing(false)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <>
-            <p className="max-w-prose leading-relaxed whitespace-pre-line">
-              {course.syllabus || "No syllabus yet."}
-            </p>
-            {!archived && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setNotice("");
-                    setEditing(true);
-                  }}
-                >
-                  Edit course & syllabus
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive"
-                  disabled={action.pending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Delete " +
-                          course.code +
-                          " and its routine, tests and final exam?",
-                      )
-                    )
-                      void action.run(() => deleteCourseAction(ids));
-                  }}
-                >
-                  Delete course
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-        <h3 className="font-semibold">Teachers</h3>
-        {course.teachers.map((t) => (
-          <div key={t.id} className="flex flex-wrap items-center gap-2">
-            <span className="min-w-36 flex-1">
-              {t.teacherName}{" "}
-              {directory.find((d) => d.name === t.teacherName)?.fullName}
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) {
+          setEditing(false);
+          setReplacing("");
+          setNotice("");
+          action.setError(null);
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="hover:bg-muted/50 flex w-full items-center justify-between gap-3 p-4 text-left text-sm"
+        >
+          <span>
+            <span className="font-semibold">{course.code}</span> ·{" "}
+            {course.title}
+            <span className="text-muted-foreground mt-1 block">
+              {course.type === "lab" ? "Sessional" : "Theory"}{" "}
+              {course.credits && " · " + course.credits + " credits"}{" "}
+              {course.contact && " · " + course.contact} ·{" "}
+              {summary || "No teachers assigned"}
             </span>
-            {!archived && (
-              <>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => setReplacing(t.id)}
-                >
-                  Replace
-                </Button>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={action.pending}
-                  onClick={() =>
-                    action.run(
-                      () => deleteTeacherAction({ ...ids, teacherId: t.id }),
-                      () => setReplacing(""),
-                    )
-                  }
-                >
-                  Remove
-                </Button>
-              </>
-            )}
-          </div>
-        ))}
-        {!archived && (
-          <form
-            key={replacing}
-            className="flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const input = String(new FormData(form).get("teacher")).trim();
-              const teacherName =
-                directory.find(
-                  (t) =>
-                    t.name.toLowerCase() === input.toLowerCase() ||
-                    t.fullName?.toLowerCase() === input.toLowerCase(),
-                )?.name ?? input;
-              const success = () => {
-                form.reset();
-                setReplacing("");
-                setNotice("Teacher assignment saved.");
-              };
-              if (replacing)
+          </span>
+          <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+        </button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader className="pr-8">
+          <DialogTitle>{course.code}</DialogTitle>
+          <DialogDescription>{course.title}</DialogDescription>
+        </DialogHeader>
+        <div className="mt-4 flex flex-col gap-4 text-sm">
+          <ActionError error={action.error} />
+          {notice && !action.error && <p role="status">{notice}</p>}
+          {editing ? (
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
                 void action.run(
                   () =>
-                    updateTeacherAction({
+                    updateCourseAction({
                       ...ids,
-                      teacherId: replacing,
-                      teacherName,
+                      ...readCourseFields(form),
+                      code: String(form.get("code")),
+                      type: form.get("type") as CourseType,
                     }),
-                  success,
+                  () => {
+                    setEditing(false);
+                    setNotice("Course saved.");
+                  },
                 );
-              else
-                void action.run(
-                  () => addTeacherAction({ ...ids, teacherName }),
-                  success,
-                );
-            }}
-          >
-            <Label htmlFor={course.id + "-teacher"}>
-              {replacing
-                ? "Replace " +
-                  course.teachers.find((t) => t.id === replacing)?.teacherName +
-                  " on this course, including classes and tests"
-                : "Assign a teacher"}
-            </Label>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                id={course.id + "-teacher"}
-                name="teacher"
-                list="teachers"
-                required
-                maxLength={160}
-                className="max-w-sm"
-                placeholder="Search the directory or type a new name"
-              />
-              <Button size="sm" variant="secondary" disabled={action.pending}>
-                {replacing ? "Replace teacher" : "Assign"}
-              </Button>
-              {replacing && (
+              }}
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor={course.id + "-code"}>Code</Label>
+                  <Input
+                    id={course.id + "-code"}
+                    name="code"
+                    defaultValue={course.code}
+                    required
+                    maxLength={24}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor={course.id + "-type"}>Type</Label>
+                  <Select name="type" defaultValue={course.type}>
+                    <SelectTrigger id={course.id + "-type"} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="theory">Theory</SelectItem>
+                        <SelectItem value="lab">Sessional</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <CourseFields course={course} />
+              <div className="flex gap-2">
+                <Button size="sm" disabled={action.pending}>
+                  Save course
+                </Button>
                 <Button
-                  size="sm"
-                  variant="ghost"
                   type="button"
-                  onClick={() => setReplacing("")}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditing(false)}
                 >
                   Cancel
                 </Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <details>
+                <summary className="text-primary cursor-pointer font-medium">
+                  View syllabus
+                </summary>
+                <p className="max-w-prose leading-relaxed whitespace-pre-line">
+                  {course.syllabus || "No syllabus yet."}
+                </p>
+              </details>
+              {!archived && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setNotice("");
+                      setEditing(true);
+                    }}
+                  >
+                    Edit course & syllabus
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive"
+                    disabled={action.pending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Delete " +
+                            course.code +
+                            " and its routine, tests and final exam?",
+                        )
+                      )
+                        void action.run(() => deleteCourseAction(ids));
+                    }}
+                  >
+                    Delete course
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+          <h3 className="font-semibold">Teachers</h3>
+          {course.teachers.map((t) => (
+            <div key={t.id} className="flex flex-wrap items-center gap-2">
+              <span className="min-w-36 flex-1">
+                {t.teacherName}{" "}
+                {directory.find((d) => d.name === t.teacherName)?.fullName}
+              </span>
+              {!archived && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setReplacing(t.id)}
+                  >
+                    Replace
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={action.pending}
+                    onClick={() =>
+                      action.run(
+                        () => deleteTeacherAction({ ...ids, teacherId: t.id }),
+                        () => setReplacing(""),
+                      )
+                    }
+                  >
+                    Remove
+                  </Button>
+                </>
               )}
             </div>
-          </form>
-        )}
-      </div>
-    </details>
+          ))}
+          {!archived && (
+            <form
+              key={replacing}
+              className="flex flex-col gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const input = String(new FormData(form).get("teacher")).trim();
+                const teacherName =
+                  directory.find(
+                    (t) =>
+                      t.name.toLowerCase() === input.toLowerCase() ||
+                      t.fullName?.toLowerCase() === input.toLowerCase(),
+                  )?.name ?? input;
+                const success = () => {
+                  form.reset();
+                  setReplacing("");
+                  setNotice("Teacher assignment saved.");
+                };
+                if (replacing)
+                  void action.run(
+                    () =>
+                      updateTeacherAction({
+                        ...ids,
+                        teacherId: replacing,
+                        teacherName,
+                      }),
+                    success,
+                  );
+                else
+                  void action.run(
+                    () => addTeacherAction({ ...ids, teacherName }),
+                    success,
+                  );
+              }}
+            >
+              <Label htmlFor={course.id + "-teacher"}>
+                {replacing
+                  ? "Replace " +
+                    course.teachers.find((t) => t.id === replacing)
+                      ?.teacherName +
+                    " on this course, including classes and tests"
+                  : "Assign a teacher"}
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id={course.id + "-teacher"}
+                  name="teacher"
+                  list="teachers"
+                  required
+                  maxLength={160}
+                  className="max-w-sm"
+                  placeholder="Search the directory or type a new name"
+                />
+                <Button size="sm" variant="secondary" disabled={action.pending}>
+                  {replacing ? "Replace teacher" : "Assign"}
+                </Button>
+                {replacing && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    type="button"
+                    onClick={() => setReplacing("")}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </form>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

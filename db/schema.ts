@@ -331,6 +331,20 @@ export const classTests = pgTable(
   ],
 );
 
+export const courseBooks = pgTable(
+  "course_books",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 200 }).notNull(),
+    author: varchar("author", { length: 200 }),
+    url: text("url"),
+  },
+  (table) => [index("course_books_course_idx").on(table.courseId)],
+);
+
 export const lectureSlides = pgTable(
   "lecture_slides",
   {
@@ -358,6 +372,25 @@ export const lectureSlides = pgTable(
     index("lecture_slides_course_id_idx").on(table.courseId),
     index("lecture_slides_teacher_id_idx").on(table.teacherAssignmentId),
     index("lecture_slides_course_sort_idx").on(table.courseId, table.sortOrder),
+  ],
+);
+
+export const privateTopicProgress = pgTable(
+  "private_topic_progress",
+  {
+    userId: text("user_id").notNull(),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    topicKey: text("topic_key").notNull(),
+    status: text("status", { enum: ["Studying", "Learned"] }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.courseId, table.topicKey] }),
+    check(
+      "private_topic_progress_status_check",
+      sql`${table.status} in ('Studying','Learned')`,
+    ),
   ],
 );
 

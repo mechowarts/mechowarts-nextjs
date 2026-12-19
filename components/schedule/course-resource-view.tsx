@@ -12,7 +12,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import { curriculum, courses } from "@/db/schema";
+import CourseBooks from "./course-books";
+import { ResourceSection } from "./resource-section";
+import { curriculum, courses, courseBooks } from "@/db/schema";
 import { canEditSeries } from "@/lib/schedule/access";
 import { getDashboardAccess } from "@/lib/schedule/dashboard-access";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
@@ -20,10 +22,11 @@ import {
   getCourseTeachers,
   getSemesterOptions,
   getLectureSlides,
+  getTopicStudy,
   getClassProgress,
 } from "@/lib/schedule/queries";
 import { pickSeries, pickSemester } from "@/lib/schedule/page-data";
-import { levels, visibleLevel } from "@/lib/schedule/topics";
+import { levels, visibleLevel, topicStudySummary } from "@/lib/schedule/topics";
 import { splitSyllabus } from "@/lib/schedule/syllabus";
 import CourseSyllabus from "./course-syllabus";
 import CurriculumEditor from "@/components/admin/curriculum-editor";
@@ -106,9 +109,18 @@ export default async function CourseResourceView({
     .map((row) => row.id);
   const personal =
     here && here.state !== "draft" && access.ownSeries === selectedSeries;
-  const slides = localIds.length
-    ? await getLectureSlides(localIds, personal ? access.userId : null)
-    : [];
+  const [slides, books, study] = localIds.length
+    ? await Promise.all([
+        getLectureSlides(localIds, personal ? access.userId : null),
+
+        db
+          .select()
+          .from(courseBooks)
+          .where(eq(courseBooks.courseId, localIds[0]))
+          .orderBy(asc(courseBooks.title)),
+        personal ? getTopicStudy(localIds[0], access.userId) : undefined,
+      ])
+    : [[], [], undefined];
   function arrow(offset: number) {
     const target = levels[index + offset];
     if (!target || visibleLevel(current, target) !== target) return null;
@@ -195,6 +207,14 @@ export default async function CourseResourceView({
     const assigned = "teachers" in c ? c.teachers : [];
     const courseSlides =
       "id" in c ? slides.filter((s) => s.courseId === c.id) : [];
+    const { learned, studying } = topicStudySummary(
+      topics.map((topic) => topic.key),
+      study ?? new Map(),
+    );
+    const showStudy = !!study && topics.length > 0;
+    const studyPercent = showStudy
+      ? Math.floor((learned * 100) / topics.length)
+      : 0;
     const routine =
       here && "id" in c
         ? "/dashboard/schedule/class-routine?" +
@@ -371,30 +391,64 @@ export default async function CourseResourceView({
               )}
             </div>
           </div>
-          {here && topics.length > 0 && (
+          {here && (topics.length > 0 || showStudy) && (
             <div className="space-y-2 lg:border-l lg:pl-6">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-sm font-medium">Class progress</span>
-                <strong className="text-primary text-xl font-semibold tabular-nums">
-                  {percent}%
-                </strong>
+              <div className="flex flex-wrap justify-between gap-2 text-xs font-medium tabular-nums">
+                {topics.length > 0 && (
+                  <span className="flex items-center gap-1.5">
+                    <span className="bg-primary size-2 rounded-full" />
+                    Class progress <strong>{percent}%</strong>
+                  </span>
+                )}
+                {showStudy && (
+                  <span className="flex items-center gap-1.5">
+                    <span className="bg-chart-1 size-2 rounded-full" />
+                    My progress <strong>{studyPercent}%</strong>
+                  </span>
+                )}
               </div>
-              <progress
-                className="course-progress"
-                aria-label={"Topics taught in " + c.code}
-                value={count}
-                max={topics.length}
-              />
-              <p className="text-muted-foreground text-xs">
-                {count} of {topics.length} topics taught · {chapters.length}{" "}
-                {chapters.length === 1 ? "chapter" : "chapters"}
-              </p>
+              <div
+                aria-hidden
+                className="bg-muted relative h-3 overflow-hidden rounded-full"
+              >
+                {topics.length > 0 && (
+                  <div
+                    className="bg-primary absolute inset-y-0 left-0 rounded-full"
+                    style={{ width: percent + "%" }}
+                  />
+                )}
+                {showStudy && (
+                  <div
+                    className={
+                      topics.length
+                        ? "bg-chart-1 absolute inset-y-1 left-0 rounded-full"
+                        : "bg-chart-1 absolute inset-y-0 left-0 rounded-full"
+                    }
+                    style={{ width: studyPercent + "%" }}
+                  />
+                )}
+              </div>
+              <div className="text-muted-foreground space-y-0.5 text-xs">
+                {topics.length > 0 && (
+                  <p>
+                    {count} of {topics.length} topics taught · {chapters.length}{" "}
+                    {chapters.length === 1 ? "chapter" : "chapters"}
+                  </p>
+                )}
+                {showStudy && (
+                  <p>
+                    {learned} of {topics.length} topics learned · {studying}{" "}
+                    studying
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </header>
         {"id" in c ? (
           <LectureSlides
             slides={courseSlides}
+            study={study}
             assignments={saved}
             canStudy={!!personal && here?.state === "active"}
             teachers={assigned}
@@ -402,10 +456,13 @@ export default async function CourseResourceView({
             editor={editor}
           />
         ) : (
-          <p className="text-muted-foreground text-sm">
-            Lecture slides will appear when this course is offered.
-          </p>
+          <ResourceSection kind="slide" count={0}>
+            <p className="text-muted-foreground text-sm">
+              Lecture slides will appear when this course is offered.
+            </p>
+          </ResourceSection>
         )}
+        <CourseBooks books={books} editor={editor} />
       </article>
     );
   }

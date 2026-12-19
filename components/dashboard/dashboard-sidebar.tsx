@@ -1,5 +1,15 @@
 "use client";
 
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import RollLogout from "@/components/roll-logout";
 import { cn } from "@/lib/utils";
 import { UserButton } from "@clerk/nextjs";
@@ -30,7 +40,7 @@ type SidebarItem = {
   subitems?: Array<{
     label: string;
     href: string;
-    page: "class-routine" | "exam-schedule";
+    page?: "class-routine" | "exam-schedule";
   }>;
 };
 
@@ -140,62 +150,109 @@ function SidebarSection({
   onNavigate: (href: string) => void;
 }) {
   return (
-    <div className="space-y-1">
-      {title && !collapsed ? (
-        <p className="text-muted-foreground px-3 pt-3 pb-2 text-[10px] font-semibold tracking-[0.2em] uppercase">
+    <Collapsible defaultOpen className="space-y-1">
+      {title && !collapsed && (
+        <CollapsibleTrigger className="group text-muted-foreground hover:text-foreground flex w-full items-center justify-between px-3 py-2 text-[10px] font-semibold tracking-[0.2em] uppercase">
           {title}
-        </p>
-      ) : null}
-
-      {items.map(({ label, href, icon, subitems }) => {
-        const active = isItemActive(pathname, href);
-        const hasActiveChild =
-          subitems?.some((sub) => pathname.startsWith(sub.href)) ?? false;
-        return (
-          <div key={label}>
-            <SidebarLink
-              label={label}
-              href={href}
-              icon={icon}
-              active={active && (collapsed || !hasActiveChild)}
-              collapsed={collapsed}
-              onNavigate={onNavigate}
-            />
-            {subitems && !collapsed ? (
-              <div className="border-border mt-1 ml-5 space-y-0.5 border-l pl-2">
-                {subitems.map((subitem) => {
-                  const subActive = pathname.startsWith(subitem.href);
-                  return (
-                    <Link
-                      key={subitem.href}
-                      href={subitem.href}
-                      onNavigate={() => {
-                        rememberSchedulePage(subitem.page);
-                        onNavigate(subitem.href);
-                      }}
-                      aria-current={subActive ? "page" : undefined}
-                      className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-                        subActive
-                          ? "bg-secondary text-secondary-foreground font-semibold"
-                          : "text-foreground/70 hover:bg-accent hover:text-accent-foreground"
-                      }`}
-                    >
-                      <span className="flex-1">{subitem.label}</span>
-                      {subActive ? (
-                        <ChevronRight
-                          className="h-3.5 w-3.5"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                    </Link>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
+          <ChevronRight className="size-3 transition-transform group-data-[state=open]:rotate-90" />
+        </CollapsibleTrigger>
+      )}
+      <CollapsibleContent
+        forceMount={collapsed || undefined}
+        className={collapsed ? "!block space-y-1" : "space-y-1"}
+      >
+        {items.map(({ label, href, icon: Icon, subitems }) => {
+          const active = isItemActive(pathname, href);
+          if (!subitems)
+            return (
+              <SidebarLink
+                key={href}
+                label={label}
+                href={href}
+                icon={Icon}
+                active={active}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+              />
+            );
+          const links = (
+            <>
+              {subitems.map((subitem) => {
+                const subActive = pathname.startsWith(subitem.href);
+                return (
+                  <Link
+                    key={subitem.href}
+                    href={subitem.href}
+                    onNavigate={() => {
+                      if (subitem.page) rememberSchedulePage(subitem.page);
+                      onNavigate(subitem.href);
+                    }}
+                    aria-current={subActive ? "page" : undefined}
+                    className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
+                      subActive
+                        ? "bg-secondary text-secondary-foreground font-semibold"
+                        : "text-foreground/70 hover:bg-accent hover:text-accent-foreground"
+                    }`}
+                  >
+                    <span className="flex-1">{subitem.label}</span>
+                    {subActive ? (
+                      <ChevronRight
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </>
+          );
+          if (collapsed)
+            return (
+              <Popover key={href + pathname}>
+                <PopoverTrigger
+                  title={label}
+                  aria-label={label}
+                  className={cn(
+                    "hover:bg-accent flex w-full justify-center rounded-lg py-2.5",
+                    active && "bg-secondary text-secondary-foreground",
+                  )}
+                >
+                  <Icon className="size-4" />
+                </PopoverTrigger>
+                <PopoverContent
+                  side="right"
+                  align="start"
+                  className="w-52 gap-1 p-2"
+                >
+                  {links}
+                </PopoverContent>
+              </Popover>
+            );
+          return (
+            <Collapsible
+              key={href}
+              defaultOpen={active || href === "/dashboard/schedule"}
+            >
+              <CollapsibleTrigger
+                className={cn(
+                  "group hover:bg-accent flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium",
+                  active
+                    ? "text-primary data-[state=closed]:bg-secondary"
+                    : "text-foreground/75",
+                )}
+              >
+                <Icon className="size-4" />
+                <span className="flex-1 text-left">{label}</span>
+                <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="mt-1 ml-5 space-y-0.5 border-l pl-2">
+                {links}
+              </CollapsibleContent>
+            </Collapsible>
+          );
+        })}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -301,12 +358,42 @@ export default function DashboardSidebar({
             />
 
             {(canManage || isAdmin) && (
-              <SidebarLink
-                label="Administration"
-                href="/dashboard/admin"
-                icon={ShieldCheck}
-                active={isItemActive(pathname, "/dashboard/admin")}
+              <SidebarSection
+                items={[
+                  {
+                    label: "Administration",
+                    href: "/dashboard/admin",
+                    icon: ShieldCheck,
+                    subitems: [
+                      ...(canManage
+                        ? [
+                            {
+                              label: "Semester setup",
+                              href: "/dashboard/admin/semesters",
+                            },
+                            {
+                              label: "Users",
+                              href: "/dashboard/admin/roll-access",
+                            },
+                          ]
+                        : []),
+                      {
+                        label: "Teacher directory",
+                        href: "/dashboard/admin/teachers",
+                      },
+                      ...(isAdmin
+                        ? [
+                            {
+                              label: "Series & roles",
+                              href: "/dashboard/admin/series",
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+                ]}
                 collapsed={isCompact}
+                pathname={pathname}
                 onNavigate={onNavigate}
               />
             )}

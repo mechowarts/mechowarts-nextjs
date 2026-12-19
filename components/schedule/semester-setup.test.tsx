@@ -206,6 +206,51 @@ it("switches templates and confirms an exam at the selected period", async () =>
     }),
   );
 });
+it("assigns just one topic in a chapter shared by two teachers", () => {
+  const editor = {
+    seriesCode: "24",
+    semesterId: "s",
+    courseId: "c",
+    expectedVersion: 2,
+  };
+  render(
+    <TopicTracker
+      chapters={[
+        {
+          title: "Sensors",
+          topics: [
+            { key: "motion", text: "Motion" },
+            { key: "light", text: "Light" },
+          ],
+        },
+      ]}
+      teachers={[
+        { id: "first", teacherName: "MMA" },
+        { id: "second", teacherName: "FRB" },
+      ]}
+      progress={[
+        { topicKey: "motion", teacherId: "first", status: "Taught" },
+        { topicKey: "light", teacherId: "second", status: "Planned" },
+      ]}
+      editor={editor}
+    />,
+  );
+  expect(
+    (screen.getByLabelText("Teacher for Sensors") as HTMLSelectElement).value,
+  ).toBe("mixed");
+  const picker = screen.getByLabelText(
+    "Teacher for Light",
+  ) as HTMLSelectElement;
+  expect(picker.multiple).toBe(false);
+  expect(picker.value).toBe("second");
+  fireEvent.change(picker, { target: { value: "first" } });
+  expect(updateTopicsAction).toHaveBeenLastCalledWith({
+    ...editor,
+    keys: ["light"],
+    teacherId: "first",
+  });
+});
+
 it("assigns an entire chapter without overwriting statuses", () => {
   render(
     <TopicTracker

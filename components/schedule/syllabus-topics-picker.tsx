@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
 import type { Chapter } from "@/lib/schedule/topics";
 
 export default function SyllabusTopicsPicker({
@@ -11,41 +13,98 @@ export default function SyllabusTopicsPicker({
   value: string[];
   onChange: (keys: string[]) => void;
 }) {
-  const all = chapters.flatMap((c) => c.topics);
-  if (!all.length) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const selected = new Set(value);
+  const matches = chapters.flatMap((chapter) => {
+    const topics = chapter.title.toLowerCase().includes(query)
+      ? chapter.topics
+      : chapter.topics.filter((topic) =>
+          topic.text.toLowerCase().includes(query),
+        );
+    return topics.length ? [{ chapter, topics }] : [];
+  });
+  if (!chapters.some((chapter) => chapter.topics.length)) {
     return (
       <p className="text-muted-foreground text-sm">
         No syllabus topics are available for this course.
       </p>
     );
   }
-  function toggle(key: string, checked: boolean) {
-    const next = checked
-      ? [...new Set([...value, key])]
-      : value.filter((item) => item !== key);
-    onChange(next);
+  function toggle(keys: string[], checked: boolean) {
+    const next = new Set(value);
+    for (const key of keys) {
+      if (checked) next.add(key);
+      else next.delete(key);
+    }
+    onChange([...next]);
   }
   return (
-    <fieldset className="bg-muted/40 max-h-40 w-full overflow-y-auto rounded-lg border p-2">
-      <legend className="text-sm font-medium">Syllabus topics</legend>
-      {chapters.map((chapter) => (
-        <div key={chapter.title} className="space-y-0.5">
-          <p className="text-xs font-semibold">{chapter.title}</p>
-          {chapter.topics.map((topic) => (
-            <label
-              key={topic.key}
-              className="flex items-center gap-2 px-1 py-1 text-sm"
-            >
-              <input
-                type="checkbox"
-                checked={value.includes(topic.key)}
-                onChange={(event) => toggle(topic.key, event.target.checked)}
-              />
-              <span className="min-w-0 flex-1">{topic.text}</span>
-            </label>
-          ))}
-        </div>
-      ))}
+    <fieldset className="min-w-0 space-y-2">
+      <legend className="text-sm font-medium">
+        Syllabus topics{" "}
+        <span className="text-muted-foreground ml-2 text-xs" aria-live="polite">
+          {selected.size} selected
+        </span>
+      </legend>
+      <Input
+        type="search"
+        aria-label="Search topics or chapters"
+        placeholder="Search topics or chapters"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      />
+      <div className="max-h-52 divide-y overflow-y-auto overscroll-contain rounded-lg border">
+        {!matches.length && (
+          <p role="status" className="text-muted-foreground p-3 text-sm">
+            No matching topics or chapters.
+          </p>
+        )}
+        {matches.map(({ chapter, topics }) => {
+          const keys = chapter.topics.map((topic) => topic.key);
+          const count = keys.filter((key) => selected.has(key)).length;
+          return (
+            <div key={keys[0]}>
+              <label className="bg-muted flex cursor-pointer items-center gap-2 px-3 py-2 text-xs font-semibold">
+                <input
+                  type="checkbox"
+                  className="accent-primary size-4"
+                  aria-label={"Select entire chapter: " + chapter.title}
+                  checked={count === keys.length}
+                  ref={(node) => {
+                    if (node)
+                      node.indeterminate = count > 0 && count < keys.length;
+                  }}
+                  onChange={(event) => toggle(keys, event.target.checked)}
+                />
+                <span className="min-w-0 flex-1">{chapter.title}</span>
+                <span className="text-muted-foreground font-normal">
+                  All {keys.length}
+                </span>
+              </label>
+              {topics.map((topic) => (
+                <label
+                  key={topic.key}
+                  className="hover:bg-muted/50 flex cursor-pointer items-center gap-2 py-1.5 pr-3 pl-6 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    className="accent-primary size-4"
+                    checked={selected.has(topic.key)}
+                    onChange={(event) =>
+                      toggle([topic.key], event.target.checked)
+                    }
+                  />
+                  <span className="min-w-0 flex-1">{topic.text}</span>
+                </label>
+              ))}
+            </div>
+          );
+        })}
+      </div>
     </fieldset>
   );
 }

@@ -185,9 +185,12 @@ export default function TopicTracker({
                 return (
                   <li
                     key={t.key}
-                    className={chosen.has(t.key) ? "bg-secondary" : ""}
+                    className={
+                      "flex flex-wrap items-center gap-2 px-2 py-1.5 " +
+                      (chosen.has(t.key) ? "bg-secondary" : "hover:bg-muted/50")
+                    }
                   >
-                    <label className="has-[input]:hover:bg-muted/50 flex items-center gap-2 px-2 py-1.5 text-sm font-normal has-[input]:cursor-pointer">
+                    <label className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 text-sm font-normal has-[input]:cursor-pointer">
                       {editor && (
                         <input
                           type="checkbox"
@@ -198,17 +201,19 @@ export default function TopicTracker({
                         />
                       )}
                       <span className="min-w-0 flex-1">{t.text}</span>
-                      {owners.size > 1 && (
-                        <span className="text-xs font-medium">
-                          {name(t.key)}
-                        </span>
-                      )}
-                      {status && (
-                        <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-0.5 text-xs font-medium">
-                          {status}
-                        </span>
-                      )}
                     </label>
+                    {editor
+                      ? teacherPicker([t.key], t.text)
+                      : owners.size > 1 && (
+                          <span className="text-xs font-medium">
+                            {name(t.key)}
+                          </span>
+                        )}
+                    {status && (
+                      <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-0.5 text-xs font-medium">
+                        {status}
+                      </span>
+                    )}
                   </li>
                 );
               })}

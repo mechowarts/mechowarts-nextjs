@@ -1,4 +1,5 @@
 "use server";
+import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray, isNull, isNotNull, lt, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
@@ -56,7 +57,7 @@ export async function rollLogin(
     if (!configured) return "Your series has not been set up yet.";
     if (!(await allowAttempt(roll)))
       return "Too many attempts. Try again in 15 minutes.";
-    let account: { id: string };
+    let account: { id: string; passwordHash?: string };
     if (register) {
       const [created] = await db
         .insert(rollAccounts)
@@ -85,6 +86,15 @@ export async function rollLogin(
     const token = randomBytes(32).toString("base64url");
     const expires = new Date(Date.now() + 7 * 86400000);
     await db.transaction(async (tx) => {
+      if (account.passwordHash) {
+        const [current] = await tx
+          .select({ hash: rollAccounts.passwordHash })
+          .from(rollAccounts)
+          .where(eq(rollAccounts.id, account.id))
+          .for("update");
+        if (current?.hash !== account.passwordHash)
+          throw new Error("Credentials changed");
+      }
       await tx.delete(rollSessions).where(lt(rollSessions.expires, new Date()));
       await tx
         .insert(rollSessions)
@@ -146,6 +156,43 @@ export async function reviewRoll(_prev: string, form: FormData) {
       .returning(fields);
     if (!removed) return "This request is unavailable.";
   } else return "Choose an action.";
-  revalidatePath("/dashboard/admin");
+  revalidatePath("/dashboard/admin/roll-access");
   return "";
+}
+export async function resetRollPassword(form: FormData) {
+  const access = await getScheduleAccess();
+  if (!access?.isAdmin || !access.editableSeries.length)
+    return "Only administrators can reset passwords.";
+  const id = z.string().uuid().safeParse(form.get("id"));
+  if (!id.success) return "Invalid account.";
+  const password = form.get("password");
+  if (
+    typeof password !== "string" ||
+    password.length < 4 ||
+    password.length > 128
+  )
+    return "Use a password between 4 and 128 characters.";
+  if (password !== form.get("confirm")) return "The passwords do not match.";
+  try {
+    const passwordHash = await hashPassword(password);
+    return await getScheduleDb().transaction(async (tx) => {
+      const [updated] = await tx
+        .update(rollAccounts)
+        .set({ passwordHash })
+        .where(
+          and(
+            eq(rollAccounts.id, id.data),
+            inArray(rollAccounts.seriesCode, access.editableSeries),
+          ),
+        )
+        .returning({ id: rollAccounts.id });
+      if (!updated) return "Account unavailable. Refresh the list.";
+      await tx
+        .delete(rollSessions)
+        .where(eq(rollSessions.accountId, updated.id));
+      return "";
+    });
+  } catch {
+    return "Unable to reset the password. Please try again.";
+  }
 }

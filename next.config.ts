@@ -15,16 +15,6 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        source: "/dashboard/admin/semesters",
-        destination: "/dashboard/admin?tab=semesters",
-        permanent: false,
-      },
-      {
-        source: "/dashboard/admin/roll-access",
-        destination: "/dashboard/admin?tab=roll-access",
-        permanent: false,
-      },
-      {
         source: "/dashboard/curriculum",
         destination: "/dashboard/theories",
         permanent: false,
