@@ -5,7 +5,12 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import CourseDetails, { type CourseInfo } from "./course-details";
+import AttendanceButtons from "./attendance-buttons";
+import BulkAttendance from "./bulk-attendance";
+import CourseDetails, {
+  CalendarMarks,
+  type CourseInfo,
+} from "./course-details";
 import { BookOpen, FlaskConical } from "lucide-react";
 import { Fragment, useState, type DragEvent } from "react";
 
@@ -181,6 +186,13 @@ export default function RoutineGrid({
       <span>{label}</span>
     );
   }
+  function entryActions(entry: RoutineGridEntry) {
+    const info = courseInfo[entry.courseId];
+    if (entry.kind !== "test")
+      return <AttendanceButtons entry={entry} info={info} today={today} />;
+    const test = info?.tests?.find((item) => "test:" + item.id === entry.key);
+    return test ? <CalendarMarks test={test} /> : null;
+  }
   function creditLabel(entry: RoutineGridEntry) {
     const value = courseInfo[entry.courseId]?.credits;
     return value ? (
@@ -229,6 +241,14 @@ export default function RoutineGrid({
       ? "repeat(2,minmax(158px,1fr))"
       : "repeat(2,minmax(84px,1fr))",
   );
+  const attendanceCorner = (
+    <BulkAttendance
+      entries={entries.filter((entry) => DAYS.includes(entry.day))}
+      courseInfo={courseInfo}
+      today={today}
+      fallback={weeks.length ? "Week" : "Period"}
+    />
+  );
   const rowTemplate = [
     "40px",
     ...PERIOD_SLOTS.map((slot) =>
@@ -253,10 +273,10 @@ export default function RoutineGrid({
                 ref={d === "Week" ? measureCorner : undefined}
                 className={cn(
                   "bg-card sticky top-0 z-10 border-r border-b p-2 text-center font-semibold",
-                  d === "Week" && "left-0 z-20",
+                  d === "Week" && "left-0 z-30 p-1",
                 )}
               >
-                {d}
+                {d === "Week" ? attendanceCorner : d}
               </div>
             ))}
             {weeks.map(({ week, label }) => (
@@ -293,31 +313,36 @@ export default function RoutineGrid({
                       </span>
                       {vacationLabel(date)}
                       {items.map((item) => (
-                        <button
+                        <div
                           key={item.key}
-                          {...draggable(item)}
-                          className={cn(
-                            "rounded-sm px-1 py-0.5 text-left text-xs hover:underline [&[draggable=true]]:cursor-grab",
-                            item.kind === "test"
-                              ? "bg-destructive/20 font-semibold"
-                              : item.kind === "lab"
-                                ? "bg-accent"
-                                : "bg-secondary",
-                          )}
-                          onClick={() => openEntry(item)}
-                          onContextMenu={
-                            onEdit
-                              ? (e) => {
-                                  e.preventDefault();
-                                  openEntry(item);
-                                }
-                              : undefined
-                          }
+                          className="flex flex-wrap items-center justify-end gap-0.5"
                         >
-                          P{item.firstPeriod}{" "}
-                          {item.kind === "test" ? "Class test · " : ""}
-                          {item.courseCode} {creditLabel(item)}
-                        </button>
+                          <button
+                            {...draggable(item)}
+                            className={cn(
+                              "min-w-16 flex-1 rounded-sm px-1 py-0.5 text-left text-xs hover:underline [&[draggable=true]]:cursor-grab",
+                              item.kind === "test"
+                                ? "bg-destructive/20 font-semibold"
+                                : item.kind === "lab"
+                                  ? "bg-accent"
+                                  : "bg-secondary",
+                            )}
+                            onClick={() => openEntry(item)}
+                            onContextMenu={
+                              onEdit
+                                ? (e) => {
+                                    e.preventDefault();
+                                    openEntry(item);
+                                  }
+                                : undefined
+                            }
+                          >
+                            P{item.firstPeriod}{" "}
+                            {item.kind === "test" ? "Class test · " : ""}
+                            {item.courseCode} {creditLabel(item)}
+                          </button>
+                          {entryActions(item)}
+                        </div>
                       ))}
                     </div>
                   );
@@ -347,7 +372,7 @@ export default function RoutineGrid({
               ref={measureCorner}
               className="bg-card border-border text-muted-foreground sticky top-0 left-0 z-30 flex items-center border-r border-b px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
             >
-              Period
+              {attendanceCorner}
             </div>
             {DAYS.map((day) => {
               const date = addDays(weekStart, DAY_OFFSETS[day]);
@@ -548,9 +573,12 @@ export default function RoutineGrid({
                   {entry.labGroup && (
                     <p className="font-medium">{labLabels[entry.labGroup]}</p>
                   )}
-                  <p className="text-foreground/80 truncate">
-                    {entry.room || "Room not set"}
-                  </p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-foreground/80 truncate">
+                      {entry.room || "Room not set"}
+                    </p>
+                    {entryActions(entry)}
+                  </div>
                   {entry.kind === "test" && entry.topics ? (
                     <p className="text-muted-foreground line-clamp-2">
                       {entry.topics}
@@ -574,25 +602,32 @@ export default function RoutineGrid({
             if (!v) setDetail(null);
           }}
         >
-          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-            <DialogTitle className="pr-9">
-              {detail.courseCode} {creditLabel(detail)} · {detail.courseTitle}
-            </DialogTitle>
-            <DialogDescription>
-              {detail.kind === "test"
-                ? "Class test"
-                : detail.kind === "lab"
-                  ? "Lab"
-                  : "Class"}{" "}
-              · {detail.date} · P{detail.firstPeriod}
-              {detail.periodCount > 1 &&
-                "–P" + (detail.firstPeriod + detail.periodCount - 1)}
-            </DialogDescription>
-            <div className="space-y-2">
+          <DialogContent className="max-h-[90dvh] gap-3 overflow-y-auto rounded-2xl p-5 max-sm:top-auto max-sm:bottom-0 max-sm:h-auto max-sm:max-h-[92dvh] max-sm:rounded-t-2xl sm:max-w-lg">
+            <div className="space-y-1 pr-9">
+              <div className="text-primary flex items-center gap-2 text-xs font-semibold">
+                {detail.courseCode} {creditLabel(detail)}
+              </div>
+              <DialogTitle className="text-lg leading-tight tracking-tight">
+                {detail.courseTitle}
+              </DialogTitle>
+              <DialogDescription>
+                {detail.kind === "test"
+                  ? "Class test"
+                  : detail.kind === "lab"
+                    ? "Lab"
+                    : "Class"}{" "}
+                · {detail.day}, {formatShortDate(detail.date)} · P
+                {detail.firstPeriod}
+                {detail.periodCount > 1 &&
+                  "–P" + (detail.firstPeriod + detail.periodCount - 1)}
+                {" · "}
+                {detail.room || "Room not set"}
+                {detail.labGroup && " · " + labLabels[detail.labGroup]}
+              </DialogDescription>
+            </div>
+            <div className="min-w-0 space-y-1 text-sm">
               {teacherLine(detail)}
-              <p>{detail.room || "Room not set"}</p>
-              {detail.labGroup && <p>{labLabels[detail.labGroup]}</p>}
-              <p>{detail.topics}</p>
+              {detail.topics && <p className="break-words">{detail.topics}</p>}
             </div>
             {today && courseInfo[detail.courseId] && (
               <CourseDetails

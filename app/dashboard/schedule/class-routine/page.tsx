@@ -173,12 +173,14 @@ export default async function ClassRoutinePage({
                 date: test.confirmedDate,
                 week: test.plannedWeek,
                 topics: test.topics,
-                score:
-                  result?.state === "absent"
-                    ? "Absent"
-                    : result?.scoreCents != null
-                      ? result.scoreCents / 100 + " / 20"
-                      : null,
+                result: result ?? null,
+                canMark:
+                  !!personal &&
+                  calendar!.semester.state === "active" &&
+                  !!(test.published || calendar!.semester.testsPublishedAt) &&
+                  test.state === "confirmed" &&
+                  !!test.confirmedDate &&
+                  test.confirmedDate <= today,
               };
             }),
           photos: Object.fromEntries(

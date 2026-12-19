@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { getScheduleDb } from "@/db";
 import { attendance } from "@/db/schema";
@@ -10,14 +10,29 @@ import { todayInDhaka } from "./dates";
 import { getSemesterOptions, loadSemesterData } from "./queries";
 import type { ActionResult } from "./types";
 
+const occurrenceSchema = z.object({
+  courseId: z.uuid(),
+  occurrence: z.string().min(1).max(120),
+});
+
 const schema = z.object({
   semesterId: z.uuid(),
-  courseId: z.uuid(),
-  occurrence: z.string().max(120),
+  classes: z.array(occurrenceSchema).min(1).max(2000),
   present: z.boolean().nullable(),
 });
 
 export async function recordAttendance(
+  input: Omit<z.infer<typeof schema>, "classes"> &
+    z.infer<typeof occurrenceSchema>,
+): Promise<ActionResult> {
+  return recordAttendanceBatch({
+    semesterId: input?.semesterId,
+    classes: [input],
+    present: input?.present,
+  });
+}
+
+export async function recordAttendanceBatch(
   input: z.infer<typeof schema>,
 ): Promise<ActionResult> {
   const access = await getScheduleAccess();
@@ -29,7 +44,7 @@ export async function recordAttendance(
     !parsed.success
   )
     return { ok: false, error: "Attendance is unavailable for this account." };
-  const { semesterId, courseId, occurrence, present } = parsed.data;
+  const { semesterId, classes, present } = parsed.data;
   const semester = (await getSemesterOptions(access.ownSeries, false)).find(
     (option) =>
       option.id === semesterId &&
@@ -40,34 +55,47 @@ export async function recordAttendance(
     return { ok: false, error: "This semester is not open for attendance." };
   const data = await loadSemesterData(semester, null, true);
   const today = todayInDhaka();
+  const available = new Map(
+    semesterClasses(data)
+      .filter((entry) => entry.date <= today)
+      .map((entry) => [occurrenceId(entry), entry.courseId]),
+  );
+  const occurrences = classes.map((item) => item.occurrence);
   if (
-    !semesterClasses(data).some(
-      (entry) =>
-        entry.courseId === courseId &&
-        entry.date <= today &&
-        occurrenceId(entry) === occurrence,
-    )
+    new Set(occurrences).size !== classes.length ||
+    classes.some((item) => available.get(item.occurrence) !== item.courseId)
   )
     return {
       ok: false,
-      error: "This class is not available. Refresh the calendar.",
+      error:
+        "Some classes are unavailable. Refresh the calendar and try again.",
     };
   const db = getScheduleDb();
   const userId = access.userId;
   if (present === null) {
-    await db
-      .delete(attendance)
-      .where(
-        and(
-          eq(attendance.userId, userId),
-          eq(attendance.courseId, courseId),
-          eq(attendance.occurrence, occurrence),
+    await db.delete(attendance).where(
+      and(
+        eq(attendance.userId, userId),
+        or(
+          ...[...new Set(classes.map((item) => item.courseId))].map(
+            (courseId) =>
+              and(
+                eq(attendance.courseId, courseId),
+                inArray(
+                  attendance.occurrence,
+                  classes
+                    .filter((item) => item.courseId === courseId)
+                    .map((item) => item.occurrence),
+                ),
+              ),
+          ),
         ),
-      );
+      ),
+    );
   } else {
     await db
       .insert(attendance)
-      .values({ userId, courseId, occurrence, present })
+      .values(classes.map((item) => ({ ...item, userId, present })))
       .onConflictDoUpdate({
         target: [attendance.userId, attendance.courseId, attendance.occurrence],
         set: { present },

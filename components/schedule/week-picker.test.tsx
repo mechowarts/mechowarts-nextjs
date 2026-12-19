@@ -4,12 +4,23 @@ import { userEvent } from "@testing-library/user-event";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import WeekPicker, { WeekOptions } from "./week-picker";
 import RoutineGrid from "./routine-grid";
+import {
+  recordAttendance,
+  recordAttendanceBatch,
+} from "@/lib/schedule/attendance-action";
+import { savePrivateResultAction } from "@/lib/schedule/actions";
+import { occurrenceId } from "@/lib/schedule/attendance";
+import type { RoutineGridEntry } from "@/lib/schedule/types";
 
 const push = vi.fn();
+vi.mock("@/lib/schedule/actions", () => ({ savePrivateResultAction: vi.fn() }));
 vi.mock("@/lib/schedule/attendance-action", () => ({
   recordAttendance: vi.fn(),
+  recordAttendanceBatch: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, refresh: vi.fn() }),
+}));
 const weeks = [
   { week: "2026-12-12", label: "Week 1" },
   { week: "2026-12-19", label: "Vacation" },
@@ -31,6 +42,178 @@ afterEach(() => {
   push.mockClear();
   history.replaceState(null, "", "/");
 });
+const entry: RoutineGridEntry = {
+  key: "weekly:meeting:2026-12-12",
+  source: "weekly",
+  kind: "class",
+  courseId: "course",
+  courseCode: "MTE 2101",
+  courseTitle: "Thermodynamics",
+  teacherName: "Teacher",
+  room: "301",
+  date: "2026-12-12",
+  day: "Sat",
+  firstPeriod: 1,
+  periodCount: 1,
+};
+const grid = {
+  weekStart: entry.date,
+  today: entry.date,
+  entries: [entry],
+  weeks,
+  courseInfo: {
+    course: {
+      photos: {},
+      semesterId: "term",
+      sessions: [{ id: occurrenceId(entry), date: entry.date, present: false }],
+    },
+  },
+};
+
+it.each(["week", "day", "month", "semester"] as const)(
+  "marks attendance without opening the %s entry",
+  async (view) => {
+    const user = userEvent.setup();
+    vi.mocked(recordAttendance).mockResolvedValue({ ok: true });
+    render(
+      <WeekOptions value={options}>
+        <RoutineGrid {...grid} date={entry.date} view={view} />
+      </WeekOptions>,
+    );
+    const absent = screen.getByRole("button", { name: /^Absent/ });
+    expect(absent.getAttribute("aria-pressed")).toBe("true");
+    await user.click(absent);
+    expect(recordAttendance).toHaveBeenLastCalledWith({
+      semesterId: "term",
+      courseId: "course",
+      occurrence: occurrenceId(entry),
+      present: null,
+    });
+    await user.click(screen.getByRole("button", { name: /^Present/ }));
+    expect(recordAttendance).toHaveBeenLastCalledWith({
+      semesterId: "term",
+      courseId: "course",
+      occurrence: occurrenceId(entry),
+      present: true,
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  },
+);
+
+it("saves selected classes in one batch, excluding tests and future dates", async () => {
+  const user = userEvent.setup();
+  vi.mocked(recordAttendanceBatch).mockResolvedValue({ ok: true });
+  const lab: RoutineGridEntry = {
+    ...entry,
+    kind: "lab",
+    key: "lab",
+    firstPeriod: 2,
+    courseId: "lab",
+    courseCode: "MTE 2102",
+  };
+  const future = {
+    ...entry,
+    key: "future",
+    date: "2026-12-13",
+    day: "Sun" as const,
+  };
+  const test = {
+    ...entry,
+    key: "test:id",
+    kind: "test" as const,
+    firstPeriod: 3,
+  };
+  const info = grid.courseInfo.course;
+  render(
+    <RoutineGrid
+      {...grid}
+      weeks={[]}
+      entries={[entry, lab, test, future]}
+      courseInfo={{
+        course: {
+          ...info,
+          sessions: [
+            ...info.sessions,
+            { id: occurrenceId(future), date: future.date },
+          ],
+        },
+        lab: { ...info, sessions: [{ id: occurrenceId(lab), date: lab.date }] },
+      }}
+    />,
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Mark attendance in bulk" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Unmarked only (1)" }));
+  expect(screen.getByText("1 selected")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Select all" }));
+  await user.click(screen.getByRole("button", { name: "Present" }));
+  expect(recordAttendanceBatch).toHaveBeenCalledExactlyOnceWith({
+    semesterId: "term",
+    present: true,
+    classes: [
+      { courseId: "course", occurrence: occurrenceId(entry) },
+      { courseId: "lab", occurrence: occurrenceId(lab) },
+    ],
+  });
+});
+
+it("starts the attendance planner at 90 percent", async () => {
+  const user = userEvent.setup();
+  render(<RoutineGrid {...grid} weeks={[]} />);
+  await user.click(screen.getByRole("button", { name: /View MTE/ }));
+  expect((screen.getByRole("spinbutton") as HTMLInputElement).value).toBe("90");
+});
+
+it("edits an existing private CT mark from a calendar cell", async () => {
+  const user = userEvent.setup();
+  vi.mocked(savePrivateResultAction).mockResolvedValue({
+    ok: true,
+    data: { version: 3 },
+  });
+  const test = { ...entry, key: "test:ct1", kind: "test" as const };
+  render(
+    <RoutineGrid
+      {...grid}
+      weeks={[]}
+      entries={[test]}
+      courseInfo={{
+        course: {
+          photos: {},
+          tests: [
+            {
+              id: "ct1",
+              date: test.date,
+              slot: 1,
+              week: 1,
+              topics: "Heat",
+              canMark: true,
+              result: { state: "score", scoreCents: 1200, version: 2 },
+            },
+          ],
+        },
+      }}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit marks for CT 1" }));
+  const score = screen.getByLabelText("Score out of 20");
+  await user.clear(score);
+  await user.type(score, "16.5");
+  await user.click(screen.getByRole("button", { name: "Save marks" }));
+  expect(savePrivateResultAction).toHaveBeenCalledWith({
+    kind: "test",
+    assessmentId: "ct1",
+    score: "16.5",
+    state: "score",
+    expectedVersion: 2,
+  });
+});
+
+it("does not offer attendance before the class date", () => {
+  render(<RoutineGrid {...grid} today="2026-12-11" />);
+  expect(screen.queryByRole("group", { name: /Attendance for/ })).toBeNull();
+});
+
 it("jumps to a vacation week while keeping calendar filters", async () => {
   history.replaceState(
     null,
