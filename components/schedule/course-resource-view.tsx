@@ -371,7 +371,8 @@ export default async function CourseResourceView({
                 teachers={assigned}
                 progress={saved}
                 editor={editor}
-                slides={courseSlides}
+                study={study}
+                studyCourseId={"id" in c ? c.id : undefined}
               />
               {routine && (
                 <Button variant="outline" size="sm" asChild>

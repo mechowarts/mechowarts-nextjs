@@ -170,15 +170,13 @@ it("uses original chapter text with independent class and personal markers", asy
       chapters={parsed}
       teachers={teachers}
       progress={[{ topicKey: first.key, teacherId: null, status: "Taught" }]}
-      slides={[
-        { ...slide, studyStatus: "Done", topicKeys: [first.key] },
-        {
-          ...slide,
-          id: "next",
-          studyStatus: "In progress",
-          topicKeys: [second.key],
-        },
-      ]}
+      study={
+        new Map([
+          [first.key, "Learned"],
+          [second.key, "Studying"],
+        ])
+      }
+      studyCourseId="course"
     />,
   );
   await user.click(screen.getByRole("button", { name: "View syllabus" }));
