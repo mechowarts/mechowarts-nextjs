@@ -115,7 +115,7 @@ export default function TopicTracker({
   return (
     <div className="text-sm">
       {editor && (
-        <div className="bg-card sticky top-12 z-10 flex flex-wrap items-center gap-2 border-y py-1.5 text-xs">
+        <div className="bg-popover sticky top-0 z-10 flex flex-wrap items-center gap-2 border-y py-1.5 text-xs">
           <button
             className="font-semibold hover:underline"
             disabled={pending}
@@ -179,7 +179,9 @@ export default function TopicTracker({
             </div>
             <ul className="divide-y">
               {c.topics.map((t) => {
-                const status = byKey.get(t.key)?.status;
+                const status = tracked
+                  ? (byKey.get(t.key)?.status ?? "Planned")
+                  : undefined;
                 return (
                   <li
                     key={t.key}
@@ -189,6 +191,7 @@ export default function TopicTracker({
                       {editor && (
                         <input
                           type="checkbox"
+                          aria-label={t.text}
                           className="accent-primary size-4 shrink-0"
                           checked={chosen.has(t.key)}
                           onChange={() => toggle([t.key])}
@@ -200,7 +203,7 @@ export default function TopicTracker({
                           {name(t.key)}
                         </span>
                       )}
-                      {status && status !== statuses[0] && (
+                      {status && (
                         <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-0.5 text-xs font-medium">
                           {status}
                         </span>

@@ -4,7 +4,7 @@ import { asc } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { teachers } from "@/db/schema";
 import { requireStudent } from "@/lib/student-session";
-import { getScheduleAccess } from "@/lib/schedule/access";
+import { getDashboardAccess } from "@/lib/schedule/dashboard-access";
 import { getAdminSeries } from "@/lib/schedule/admin-data";
 import AdminPanel from "@/components/admin/admin-panel";
 import TeacherDirectory from "@/components/admin/teacher-directory";
@@ -18,7 +18,7 @@ export default async function AdminPage({
   searchParams: Promise<{ tab?: string; series?: string; semester?: string }>;
 }) {
   await requireStudent();
-  const access = await getScheduleAccess();
+  const access = await getDashboardAccess();
   if (!access || (!access.isAdmin && !access.editableSeries.length))
     redirect("/dashboard");
   const params = await searchParams;

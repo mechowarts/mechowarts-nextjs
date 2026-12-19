@@ -11,13 +11,13 @@ export default async function DashboardPage() {
     >
       {[
         [
-          "Class Routine",
+          "Calendar",
           "View weekly classes and labs.",
           "/dashboard/schedule/class-routine",
         ],
         [
-          "Exam Schedule",
-          "Check upcoming tests, finals and marks.",
+          "Routine",
+          "View classes, labs, tests and exams by week.",
           "/dashboard/schedule/exam-schedule",
         ],
         [
@@ -28,7 +28,7 @@ export default async function DashboardPage() {
         [
           "Sessionals",
           "Browse sessional courses and labs.",
-          "/dashboard/sessional",
+          "/dashboard/sessionals",
         ],
       ].map(([name, detail, href]) => (
         <Link

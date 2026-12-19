@@ -22,6 +22,7 @@ import {
   teacherAssignments,
   weeklyMeetings,
   lectureSlides,
+  privateSlideProgress,
 } from "@/db/schema";
 import { STUDENT_EMAIL_REGEX } from "@/lib/student-session";
 
@@ -56,6 +57,7 @@ import type {
   ScheduleDayName,
   SemesterData,
   SemesterState,
+  StudyStatus,
 } from "./types";
 
 class ActionError extends Error {
@@ -1777,7 +1779,7 @@ export async function addClassTestAction(input: {
         input.semesterId,
       );
       if (course.type === "lab") {
-        throw new ActionError("Labs do not have class tests.");
+        throw new ActionError("Use the lab quizzes table to schedule a quiz.");
       }
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
       const existing = await tx
@@ -1967,9 +1969,6 @@ export async function saveClassTestAction(input: {
         input.courseId,
         input.semesterId,
       );
-      if (course.type === "lab") {
-        throw new ActionError("Labs do not have class tests.");
-      }
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
 
       const topicTextByKey = new Map<string, string>();
@@ -2054,10 +2053,15 @@ export async function saveClassTestAction(input: {
             "That class test was not found in this semester.",
           );
         }
+        const keepLegacyTopics =
+          existing.courseId === input.courseId &&
+          !existing.topicKeys.length &&
+          !topicKeys.length;
         await tx
           .update(classTests)
           .set({
             ...values,
+            topics: keepLegacyTopics ? existing.topics : topics,
             version: sql`${classTests.version} + 1`,
             updatedAt: new Date(),
           })
@@ -2191,10 +2195,7 @@ export async function saveLectureSlideAction(input: {
           .where(eq(lectureSlides.id, input.id))
           .limit(1);
         if (!slide) throw new ActionError("That lecture slide was not found.");
-        if (
-          slide.courseId !== input.courseId ||
-          slide.teacherAssignmentId !== input.teacherAssignmentId
-        ) {
+        if (slide.courseId !== input.courseId) {
           throw new ActionError(
             "That lecture slide belongs to a different course.",
           );
@@ -2202,6 +2203,12 @@ export async function saveLectureSlideAction(input: {
         await tx
           .update(lectureSlides)
           .set({
+            teacherAssignmentId: input.teacherAssignmentId,
+            version: sql`${lectureSlides.version} + 1`,
+            taughtTopicKeys: slide.taughtTopicKeys.filter((key) =>
+              topicKeys.includes(key),
+            ),
+            taughtWithoutTopics: !topicKeys.length && slide.taughtWithoutTopics,
             title,
             driveUrl,
             topicKeys,
@@ -2233,6 +2240,114 @@ export async function saveLectureSlideAction(input: {
       return created.id;
     });
     return { id: savedId };
+  });
+}
+
+export async function setSlideCoverageAction(input: {
+  seriesCode: string;
+  semesterId: string;
+  courseId: string;
+  expectedVersion: number;
+  slideId: string;
+  keys: string[];
+  taughtWithoutTopics: boolean;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    await getScheduleDb().transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      const [slide] = await tx
+        .select()
+        .from(lectureSlides)
+        .where(
+          and(
+            eq(lectureSlides.id, input.slideId),
+            eq(lectureSlides.courseId, course.id),
+          ),
+        )
+        .limit(1);
+      if (!slide) throw new ActionError("This slide is no longer available.");
+      const syllabus = syllabusTopicTextByKey(course.syllabus);
+      const valid = new Set(slide.topicKeys.filter((key) => syllabus.has(key)));
+      if (
+        !Array.isArray(input.keys) ||
+        input.keys.some((key) => !valid.has(key)) ||
+        typeof input.taughtWithoutTopics !== "boolean" ||
+        (valid.size && input.taughtWithoutTopics)
+      )
+        throw new ActionError("Choose only topics linked to this slide.");
+      await tx
+        .update(lectureSlides)
+        .set({
+          taughtTopicKeys: [...new Set(input.keys)],
+          taughtWithoutTopics: input.taughtWithoutTopics,
+          updatedAt: new Date(),
+          version: sql`${lectureSlides.version} + 1`,
+        })
+        .where(eq(lectureSlides.id, slide.id));
+      await bumpSemesterVersion(tx, input.semesterId);
+    });
+    return undefined;
+  });
+}
+
+export async function setStudyProgressAction(input: {
+  slideId: string;
+  status: StudyStatus;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    const { slideId, status } = input;
+    if (!["Planned", "In progress", "Done"].includes(status))
+      throw new ActionError("Invalid study status.");
+    await getScheduleDb().transaction(async (tx) => {
+      const [slide] = await tx
+        .select({ id: lectureSlides.id })
+        .from(lectureSlides)
+        .innerJoin(courses, eq(courses.id, lectureSlides.courseId))
+        .innerJoin(semesters, eq(semesters.id, courses.semesterId))
+        .where(
+          and(
+            eq(lectureSlides.id, slideId),
+            eq(semesters.seriesCode, access.ownSeries),
+            eq(semesters.state, "active"),
+          ),
+        )
+        .limit(1)
+        .for("share");
+      if (!slide)
+        throw new ActionError("Choose a slide in your active semester.");
+      const userId = access.userId;
+      if (status === "Planned") {
+        await tx
+          .delete(privateSlideProgress)
+          .where(
+            and(
+              eq(privateSlideProgress.userId, userId),
+              eq(privateSlideProgress.slideId, slideId),
+            ),
+          );
+      } else {
+        await tx
+          .insert(privateSlideProgress)
+          .values({ userId, slideId, status })
+          .onConflictDoUpdate({
+            target: [privateSlideProgress.userId, privateSlideProgress.slideId],
+            set: { status },
+          });
+      }
+    });
+    return undefined;
   });
 }
 
@@ -2439,11 +2554,6 @@ export async function savePrivateResultAction(input: {
   expectedVersion: number;
 }): Promise<ActionResult<{ version: number }>> {
   return runAction(async (access) => {
-    if (access.isAdmin) {
-      throw new ActionError(
-        "Administrator accounts cannot read or change private results.",
-      );
-    }
     if (input.state !== "score" && input.state !== "absent") {
       throw new ActionError("Choose a score or Absent.");
     }
@@ -2489,7 +2599,7 @@ export async function savePrivateResultAction(input: {
         .for("share");
       if (
         !row ||
-        !access.series.some((s) => s.code === row.semester.seriesCode) ||
+        row.semester.seriesCode !== access.ownSeries ||
         (!row.published &&
           !(final
             ? row.semester.finalsPublishedAt
@@ -2593,6 +2703,25 @@ export async function updateTopicsAction(input: {
         keys.some((k) => !valid.has(k))
       )
         throw new ActionError("Reload to see the latest syllabus.");
+      if (status && status !== "Taught") {
+        const selected = new Set(keys);
+        const slides = await tx
+          .select({ id: lectureSlides.id, keys: lectureSlides.taughtTopicKeys })
+          .from(lectureSlides)
+          .where(eq(lectureSlides.courseId, courseId));
+        for (const slide of slides) {
+          const remaining = slide.keys.filter((key) => !selected.has(key));
+          if (remaining.length !== slide.keys.length)
+            await tx
+              .update(lectureSlides)
+              .set({
+                taughtTopicKeys: remaining,
+                updatedAt: new Date(),
+                version: sql`${lectureSlides.version} + 1`,
+              })
+              .where(eq(lectureSlides.id, slide.id));
+        }
+      }
       await tx
         .insert(topicProgress)
         .values(

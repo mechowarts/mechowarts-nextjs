@@ -17,7 +17,9 @@ import type {
   TestItemView,
 } from "./types";
 
-function testDetails(test: ClassTestView) {
+export function testDetails(
+  test: Pick<ClassTestView, "topics" | "slideCount">,
+) {
   const parts: string[] = [];
   if (test.topics) parts.push(test.topics);
   if (test.slideCount != null) {

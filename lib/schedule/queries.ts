@@ -17,18 +17,22 @@ import {
   teacherAssignments,
   weeklyMeetings,
   lectureSlides,
+  privateSlideProgress,
+  topicProgress,
 } from "@/db/schema";
 
 import faculty from "@/data/ruet-faculty.json";
 import { numericStringToCents } from "./average";
 import { normalizeTime } from "./dates";
 import { splitSyllabus } from "./syllabus";
+import { mergeClassProgress } from "./topics";
 import type {
   CalendarChangeAction,
   ClassTestState,
   CourseType,
   SemesterData,
   SemesterOption,
+  LectureSlideView,
   SemesterState,
   SeriesOption,
 } from "./types";
@@ -102,7 +106,28 @@ export async function getCourseTeachers(courseIds: string[]) {
     photo: photos.get(profile ?? ""),
   }));
 }
-export async function getLectureSlides(courseIds: string[]) {
+export async function getClassProgress(courseIds: string[]) {
+  const db = getScheduleDb();
+  const [manual, coverage] = await Promise.all([
+    db
+      .select()
+      .from(topicProgress)
+      .where(inArray(topicProgress.courseId, courseIds)),
+    db
+      .select({
+        courseId: lectureSlides.courseId,
+        keys: lectureSlides.taughtTopicKeys,
+      })
+      .from(lectureSlides)
+      .where(inArray(lectureSlides.courseId, courseIds)),
+  ]);
+  return mergeClassProgress(manual, coverage);
+}
+
+export async function getLectureSlides(
+  courseIds: string[],
+  userId: string | null,
+): Promise<LectureSlideView[]> {
   if (!courseIds.length) return [];
   const db = getScheduleDb();
   const rows = await db
@@ -110,12 +135,34 @@ export async function getLectureSlides(courseIds: string[]) {
     .from(lectureSlides)
     .where(inArray(lectureSlides.courseId, courseIds))
     .orderBy(asc(lectureSlides.courseId), asc(lectureSlides.sortOrder));
+  const personal =
+    userId && rows.length
+      ? await db
+          .select({
+            slideId: privateSlideProgress.slideId,
+            status: privateSlideProgress.status,
+          })
+          .from(privateSlideProgress)
+          .where(
+            and(
+              eq(privateSlideProgress.userId, userId),
+              inArray(
+                privateSlideProgress.slideId,
+                rows.map((row) => row.id),
+              ),
+            ),
+          )
+      : [];
+  const study = new Map(personal.map((row) => [row.slideId, row.status]));
   return rows.map((row) => ({
     id: row.id,
     courseId: row.courseId,
     teacherAssignmentId: row.teacherAssignmentId,
     title: row.title,
     driveUrl: row.driveUrl,
+    taughtTopicKeys: row.taughtTopicKeys,
+    taughtWithoutTopics: row.taughtWithoutTopics,
+    studyStatus: userId ? (study.get(row.id) ?? "Planned") : undefined,
     topicKeys: row.topicKeys ?? [],
     sortOrder: row.sortOrder,
     version: row.version,

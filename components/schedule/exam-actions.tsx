@@ -12,6 +12,14 @@ import {
   LayoutList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import HeaderActions from "@/components/dashboard/header-actions";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +41,7 @@ import FinalEditorSheet from "./final-editor-sheet";
 import TeacherAvatar from "./teacher-avatar";
 import Countdown from "./countdown";
 import ResultEntry from "./result-entry";
+import { testDetails } from "@/lib/schedule/exam";
 
 type Kind = "test" | "final";
 type Selection = { kind: Kind | "assessment"; id?: string };
@@ -78,14 +87,7 @@ function testEntry(test: TestItemView, timing?: AssessmentItemView): Entry {
     ]
       .filter(Boolean)
       .join(" · "),
-    details:
-      test.cancellationNotice ||
-      test.topics ||
-      (test.slideCount != null
-        ? test.slideCount +
-          (test.slideCount === 1 ? " slide" : " slides") +
-          " to study"
-        : null),
+    details: test.cancellationNotice || testDetails(test),
     result: test.result,
     cancelled: test.state === "cancelled",
     timing,
@@ -93,12 +95,14 @@ function testEntry(test: TestItemView, timing?: AssessmentItemView): Entry {
 }
 
 export default function ExamActions({
+  routineData,
   view,
   editorData,
   finalMarks,
   isAdmin,
   active,
 }: {
+  routineData?: SemesterData;
   view: ExamViewData;
   editorData: SemesterData | null;
   finalMarks: Record<string, PrivateMark | null>;
@@ -106,9 +110,9 @@ export default function ExamActions({
   active: boolean;
 }) {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [viewMode, setViewMode] = useState<"table" | "cards">(
-    editorData ? "table" : "cards",
-  );
+  const [viewMode, setViewMode] = useState<
+    "table" | "cards" | "classes" | "test" | "quiz" | "final"
+  >(routineData ? "classes" : editorData ? "table" : "cards");
   const [folded, setFolded] = useState<
     Partial<Record<Selection["kind"], boolean>>
   >({});
@@ -172,7 +176,29 @@ export default function ExamActions({
   const RowIcon = editorData ? Pencil : ChevronRight;
   return (
     <>
-      {editorData && (
+      {routineData && (
+        <HeaderActions>
+          <Select
+            value={viewMode}
+            onValueChange={(value) => {
+              close();
+              setViewMode(value as typeof viewMode);
+            }}
+          >
+            <SelectTrigger aria-label="Routine table" className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="classes">Classes &amp; labs</SelectItem>
+              <SelectItem value="test">Class tests</SelectItem>
+              <SelectItem value="quiz">Lab quizzes</SelectItem>
+              <SelectItem value="final">Semester exams</SelectItem>
+              <SelectItem value="cards">Assessment cards</SelectItem>
+            </SelectContent>
+          </Select>
+        </HeaderActions>
+      )}
+      {!routineData && editorData && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-muted-foreground text-xs sm:text-sm">
             {viewMode === "table"
@@ -207,7 +233,24 @@ export default function ExamActions({
           </div>
         </div>
       )}
-      {editorData && viewMode === "table" ? (
+      {routineData && viewMode !== "cards" && viewMode !== "table" ? (
+        viewMode === "classes" &&
+        !routineData.semester.routinePublishedAt &&
+        !editorData ? (
+          <p className="text-muted-foreground p-4 text-sm">
+            The class routine has not been published yet.
+          </p>
+        ) : (
+          <ExamTableView
+            key={viewMode}
+            data={editorData ?? routineData}
+            board={viewMode}
+            onView={
+              editorData ? undefined : (kind, id) => setSelection({ kind, id })
+            }
+          />
+        )
+      ) : editorData && viewMode === "table" ? (
         <ExamTableView data={editorData} />
       ) : (
         <>
@@ -376,51 +419,49 @@ export default function ExamActions({
               close={close}
             />
           )}
-          {!editorData && selected && (
-            <Dialog
-              open
-              onOpenChange={(open) => {
-                if (!open) close();
-              }}
-            >
-              <DialogContent>
-                <DialogHeader className="pr-8">
-                  <DialogTitle>
-                    {selected.code} · {selected.title}
-                  </DialogTitle>
-                  <DialogDescription className="flex items-center gap-2">
-                    {selected.teacher && (
-                      <TeacherAvatar {...selected.teacher} />
-                    )}
-                    {selected.description}
-                  </DialogDescription>
-                </DialogHeader>
-                {selected.details && (
-                  <p className="whitespace-pre-wrap">{selected.details}</p>
-                )}
-                {!isAdmin && (
-                  <div className="flex flex-col gap-3">
-                    <h3 className="font-semibold">
-                      My marks{" "}
-                      {selected.result &&
-                        " · " + markText(selected.result, selected.kind)}
-                    </h3>
-                    {active && !selected.cancelled ? (
-                      <ResultEntry
-                        kind={selected.kind}
-                        assessmentId={selected.id}
-                        result={selected.result}
-                        close={close}
-                      />
-                    ) : (
-                      <p>Marks are read only.</p>
-                    )}
-                  </div>
-                )}
-              </DialogContent>
-            </Dialog>
-          )}
         </>
+      )}
+      {!editorData && selected && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) close();
+          }}
+        >
+          <DialogContent>
+            <DialogHeader className="pr-8">
+              <DialogTitle>
+                {selected.code} · {selected.title}
+              </DialogTitle>
+              <DialogDescription className="flex items-center gap-2">
+                {selected.teacher && <TeacherAvatar {...selected.teacher} />}
+                {selected.description}
+              </DialogDescription>
+            </DialogHeader>
+            {selected.details && (
+              <p className="whitespace-pre-wrap">{selected.details}</p>
+            )}
+            {!isAdmin && (
+              <div className="flex flex-col gap-3">
+                <h3 className="font-semibold">
+                  My marks{" "}
+                  {selected.result &&
+                    " · " + markText(selected.result, selected.kind)}
+                </h3>
+                {active && !selected.cancelled ? (
+                  <ResultEntry
+                    kind={selected.kind}
+                    assessmentId={selected.id}
+                    result={selected.result}
+                    close={close}
+                  />
+                ) : (
+                  <p>Marks are read only.</p>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       )}
     </>
   );

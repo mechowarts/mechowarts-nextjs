@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import DashboardHeader from "@/components/dashboard/dashboard-header";
 import DashboardSidebar from "@/components/dashboard/dashboard-sidebar";
 import type { StudentProfile } from "@/lib/student-session";
@@ -23,7 +23,9 @@ export default function DashboardShell({
   profile,
   isAdmin,
   canManage,
+  editToggle,
 }: Readonly<{
+  editToggle?: React.ReactNode;
   children: React.ReactNode;
   profile: StudentProfile | null;
   isAdmin: boolean;
@@ -32,6 +34,14 @@ export default function DashboardShell({
   const currentPath = usePathname();
   const [pathname, setDestination] = useOptimistic(currentPath);
   const navigating = pathname !== currentPath;
+  const params = useSearchParams();
+  const course =
+    !navigating &&
+    (pathname === "/dashboard/theories" || pathname === "/dashboard/sessionals")
+      ? params.get("course")
+      : null;
+  const listParams = new URLSearchParams(params.toString());
+  listParams.delete("course");
   const calendar = pathname.startsWith("/dashboard/schedule/class-routine");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [menuReady, setMenuReady] = useState(false);
@@ -108,6 +118,16 @@ export default function DashboardShell({
             }
           >
             <DashboardHeader
+              course={
+                course
+                  ? {
+                      code: course,
+                      href:
+                        pathname + (listParams.size ? "?" + listParams : ""),
+                    }
+                  : null
+              }
+              editToggle={editToggle}
               actionsRef={setActions}
               pathname={pathname}
               navigating={navigating}
@@ -118,7 +138,9 @@ export default function DashboardShell({
               className={
                 calendar
                   ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
-                  : "min-w-0 px-4 py-5 md:px-6 lg:px-8"
+                  : pathname === "/dashboard/schedule/exam-schedule"
+                    ? "min-w-0 p-0"
+                    : "min-w-0 px-4 py-5 md:px-6 lg:px-8"
               }
             >
               {children}

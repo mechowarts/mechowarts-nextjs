@@ -4,27 +4,28 @@ import CourseQuickActions from "@/components/schedule/course-quick-actions";
 import {
   CalendarDays,
   ChevronDown,
-  ArrowLeft,
   BookOpen,
   FlaskConical,
   CheckCircle2,
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import { curriculum, topicProgress, courses } from "@/db/schema";
-import { getScheduleAccess, canEditSeries } from "@/lib/schedule/access";
+import { curriculum, courses } from "@/db/schema";
+import { canEditSeries } from "@/lib/schedule/access";
+import { getDashboardAccess } from "@/lib/schedule/dashboard-access";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import {
   getCourseTeachers,
   getSemesterOptions,
   getLectureSlides,
+  getClassProgress,
 } from "@/lib/schedule/queries";
 import { pickSeries, pickSemester } from "@/lib/schedule/page-data";
 import { levels, visibleLevel } from "@/lib/schedule/topics";
 import { splitSyllabus } from "@/lib/schedule/syllabus";
-import TopicTracker from "@/components/schedule/topic-tracker";
+import CourseSyllabus from "./course-syllabus";
 import CurriculumEditor from "@/components/admin/curriculum-editor";
 import HeaderActions from "@/components/dashboard/header-actions";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -44,7 +45,7 @@ export default async function CourseResourceView({
   searchParams: Promise<{ series?: string; level?: string; course?: string }>;
 }) {
   const { series, level, course } = await searchParams;
-  const access = await getScheduleAccess();
+  const access = await getDashboardAccess();
   if (!access) redirect("/dashboard");
   const { isAdmin } = access;
   const seriesOptions = access.series;
@@ -81,33 +82,33 @@ export default async function CourseResourceView({
   ]);
   const ids = local.map((c) => c.id);
   const [teachers, progress] = ids.length
-    ? await Promise.all([
-        getCourseTeachers(ids),
-        db
-          .select()
-          .from(topicProgress)
-          .where(inArray(topicProgress.courseId, ids)),
-      ])
+    ? await Promise.all([getCourseTeachers(ids), getClassProgress(ids)])
     : [[], []];
-  let rows = here
+  const availableCourses = here
     ? local.map((c) => ({
         ...c,
         teachers: teachers.filter((t) => t.courseId === c.id),
       }))
     : catalog;
-  rows = rows.filter((row) => row.type === type);
+  const rows = availableCourses.filter((row) => row.type === type);
   const editable =
     here && here.id === semester?.id && canEdit && here.state !== "archived";
   const basePath =
-    type === "theory" ? "/dashboard/theories" : "/dashboard/sessional";
+    type === "theory" ? "/dashboard/theories" : "/dashboard/sessionals";
   const base =
     basePath +
     "?" +
     new URLSearchParams({ series: selectedSeries, level: selected });
   const dashboard = rows.some((c) => c.code === course) ? course : undefined;
   const index = levels.indexOf(selected);
-  const localIds = rows.filter((row) => "id" in row).map((row) => row.id);
-  const slides = localIds.length ? await getLectureSlides(localIds) : [];
+  const localIds = local
+    .filter((row) => row.code === dashboard && row.type === type)
+    .map((row) => row.id);
+  const personal =
+    here && here.state !== "draft" && access.ownSeries === selectedSeries;
+  const slides = localIds.length
+    ? await getLectureSlides(localIds, personal ? access.userId : null)
+    : [];
   function arrow(offset: number) {
     const target = levels[index + offset];
     if (!target || visibleLevel(current, target) !== target) return null;
@@ -174,7 +175,7 @@ export default async function CourseResourceView({
 
   function renderCourse(c: (typeof rows)[number]) {
     if (dashboard && c.code !== dashboard) return null;
-    const chapters = splitSyllabus(c.syllabus ?? null);
+    const chapters = splitSyllabus(c.syllabus ?? null, !!dashboard);
     const topics = chapters.flatMap((ch) => ch.topics);
     const saved = "id" in c ? progress.filter((p) => p.courseId === c.id) : [];
     const taught = new Set(
@@ -321,61 +322,90 @@ export default async function CourseResourceView({
         </article>
       );
     return (
-      <article
-        key={c.code}
-        className="bg-card mx-auto max-w-5xl rounded-xl border p-3"
-      >
-        <p className="text-sm">
-          <Link
-            className="text-primary inline-flex items-center gap-1"
-            href={base}
-          >
-            <ArrowLeft size={14} /> All{" "}
-            {type === "lab" ? "sessional" : "theory"} courses
-          </Link>
-        </p>
-        {info}
-        {actions}
-        <div className="space-y-2">
-          {topics.length ? (
-            <TopicTracker
-              tracked={!!here}
-              chapters={chapters}
-              teachers={"teachers" in c ? c.teachers : []}
-              progress={saved}
-              editor={editor}
-            />
-          ) : (
-            <p>No syllabus yet.</p>
+      <article key={c.code} className="min-w-0 space-y-6">
+        <header className="grid items-center gap-5 border-b pb-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0 space-y-3">
+            <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
+              <span className="text-primary bg-primary/10 inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold">
+                <CourseIcon aria-hidden className="size-4" />
+                {c.code}
+              </span>
+              <span>{c.type === "lab" ? "Sessional" : "Theory"}</span>
+              {c.credits && (
+                <span>
+                  {Number(c.credits)}{" "}
+                  {Number(c.credits) === 1 ? "credit" : "credits"}
+                </span>
+              )}
+              {c.contact && <span>{c.contact}</span>}
+            </div>
+            <h2 className="text-xl leading-tight font-semibold tracking-tight text-balance sm:text-2xl">
+              {c.title}
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <CourseSyllabus
+                code={c.code}
+                syllabus={c.syllabus}
+                tracked={!!here}
+                chapters={chapters}
+                teachers={assigned}
+                progress={saved}
+                editor={editor}
+                slides={courseSlides}
+              />
+              {routine && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={routine}>
+                    <CalendarDays aria-hidden /> Calendar
+                  </Link>
+                </Button>
+              )}
+              {editor && "id" in c && (
+                <CurriculumEditor
+                  course={{ ...c, version: editor.expectedVersion }}
+                  semester={{ ...editor, type: c.type }}
+                />
+              )}
+              {editable && isAdmin && master && (
+                <CurriculumEditor course={master} />
+              )}
+            </div>
+          </div>
+          {here && topics.length > 0 && (
+            <div className="space-y-2 lg:border-l lg:pl-6">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm font-medium">Class progress</span>
+                <strong className="text-primary text-xl font-semibold tabular-nums">
+                  {percent}%
+                </strong>
+              </div>
+              <progress
+                className="course-progress"
+                aria-label={"Topics taught in " + c.code}
+                value={count}
+                max={topics.length}
+              />
+              <p className="text-muted-foreground text-xs">
+                {count} of {topics.length} topics taught · {chapters.length}{" "}
+                {chapters.length === 1 ? "chapter" : "chapters"}
+              </p>
+            </div>
           )}
-          <details className="text-sm">
-            <summary className="cursor-pointer">Full syllabus</summary>
-            <p className="mt-2 leading-7 whitespace-pre-line">{c.syllabus}</p>
-          </details>
-          {courseSlides.length > 0 && (
-            <LectureSlides
-              slides={courseSlides}
-              teachers={assigned}
-              topics={chapters}
-              canEdit={!!editor}
-              editor={editor}
-            />
-          )}
-          {editor && "id" in c && (
-            <CurriculumEditor
-              course={{ ...c, version: editor.expectedVersion }}
-              semester={{ ...editor, type: c.type }}
-            />
-          )}
-          {editable && isAdmin && master && (
-            <details className="text-sm">
-              <summary className="cursor-pointer">
-                Shared curriculum for future semesters
-              </summary>
-              <CurriculumEditor course={master} />
-            </details>
-          )}
-        </div>
+        </header>
+        {"id" in c ? (
+          <LectureSlides
+            slides={courseSlides}
+            assignments={saved}
+            canStudy={!!personal && here?.state === "active"}
+            teachers={assigned}
+            topics={chapters}
+            editor={editor}
+          />
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            Lecture slides will appear when this course is offered.
+          </p>
+        )}
       </article>
     );
   }

@@ -52,12 +52,14 @@ import { useScheduleAction } from "./use-schedule-action";
 const PERIOD_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export default function ClassTestEditorSheet({
+  quiz = false,
   editing,
   close,
   data,
   initialWeek,
   initialDay,
 }: {
+  quiz?: boolean;
   editing?: ClassTestView;
   close: () => void;
   data: SemesterData;
@@ -65,7 +67,14 @@ export default function ClassTestEditorSheet({
   initialDay?: ScheduleDayName | null;
 }) {
   const { semester } = data;
-  const theoryCourses = data.courses.filter((c) => c.type === "theory");
+  const isQuiz =
+    quiz ||
+    data.courses.some(
+      (course) => course.id === editing?.courseId && course.type === "lab",
+    );
+  const theoryCourses = data.courses.filter(
+    (course) => course.type === (isQuiz ? "lab" : "theory"),
+  );
   const firstCourse =
     theoryCourses.find((c) => c.teachers.length) ?? theoryCourses[0];
   const [courseId, setCourseId] = useState(
@@ -230,7 +239,8 @@ export default function ClassTestEditorSheet({
       <SheetContent side="right" className="w-full sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>
-            {editing ? "Edit class test" : "Add class test"}
+            {editing ? "Edit " : "Add "}
+            {isQuiz ? "lab quiz" : "class test"}
           </SheetTitle>
           <SheetDescription>
             Choose a teaching week. The date follows the planned day or the
@@ -248,6 +258,7 @@ export default function ClassTestEditorSheet({
                 onValueChange={(value) => {
                   setCourseId(value);
                   setTopicKeys([]);
+                  setSlideCountInput("");
                   const course = theoryCourses.find(
                     (item) => item.id === value,
                   );
@@ -258,7 +269,11 @@ export default function ClassTestEditorSheet({
                   id="test-course"
                   className="border-b-input w-full border-b px-2"
                 >
-                  <SelectValue placeholder="Choose theory course" />
+                  <SelectValue
+                    placeholder={
+                      isQuiz ? "Choose lab course" : "Choose theory course"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {theoryCourses.map((course) => (
@@ -455,7 +470,14 @@ export default function ClassTestEditorSheet({
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="test-topics">Syllabus topics</Label>
+              {editing?.topics &&
+                !editing.topicKeys?.length &&
+                !topicKeys.length && (
+                  <p className="text-muted-foreground text-xs">
+                    Current topics: {editing.topics}. Select syllabus topics to
+                    replace them.
+                  </p>
+                )}
               <SyllabusTopicsPicker
                 chapters={chapters}
                 value={topicKeys}

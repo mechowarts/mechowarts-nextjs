@@ -78,6 +78,20 @@
       "when": 1797689670642,
       "tag": "0010_private_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797703748283,
+      "tag": "0011_thankful_zemo",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797705388222,
+      "tag": "0012_slide_progress",
+      "breakpoints": true
     }
   ]
 }

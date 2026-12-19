@@ -37,12 +37,7 @@ export async function recordAttendanceBatch(
 ): Promise<ActionResult> {
   const access = await getScheduleAccess();
   const parsed = schema.safeParse(input);
-  if (
-    !access ||
-    access.isAdmin ||
-    !access.ownSeriesConfigured ||
-    !parsed.success
-  )
+  if (!access || !access.ownSeriesConfigured || !parsed.success)
     return { ok: false, error: "Attendance is unavailable for this account." };
   const { semesterId, classes, present } = parsed.data;
   const semester = (await getSemesterOptions(access.ownSeries, false)).find(

@@ -24,10 +24,17 @@ vi.mock("next/link", () => ({
     />
   ),
 }));
+const route = vi.hoisted(() => ({
+  path: "/dashboard/schedule/class-routine",
+  query: "",
+}));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard/schedule/class-routine",
+  usePathname: () => route.path,
+  useSearchParams: () => new URLSearchParams(route.query),
 }));
 beforeEach(() => {
+  route.path = "/dashboard/schedule/class-routine";
+  route.query = "";
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -50,10 +57,27 @@ function shell(actions: boolean) {
     </DashboardShell>
   );
 }
+it.each([
+  ["theories", "Theories"],
+  ["sessionals", "Sessionals"],
+])("links back to the same semester from %s course details", (path, label) => {
+  route.path = "/dashboard/" + path;
+  route.query = "series=24&level=2-2&course=MTE+2205";
+  render(shell(false));
+  const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+  expect(trail.getByRole("link", { name: label }).getAttribute("href")).toBe(
+    route.path + "?series=24&level=2-2",
+  );
+  expect(trail.getByText("MTE 2205").getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("main").className).toContain(
+    "px-4 py-5 md:px-6 lg:px-8",
+  );
+});
+
 it("renders page actions once in the header and removes them on navigation", () => {
   const view = render(shell(true));
   const header = screen.getByRole("banner");
-  expect(within(header).getByRole("heading").textContent).toBe("Class Routine");
+  expect(within(header).getByRole("heading").textContent).toBe("Calendar");
   expect(within(header).getByText("Edit routine")).toBeTruthy();
   expect(
     within(screen.getByRole("main")).queryByText("Edit routine"),
@@ -81,19 +105,19 @@ it("opens mobile navigation and dismisses it with Escape or a navigation link", 
   await user.click(screen.getByRole("button", { name: "Open menu" }));
   const menu = await screen.findByRole("dialog", { name: "Dashboard menu" });
   expect(
-    await within(menu).findByRole("link", { name: "Class Routine" }),
+    await within(menu).findByRole("link", { name: "Calendar" }),
   ).toBeTruthy();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Open menu" }));
   const link = within(screen.getByRole("dialog")).getByRole("link", {
-    name: "Exam Schedule",
+    name: "Routine",
   });
   await user.click(link);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it.each(["Courses", "Exam Schedule"])(
+it.each(["Theories", "Sessionals", "Routine"])(
   "highlights %s while navigation is pending",
   async (name) => {
     const user = userEvent.setup();
@@ -103,7 +127,7 @@ it.each(["Courses", "Exam Schedule"])(
     });
     navigate.mockReturnValueOnce(pending);
     render(shell(false));
-    const previous = screen.getByRole("link", { name: "Class Routine" });
+    const previous = screen.getByRole("link", { name: "Calendar" });
     const target = screen.getByRole("link", { name });
     await user.click(target);
     try {

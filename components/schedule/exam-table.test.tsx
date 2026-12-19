@@ -52,6 +52,9 @@ const data: SemesterData = {
       id: "course",
       code: "MTE 2205",
       title: "Sensors and Instrumentations",
+      chapters: [
+        { title: "Instruments", topics: [{ key: "sensor", text: "Sensors" }] },
+      ],
       type: "theory",
       teachers: [{ id: "t1", courseId: "course", teacherName: "FRB" }],
     },
@@ -80,6 +83,8 @@ const data: SemesterData = {
       customEndTime: null,
       room: "Room 3",
       topics: "Sensors",
+      topicKeys: ["sensor"],
+      slideCount: 3,
       state: "confirmed",
       cancellationNotice: null,
       version: 1,
@@ -158,6 +163,34 @@ it("opens a semester exam form prefilled with the clicked cell date", async () =
   );
 });
 
+it("shows only weekday lab quizzes and opens student details without editing", async () => {
+  const onView = vi.fn();
+  const lab = { ...data.courses[1], type: "lab" as const };
+  const quiz = {
+    ...data.classTests[0],
+    id: "quiz",
+    courseId: lab.id,
+    teacherAssignmentId: "t2",
+  };
+  render(
+    <ExamTableView
+      board="quiz"
+      onView={onView}
+      data={{
+        ...data,
+        courses: [data.courses[0], lab],
+        classTests: [...data.classTests, quiz],
+      }}
+    />,
+  );
+  expect(screen.queryByText("Thu")).toBeNull();
+  expect(screen.queryByText("Fri")).toBeNull();
+  expect(screen.queryByText("MTE 2205")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Add / })).toBeNull();
+  await userEvent.setup().click(screen.getByTitle(/Lab quiz 1/));
+  expect(onView).toHaveBeenCalledWith("test", "quiz");
+});
+
 it("opens an existing class test from its chip", async () => {
   const user = userEvent.setup();
   render(<ExamTableView data={data} />);
@@ -166,9 +199,13 @@ it("opens an existing class test from its chip", async () => {
     (screen.getByLabelText("Planned week") as HTMLInputElement).value,
   ).toBe("2");
   expect(screen.getByDisplayValue("Room 3")).toBeTruthy();
-  expect((screen.getByLabelText("Topics") as HTMLInputElement).value).toBe(
-    "Sensors",
+  expect((screen.getByLabelText("Sensors") as HTMLInputElement).checked).toBe(
+    true,
   );
+  expect(
+    (screen.getByLabelText("Lecture slides to study") as HTMLInputElement)
+      .value,
+  ).toBe("3");
 });
 
 it("moves a class test to another day and week without opening it", async () => {
@@ -193,6 +230,8 @@ it("moves a class test to another day and week without opening it", async () => 
         plannedDay: "Sun",
         state: "confirmed",
         confirmedDate: "2026-11-29",
+        topicKeys: ["sensor"],
+        slideCount: 3,
         expectedVersion: 2,
       }),
     ),

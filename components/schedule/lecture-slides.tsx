@@ -1,8 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  Folder,
+  Download,
+  ExternalLink,
+  FileText,
+  Pencil,
+  Plus,
+  Presentation,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -14,7 +36,12 @@ import {
   deleteLectureSlideAction,
   saveLectureSlideAction,
 } from "@/lib/schedule/actions";
-import type { Chapter, LectureSlideView } from "@/lib/schedule/types";
+import type { Chapter } from "@/lib/schedule/topics";
+import type { LectureSlideView, TeacherView } from "@/lib/schedule/types";
+import ActionError from "./action-error";
+import SyllabusTopicsPicker from "./syllabus-topics-picker";
+import TeacherAvatar from "./teacher-avatar";
+import SlideProgress from "./slide-progress";
 import { useScheduleAction } from "./use-schedule-action";
 
 type EditorInfo = {
@@ -24,90 +51,64 @@ type EditorInfo = {
   expectedVersion: number;
 };
 
+type Resources = {
+  teachers: Pick<TeacherView, "id" | "teacherName" | "photo">[];
+  topics: Chapter[];
+};
+
+type Assignment = { topicKey: string; teacherId: string | null };
+
+function groupChapters(
+  teacherId: string,
+  chapters: Chapter[],
+  assignments: Assignment[],
+  slides: LectureSlideView[],
+) {
+  const assigned = new Set(
+    assignments
+      .filter((row) => row.teacherId === teacherId)
+      .map((row) => row.topicKey),
+  );
+  const placed = new Set<string>();
+  const groups = chapters.flatMap((chapter) => {
+    const keys = new Set(chapter.topics.map((topic) => topic.key));
+    const resources = slides.filter((slide) =>
+      slide.topicKeys.some((key) => keys.has(key)),
+    );
+    if (
+      !resources.length &&
+      !chapter.topics.some((topic) => assigned.has(topic.key))
+    )
+      return [];
+    for (const resource of resources) placed.add(resource.id);
+    return [{ key: chapter.topics[0].key, title: chapter.title, resources }];
+  });
+  const other = slides.filter((slide) => !placed.has(slide.id));
+  if (other.length)
+    groups.push({ key: "other", title: "Other resources", resources: other });
+  return groups;
+}
+
 export default function LectureSlides({
+  canStudy = false,
   slides,
+  assignments = [],
   teachers,
   topics,
-  canEdit = false,
   editor,
-}: {
+}: Resources & {
   slides: LectureSlideView[];
-  teachers: { id: string; teacherName: string }[];
-  topics: Chapter[];
-  canEdit?: boolean;
+  canStudy?: boolean;
+  assignments?: Assignment[];
   editor?: EditorInfo;
 }) {
   const action = useScheduleAction();
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [driveUrl, setDriveUrl] = useState("");
-  const [teacherId, setTeacherId] = useState("");
-  const [selectedTopicKeys, setSelectedTopicKeys] = useState<string[]>([]);
-  const allTopicKeys = topics.flatMap((c) => c.topics.map((t) => t.key));
-  const topicTextByKey = new Map<string, string>();
-  for (const c of topics) {
-    for (const t of c.topics) topicTextByKey.set(t.key, t.text);
-  }
-
-  function openAdd() {
-    setEditingId(null);
-    setTitle("");
-    setDriveUrl("");
-    setTeacherId(teachers[0]?.id ?? "");
-    setSelectedTopicKeys([]);
-    setFormOpen(true);
-  }
-
-  function openEdit(slide: LectureSlideView) {
-    setEditingId(slide.id);
-    setTitle(slide.title);
-    setDriveUrl(slide.driveUrl);
-    setTeacherId(
-      teachers.find((t) => t.id === slide.teacherAssignmentId)?.id ?? "",
-    );
-    setSelectedTopicKeys(slide.topicKeys ?? []);
-    setFormOpen(true);
-  }
-
-  function toggleTopic(key: string, checked: boolean) {
-    setSelectedTopicKeys((current) =>
-      checked
-        ? [...new Set([...current, key])]
-        : current.filter((item) => item !== key),
-    );
-  }
-
-  function closeForm() {
-    setFormOpen(false);
-    setEditingId(null);
-  }
-
-  async function saveSlide() {
-    if (!editor || !teacherId) return;
-    if (!title.trim()) {
-      action.setError({ message: "Enter a slide title." });
-      return;
-    }
-    if (!parseDriveLink(driveUrl)) {
-      action.setError({ message: "Enter a valid Google Drive link." });
-      return;
-    }
-    const ok = await action.run(() =>
-      saveLectureSlideAction({
-        id: editingId ?? undefined,
-        semesterId: editor.semesterId,
-        seriesCode: editor.seriesCode,
-        courseId: editor.courseId,
-        teacherAssignmentId: teacherId,
-        title: title.trim(),
-        driveUrl: driveUrl.trim(),
-        topicKeys: selectedTopicKeys,
-        expectedVersion: editor.expectedVersion,
-      }),
-    );
-    if (ok) closeForm();
-  }
+  const [editing, setEditing] = useState<LectureSlideView | "new" | null>(null);
+  const labels = new Map(
+    topics.flatMap((chapter) =>
+      chapter.topics.map((topic) => [topic.key, topic.text] as const),
+    ),
+  );
 
   function removeSlide(id: string) {
     if (!editor || !window.confirm("Delete this lecture slide?")) return;
@@ -121,206 +122,351 @@ export default function LectureSlides({
     );
   }
 
-  function renderTopicChips(keys: string[]) {
-    return keys.map((key) => (
-      <span
-        key={key}
-        className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs font-medium"
+  function renderSlide(slide: LectureSlideView) {
+    const preview = drivePreviewUrl(slide.driveUrl);
+    const download = driveDownloadUrl(slide.driveUrl);
+    return (
+      <li
+        key={slide.id}
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
       >
-        {topicTextByKey.get(key) ?? key}
-      </span>
-    ));
-  }
-
-  const groups = new Map<string, LectureSlideView[]>();
-  for (const slide of slides) {
-    const group = groups.get(slide.teacherAssignmentId) ?? [];
-    group.push(slide);
-    groups.set(slide.teacherAssignmentId, group);
+        <div className="flex min-w-0 flex-[1_1_14rem] items-start gap-3">
+          <span className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
+            <FileText aria-hidden className="size-4" />
+          </span>
+          <div className="min-w-0 self-center">
+            <p className="text-sm font-medium wrap-anywhere">{slide.title}</p>
+            {!!slide.topicKeys.length && (
+              <ul
+                aria-label={"Topics for " + slide.title}
+                className="mt-1.5 flex flex-wrap gap-1"
+              >
+                {slide.topicKeys.map((key) => (
+                  <li
+                    key={key}
+                    className="bg-secondary text-secondary-foreground max-w-full rounded-md px-2 py-0.5 text-xs wrap-anywhere"
+                  >
+                    {labels.get(key) ?? "Topic removed from syllabus"}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        <div className="ml-auto flex items-center gap-1">
+          {preview && (
+            <Button size="xs" variant="secondary" asChild>
+              <a
+                href={preview}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={"Preview " + slide.title}
+              >
+                <ExternalLink aria-hidden /> Preview
+              </a>
+            </Button>
+          )}
+          {download && (
+            <Button variant="ghost" size="icon-sm" asChild>
+              <a
+                href={download}
+                title="Download"
+                aria-label={"Download " + slide.title}
+              >
+                <Download />
+              </a>
+            </Button>
+          )}
+          {editor && (
+            <>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title="Edit slide"
+                aria-label={"Edit " + slide.title}
+                onClick={() => setEditing(slide)}
+              >
+                <Pencil />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title="Delete slide"
+                aria-label={"Delete " + slide.title}
+                className="hover:text-destructive"
+                disabled={action.pending}
+                onClick={() => removeSlide(slide.id)}
+              >
+                <Trash2 />
+              </Button>
+            </>
+          )}
+        </div>
+        <SlideProgress
+          slide={slide}
+          labels={labels}
+          editor={editor}
+          canStudy={canStudy}
+        />
+      </li>
+    );
   }
 
   return (
-    <div className="space-y-4">
-      {slides.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No lecture slides yet.</p>
-      ) : (
-        [...groups.entries()].map(([teacherId, group]) => {
-          const teacher = teachers.find((t) => t.id === teacherId);
-          return (
-            <section key={teacherId} className="space-y-2">
-              <h4 className="text-sm font-semibold">
-                {teacher ? teacher.teacherName : "Teacher"}
-              </h4>
-              <ul className="space-y-2">
-                {group.map((slide) => {
-                  const preview = drivePreviewUrl(slide.driveUrl);
-                  const download = driveDownloadUrl(slide.driveUrl);
-                  return (
-                    <li
-                      key={slide.id}
-                      className="bg-card rounded-xl border p-3 text-sm"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <FileText
-                          className="text-primary size-4 shrink-0"
-                          aria-hidden
-                        />
-                        <span className="min-w-0 flex-1 font-semibold">
-                          {slide.title}
-                        </span>
-                        {renderTopicChips(slide.topicKeys ?? [])}
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {preview ? (
-                          <a
-                            className="text-primary inline-flex items-center gap-1 text-sm underline underline-offset-4"
-                            href={preview}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <ExternalLink className="size-3.5" aria-hidden />{" "}
-                            Preview
-                          </a>
-                        ) : null}
-                        {download ? (
-                          <a
-                            className="text-primary inline-flex items-center gap-1 text-sm underline underline-offset-4"
-                            href={download}
-                          >
-                            Download
-                          </a>
-                        ) : null}
-                        {canEdit && (
-                          <span className="flex gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => openEdit(slide)}
-                            >
-                              <Pencil className="size-3.5" aria-hidden /> Edit
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive"
-                              onClick={() => removeSlide(slide.id)}
-                            >
-                              <Trash2 className="size-3.5" aria-hidden /> Delete
-                            </Button>
-                          </span>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+    <section className="space-y-4" aria-label="Lecture slides">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <Presentation className="text-primary size-5" aria-hidden />
+          Lecture slides
+          <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs tabular-nums">
+            {slides.length}
+          </span>
+        </h3>
+        {editor && teachers.length > 0 && (
+          <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
+            <Plus aria-hidden /> Add slide
+          </Button>
+        )}
+      </div>
+      <ActionError error={action.error} />
+      {slides.some((slide) => slide.studyStatus) && (
+        <p className="text-muted-foreground text-xs">
+          My progress ·{" "}
+          {slides.filter((slide) => slide.studyStatus === "Done").length} of{" "}
+          {slides.length} slides done ·{" "}
+          {slides.filter((slide) => slide.studyStatus === "In progress").length}{" "}
+          in progress
+        </p>
+      )}
+      {!teachers.length && (
+        <p className="text-muted-foreground text-sm">
+          {editor
+            ? "Assign a teacher in Semester setup before adding slides."
+            : "No lecture slides yet."}
+        </p>
+      )}
+      <div className="space-y-3">
+        {teachers.map((teacher) => {
+          const resources = slides.filter(
+            (slide) => slide.teacherAssignmentId === teacher.id,
           );
-        })
+          const groups = groupChapters(
+            teacher.id,
+            topics,
+            assignments,
+            resources,
+          );
+          const chapterCount = groups.filter(
+            (group) => group.key !== "other",
+          ).length;
+          return (
+            <Collapsible
+              key={teacher.id}
+              className="bg-card min-w-0 rounded-xl border"
+            >
+              <h4>
+                <CollapsibleTrigger className="group/teacher hover:bg-muted/50 focus-visible:ring-ring flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left focus-visible:ring-2">
+                  <TeacherAvatar
+                    name={teacher.teacherName}
+                    photo={teacher.photo}
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <span className="text-sm font-semibold wrap-anywhere">
+                      {teacher.teacherName}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                      {chapterCount}{" "}
+                      {chapterCount === 1 ? "chapter" : "chapters"} ·{" "}
+                      {resources.length}{" "}
+                      {resources.length === 1 ? "slide" : "slides"}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    aria-hidden
+                    className="text-muted-foreground size-4 shrink-0 transition-transform group-data-[state=open]/teacher:rotate-180"
+                  />
+                </CollapsibleTrigger>
+              </h4>
+              <CollapsibleContent className="divide-y border-t">
+                {!groups.length && (
+                  <p className="text-muted-foreground px-4 py-4 text-sm">
+                    No chapters or slides assigned yet.
+                  </p>
+                )}
+                {groups.map((group) => (
+                  <Collapsible key={group.key}>
+                    <h5>
+                      <CollapsibleTrigger className="group/chapter bg-muted/30 hover:bg-muted/60 focus-visible:ring-ring flex w-full items-center gap-2 px-4 py-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-inset sm:pl-10">
+                        <Folder
+                          aria-hidden
+                          className="text-primary size-4 shrink-0"
+                        />
+                        <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+                          {group.title}
+                        </span>
+                        <span className="text-muted-foreground text-xs tabular-nums">
+                          {group.resources.length}{" "}
+                          {group.resources.length === 1 ? "slide" : "slides"}
+                        </span>
+                        <ChevronDown
+                          aria-hidden
+                          className="text-muted-foreground size-4 shrink-0 transition-transform group-data-[state=open]/chapter:rotate-180"
+                        />
+                      </CollapsibleTrigger>
+                    </h5>
+                    <CollapsibleContent className="sm:pl-12">
+                      {group.resources.length ? (
+                        <ul className="divide-y">
+                          {group.resources.map(renderSlide)}
+                        </ul>
+                      ) : (
+                        <p className="text-muted-foreground px-4 py-4 text-sm">
+                          No resources for this chapter yet.
+                        </p>
+                      )}
+                    </CollapsibleContent>
+                  </Collapsible>
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
+          );
+        })}
+      </div>
+      {editor && editing && (
+        <SlideEditor
+          editor={editor}
+          teachers={teachers}
+          topics={topics}
+          slide={editing === "new" ? undefined : editing}
+          close={() => setEditing(null)}
+        />
       )}
-      {canEdit && (
-        <div className="flex gap-2">
-          {!formOpen && (
-            <Button size="sm" variant="outline" onClick={openAdd}>
-              <Plus className="size-3.5" aria-hidden /> Add slide
-            </Button>
-          )}
-        </div>
-      )}
-      {formOpen && canEdit && editor ? (
+    </section>
+  );
+}
+
+function SlideEditor({
+  editor,
+  teachers,
+  topics,
+  slide,
+  close,
+}: Resources & {
+  editor: EditorInfo;
+  slide?: LectureSlideView;
+  close: () => void;
+}) {
+  const action = useScheduleAction();
+  const [selected, setSelected] = useState(() => {
+    const valid = new Set(
+      topics.flatMap((chapter) => chapter.topics.map((topic) => topic.key)),
+    );
+    return slide?.topicKeys.filter((key) => valid.has(key)) ?? [];
+  });
+
+  function save(form: FormData) {
+    const driveUrl = String(form.get("driveUrl")).trim();
+    if (!parseDriveLink(driveUrl)) {
+      action.setError({ message: "Enter a valid Google Drive file link." });
+      return;
+    }
+    void action.run(
+      () =>
+        saveLectureSlideAction({
+          ...editor,
+          id: slide?.id,
+          title: String(form.get("title")).trim(),
+          driveUrl,
+          teacherAssignmentId: String(form.get("teacher")),
+          topicKeys: selected,
+        }),
+      close,
+    );
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !action.pending) close();
+      }}
+    >
+      <DialogContent className="max-h-[88dvh] gap-4 overflow-y-auto sm:max-w-xl">
+        <DialogHeader className="pr-8">
+          <DialogTitle>
+            {slide ? "Edit lecture slide" : "Add lecture slide"}
+          </DialogTitle>
+          <DialogDescription>
+            Use a Google Drive file link that students can open.
+          </DialogDescription>
+        </DialogHeader>
         <form
-          className="space-y-4 rounded-xl border p-4"
+          className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            void saveSlide();
+            save(new FormData(event.currentTarget));
           }}
         >
-          <h4 className="text-sm font-semibold">
-            {editingId ? "Edit lecture slide" : "Add lecture slide"}
-          </h4>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="grid gap-1.5">
               <Label htmlFor="slide-title">Title</Label>
               <Input
                 id="slide-title"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                name="title"
+                required
+                maxLength={160}
+                defaultValue={slide?.title}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="slide-drive">Google Drive link</Label>
-              <Input
-                id="slide-drive"
-                value={driveUrl}
-                onChange={(event) => setDriveUrl(event.target.value)}
-                placeholder="https://drive.google.com/file/d/…/view"
-              />
-            </div>
-            <div className="space-y-1.5">
+            <div className="grid gap-1.5">
               <Label htmlFor="slide-teacher">Teacher</Label>
               <select
+                name="teacher"
                 id="slide-teacher"
-                className="bg-card w-full rounded-md border p-2"
-                value={teacherId}
-                onChange={(event) => setTeacherId(event.target.value)}
+                required
+                className="bg-card min-w-0 rounded-lg border p-2 text-sm"
+                defaultValue={slide?.teacherAssignmentId ?? teachers[0]?.id}
               >
-                {teachers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.teacherName}
+                {teachers.map((teacher) => (
+                  <option key={teacher.id} value={teacher.id}>
+                    {teacher.teacherName}
                   </option>
                 ))}
               </select>
             </div>
-            <div className="space-y-1.5">
-              <Label>Syllabus topics</Label>
-              <div className="flex max-h-40 flex-wrap gap-1 overflow-y-auto rounded-md border p-2">
-                {allTopicKeys.map((key) => (
-                  <label
-                    key={key}
-                    className="bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedTopicKeys.includes(key)}
-                      onChange={(event) =>
-                        toggleTopic(key, event.target.checked)
-                      }
-                    />
-                    {topicTextByKey.get(key) ?? key}
-                  </label>
-                ))}
-              </div>
-            </div>
           </div>
-          <div className="flex gap-2">
-            <Button type="submit" disabled={action.pending}>
-              {action.pending ? "Saving…" : "Save slide"}
-            </Button>
+          <div className="grid gap-1.5">
+            <Label htmlFor="slide-drive">Google Drive link</Label>
+            <Input
+              id="slide-drive"
+              name="driveUrl"
+              required
+              defaultValue={slide?.driveUrl}
+              placeholder="https://drive.google.com/file/d/…/view"
+            />
+          </div>
+          <SyllabusTopicsPicker
+            chapters={topics}
+            value={selected}
+            onChange={setSelected}
+          />
+          <ActionError error={action.error} />
+          <div className="flex justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              onClick={closeForm}
+              size="sm"
+              onClick={close}
               disabled={action.pending}
             >
               Cancel
             </Button>
+            <Button type="submit" size="sm" disabled={action.pending}>
+              {action.pending ? "Saving…" : "Save slide"}
+            </Button>
           </div>
-          <p className="text-muted-foreground text-xs">
-            Topics are chosen from the course syllabus. Slide links must be
-            Google Drive files or documents.
-          </p>
         </form>
-      ) : null}
-      <ActionErrorInline error={action.error} />
-    </div>
+      </DialogContent>
+    </Dialog>
   );
-}
-
-function ActionErrorInline({
-  error,
-}: {
-  error: { message: string; stale?: boolean } | null;
-}) {
-  if (!error) return null;
-  return <p className="text-destructive text-sm">{error.message}</p>;
 }

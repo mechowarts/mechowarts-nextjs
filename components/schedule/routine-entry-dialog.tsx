@@ -151,8 +151,10 @@ function EntryFields({
   );
   const test = data.classTests.find((t) => "test:" + t.id === entry?.key);
   const exam = template === "test";
-  const courses = data.courses.filter(
-    (c) => c.type === (template === "lab" ? "lab" : "theory"),
+  const courses = data.courses.filter((c) =>
+    exam && test
+      ? c.id === test.courseId
+      : c.type === (template === "lab" ? "lab" : "theory"),
   );
   const firstCourse =
     courses.find((c) => c.id === entry?.courseId) ?? courses[0];
@@ -322,6 +324,10 @@ function EntryFields({
               onChange={(e) => {
                 const t = plans.find((t) => t.id === e.target.value);
                 setPlan(e.target.value);
+                if (!t) {
+                  setTopicKeys([]);
+                  setSlideCountInput("");
+                }
                 if (t) {
                   setTeacherId(t.teacherAssignmentId);
                   setRoom(t.room ?? "");
@@ -370,6 +376,8 @@ function EntryFields({
             value={courseId || undefined}
             onValueChange={(value) => {
               setCourseId(value);
+              setTopicKeys([]);
+              setSlideCountInput("");
               setPlan("");
               setSecond("");
               setSwitchWeek("");

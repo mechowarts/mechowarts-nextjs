@@ -1,0 +1,236 @@
+"use client";
+
+import { useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  setSlideCoverageAction,
+  setStudyProgressAction,
+} from "@/lib/schedule/actions";
+import type { LectureSlideView, StudyStatus } from "@/lib/schedule/types";
+import { cn } from "@/lib/utils";
+import ActionError from "./action-error";
+import { useScheduleAction } from "./use-schedule-action";
+
+type Editor = Omit<
+  Parameters<typeof setSlideCoverageAction>[0],
+  "slideId" | "keys" | "taughtWithoutTopics"
+>;
+
+function classStatus(
+  covered: number,
+  total: number,
+  taughtWithoutTopics: boolean,
+) {
+  if (total === 0) return taughtWithoutTopics ? "Taught" : "Planned";
+  return covered === total ? "Taught" : covered ? "In progress" : "Planned";
+}
+
+export default function SlideProgress({
+  slide,
+  labels,
+  editor,
+  canStudy,
+}: {
+  slide: LectureSlideView;
+  labels: Map<string, string>;
+  editor?: Editor;
+  canStudy: boolean;
+}) {
+  const action = useScheduleAction();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const keys = slide.topicKeys.filter((key) => labels.has(key));
+  const covered = keys.filter((key) => slide.taughtTopicKeys.includes(key));
+  const status = classStatus(
+    covered.length,
+    keys.length,
+    slide.taughtWithoutTopics,
+  );
+  const badge = (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium",
+        status === "Taught"
+          ? "bg-chart-2/20"
+          : status === "In progress"
+            ? "bg-chart-5/20"
+            : "bg-muted text-muted-foreground",
+      )}
+    >
+      {status === "Taught" && <Check className="size-3.5" aria-hidden />}
+      {status}
+      {keys.length > 0 && " · " + covered.length + "/" + keys.length}
+      {editor && <ChevronDown className="size-3" aria-hidden />}
+    </span>
+  );
+
+  function save(keysToSave: string[], taughtWithoutTopics = false) {
+    if (!editor) return;
+    void action.run(
+      () =>
+        setSlideCoverageAction({
+          ...editor,
+          slideId: slide.id,
+          keys: keysToSave,
+          taughtWithoutTopics,
+        }),
+      () => setOpen(false),
+    );
+  }
+  return (
+    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:pl-12">
+      <div className="flex items-center gap-2">
+        <span className="text-muted-foreground">Class</span>
+        {!editor ? (
+          badge
+        ) : (
+          <Dialog
+            open={open}
+            onOpenChange={(next) => {
+              if (action.pending) return;
+              setSelected(covered);
+              action.setError(null);
+              setOpen(next);
+            }}
+          >
+            <DialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="xs"
+                className="h-auto p-0"
+                aria-label={"Class progress for " + slide.title + ": " + status}
+              >
+                {badge}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="flex max-h-[85dvh] flex-col gap-4 sm:max-w-lg">
+              <DialogHeader className="pr-8">
+                <DialogTitle>Class progress · {slide.title}</DialogTitle>
+                <DialogDescription>
+                  {keys.length
+                    ? "Select the topics covered in class, or mark the whole slide as taught."
+                    : "This slide has no linked syllabus topics. You can still mark the entire slide as taught."}
+                </DialogDescription>
+              </DialogHeader>
+              {keys.length > 0 && (
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <span aria-live="polite">
+                      {classStatus(selected.length, keys.length, false)} ·{" "}
+                      {selected.length} of {keys.length} taught
+                    </span>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      disabled={action.pending}
+                      onClick={() =>
+                        setSelected(selected.length === keys.length ? [] : keys)
+                      }
+                    >
+                      {selected.length === keys.length
+                        ? "Clear all"
+                        : "Select all"}
+                    </Button>
+                  </div>
+                  <div className="min-h-0 divide-y overflow-y-auto rounded-lg border">
+                    {keys.map((key) => (
+                      <label
+                        key={key}
+                        className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 p-3"
+                      >
+                        <Checkbox
+                          checked={selected.includes(key)}
+                          disabled={action.pending}
+                          onCheckedChange={(checked) =>
+                            setSelected((current) =>
+                              checked
+                                ? [...current, key]
+                                : current.filter((item) => item !== key),
+                            )
+                          }
+                        />
+                        {labels.get(key)}
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+              <ActionError error={action.error} />
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={action.pending}
+                  onClick={() => save(selected)}
+                >
+                  {keys.length ? "Save selection" : "Reset to planned"}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={action.pending}
+                  onClick={() => save(keys, !keys.length)}
+                >
+                  <Check aria-hidden />
+                  Mark all taught
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+      {slide.studyStatus && (
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground">My progress</span>
+          {canStudy ? (
+            <Select
+              disabled={action.pending}
+              value={slide.studyStatus}
+              onValueChange={(value) =>
+                void action.run(() =>
+                  setStudyProgressAction({
+                    slideId: slide.id,
+                    status: value as StudyStatus,
+                  }),
+                )
+              }
+            >
+              <SelectTrigger
+                className="h-7 gap-1 rounded-md border px-2 text-xs"
+                aria-label={"My progress for " + slide.title}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(["Planned", "In progress", "Done"] as const).map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {value}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <span>{slide.studyStatus}</span>
+          )}
+        </div>
+      )}
+      {!open && <ActionError error={action.error} />}
+    </div>
+  );
+}

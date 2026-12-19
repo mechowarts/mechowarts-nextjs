@@ -96,17 +96,17 @@ export default async function ExamSchedulePage({
   const visible = {
     ...data,
     classTests:
-      access.isAdmin || data.semester.testsPublishedAt
+      canEdit || data.semester.testsPublishedAt
         ? data.classTests
         : data.classTests.filter((t) => t.published),
     finalExams:
-      access.isAdmin || data.semester.finalsPublishedAt
+      canEdit || data.semester.finalsPublishedAt
         ? data.finalExams
         : data.finalExams.filter((e) => e.published),
   };
   const view = buildExamViewNow(visible);
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-3">
       {seriesPicker}
 
       {archived ? (
@@ -128,13 +128,32 @@ export default async function ExamSchedulePage({
       ) : null}
 
       <ExamActions
+        routineData={{
+          ...visible,
+          courses: visible.courses.map(
+            ({ id, code, title, type, credits, teachers }) => ({
+              id,
+              code,
+              title,
+              type,
+              credits,
+              teachers,
+            }),
+          ),
+          weeklyMeetings:
+            canEdit || data.semester.routinePublishedAt
+              ? data.weeklyMeetings
+              : [],
+          calendarChanges:
+            canEdit || data.semester.routinePublishedAt
+              ? data.calendarChanges
+              : [],
+        }}
         key={data.semester.id}
         view={view}
         isAdmin={access.isAdmin}
         active={data.semester.state === "active"}
-        editorData={
-          access.isAdmin && !archived ? { ...data, results: [] } : null
-        }
+        editorData={canEdit && !archived ? { ...data, results: [] } : null}
         finalMarks={Object.fromEntries(
           visible.finalExams.map((exam) => [exam.id, exam.result ?? null]),
         )}

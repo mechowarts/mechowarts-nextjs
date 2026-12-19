@@ -5,6 +5,15 @@ import {
   updateCurriculumAction,
 } from "@/lib/schedule/actions";
 import { Button } from "@/components/ui/button";
+import { Pencil, Library } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   CourseFields,
   readCourseFields,
@@ -35,68 +44,87 @@ export default function CurriculumEditor({
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const action = useScheduleAction();
-  if (!editing)
-    return (
-      <div className="mt-3 flex items-center gap-3">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setEditing(true);
-            setSaved(false);
-          }}
-        >
-          {semester ? "Edit course syllabus" : "Edit curriculum"}
-        </Button>
-        {saved && <span role="status">Saved</span>}
-      </div>
-    );
+  const label = semester ? "Edit course" : "Edit shared curriculum";
+  const Icon = semester ? Pencil : Library;
   return (
-    <form
-      className="mt-4 flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const fields = readCourseFields(new FormData(e.currentTarget));
-        void action.run(
-          () =>
-            semester
-              ? updateCourseAction({
-                  ...fields,
-                  ...semester,
-                  code: course.code,
-                })
-              : updateCurriculumAction({
-                  ...fields,
-                  code: course.code,
-                  expectedVersion: course.version,
-                }),
-          () => {
-            setSaved(true);
-            setEditing(false);
-          },
-        );
+    <Dialog
+      open={editing}
+      onOpenChange={(open) => {
+        if (action.pending) return;
+        action.setError(null);
+        setEditing(open);
+        setSaved(false);
       }}
     >
-      <p className="text-muted-foreground text-sm">
-        {semester
-          ? "Use chapter headings followed by a colon. Renamed topics start with fresh progress."
-          : "Changes apply to the shared curriculum and future drafts. Existing semesters keep their own copy."}
-      </p>
-      <CourseFields course={course} required={!semester} />
-      <ActionError error={action.error} />
-      <div className="flex gap-2">
-        <Button size="sm" disabled={action.pending}>
-          Save curriculum
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost">
+          <Icon aria-hidden />
+          {label}
         </Button>
-        <Button
-          size="sm"
-          type="button"
-          variant="outline"
-          onClick={() => setEditing(false)}
+      </DialogTrigger>
+      {saved && (
+        <span className="text-primary text-xs" role="status">
+          Saved
+        </span>
+      )}
+      <DialogContent className="max-h-[88dvh] gap-4 overflow-y-auto sm:max-w-2xl">
+        <DialogHeader className="pr-8">
+          <DialogTitle>
+            {label} · {course.code}
+          </DialogTitle>
+          <DialogDescription>
+            {semester
+              ? "Changes apply to this semester. Use a colon after chapter headings. Renaming a topic resets its progress."
+              : "Changes apply to the shared curriculum and future drafts. Existing semesters keep their own copy."}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fields = readCourseFields(new FormData(e.currentTarget));
+            void action.run(
+              () =>
+                semester
+                  ? updateCourseAction({
+                      ...fields,
+                      ...semester,
+                      code: course.code,
+                    })
+                  : updateCurriculumAction({
+                      ...fields,
+                      code: course.code,
+                      expectedVersion: course.version,
+                    }),
+              () => {
+                setSaved(true);
+                setEditing(false);
+              },
+            );
+          }}
         >
-          Cancel
-        </Button>
-      </div>
-    </form>
+          <CourseFields course={course} required={!semester} />
+          <ActionError error={action.error} />
+          <div className="flex justify-end gap-2">
+            <Button
+              size="sm"
+              type="button"
+              variant="outline"
+              disabled={action.pending}
+              onClick={() => setEditing(false)}
+            >
+              Cancel
+            </Button>
+            <Button size="sm" disabled={action.pending}>
+              {action.pending
+                ? "Saving…"
+                : semester
+                  ? "Save course"
+                  : "Save curriculum"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

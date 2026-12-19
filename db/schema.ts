@@ -344,6 +344,13 @@ export const lectureSlides = pgTable(
     title: varchar("title", { length: 160 }).notNull(),
     driveUrl: text("drive_url").notNull(),
     topicKeys: jsonb("topic_keys").$type<string[]>().default([]).notNull(),
+    taughtTopicKeys: jsonb("taught_topic_keys")
+      .$type<string[]>()
+      .default([])
+      .notNull(),
+    taughtWithoutTopics: boolean("taught_without_topics")
+      .default(false)
+      .notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
     ...timestamps,
   },
@@ -351,6 +358,24 @@ export const lectureSlides = pgTable(
     index("lecture_slides_course_id_idx").on(table.courseId),
     index("lecture_slides_teacher_id_idx").on(table.teacherAssignmentId),
     index("lecture_slides_course_sort_idx").on(table.courseId, table.sortOrder),
+  ],
+);
+
+export const privateSlideProgress = pgTable(
+  "private_slide_progress",
+  {
+    userId: text("user_id").notNull(),
+    slideId: uuid("slide_id")
+      .notNull()
+      .references(() => lectureSlides.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["In progress", "Done"] }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.slideId] }),
+    check(
+      "private_slide_progress_status_check",
+      sql`${table.status} in ('In progress','Done')`,
+    ),
   ],
 );
 
@@ -450,7 +475,7 @@ export const topicProgress = pgTable(
     teacherId: uuid("teacher_id").references(() => teacherAssignments.id, {
       onDelete: "set null",
     }),
-    status: text("status").notNull().default("Not started"),
+    status: text("status").notNull().default("Planned"),
   },
   (t) => [primaryKey({ columns: [t.courseId, t.topicKey] })],
 );

@@ -42,12 +42,12 @@ const groupItems: SidebarItem[] = [
     icon: Calendar,
     subitems: [
       {
-        label: "Class Routine",
+        label: "Calendar",
         href: "/dashboard/schedule/class-routine",
         page: "class-routine",
       },
       {
-        label: "Exam Schedule",
+        label: "Routine",
         href: "/dashboard/schedule/exam-schedule",
         page: "exam-schedule",
       },

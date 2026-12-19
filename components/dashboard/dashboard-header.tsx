@@ -18,9 +18,9 @@ function pageTitle(pathname: string) {
   }
   if (pathname === "/dashboard/schedule") return "Schedule";
   if (pathname.startsWith("/dashboard/schedule/class-routine"))
-    return "Class Routine";
+    return "Calendar";
   if (pathname.startsWith("/dashboard/schedule/exam-schedule"))
-    return "Exam Schedule";
+    return "Routine";
   const segment = pathname.split("/").filter(Boolean).pop();
   if (!segment) return "Dashboard";
   return segment
@@ -31,10 +31,10 @@ function pageTitle(pathname: string) {
 
 const SEGMENT_LABELS: Record<string, string> = {
   schedule: "Schedule",
-  "class-routine": "Class Routine",
-  "exam-schedule": "Exam Schedule",
+  "class-routine": "Calendar",
+  "exam-schedule": "Routine",
   theories: "Theories",
-  sessional: "Sessionals",
+  sessionals: "Sessionals",
   admin: "Administration",
   family: "MTE Family",
   notes: "Notes",
@@ -74,10 +74,14 @@ function breadcrumbTrail(pathname: string): Crumb[] {
 }
 
 export default function DashboardHeader({
+  course,
+  editToggle,
   actionsRef,
   pathname,
   navigating,
 }: {
+  course: { code: string; href: string } | null;
+  editToggle?: React.ReactNode;
   actionsRef: (node: HTMLDivElement | null) => void;
   pathname: string;
   navigating: boolean;
@@ -85,6 +89,10 @@ export default function DashboardHeader({
   const calendar = pathname.startsWith("/dashboard/schedule/class-routine");
   const title = pageTitle(pathname);
   const crumbs = breadcrumbTrail(pathname);
+  if (course) {
+    crumbs[crumbs.length - 1].href = course.href;
+    crumbs.push({ label: course.code });
+  }
   return (
     <header className="bg-card sticky top-0 z-40 flex h-12 shrink-0 items-center gap-1 border-b px-1.5 sm:gap-3 sm:px-4">
       <SheetTrigger asChild>
@@ -115,10 +123,22 @@ export default function DashboardHeader({
               const isLast = index === crumbs.length - 1;
               return (
                 <li
-                  key={crumb.label}
-                  className="flex min-w-0 items-center gap-1"
+                  key={index + crumb.label}
+                  className={cn(
+                    "flex min-w-0 items-center gap-1",
+                    course && index === 0 && "max-sm:hidden",
+                  )}
                 >
-                  {index > 0 && <span aria-hidden="true">/</span>}
+                  {index > 0 && (
+                    <span
+                      className={
+                        course && index === 1 ? "max-sm:hidden" : undefined
+                      }
+                      aria-hidden="true"
+                    >
+                      /
+                    </span>
+                  )}
                   {crumb.href && !isLast ? (
                     <Link
                       href={crumb.href}
@@ -149,6 +169,7 @@ export default function DashboardHeader({
           calendar ? "flex-1 max-sm:gap-0" : "ml-auto",
         )}
       />
+      {editToggle}
       <button
         type="button"
         className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors"

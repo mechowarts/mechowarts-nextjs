@@ -1,10 +1,7 @@
 import "server-only";
 
-import {
-  canEditSeries,
-  getScheduleAccess,
-  type ScheduleAccess,
-} from "./access";
+import { canEditSeries, type ScheduleAccess } from "./access";
+import { getDashboardAccess } from "./dashboard-access";
 import { loadSemesterData, getSemesterOptions } from "./queries";
 import { weekStartFor, isDateString, todayInDhaka } from "./dates";
 import type { SemesterData, SemesterOption, SeriesOption } from "./types";
@@ -54,7 +51,7 @@ export async function getSchedulePageContext(input: {
   semester?: string;
   routineOnly?: boolean;
 }): Promise<SchedulePageContext | null> {
-  const access = await getScheduleAccess();
+  const access = await getDashboardAccess();
   if (!access) return null;
 
   const selectedSeries = pickSeries(access, input.series);

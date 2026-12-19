@@ -16,15 +16,26 @@ export function fixTopicCasing(value: string): string {
 }
 
 // Keep decimals, abbreviations and parenthesized lists intact.
-export function splitSyllabus(source: string | null): Chapter[] {
+export function splitSyllabus(
+  source: string | null,
+  preserveText = false,
+): Chapter[] {
   const chapters: Chapter[] = [];
   const seen = new Map<string, number>();
   let chapter: Chapter = { title: "Topics", topics: [] };
+  const original = source ?? "";
+  let cursor = 0;
+  let previousEnd = 0;
   for (const sentence of (source ?? "").split(
     /(?:\n+|(?<=\.)(?<!\b(?:e\.g|i\.e|Dr|[A-Z])\.)\s+(?=[A-Z]))/u,
   )) {
+    const offset = original.indexOf(sentence, cursor);
+    cursor = offset + sentence.length;
     const heading = sentence.match(/^\s*([^:;.,]{2,90}):(?:\s+|$)/);
-    if (heading) chapter = { title: heading[1].trim(), topics: [] };
+    if (heading) {
+      chapter = { title: heading[1].trim(), topics: [] };
+      previousEnd = offset + heading[0].length;
+    }
     let depth = 0,
       start = heading?.[0].length ?? 0;
     for (let i = start; i <= sentence.length; i++) {
@@ -36,7 +47,10 @@ export function splitSyllabus(source: string | null): Chapter[] {
         (depth || !/[;,]/.test(c) || !/\s/.test(sentence[i + 1] ?? ""))
       )
         continue;
-      const text = sentence.slice(start, i).trim();
+      const segment = sentence.slice(start, i);
+      const text = segment.trim();
+      const textStart =
+        offset + start + segment.length - segment.trimStart().length;
       start = i + 1;
       if (!text) continue;
       if (!chapter.topics.length) chapters.push(chapter);
@@ -49,7 +63,14 @@ export function splitSyllabus(source: string | null): Chapter[] {
       chapter.topics.push({
         text: fixTopicCasing(text),
         key: hash + "-" + ordinal,
+        ...(preserveText
+          ? {
+              original: text,
+              separator: original.slice(previousEnd, textStart),
+            }
+          : {}),
       });
+      previousEnd = textStart + text.length;
     }
   }
   return chapters;
