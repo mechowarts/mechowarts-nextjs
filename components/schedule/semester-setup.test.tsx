@@ -158,12 +158,8 @@ it("opens the selected weekly meeting on right-click with its existing details",
     await screen.findByRole("dialog", { name: "Edit weekly class" }),
   ).toBeTruthy();
   expect(screen.getByDisplayValue("R-404")).toBeTruthy();
-  expect(
-    screen.getByRole("combobox", { name: "Teacher" }).textContent,
-  ).toContain("FRB");
-  expect(
-    screen.getByRole("combobox", { name: "Second teacher" }).textContent,
-  ).toContain("MMA");
+  expect(screen.getByLabelText("Teacher").textContent).toContain("FRB");
+  expect(screen.getByLabelText("Second teacher").textContent).toContain("MMA");
 });
 it("opens an empty period at the selected day and time", async () => {
   render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);

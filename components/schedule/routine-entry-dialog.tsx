@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -39,7 +38,13 @@ import {
   minutesToTime,
   validatePeriodSpan,
 } from "@/lib/schedule/dates";
-import { alternatingLab, groupForWeek, labLabels } from "@/lib/schedule/groups";
+import {
+  alternatingLab,
+  groupForWeek,
+  labLabels,
+  splitLab,
+} from "@/lib/schedule/groups";
+import MeetingTeacherPicker from "./meeting-teacher-picker";
 import LabGroupPicker from "./lab-group-picker";
 import SyllabusTopicsPicker from "./syllabus-topics-picker";
 
@@ -66,6 +71,7 @@ type Props = {
     day?: ScheduleDayName;
     firstPeriod?: number;
   };
+  weeklyOnly?: boolean;
   weekStart: string;
   close: () => void;
 };
@@ -84,29 +90,42 @@ export default function RoutineEntryDialog(props: Props) {
       <DialogContent className="overflow-y-auto sm:max-h-[90dvh] sm:max-w-xl">
         <DialogHeader className="pr-9">
           <DialogTitle>
-            {props.initial.vacation
-              ? "Edit vacation"
-              : entry
-                ? "Edit " +
-                  (entry.source === "weekly" ? "weekly " : "") +
-                  (template === "test" ? "class test" : template)
-                : "Add entry"}
+            {props.weeklyOnly && entry
+              ? entry.courseCode + " settings"
+              : props.initial.vacation
+                ? "Edit vacation"
+                : entry
+                  ? "Edit " +
+                    (entry.source === "weekly" ? "weekly " : "") +
+                    (template === "test" ? "class test" : template)
+                  : "Add entry"}
           </DialogTitle>
           <DialogDescription>
             {template === "vacation"
               ? "Weekly classes pause through the end date. Confirmed tests and one-time sessions stay scheduled."
-              : entry?.source === "weekly"
-                ? "Saving changes this weekly entry for the entire semester."
-                : template === "test"
-                  ? "Confirm a class test for this week. Saving makes this test visible to students."
-                  : template === "lab"
-                    ? "A weekly 0.75-credit lab alternates groups every teaching week."
-                    : "Choose a weekly class or a single date."}
+              : props.weeklyOnly
+                ? "This weekly schedule applies throughout the semester."
+                : entry?.source === "weekly"
+                  ? "Saving changes this weekly entry for the entire semester."
+                  : template === "test"
+                    ? "Confirm a class test for this week. Saving makes this test visible to students."
+                    : template === "lab"
+                      ? "A weekly 0.75-credit lab alternates groups every teaching week."
+                      : "Choose a weekly class or a single date."}
           </DialogDescription>
         </DialogHeader>
         {!entry && !props.initial.vacation && (
-          <div className="bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-4">
-            {(["class", "test", "lab", "vacation"] as const).map((t) => (
+          <div
+            className={
+              props.weeklyOnly
+                ? "bg-muted grid grid-cols-2 gap-1 rounded-lg p-1"
+                : "bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-4"
+            }
+          >
+            {(props.weeklyOnly
+              ? (["class", "lab"] as const)
+              : (["class", "test", "lab", "vacation"] as const)
+            ).map((t) => (
               <Button
                 key={t}
                 size="sm"
@@ -138,6 +157,7 @@ function EntryFields({
   data,
   initial,
   weekStart,
+  weeklyOnly,
   close,
   template,
 }: Props & { template: Template }) {
@@ -190,8 +210,15 @@ function EntryFields({
   const [switchWeek, setSwitchWeek] = useState(
     String(meeting?.switchWeek ?? ""),
   );
+  const [labSwitch, setLabSwitch] = useState(
+    String(firstCourse?.labSwitchAfterWeek ?? ""),
+  );
   const [labGroup, setLabGroup] = useState<LabGroup | null>(
-    entry ? (meeting?.labGroup ?? entry.labGroup ?? null) : "pending",
+    entry
+      ? (meeting?.labGroup ?? entry.labGroup ?? null)
+      : alternatingLab(firstCourse)
+        ? "second"
+        : "pending",
   );
   const [room, setRoom] = useState(entry?.room ?? "");
   const [once, setOnce] = useState(!!change);
@@ -274,6 +301,10 @@ function EntryFields({
             : saveWeeklyMeetingAction({
                 ...values,
                 id: meeting?.id,
+                labSwitchAfterWeek:
+                  splitLab(selectedCourse) && labSwitch
+                    ? Number(labSwitch)
+                    : null,
                 secondTeacherAssignmentId: second || null,
                 switchWeek:
                   second && switchWeek && template === "class"
@@ -302,7 +333,7 @@ function EntryFields({
   };
   return (
     <div className="space-y-4">
-      {!entry && !exam && (
+      {!weeklyOnly && !entry && !exam && (
         <select
           className="bg-card w-full rounded-md border p-2"
           aria-label="Repeat"
@@ -381,8 +412,9 @@ function EntryFields({
               setPlan("");
               setSecond("");
               setSwitchWeek("");
-              setLabGroup("pending");
               const course = courses.find((item) => item.id === value);
+              setLabSwitch(String(course?.labSwitchAfterWeek ?? ""));
+              setLabGroup(alternatingLab(course) ? "second" : "pending");
               setTeacherId(course?.teachers[0]?.id ?? "");
             }}
             disabled={!!test || courses.length === 0}
@@ -404,55 +436,29 @@ function EntryFields({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="meeting-teacher">Teacher</Label>
-          <Select
-            value={teacherId || undefined}
-            onValueChange={(v) => {
+          <MeetingTeacherPicker
+            id="meeting-teacher"
+            teachers={teachers}
+            value={teacherId}
+            onChange={(v) => {
               if (v === second) setSecond(teacherId);
               setTeacherId(v);
             }}
-            disabled={teachers.length === 0}
-          >
-            <SelectTrigger
-              id="meeting-teacher"
-              className="border-b-input w-full border-b px-2"
-            >
-              <SelectValue placeholder="Choose teacher" />
-            </SelectTrigger>
-            <SelectContent>
-              {teachers.map((teacher) => (
-                <SelectItem key={teacher.id} value={teacher.id}>
-                  {teacher.teacherName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </div>
         {!exam && !once && teachers.length > 1 && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="meeting-second">Second teacher</Label>
-            <Select
-              value={second || "none"}
-              onValueChange={(v) => {
-                setSecond(v === "none" ? "" : v);
+            <MeetingTeacherPicker
+              id="meeting-second"
+              optional
+              teachers={teachers.filter((t) => t.id !== teacherId)}
+              value={second}
+              onChange={(v) => {
+                setSecond(v);
                 setSwitchWeek("");
               }}
-            >
-              <SelectTrigger id="meeting-second" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="none">None</SelectItem>
-                  {teachers
-                    .filter((t) => t.id !== teacherId)
-                    .map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        {t.teacherName}
-                      </SelectItem>
-                    ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {selectedCourse?.type === "lab" && (
@@ -475,6 +481,22 @@ function EntryFields({
                   {labLabels[groupForWeek(labGroup, 1)!]} on odd teaching weeks.
                 </p>
               )}
+          </div>
+        )}
+        {!once && splitLab(selectedCourse) && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="lab-switch">Swap slots after teaching week</Label>
+            <Input
+              id="lab-switch"
+              type="number"
+              min={1}
+              max={semester.targetTeachingWeeks - 1}
+              value={labSwitch}
+              onChange={(event) => setLabSwitch(event.target.value)}
+            />
+            <p className="text-muted-foreground text-xs">
+              Applies to both groups for this course.
+            </p>
           </div>
         )}
         {!once && second && selectedCourse?.type === "theory" && (
@@ -601,7 +623,8 @@ function EntryFields({
           Add a matching course and teacher in Semester setup.
         </p>
       )}
-      {!entry &&
+      {!weeklyOnly &&
+        !entry &&
         data.calendarChanges.map((c) => {
           const m = data.weeklyMeetings.find((m) => m.id === c.weeklyMeetingId);
           if (
@@ -636,7 +659,7 @@ function EntryFields({
             Delete
           </Button>
         )}
-        {meeting && entry && (
+        {!weeklyOnly && meeting && entry && (
           <Button
             variant="outline"
             disabled={action.pending}

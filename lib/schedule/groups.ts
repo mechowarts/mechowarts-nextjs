@@ -21,3 +21,21 @@ export function groupForWeek(
   if (ordinal % 2 === 0 || !group || group === "pending") return group;
   return group === "first" ? "second" : "first";
 }
+
+export function splitLab(course?: Pick<CourseView, "type" | "credits">) {
+  return course?.type === "lab" && Number(course.credits) === 1.5;
+}
+
+export function scheduledGroup(
+  course:
+    Pick<CourseView, "type" | "credits" | "labSwitchAfterWeek"> | undefined,
+  group: LabGroup | null | undefined,
+  ordinal: number,
+) {
+  if (alternatingLab(course)) return groupForWeek(group, ordinal);
+  return splitLab(course) &&
+    course?.labSwitchAfterWeek &&
+    ordinal > course.labSwitchAfterWeek
+    ? groupForWeek(group, 1)
+    : group;
+}

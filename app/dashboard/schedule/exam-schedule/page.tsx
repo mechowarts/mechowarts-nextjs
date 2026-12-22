@@ -106,7 +106,7 @@ export default async function ExamSchedulePage({
   };
   const view = buildExamViewNow(visible);
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="flex h-full min-w-0 flex-col gap-3">
       {seriesPicker}
 
       {archived ? (
@@ -131,12 +131,21 @@ export default async function ExamSchedulePage({
         routineData={{
           ...visible,
           courses: visible.courses.map(
-            ({ id, code, title, type, credits, teachers }) => ({
+            ({
               id,
               code,
               title,
               type,
               credits,
+              labSwitchAfterWeek,
+              teachers,
+            }) => ({
+              id,
+              code,
+              title,
+              type,
+              credits,
+              labSwitchAfterWeek,
               teachers,
             }),
           ),

@@ -13,6 +13,7 @@ import ExamActions from "./exam-actions";
 import ExamTableView from "./exam-table-view";
 import { buildExamView } from "@/lib/schedule/exam";
 import {
+  saveWeeklyMeetingAction,
   saveClassTestAction,
   saveFinalExamAction,
 } from "@/lib/schedule/actions";
@@ -20,6 +21,7 @@ import type { SemesterData } from "@/lib/schedule/types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/schedule/actions", () => ({
+  saveWeeklyMeetingAction: vi.fn(),
   saveClassTestAction: vi.fn(),
   saveFinalExamAction: vi.fn(),
   deleteClassTestAction: vi.fn(),
@@ -291,4 +293,107 @@ it("opens editors in the table view and can switch to cards", async () => {
   expect(
     screen.getByRole("region", { name: "Class tests table" }),
   ).toBeTruthy();
+});
+
+it("shows a single weekly template with parallel labs across their periods", async () => {
+  const user = userEvent.setup();
+  const { default: WeeklyTemplate } = await import("./weekly-template");
+  render(
+    <WeeklyTemplate
+      editable
+      data={{
+        ...data,
+        courses: data.courses.map((course) => ({ ...course, type: "lab" })),
+        weeklyMeetings: data.courses.map((course, index) => ({
+          id: course.id,
+          courseId: course.id,
+          teacherAssignmentId: course.teachers[0].id,
+          day: "Sat",
+          firstPeriod: 1,
+          periodCount: 3,
+          room: "Lab",
+          labGroup: index ? "second" : "first",
+        })),
+      }}
+    />,
+  );
+  expect(screen.getByRole("table", { name: "Timetable" })).toBeTruthy();
+  expect(screen.queryByRole("heading")).toBeNull();
+  expect(
+    screen.getAllByRole("rowheader").map((node) => node.textContent),
+  ).toEqual(["Sat", "Sun", "Mon", "Tue", "Wed"]);
+  expect(screen.getAllByRole("columnheader")).toHaveLength(10);
+  const labs = screen.getAllByRole("cell");
+  expect(labs).toHaveLength(2);
+  for (const lab of labs) expect(lab.style.gridColumn).toBe("1 / span 3");
+  await user.click(
+    screen.getByRole("button", { name: "Add class or lab Wed P4" }),
+  );
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.queryByLabelText("Repeat")).toBeNull();
+  expect(dialog.queryByRole("button", { name: "Vacation" })).toBeNull();
+  expect(dialog.getByLabelText("Day").textContent).toContain("Wed");
+  expect(dialog.getByLabelText("Start period").textContent).toContain("P4");
+});
+
+it("opens settings in place, searches teachers, and moves a weekly entry without losing its settings", async () => {
+  const { default: WeeklyTemplate } = await import("./weekly-template");
+  const user = userEvent.setup();
+  const meeting = {
+    id: "m",
+    courseId: "course",
+    teacherAssignmentId: "t1",
+    day: "Sun" as const,
+    firstPeriod: 2,
+    periodCount: 1,
+    room: "A",
+  };
+  const course = data.courses[0];
+  const timetable = {
+    ...data,
+    courses: [
+      {
+        ...course,
+        teachers: [
+          ...course.teachers,
+          { id: "t3", teacherName: "Guest", courseId: course.id },
+        ],
+      },
+    ],
+    weeklyMeetings: [meeting],
+  };
+  const { rerender, container } = render(
+    <WeeklyTemplate data={timetable} editable={false} />,
+  );
+  await user.click(screen.getByRole("button", { name: /MTE 2205/ }));
+  expect(
+    screen.getByRole("dialog", { name: "MTE 2205 settings" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Delete")).toBeNull();
+  await user.keyboard("{Escape}");
+  rerender(<WeeklyTemplate data={timetable} editable />);
+  const entry = screen.getByRole("button", { name: /MTE 2205/ });
+  await user.click(entry);
+  await user.click(screen.getByLabelText("Second teacher"));
+  await user.type(screen.getByRole("searchbox"), "gue");
+  await user.click(screen.getByRole("button", { name: "Guest" }));
+  expect(screen.getByLabelText("Switch in teaching week")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  vi.mocked(saveWeeklyMeetingAction).mockResolvedValue({
+    ok: true,
+    data: { id: "m" },
+  });
+  const dataTransfer = { setData: vi.fn() };
+  fireEvent.dragStart(entry, { dataTransfer });
+  fireEvent.drop(container.querySelector('[data-drop-slot="Wed:4"]')!, {
+    dataTransfer,
+  });
+  expect(saveWeeklyMeetingAction).toHaveBeenCalledWith({
+    ...meeting,
+    day: "Wed",
+    firstPeriod: 4,
+    semesterId: "semester",
+    seriesCode: "24",
+    expectedVersion: 2,
+  });
 });

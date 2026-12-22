@@ -35,12 +35,6 @@ import ActionError from "./action-error";
 import ClassTestEditorSheet from "./class-test-editor-sheet";
 import FinalEditorSheet from "./final-editor-sheet";
 import { useScheduleAction } from "./use-schedule-action";
-import { buildWeekEntries } from "@/lib/schedule/routine";
-import { labLabels } from "@/lib/schedule/groups";
-import Link from "next/link";
-import RoutineEntryDialog from "./routine-entry-dialog";
-import type { RoutineGridEntry } from "@/lib/schedule/types";
-
 type DragItem =
   | { kind: "test"; test: ClassTestView }
   | { kind: "final"; exam: FinalExamView };
@@ -64,21 +58,11 @@ export default function ExamTableView({
   onView,
 }: {
   data: SemesterData;
-  board?: "classes" | "test" | "quiz" | "final";
+  board?: "test" | "quiz" | "final";
   onView?: (kind: "test" | "final", id: string) => void;
 }) {
-  const [classEditor, setClassEditor] = useState<{
-    week: string;
-    day: ScheduleDayName;
-    entry?: RoutineGridEntry;
-  } | null>(null);
-  const classes = board === "classes";
   const quiz = board === "quiz";
-  const heading = classes
-    ? "Classes & labs"
-    : quiz
-      ? "Lab quizzes"
-      : "Class tests";
+  const heading = quiz ? "Lab quizzes" : "Class tests";
   const days = EXAM_TABLE_DAYS.filter((item) => isSchoolDay(item.day));
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [drag, setDrag] = useState<DragItem | null>(null);
@@ -95,23 +79,12 @@ export default function ExamTableView({
   }
 
   const tests = data.classTests.filter(
-    (test) => !classes && (courses.get(test.courseId)?.type === "lab") === quiz,
+    (test) => (courses.get(test.courseId)?.type === "lab") === quiz,
   );
   const testWeeks = classTestWeeks({
     ...data,
-    classTests: classes ? data.classTests : tests,
+    classTests: tests,
   });
-  const classesByCell = new Map<string, RoutineGridEntry[]>();
-  if (classes)
-    for (const column of testWeeks) {
-      for (const entry of buildWeekEntries(column.week, data)) {
-        if (entry.kind === "test") continue;
-        const key = cellKey(column.week, entry.day);
-        const group = classesByCell.get(key) ?? [];
-        group.push(entry);
-        classesByCell.set(key, group);
-      }
-    }
   const examWeeks = finalExamWeeks(data, extraWeeks);
   const testsByCell = new Map<string, ClassTestView[]>();
   const unscheduledTests: ClassTestView[] = [];
@@ -391,9 +364,9 @@ export default function ExamTableView({
   return (
     <div
       className={cn(
-        "space-y-4",
-        board &&
-          "[&_thead]:bg-card [&_section>div.overflow-x-auto]:max-h-[calc(100dvh-8rem)] [&_table]:h-[calc(100dvh-9rem)] [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-20",
+        board
+          ? "[&_thead]:bg-card flex min-h-0 flex-1 flex-col [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-20"
+          : "space-y-4",
       )}
     >
       {!board && (
@@ -405,19 +378,22 @@ export default function ExamTableView({
       <ActionError error={action.error} />
 
       {board !== "final" && (
-        <section aria-label={heading + " table"} className="space-y-2">
-          <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
-            <ClipboardList
-              className="text-primary size-4 shrink-0"
-              aria-hidden="true"
-            />
-            {heading}
-            <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
-              {classes
-                ? [...classesByCell.values()].flat().length
-                : tests.length}
-            </span>
-          </h2>
+        <section
+          aria-label={heading + " table"}
+          className={board ? "flex min-h-0 flex-1 flex-col gap-2" : "space-y-2"}
+        >
+          {!board && (
+            <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
+              <ClipboardList
+                className="text-primary size-4 shrink-0"
+                aria-hidden="true"
+              />
+              {heading}
+              <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
+                {tests.length}
+              </span>
+            </h2>
+          )}
           {unscheduledTests.length > 0 && (
             <div className="rounded-xl border border-dashed p-3">
               <p className="text-muted-foreground mb-2 text-xs font-semibold">
@@ -428,8 +404,18 @@ export default function ExamTableView({
               </div>
             </div>
           )}
-          <div className="bg-card border-border overflow-x-auto rounded-xl border">
-            <table className="w-full min-w-max border-separate border-spacing-0 text-left text-xs">
+          <div
+            className={cn(
+              "bg-card overflow-auto",
+              board ? "min-h-0 flex-1" : "rounded-xl border",
+            )}
+          >
+            <table
+              className={cn(
+                "w-full min-w-max border-separate border-spacing-0 text-left text-xs",
+                board && "h-full",
+              )}
+            >
               <caption className="sr-only">
                 {heading} by day and teaching week
               </caption>
@@ -479,7 +465,6 @@ export default function ExamTableView({
                         const items = testsByCell.get(key) ?? [];
                         const canAdd =
                           !onView && column.number !== null && schoolDay;
-                        const meetings = classesByCell.get(key) ?? [];
                         const dragProps = dragTarget("test", column, day);
                         const overNow = over === "test:" + key;
                         return (
@@ -497,99 +482,21 @@ export default function ExamTableView({
                           >
                             <div className="flex flex-col gap-1">
                               {items.map(renderTestChip)}
-                              {meetings
-                                .sort(
-                                  (left, right) =>
-                                    left.firstPeriod - right.firstPeriod,
-                                )
-                                .map((entry) => {
-                                  const content = (
-                                    <>
-                                      <strong>
-                                        P{entry.firstPeriod}
-                                        {entry.periodCount > 1 &&
-                                          "–" +
-                                            (entry.firstPeriod +
-                                              entry.periodCount -
-                                              1)}{" "}
-                                        · {entry.courseCode}
-                                      </strong>
-                                      <span className="block">
-                                        {entry.teacherName}
-                                      </span>
-                                      <span className="text-muted-foreground">
-                                        {[
-                                          entry.room,
-                                          entry.labGroup &&
-                                            labLabels[entry.labGroup],
-                                        ]
-                                          .filter(Boolean)
-                                          .join(" · ")}
-                                      </span>
-                                    </>
-                                  );
-                                  const style = cn(
-                                    "rounded-lg border p-2 text-left hover:border-primary",
-                                    entry.kind === "lab"
-                                      ? "bg-accent"
-                                      : "bg-primary/5",
-                                  );
-                                  return onView ? (
-                                    <Link
-                                      className={style}
-                                      key={entry.key}
-                                      href={
-                                        "/dashboard/schedule/class-routine?" +
-                                        new URLSearchParams({
-                                          series: data.semester.seriesCode,
-                                          semester: data.semester.id,
-                                          week: entry.date,
-                                          view: "day",
-                                          course: entry.courseId,
-                                        })
-                                      }
-                                    >
-                                      {content}
-                                    </Link>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      className={style}
-                                      key={entry.key}
-                                      onClick={() =>
-                                        setClassEditor({
-                                          week: column.week,
-                                          day: entry.day,
-                                          entry,
-                                        })
-                                      }
-                                    >
-                                      {content}
-                                    </button>
-                                  );
-                                })}
                               {canAdd && (
                                 <button
                                   type="button"
                                   disabled={action.pending}
                                   onClick={() =>
-                                    classes
-                                      ? setClassEditor({
-                                          week: column.week,
-                                          day: day as ScheduleDayName,
-                                        })
-                                      : setEditor({
-                                          kind: "test",
-                                          week: column.number!,
-                                          day: day as ScheduleDayName,
-                                        })
+                                    setEditor({
+                                      kind: "test",
+                                      week: column.number!,
+                                      day: day as ScheduleDayName,
+                                    })
                                   }
                                   aria-label={
-                                    (classes
-                                      ? "Add class "
-                                      : quiz
-                                        ? "Add lab quiz "
-                                        : "Add class test ") +
+                                    (quiz
+                                      ? "Add lab quiz "
+                                      : "Add class test ") +
                                     label +
                                     " " +
                                     column.label
@@ -621,18 +528,23 @@ export default function ExamTableView({
       )}
 
       {(!board || board === "final") && (
-        <section aria-label="Semester exams table" className="space-y-2">
+        <section
+          aria-label="Semester exams table"
+          className={board ? "flex min-h-0 flex-1 flex-col gap-2" : "space-y-2"}
+        >
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
-              <GraduationCap
-                className="text-primary size-4 shrink-0"
-                aria-hidden="true"
-              />
-              Semester exams
-              <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
-                {data.finalExams.length}
-              </span>
-            </h2>
+            {!board && (
+              <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
+                <GraduationCap
+                  className="text-primary size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                Semester exams
+                <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
+                  {data.finalExams.length}
+                </span>
+              </h2>
+            )}
             <Button
               size="xs"
               variant="outline"
@@ -642,8 +554,18 @@ export default function ExamTableView({
               Show another week
             </Button>
           </div>
-          <div className="bg-card border-border overflow-x-auto rounded-xl border">
-            <table className="w-full min-w-max border-separate border-spacing-0 text-left text-xs">
+          <div
+            className={cn(
+              "bg-card overflow-auto",
+              board ? "min-h-0 flex-1" : "rounded-xl border",
+            )}
+          >
+            <table
+              className={cn(
+                "w-full min-w-max border-separate border-spacing-0 text-left text-xs",
+                board && "h-full",
+              )}
+            >
               <caption className="sr-only">
                 Semester exams by day and week. Each cell has an add button;
                 drag a semester exam to move it.
@@ -739,18 +661,6 @@ export default function ExamTableView({
         </section>
       )}
 
-      {classEditor && (
-        <RoutineEntryDialog
-          weekStart={classEditor.week}
-          data={data}
-          initial={{
-            day: classEditor.day,
-            entry: classEditor.entry,
-            firstPeriod: classEditor.entry?.firstPeriod,
-          }}
-          close={() => setClassEditor(null)}
-        />
-      )}
       {editor?.kind === "test" && (
         <ClassTestEditorSheet
           quiz={quiz}

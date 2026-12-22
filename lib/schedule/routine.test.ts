@@ -1,3 +1,4 @@
+import { timetableIssue } from "./timetable";
 import { attendanceStats, semesterClasses } from "./attendance";
 import { calendarDate, matchesFilters } from "./calendar";
 import { overviewWeeks, teachingWeekStarts, classTestSlot } from "./calendar";
@@ -110,13 +111,13 @@ describe("personal attendance", () => {
     });
   });
 
-  it("keeps unmarked classes out of the mark estimate and flags shortfalls", () => {
+  it("counts classes as present by default through today", () => {
     expect(
       attendanceStats([{ id: "unknown", date: today }, future], today, 75),
     ).toMatchObject({
-      rate: null,
-      unmarked: 1,
-      needed: 2,
+      rate: 1,
+      unmarked: 0,
+      needed: 1,
       future: 1,
       canMiss: 0,
     });
@@ -583,4 +584,38 @@ it("prefers the selected teacher's class and respects an explicit weekday", () =
   expect(
     classTestSlot(data, "2026-12-12", "c1", "Sat", "t2")?.meeting,
   ).toMatchObject({ day: "Sat", firstPeriod: 1, periodCount: 2 });
+});
+
+it("requires three theory meetings and swaps both lab slots after the selected teaching week", () => {
+  const data = baseData();
+  const lab = data.courses[1];
+  lab.credits = "1.50";
+  const slot = data.weeklyMeetings[2];
+  slot.labGroup = "first";
+  expect(timetableIssue(data)).toContain("2/3");
+  data.weeklyMeetings.push({
+    ...data.weeklyMeetings[1],
+    id: "extra",
+    day: "Wed",
+  });
+  expect(timetableIssue(data)).toContain(lab.code);
+  data.weeklyMeetings.push({
+    ...slot,
+    id: "other",
+    day: "Tue",
+    labGroup: "second",
+  });
+  expect(timetableIssue(data)).toContain("switch week");
+  lab.labSwitchAfterWeek = 2;
+  expect(timetableIssue(data)).toBeNull();
+  const groups = (week: string) =>
+    buildWeekEntries(week, data)
+      .filter((e) => e.kind === "lab")
+      .map((e) => e.labGroup);
+  expect(groups("2026-12-19")).toEqual(["first", "second"]);
+  expect(groups("2026-12-26")).toEqual(["second", "first"]);
+  lab.credits = "0.75";
+  expect(timetableIssue(data)).toContain("one alternating slot");
+  data.weeklyMeetings.pop();
+  expect(timetableIssue(data)).toBeNull();
 });

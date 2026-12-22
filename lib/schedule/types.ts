@@ -43,6 +43,7 @@ export interface CourseView {
   type: CourseType;
   syllabus?: string | null;
   credits?: string | null;
+  labSwitchAfterWeek?: number | null;
   contact?: string | null;
   teachers: TeacherView[];
   chapters?: Chapter[];

@@ -50,6 +50,11 @@ export async function recordAttendanceBatch(
     return { ok: false, error: "This semester is not open for attendance." };
   const data = await loadSemesterData(semester, null, true);
   const today = todayInDhaka();
+  // Default present: attendance only records an explicit absence (present=false).
+  // Clearing an absence reverts to present (present=null).
+  // Present (true) must never be written as a row.
+  if (present === true)
+    return { ok: false, error: "Cannot mark a class present." };
   const available = new Map(
     semesterClasses(data)
       .filter((entry) => entry.date <= today)

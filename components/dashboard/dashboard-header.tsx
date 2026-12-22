@@ -120,7 +120,7 @@ export default function DashboardHeader({
         </h1>
         <nav
           aria-label="Breadcrumb"
-          className="text-muted-foreground min-w-0 overflow-hidden text-[10px] leading-tight"
+          className="text-muted-foreground hidden min-w-0 overflow-hidden text-[10px] leading-tight sm:block"
         >
           <ol className="flex items-center gap-1 whitespace-nowrap">
             {crumbs.map((crumb, index) => {
@@ -128,21 +128,9 @@ export default function DashboardHeader({
               return (
                 <li
                   key={index + crumb.label}
-                  className={cn(
-                    "flex min-w-0 items-center gap-1",
-                    course && index === 0 && "max-sm:hidden",
-                  )}
+                  className="flex min-w-0 items-center gap-1"
                 >
-                  {index > 0 && (
-                    <span
-                      className={
-                        course && index === 1 ? "max-sm:hidden" : undefined
-                      }
-                      aria-hidden="true"
-                    >
-                      /
-                    </span>
-                  )}
+                  {index > 0 && <span aria-hidden="true">/</span>}
                   {crumb.href && !isLast ? (
                     <Link
                       href={crumb.href}

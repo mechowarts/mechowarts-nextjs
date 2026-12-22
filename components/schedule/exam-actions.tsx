@@ -36,6 +36,7 @@ import type {
   AssessmentItemView,
 } from "@/lib/schedule/types";
 import ClassTestEditorSheet from "./class-test-editor-sheet";
+import WeeklyTemplate from "./weekly-template";
 import ExamTableView from "./exam-table-view";
 import FinalEditorSheet from "./final-editor-sheet";
 import TeacherAvatar from "./teacher-avatar";
@@ -189,7 +190,7 @@ export default function ExamActions({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="classes">Classes &amp; labs</SelectItem>
+              <SelectItem value="classes">Timetable</SelectItem>
               <SelectItem value="test">Class tests</SelectItem>
               <SelectItem value="quiz">Lab quizzes</SelectItem>
               <SelectItem value="final">Semester exams</SelectItem>
@@ -240,6 +241,11 @@ export default function ExamActions({
           <p className="text-muted-foreground p-4 text-sm">
             The class routine has not been published yet.
           </p>
+        ) : viewMode === "classes" ? (
+          <WeeklyTemplate
+            data={editorData ?? routineData}
+            editable={!!editorData}
+          />
         ) : (
           <ExamTableView
             key={viewMode}

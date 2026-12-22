@@ -70,7 +70,7 @@ export default function BulkAttendance({
     days.get(date)?.push(row);
   }
   const chosen = rows.filter((row) => selected.has(row.occurrence));
-  const unmarked = rows.filter((row) => row.present === undefined);
+  // Default present: no "unmarked" state; undefined present counts as present.
   function toggle(items: typeof rows) {
     const next = new Set(selected);
     const remove = items.every((item) => selected.has(item.occurrence));
@@ -80,7 +80,8 @@ export default function BulkAttendance({
     }
     setSelected(next);
   }
-  function save(present: boolean | null) {
+  const markAbsent = chosen.some((row) => row.present !== false);
+  function save() {
     void action.run(
       () =>
         recordAttendanceBatch({
@@ -89,7 +90,7 @@ export default function BulkAttendance({
             courseId: entry.courseId,
             occurrence,
           })),
-          present,
+          present: markAbsent ? false : null,
         }),
       () => setOpen(false),
     );
@@ -118,8 +119,8 @@ export default function BulkAttendance({
         <div className="space-y-1 pr-7">
           <DialogTitle>Mark attendance</DialogTitle>
           <DialogDescription>
-            Classes through today in this view. Select a day or choose classes
-            across dates.
+            Classes through today in this view. Every class is present by
+            default; select classes to mark them absent or clear an absence.
           </DialogDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -134,12 +135,10 @@ export default function BulkAttendance({
           <Button
             size="xs"
             variant="outline"
-            disabled={action.pending || !unmarked.length}
-            onClick={() =>
-              setSelected(new Set(unmarked.map((row) => row.occurrence)))
-            }
+            disabled={action.pending}
+            onClick={() => setSelected(new Set())}
           >
-            Unmarked only ({unmarked.length})
+            Clear selection
           </Button>
           <span
             className="text-muted-foreground ml-auto text-xs"
@@ -186,11 +185,7 @@ export default function BulkAttendance({
                         {entry.labGroup && " · " + labLabels[entry.labGroup]}
                       </span>
                       <span className="text-muted-foreground ml-auto text-xs">
-                        {present === undefined
-                          ? "Unmarked"
-                          : present
-                            ? "Present"
-                            : "Absent"}
+                        {present === false ? "Absent" : "Present"}
                       </span>
                     </label>
                   );
@@ -203,28 +198,14 @@ export default function BulkAttendance({
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             size="sm"
-            variant="ghost"
-            disabled={
-              action.pending || !chosen.some((row) => row.present !== undefined)
-            }
-            onClick={() => save(null)}
-          >
-            Clear
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
             disabled={action.pending || !chosen.length}
-            onClick={() => save(false)}
+            onClick={save}
           >
-            Absent
-          </Button>
-          <Button
-            size="sm"
-            disabled={action.pending || !chosen.length}
-            onClick={() => save(true)}
-          >
-            {action.pending ? "Saving…" : "Present"}
+            {action.pending
+              ? "Saving�"
+              : chosen.length && !markAbsent
+                ? "Mark present"
+                : "Mark absent"}
           </Button>
         </div>
       </DialogContent>

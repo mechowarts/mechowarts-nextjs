@@ -30,7 +30,7 @@ export default function AttendanceButtons({
   const occurrence = occurrenceId(entry);
   const session = info?.sessions?.find((item) => item.id === occurrence);
   const [pending, startTransition] = useTransition();
-  const [present, setPresent] = useOptimistic(session?.present ?? null);
+  const [present, setPresent] = useOptimistic(session?.present !== false);
   const [error, setError] = useState("");
   if (
     !today ||
@@ -41,18 +41,21 @@ export default function AttendanceButtons({
   )
     return null;
 
-  function save(value: boolean) {
+  const Icon = present ? Check : X;
+  const label = present ? "Present" : "Absent";
+  const action = present ? "Mark absent" : "Mark present";
+
+  function toggle() {
     if (!semesterId) return;
-    const next = present === value ? null : value;
     setError("");
     startTransition(async () => {
-      setPresent(next);
+      setPresent(!present);
       try {
         const result = await recordAttendance({
           semesterId,
           courseId: entry.courseId,
           occurrence,
-          present: next,
+          present: present ? false : null,
         });
         if (!result.ok) setError(result.error ?? "Could not save attendance.");
         else startTransition(() => router.refresh());
@@ -83,42 +86,18 @@ export default function AttendanceButtons({
           aria-busy={pending}
           className="bg-background/80 relative z-20 inline-flex shrink-0 items-center rounded-lg shadow-xs"
         >
-          {[true, false].map((value) => {
-            const Icon = value ? Check : X;
-            const label = value ? "Present" : "Absent";
-            const selected = present === value;
-            return (
-              <Button
-                type="button"
-                key={label}
-                aria-pressed={selected}
-                aria-label={
-                  label +
-                  " · " +
-                  entry.courseCode +
-                  " · " +
-                  entry.date +
-                  " P" +
-                  entry.firstPeriod
-                }
-                title={
-                  selected ? "Clear attendance" : "Mark " + label.toLowerCase()
-                }
-                disabled={pending}
-                onClick={() => save(value)}
-                variant={selected ? "default" : "ghost"}
-                size={labeled ? "xs" : "icon-xs"}
-                className={
-                  selected && !value
-                    ? "bg-destructive hover:bg-destructive/90 text-white"
-                    : undefined
-                }
-              >
-                <Icon className="size-4" aria-hidden />
-                {labeled && label}
-              </Button>
-            );
-          })}
+          <Button
+            type="button"
+            aria-label={`${label} � ${entry.courseCode} � ${entry.date} P${entry.firstPeriod}. ${action}`}
+            title={action}
+            disabled={pending}
+            onClick={toggle}
+            variant={present ? "default" : "destructive"}
+            size={labeled ? "xs" : "icon-xs"}
+          >
+            <Icon className="size-4" aria-hidden />
+            {labeled && label}
+          </Button>
         </div>
       </PopoverAnchor>
       <PopoverContent

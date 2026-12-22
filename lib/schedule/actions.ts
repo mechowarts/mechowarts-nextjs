@@ -47,8 +47,9 @@ import {
   validatePeriodSpan,
   weekStartFor,
 } from "./dates";
-import { groupsOverlap, alternatingLab, groupForWeek } from "./groups";
-import { buildRoutineBaseEntries, getTeachingWeekSummary } from "./routine";
+import { groupsOverlap, splitLab } from "./groups";
+import { timetableIssue, weeklyLimit, meetingsConflict } from "./timetable";
+import { buildRoutineBaseEntries } from "./routine";
 import { canonicalDriveUrl, parseDriveLink } from "./drive";
 import type {
   ActionResult,
@@ -285,6 +286,7 @@ async function loadSemesterDataFromTx(
       title: course.title,
       type: course.type as CourseType,
       credits: course.credits,
+      labSwitchAfterWeek: course.labSwitchAfterWeek,
       contact: course.contact,
       syllabus: course.syllabus,
       chapters: splitSyllabus(course.syllabus ?? null),
@@ -1226,6 +1228,7 @@ function validateLabGroup(
 }
 
 export async function saveWeeklyMeetingAction(input: {
+  labSwitchAfterWeek?: number | null;
   labGroup?: LabGroup | null;
   secondTeacherAssignmentId?: string | null;
   switchWeek?: number | null;
@@ -1297,85 +1300,100 @@ export async function saveWeeklyMeetingAction(input: {
         throw new ActionError("A teacher switch requires two theory teachers.");
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
 
-      const existingMeetings = await tx
-        .select()
-        .from(weeklyMeetings)
-        .where(eq(weeklyMeetings.day, day));
-      const semesterCourses = await tx
-        .select({
-          id: courses.id,
-          type: courses.type,
-          credits: courses.credits,
-        })
-        .from(courses)
-        .where(eq(courses.semesterId, input.semesterId));
-      const semesterCourseIds = new Set(semesterCourses.map((row) => row.id));
-      const alternatingIds = new Set(
-        semesterCourses.filter(alternatingLab).map((c) => c.id),
-      );
-      const rotates = alternatingIds.has(course.id);
-      const conflict = existingMeetings.find((meeting) => {
-        if (
-          meeting.id === input.id ||
-          (rotates === alternatingIds.has(meeting.courseId) &&
-            !groupsOverlap(labGroup, meeting.labGroup))
-        )
-          return false;
-        if (!semesterCourseIds.has(meeting.courseId)) return false;
-        return periodRangesOverlap(
-          meeting.firstPeriod,
-          meeting.periodCount,
-          firstPeriod,
-          periodCount,
-        );
-      });
-      if (conflict) {
-        throw new ActionError(
-          "This class overlaps another class in the same series on that day.",
-        );
+      const data = await loadSemesterDataFromTx(tx, input.semesterId);
+      const byId = new Map(data.courses.map((c) => [c.id, c]));
+      const selected = byId.get(course.id)!;
+      if (splitLab(selected) && input.labSwitchAfterWeek !== undefined) {
+        selected.labSwitchAfterWeek =
+          input.labSwitchAfterWeek === null
+            ? null
+            : requireInteger(
+                input.labSwitchAfterWeek,
+                "Lab switch week",
+                1,
+                semester.targetTeachingWeeks - 1,
+              );
+        if (selected.labSwitchAfterWeek !== course.labSwitchAfterWeek) {
+          await tx
+            .update(courses)
+            .set({
+              labSwitchAfterWeek: selected.labSwitchAfterWeek,
+              updatedAt: new Date(),
+              version: sql`${courses.version} + 1`,
+            })
+            .where(eq(courses.id, course.id));
+        }
       }
-
-      const addChanges = await tx
-        .select()
-        .from(calendarChanges)
-        .where(
-          and(
-            eq(calendarChanges.semesterId, input.semesterId),
-            eq(calendarChanges.action, "add"),
-            eq(calendarChanges.day, day),
-          ),
-        );
-      const rotationData =
-        rotates && addChanges.length
-          ? await loadSemesterDataFromTx(tx, input.semesterId)
-          : null;
-      const changeConflict = addChanges.find(
-        (change) =>
-          groupsOverlap(
-            rotationData
-              ? groupForWeek(
-                  labGroup,
-                  getTeachingWeekSummary(
-                    rotationData,
-                    change.weekStartDate ?? weekStartFor(change.targetDate!),
-                  ).teachingWeekOrdinal,
-                )
-              : labGroup,
-            change.labGroup,
-          ) &&
-          change.firstPeriod !== null &&
-          change.periodCount !== null &&
-          periodRangesOverlap(
-            change.firstPeriod,
-            change.periodCount,
-            firstPeriod,
-            periodCount,
-          ),
-      );
-      if (changeConflict) {
+      const others = data.weeklyMeetings.filter((m) => m.id !== input.id);
+      const siblings = others.filter((m) => m.courseId === course.id);
+      if (
+        siblings.length >= weeklyLimit(course) &&
+        !data.weeklyMeetings.some(
+          (m) => m.id === input.id && m.courseId === course.id,
+        )
+      )
         throw new ActionError(
-          "This class overlaps a replacement class saved in the calendar changes.",
+          course.code + " already has its maximum number of weekly slots.",
         );
+      if (
+        splitLab(selected) &&
+        labGroup &&
+        labGroup !== "pending" &&
+        siblings.some((m) => m.labGroup === labGroup)
+      )
+        throw new ActionError(
+          "Choose the other group for the second lab slot.",
+        );
+      const candidate = {
+        id: input.id ?? "new",
+        courseId: course.id,
+        teacherAssignmentId: input.teacherAssignmentId,
+        day,
+        firstPeriod,
+        periodCount,
+        labGroup,
+        room,
+      };
+      data.weeklyMeetings = [...others, candidate];
+      const affected =
+        selected.labSwitchAfterWeek !== course.labSwitchAfterWeek
+          ? [...siblings, candidate]
+          : [candidate];
+      for (const slot of affected) {
+        if (
+          data.weeklyMeetings.some(
+            (m) =>
+              m.id !== slot.id &&
+              meetingsConflict(slot, m, byId, semester.targetTeachingWeeks),
+          )
+        )
+          throw new ActionError(
+            "This slot overlaps another class or lab group during the semester.",
+          );
+        for (const change of data.calendarChanges) {
+          if (
+            change.action !== "add" ||
+            change.day !== slot.day ||
+            change.firstPeriod === null ||
+            change.periodCount === null ||
+            !periodRangesOverlap(
+              slot.firstPeriod,
+              slot.periodCount,
+              change.firstPeriod,
+              change.periodCount,
+            )
+          )
+            continue;
+          const week = change.weekStartDate ?? weekStartFor(change.targetDate!);
+          const entries = buildRoutineBaseEntries(week, data);
+          const occurrence = entries.find((e) => e.weeklyMeetingId === slot.id);
+          if (occurrence && groupsOverlap(occurrence.labGroup, change.labGroup))
+            throw new ActionError(
+              "This slot overlaps a calendar exception on " +
+                occurrence.date +
+                ".",
+            );
+        }
       }
 
       if (input.id) {
@@ -1384,7 +1402,7 @@ export async function saveWeeklyMeetingAction(input: {
           .from(weeklyMeetings)
           .where(eq(weeklyMeetings.id, input.id))
           .limit(1);
-        if (!existing || !semesterCourseIds.has(existing.courseId)) {
+        if (!existing || !byId.has(existing.courseId)) {
           throw new ActionError(
             "That routine entry was not found in this semester.",
           );
@@ -1713,6 +1731,10 @@ export async function publishSectionAction(input: {
       if (!alreadyPublished) {
         const publishedAt = new Date();
         if (input.section === "routine") {
+          const issue = timetableIssue(
+            await loadSemesterDataFromTx(tx, semester.id),
+          );
+          if (issue) throw new ActionError(issue);
           await tx
             .update(semesters)
             .set({

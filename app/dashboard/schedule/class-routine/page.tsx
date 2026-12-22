@@ -150,7 +150,9 @@ export default async function ClassRoutinePage({
             .filter(
               (meeting) =>
                 meeting.courseId === c.id &&
-                (alternatingLab(c) || groupsOverlap(group, meeting.labGroup)),
+                (alternatingLab(c) ||
+                  c.labSwitchAfterWeek ||
+                  groupsOverlap(group, meeting.labGroup)),
             )
             .map(
               (meeting) =>

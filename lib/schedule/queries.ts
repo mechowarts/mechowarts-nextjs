@@ -289,6 +289,7 @@ export async function loadSemesterData(
     title: course.title,
     type: course.type as CourseType,
     credits: course.credits,
+    labSwitchAfterWeek: course.labSwitchAfterWeek,
     contact: course.contact,
     syllabus: routineOnly ? undefined : course.syllabus,
     chapters: splitSyllabus(course.syllabus ?? null),

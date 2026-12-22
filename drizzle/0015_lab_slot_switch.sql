@@ -1,0 +1,1 @@
+ALTER TABLE "courses" ADD COLUMN "lab_switch_after_week" integer;

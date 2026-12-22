@@ -26,12 +26,12 @@ export function attendanceStats(
   target: number,
 ) {
   const past = sessions.filter((session) => session.date <= today);
-  const attended = past.filter((session) => session.present === true).length;
-  const recorded = past.filter(
-    (session) => session.present !== undefined,
-  ).length;
+  // Default present: if not explicitly absent, count as attended
+  const attended = past.filter((session) => session.present !== false).length;
+  // All past sessions are recorded since default is present
+  const recorded = past.length;
   const future = sessions.length - past.length;
-  const unmarked = past.length - recorded;
+  const unmarked = 0; // no unmarked when default is present
   const needed = Math.max(
     0,
     Math.ceil((sessions.length * target) / 100) - attended,

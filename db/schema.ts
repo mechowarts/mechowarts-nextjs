@@ -151,6 +151,7 @@ export const courses = pgTable(
     title: varchar("title", { length: 160 }).notNull(),
     type: courseType("type").notNull(),
     credits: numeric("credits", { precision: 4, scale: 2 }),
+    labSwitchAfterWeek: integer("lab_switch_after_week"),
     contact: varchar("contact", { length: 80 }),
     syllabus: text("syllabus"),
     ...timestamps,

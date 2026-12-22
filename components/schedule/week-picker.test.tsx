@@ -75,13 +75,13 @@ it.each(["week", "day", "month", "semester"] as const)(
   async (view) => {
     const user = userEvent.setup();
     vi.mocked(recordAttendance).mockResolvedValue({ ok: true });
-    render(
+    const { rerender } = render(
       <WeekOptions value={options}>
         <RoutineGrid {...grid} date={entry.date} view={view} />
       </WeekOptions>,
     );
     const absent = screen.getByRole("button", { name: /^Absent/ });
-    expect(absent.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("button", { name: /^Present/ })).toBeNull();
     await user.click(absent);
     expect(recordAttendance).toHaveBeenLastCalledWith({
       semesterId: "term",
@@ -89,12 +89,28 @@ it.each(["week", "day", "month", "semester"] as const)(
       occurrence: occurrenceId(entry),
       present: null,
     });
+    rerender(
+      <WeekOptions value={options}>
+        <RoutineGrid
+          {...grid}
+          date={entry.date}
+          view={view}
+          courseInfo={{
+            course: {
+              ...grid.courseInfo.course,
+              sessions: [{ id: occurrenceId(entry), date: entry.date }],
+            },
+          }}
+        />
+      </WeekOptions>,
+    );
+    expect(screen.queryByRole("button", { name: /^Absent/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Present/ }));
     expect(recordAttendance).toHaveBeenLastCalledWith({
       semesterId: "term",
       courseId: "course",
       occurrence: occurrenceId(entry),
-      present: true,
+      present: false,
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   },
@@ -144,13 +160,11 @@ it("saves selected classes in one batch, excluding tests and future dates", asyn
   await user.click(
     screen.getByRole("button", { name: "Mark attendance in bulk" }),
   );
-  await user.click(screen.getByRole("button", { name: "Unmarked only (1)" }));
-  expect(screen.getByText("1 selected")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Select all" }));
-  await user.click(screen.getByRole("button", { name: "Present" }));
+  await user.click(screen.getByRole("button", { name: "Mark absent" }));
   expect(recordAttendanceBatch).toHaveBeenCalledExactlyOnceWith({
     semesterId: "term",
-    present: true,
+    present: false,
     classes: [
       { courseId: "course", occurrence: occurrenceId(entry) },
       { courseId: "lab", occurrence: occurrenceId(lab) },

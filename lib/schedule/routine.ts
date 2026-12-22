@@ -1,4 +1,4 @@
-import { alternatingLab, groupForWeek } from "./groups";
+import { alternatingLab, scheduledGroup } from "./groups";
 import {
   addDays,
   classTestTimeRange,
@@ -58,13 +58,48 @@ function routineClassEntry(
   };
 }
 
+export function weeklyTemplateEntries(data: SemesterData) {
+  const lookups = buildLookups(data);
+  const start = data.semester.firstTeachingDate;
+  const week = weekStartFor(start);
+  return data.weeklyMeetings.flatMap((meeting) => {
+    const date = addDays(week, DAY_OFFSETS[meeting.day]);
+    const entry = routineClassEntry(
+      lookups,
+      meeting.courseId,
+      meeting.teacherAssignmentId,
+      meeting.day,
+      date < start ? addDays(date, 7) : date,
+      meeting.firstPeriod,
+      meeting.periodCount,
+      meeting.room,
+      "weekly",
+      "weekly:" + meeting.id,
+    );
+    if (!entry) return [];
+    const second =
+      meeting.secondTeacherAssignmentId &&
+      lookups.teacherById.get(meeting.secondTeacherAssignmentId);
+    return [
+      {
+        ...entry,
+        weeklyMeetingId: meeting.id,
+        labGroup: meeting.labGroup,
+        teacherName: second
+          ? [entry.teacherName, second].join(" / ")
+          : entry.teacherName,
+      },
+    ];
+  });
+}
+
 export function buildRoutineBaseEntries(
   weekStart: string,
   data: SemesterData,
 ): RoutineGridEntry[] {
   const hasSwitch =
     data.weeklyMeetings.some((m) => m.switchWeek) ||
-    data.courses.some(alternatingLab);
+    data.courses.some((c) => alternatingLab(c) || c.labSwitchAfterWeek);
   const ordinal = hasSwitch
     ? getTeachingWeekSummary(data, weekStart).teachingWeekOrdinal
     : 0;
@@ -123,9 +158,11 @@ function collectEntries(
       entries.push({
         ...entry,
         weeklyMeetingId: meeting.id,
-        labGroup: alternatingLab(lookups.courseById.get(meeting.courseId))
-          ? groupForWeek(meeting.labGroup, ordinal)
-          : meeting.labGroup,
+        labGroup: scheduledGroup(
+          lookups.courseById.get(meeting.courseId),
+          meeting.labGroup,
+          ordinal,
+        ),
       });
     }
   }
