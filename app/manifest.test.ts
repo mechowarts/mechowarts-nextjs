@@ -1,0 +1,22 @@
+import { expect, it } from "vitest";
+import manifest from "./manifest";
+
+it("declares an installable standalone app with maskable icons", () => {
+  const data = manifest();
+  expect(data.name).toBe("Mechowarts — RUET Mechatronics Portal");
+  expect(data.start_url).toBe("/dashboard");
+  expect(data.scope).toBe("/");
+  expect(data.display).toBe("standalone");
+  expect(data.theme_color).toBe("#0f766e");
+  const icons = data.icons ?? [];
+  expect(icons).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ sizes: "192x192", purpose: "any" }),
+      expect.objectContaining({ sizes: "512x512", purpose: "any" }),
+      expect.objectContaining({ sizes: "512x512", purpose: "maskable" }),
+    ]),
+  );
+  expect((data.shortcuts ?? []).map((item) => item.url)).toContain(
+    "/dashboard/chat",
+  );
+});

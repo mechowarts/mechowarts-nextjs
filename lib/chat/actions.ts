@@ -9,6 +9,7 @@ import {
   approvedRoll,
   verifiedClerkStudent,
 } from "@/lib/student-directory";
+import { notifyNewChatMessage } from "@/lib/notifications/events";
 import { myGroups, history, inbox, serialize, viewer } from "./queries";
 import { GROUP, MESSAGE_LIMIT } from "./model";
 
@@ -61,8 +62,14 @@ export async function sendMessage(input: z.input<typeof sendSchema>) {
   const { thread, body, clientId } = parsed.data;
   const groupId = thread.includes("-") ? thread : null;
   const group = thread === GROUP || !!groupId;
-  if (groupId && !(await myGroups(me)).some((g) => g.roll === groupId))
-    return { error: "This group is unavailable." } as const;
+  let groupName: string | null = null;
+  if (groupId) {
+    const room = (await myGroups(me)).find((g) => g.roll === groupId);
+    if (!room) return { error: "This group is unavailable." } as const;
+    groupName = room.name;
+  } else if (thread === GROUP) {
+    groupName = me.slice(0, 2) + " Series";
+  }
   if (
     !group &&
     !(await approvedRoll(thread)) &&
@@ -101,6 +108,19 @@ export async function sendMessage(input: z.input<typeof sendSchema>) {
     saved.body !== body
   )
     return { error: "Please send the message again." } as const;
+  if (row) {
+    notifyNewChatMessage({
+      sender: me,
+      body,
+      recipientThread: group ? thread : me,
+      audience: groupId
+        ? { kind: "group", groupId }
+        : thread === GROUP
+          ? { kind: "series", seriesCode: me.slice(0, 2) }
+          : { kind: "roll", roll: thread },
+      groupName,
+    });
+  }
   return { message: serialize(saved) } as const;
 }
 

@@ -91,14 +91,16 @@ export default function Chat({
   people,
   initial,
   incomplete,
+  initialThread = GROUP,
 }: {
   people: Person[];
   initial: Snapshot;
   incomplete: boolean;
+  initialThread?: string;
 }) {
   const { me } = initial;
-  const [thread, setThread] = useState(GROUP);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [thread, setThread] = useState(initialThread);
+  const [mobileOpen, setMobileOpen] = useState(initialThread !== GROUP);
   const [search, setSearch] = useState("");
   const [previews, setPreviews] = useState(() =>
     previewMap(initial.previews, me),

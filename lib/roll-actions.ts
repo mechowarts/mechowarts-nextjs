@@ -6,7 +6,13 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getScheduleDb } from "@/db";
-import { rollAccounts, rollAttempts, rollSessions, series } from "@/db/schema";
+import {
+  rollAccounts,
+  rollAttempts,
+  rollSessions,
+  series,
+  pushSubscriptions,
+} from "@/db/schema";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import {
   digest,
@@ -133,7 +139,7 @@ export async function reviewRoll(_prev: string, form: FormData) {
     inArray(rollAccounts.seriesCode, access.editableSeries),
   );
   const db = getScheduleDb();
-  const fields = { id: rollAccounts.id };
+  const fields = { id: rollAccounts.id, roll: rollAccounts.roll };
   if (decision === "approve") {
     const [approved] = await db
       .update(rollAccounts)
@@ -155,6 +161,9 @@ export async function reviewRoll(_prev: string, form: FormData) {
       )
       .returning(fields);
     if (!removed) return "This request is unavailable.";
+    await db
+      .delete(pushSubscriptions)
+      .where(eq(pushSubscriptions.roll, removed.roll));
   } else return "Choose an action.";
   revalidatePath("/dashboard/admin/roll-access");
   return "";

@@ -29,6 +29,7 @@ import {
   privateTopicProgress,
 } from "@/db/schema";
 import { STUDENT_EMAIL_REGEX } from "@/lib/student-session";
+import { notifySchedulePublished } from "@/lib/notifications/events";
 
 import { getScheduleAccess, type ScheduleAccess } from "./access";
 import { parseScoreToCents, roundedScoreCentsToNumeric } from "./average";
@@ -1803,7 +1804,7 @@ export async function publishSectionAction(input: {
       throw new ActionError("Choose a section to publish.");
     }
     const db = getScheduleDb();
-    await db.transaction(async (tx) => {
+    const newlyPublished = await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
       const semester = await getSemesterForEdit(
         tx,
@@ -1817,46 +1818,49 @@ export async function publishSectionAction(input: {
           : input.section === "tests"
             ? semester.testsPublishedAt
             : semester.finalsPublishedAt;
-      if (!alreadyPublished) {
-        const publishedAt = new Date();
-        if (input.section === "routine") {
-          const issue = timetableIssue(
-            await loadSemesterDataFromTx(tx, semester.id),
-          );
-          if (issue) throw new ActionError(issue);
-          await tx
-            .update(semesters)
-            .set({
-              routinePublishedAt: publishedAt,
-              version: sql`${semesters.version} + 1`,
-              updatedAt: new Date(),
-            })
-            .where(eq(semesters.id, semester.id));
-        } else if (input.section === "tests") {
-          const issue = classTestIssue(
-            await loadSemesterDataFromTx(tx, semester.id),
-          );
-          if (issue) throw new ActionError(issue);
-          await tx
-            .update(semesters)
-            .set({
-              testsPublishedAt: publishedAt,
-              version: sql`${semesters.version} + 1`,
-              updatedAt: new Date(),
-            })
-            .where(eq(semesters.id, semester.id));
-        } else {
-          await tx
-            .update(semesters)
-            .set({
-              finalsPublishedAt: publishedAt,
-              version: sql`${semesters.version} + 1`,
-              updatedAt: new Date(),
-            })
-            .where(eq(semesters.id, semester.id));
-        }
+      if (alreadyPublished) return false;
+      const publishedAt = new Date();
+      if (input.section === "routine") {
+        const issue = timetableIssue(
+          await loadSemesterDataFromTx(tx, semester.id),
+        );
+        if (issue) throw new ActionError(issue);
+        await tx
+          .update(semesters)
+          .set({
+            routinePublishedAt: publishedAt,
+            version: sql`${semesters.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(semesters.id, semester.id));
+      } else if (input.section === "tests") {
+        const issue = classTestIssue(
+          await loadSemesterDataFromTx(tx, semester.id),
+        );
+        if (issue) throw new ActionError(issue);
+        await tx
+          .update(semesters)
+          .set({
+            testsPublishedAt: publishedAt,
+            version: sql`${semesters.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(semesters.id, semester.id));
+      } else {
+        await tx
+          .update(semesters)
+          .set({
+            finalsPublishedAt: publishedAt,
+            version: sql`${semesters.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(semesters.id, semester.id));
       }
+      return true;
     });
+    if (newlyPublished) {
+      notifySchedulePublished(input.section, input.seriesCode);
+    }
     return undefined;
   });
 }

@@ -11,7 +11,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { Bell, Menu, Ellipsis } from "lucide-react";
+import { Menu, Ellipsis } from "lucide-react";
+import NotificationMenu from "@/components/notifications/notification-menu";
 
 function pageTitle(pathname: string) {
   if (pathname === "/dashboard/pomodoro/stats") return "Pomodoro stats";
@@ -170,15 +171,7 @@ export default function DashboardHeader({
         navigating={navigating}
       />
       {editToggle}
-      <button
-        type="button"
-        className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors"
-        title="Notifications"
-        aria-label="Notifications"
-      >
-        <Bell className="h-4 w-4" aria-hidden="true" />
-        <span className="bg-primary absolute top-2 right-2 h-1.5 w-1.5 rounded-full" />
-      </button>
+      <NotificationMenu />
     </header>
   );
 }

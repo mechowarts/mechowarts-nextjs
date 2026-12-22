@@ -16,6 +16,16 @@ export function isRoom(thread: string) {
 }
 export const MESSAGE_LIMIT = 4000;
 export const GROUP = "series";
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isThreadId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    (value === GROUP ||
+      UUID_PATTERN.test(value) ||
+      /^\d{2}08\d{3}$/.test(value))
+  );
+}
 export function threadFor(message: ChatMessage, me: string) {
   return (
     message.groupId ??

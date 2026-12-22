@@ -74,6 +74,7 @@ it.runIf(process.env.CHAT_DB_TEST)(
           "chat_members",
           "chat_messages",
           "student_data_links",
+          "push_subscriptions",
           "roll_accounts",
           "private_attendance",
           "private_results",

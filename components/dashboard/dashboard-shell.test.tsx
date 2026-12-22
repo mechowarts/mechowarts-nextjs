@@ -14,6 +14,11 @@ import {
 import HeaderActions from "./header-actions";
 
 vi.mock("@/lib/roll-actions", () => ({ rollLogout: vi.fn() }));
+vi.mock("@/lib/notifications/actions", () => ({
+  savePushSubscription: vi.fn(),
+  removePushSubscription: vi.fn(),
+  sendTestNotification: vi.fn(),
+}));
 vi.mock("@clerk/nextjs", () => ({ UserButton: () => null }));
 const navigate = vi.fn<() => Promise<void>>();
 vi.mock("next/link", () => ({

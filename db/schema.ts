@@ -611,6 +611,23 @@ export const focusSessions = pgTable(
     ),
   ],
 );
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: varchar("user_agent", { length: 300 }),
+    ...timestamps,
+  },
+  (t) => [
+    index("push_subscriptions_roll_idx").on(t.roll),
+    check("push_roll_format", sql`${t.roll} ~ '^[0-9]{2}08[0-9]{3}$'`),
+  ],
+);
+
 export const chatMessages = pgTable(
   "chat_messages",
   {
