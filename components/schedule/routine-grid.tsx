@@ -327,11 +327,13 @@ export default function RoutineGrid({
                             {...draggable(item)}
                             className={cn(
                               "min-w-16 flex-1 rounded-sm px-1 py-0.5 text-left text-xs hover:underline [&[draggable=true]]:cursor-grab",
-                              item.kind === "test"
-                                ? "bg-destructive/20 font-semibold"
-                                : item.kind === "lab"
-                                  ? "bg-accent"
-                                  : "bg-secondary",
+                              item.labFinal
+                                ? "bg-amber-500/20 font-semibold"
+                                : item.kind === "test"
+                                  ? "bg-destructive/20 font-semibold"
+                                  : item.kind === "lab"
+                                    ? "bg-accent"
+                                    : "bg-secondary",
                             )}
                             onClick={() => openEntry(item)}
                             onContextMenu={
@@ -516,12 +518,13 @@ export default function RoutineGrid({
                   className={cn(
                     drag && "pointer-events-none",
                     "group relative z-[15] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l-4 px-2 py-1 text-xs",
-                    entry.kind === "class" &&
-                      "border-primary bg-secondary text-secondary-foreground",
-                    entry.kind === "lab" &&
-                      "border-accent-foreground/60 bg-accent text-accent-foreground",
-                    entry.kind === "test" &&
-                      "border-destructive/50 bg-destructive/20 text-foreground",
+                    entry.labFinal
+                      ? "text-foreground border-amber-500 bg-amber-500/15"
+                      : entry.kind === "class"
+                        ? "border-primary bg-secondary text-secondary-foreground"
+                        : entry.kind === "lab"
+                          ? "border-accent-foreground/60 bg-accent text-accent-foreground"
+                          : "border-destructive/50 bg-destructive/20 text-foreground",
                   )}
                 >
                   <button
@@ -571,7 +574,11 @@ export default function RoutineGrid({
                       {entry.courseTitle}
                     </span>
                   </p>
-                  {entry.labFinal && <strong>Lab final</strong>}
+                  {entry.labFinal && (
+                    <strong className="text-amber-700 dark:text-amber-400">
+                      Lab final
+                    </strong>
+                  )}
                   {teacherLine(entry)}
                   {entry.labGroup && (
                     <p className="font-medium">{labLabels[entry.labGroup]}</p>

@@ -1923,7 +1923,9 @@ export async function addClassTestAction(input: {
         input.semesterId,
       );
       if (course.type === "lab") {
-        throw new ActionError("Use the lab quizzes table to schedule a quiz.");
+        throw new ActionError(
+          "Class tests can only be scheduled for theory courses.",
+        );
       }
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
       const nextSlot = await nextTestSlot(tx, input.teacherAssignmentId, true);
@@ -2809,7 +2811,7 @@ export async function saveFinalExamAction(input: {
   startTime: string;
   endTime: string;
   room: string | null;
-  syllabus: string | null;
+  syllabus?: string | null;
   expectedVersion: number;
 }): Promise<ActionResult<{ id: string }>> {
   return runAction(async (access) => {
@@ -2828,7 +2830,6 @@ export async function saveFinalExamAction(input: {
       );
     }
     const room = optionalText(input.room, 80);
-    const syllabus = optionalText(input.syllabus, 2000);
     const db = getScheduleDb();
     const savedId = await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
@@ -2890,7 +2891,6 @@ export async function saveFinalExamAction(input: {
             startTime: start,
             endTime: end,
             room,
-            syllabus,
             version: sql`${finalExams.version} + 1`,
             updatedAt: new Date(),
           })
@@ -2908,7 +2908,6 @@ export async function saveFinalExamAction(input: {
           startTime: start,
           endTime: end,
           room,
-          syllabus,
         })
         .returning({ id: finalExams.id });
       await bumpSemesterVersion(tx, input.semesterId);

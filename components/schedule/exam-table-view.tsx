@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent } from "react";
+import { useState, useSyncExternalStore, type DragEvent } from "react";
 import { CalendarPlus, ClipboardList, GraduationCap, Send } from "lucide-react";
 import HeaderActions from "@/components/dashboard/header-actions";
 import HeaderTool from "@/components/dashboard/header-tool";
@@ -72,28 +72,79 @@ function cellKey(week: string, day: ExamTableDay) {
   return week + "|" + day;
 }
 
+const PREFERENCE_EVENT = "mechowarts:preference-change";
+
+function readSavedPreference(key: string) {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function subscribePreference(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", onChange);
+  window.addEventListener(PREFERENCE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(PREFERENCE_EVENT, onChange);
+  };
+}
+
+function savePreference(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Storage may be unavailable in private browsing; selection still works.
+  }
+  window.dispatchEvent(new Event(PREFERENCE_EVENT));
+}
+
+function useStoredPreference(key: string) {
+  return useSyncExternalStore(
+    subscribePreference,
+    () => readSavedPreference(key) ?? "",
+    () => "",
+  );
+}
+
+function weekHasEntries<T extends { week: string }>(
+  columns: T[],
+  weeksWithEntries: Set<string>,
+) {
+  return columns.filter((column) => weeksWithEntries.has(column.week));
+}
+
 export default function ExamTableView({
   data,
   board,
   onView,
 }: {
   data: SemesterData;
-  board?: "test" | "quiz" | "final";
+  board?: "test" | "final";
   onView?: (kind: "test" | "final", id: string) => void;
 }) {
   const finalsBoard = board === "final";
   const finalLabel = "Semester exam";
-  const quiz = board === "quiz";
-  const heading = quiz ? "Lab quizzes" : "Class tests";
+  const heading = "Class tests";
   const days = EXAM_TABLE_DAYS.filter((item) => isSchoolDay(item.day));
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [drag, setDrag] = useState<DragItem | null>(null);
   const [over, setOver] = useState<string>();
   const [extraWeeks, setExtraWeeks] = useState(4);
   const action = useScheduleAction();
-  const [examStart, setExamStart] = useState("");
-  const [startWeek, setStartWeek] = useState(1);
-  const testBoard = !finalsBoard && !quiz;
+  const testBoard = !finalsBoard;
+  const startWeekKey = `mechowarts:schedule:start-week:test:${data.semester.id}`;
+  const examStartKey = `mechowarts:schedule:start-week:final:${data.semester.id}`;
+  const savedStartWeek = useStoredPreference(startWeekKey);
+  const parsedStartWeek = Number(savedStartWeek);
+  const startWeek =
+    savedStartWeek && Number.isInteger(parsedStartWeek) && parsedStartWeek > 0
+      ? parsedStartWeek
+      : 1;
+  const examStart = useStoredPreference(examStartKey);
   function publishTests() {
     const issue = classTestIssue(data);
     if (issue) return action.setError({ message: issue });
@@ -139,7 +190,7 @@ export default function ExamTableView({
   }
 
   const tests = chronologicalTests(data).filter(
-    (test) => (courses.get(test.courseId)?.type === "lab") === quiz,
+    (test) => courses.get(test.courseId)?.type === "theory",
   );
   const allWeeks = classTestWeeks({
     ...data,
@@ -149,9 +200,12 @@ export default function ExamTableView({
   const firstWeek = testBoard
     ? teachingWeeks.find((column) => column.number === startWeek)
     : undefined;
-  const testWeeks = firstWeek
+  const testWeeksFromStart = firstWeek
     ? allWeeks.filter((column) => column.week >= firstWeek.week)
     : allWeeks;
+  const theoryCourses = data.courses.filter(
+    (course) => course.type === "theory",
+  );
   const assessments = data.finalExams.filter(
     (exam) => courses.get(exam.courseId)?.type === "theory",
   );
@@ -162,16 +216,16 @@ export default function ExamTableView({
   const afterClasses = finalColumns.filter(
     (column) => column.week > (teachingWeeks.at(-1)?.week ?? ""),
   );
-  const firstExamWeek =
-    afterClasses.find((column) => column.week === examStart) ?? afterClasses[0];
-  const examWeeks =
+  const firstExamWeek = finalsBoard
+    ? (afterClasses.find((column) => column.week === examStart) ??
+      afterClasses[0])
+    : undefined;
+  const examWeeksFromStart =
     finalsBoard && firstExamWeek
       ? afterClasses.filter((column) => column.week >= firstExamWeek.week)
       : finalColumns;
-  const remainingCourses = data.courses.filter(
-    (course) =>
-      course.type === "theory" &&
-      !data.finalExams.some((exam) => exam.courseId === course.id),
+  const remainingCourses = theoryCourses.filter(
+    (course) => !data.finalExams.some((exam) => exam.courseId === course.id),
   );
   const testsByCell = new Map<string, ClassTestView[]>();
   const unscheduledTests: ClassTestView[] = [];
@@ -198,6 +252,16 @@ export default function ExamTableView({
     group.push(test);
     testsByCell.set(key, group);
   }
+  const placedTestWeeks = new Set(
+    [...testsByCell.keys()].map((key) => key.split("|")[0]),
+  );
+  const allTestsPlaced =
+    tests.length > 0 &&
+    unscheduledTests.length === 0 &&
+    !classTestIssue({ ...data, classTests: tests });
+  const testWeeks = allTestsPlaced
+    ? weekHasEntries(testWeeksFromStart, placedTestWeeks)
+    : testWeeksFromStart;
   const finalsByCell = new Map<string, FinalExamView[]>();
   const sortedFinals = assessments.sort(
     (left, right) =>
@@ -207,6 +271,18 @@ export default function ExamTableView({
         courses.get(right.courseId)?.code ?? "",
       ),
   );
+  const placedFinalWeeks = new Set(
+    assessments.map((exam) => weekStartFor(exam.examDate)),
+  );
+  const allFinalsPlaced =
+    assessments.length > 0 &&
+    theoryCourses.length > 0 &&
+    theoryCourses.every((course) =>
+      assessments.some((exam) => exam.courseId === course.id),
+    );
+  const examWeeks = allFinalsPlaced
+    ? weekHasEntries(examWeeksFromStart, placedFinalWeeks)
+    : examWeeksFromStart;
   for (const exam of sortedFinals) {
     const placement = finalExamPlacement(exam);
     const key = cellKey(placement.week, placement.day);
@@ -248,7 +324,6 @@ export default function ExamTableView({
           startTime: exam.startTime,
           endTime: exam.endTime,
           room: exam.room,
-          syllabus: exam.syllabus,
           expectedVersion: data.semester.version,
         }),
       );
@@ -336,7 +411,7 @@ export default function ExamTableView({
     const title = [
       code,
       course?.title,
-      (quiz ? "Lab quiz " : "Class test ") + test.slotNumber,
+      "Class test " + test.slotNumber,
       teacher,
       classTestShortTime(test),
       test.room,
@@ -370,7 +445,7 @@ export default function ExamTableView({
         <span className="flex w-full items-center gap-1">
           <span className="min-w-0 flex-1 truncate font-semibold">{code}</span>
           <span className="shrink-0 text-[10px] font-semibold">
-            {quiz ? "Quiz " : "CT"}
+            CT
             {test.slotNumber}
           </span>
         </span>
@@ -400,7 +475,6 @@ export default function ExamTableView({
       finalLabel,
       finalShortTime(exam),
       exam.room,
-      exam.syllabus,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -422,7 +496,7 @@ export default function ExamTableView({
           setOver(undefined);
         }}
         className={cn(
-          "focus-visible:ring-primary border-primary bg-secondary text-secondary-foreground flex w-full flex-1 flex-col gap-0.5 border-l-4 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset",
+          "focus-visible:ring-primary text-foreground flex w-full flex-1 flex-col gap-0.5 border-l-4 border-violet-500 bg-violet-500/15 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >
@@ -451,7 +525,10 @@ export default function ExamTableView({
           <span className="hidden text-xs font-medium in-data-[header-menu]:block">
             Starting week
           </span>
-          <Select value={firstExamWeek.week} onValueChange={setExamStart}>
+          <Select
+            value={firstExamWeek.week}
+            onValueChange={(value) => savePreference(examStartKey, value)}
+          >
             <SelectTrigger aria-label="Starting week" className="w-auto">
               <SelectValue />
             </SelectTrigger>
@@ -482,7 +559,7 @@ export default function ExamTableView({
           </span>
           <Select
             value={String(firstWeek?.number ?? 1)}
-            onValueChange={(value) => setStartWeek(Number(value))}
+            onValueChange={(value) => savePreference(startWeekKey, value)}
           >
             <SelectTrigger aria-label="Starting week" className="w-auto">
               <SelectValue />
@@ -635,14 +712,11 @@ export default function ExamTableView({
                                   week={column.week}
                                   day={day as ScheduleDayName}
                                   label={
-                                    (quiz
-                                      ? "Add lab quiz "
-                                      : "Add class test ") +
+                                    "Add class test " +
                                     label +
                                     " " +
                                     column.label
                                   }
-                                  quiz={quiz}
                                   disabled={action.pending}
                                   onChoose={(choice) =>
                                     scheduleTest(choice, column.number!)
@@ -778,7 +852,6 @@ export default function ExamTableView({
 
       {editor?.kind === "test" && (
         <ClassTestEditorSheet
-          quiz={quiz}
           key={
             editor.editing
               ? "edit-" + editor.editing.id

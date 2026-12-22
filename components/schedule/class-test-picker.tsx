@@ -13,7 +13,6 @@ export default function ClassTestPicker({
   week,
   day,
   label,
-  quiz,
   disabled,
   onChoose,
 }: {
@@ -21,14 +20,13 @@ export default function ClassTestPicker({
   week: string;
   day: ScheduleDayName;
   label: string;
-  quiz: boolean;
   disabled: boolean;
   onChoose: (choice: TestChoice) => void;
 }) {
   return (
     <EmptySlot label={label} disabled={disabled}>
       {(close) => {
-        const choices = classTestChoices(data, week, day, quiz);
+        const choices = classTestChoices(data, week, day);
         return choices.length ? (
           choices.map((choice) => {
             const { entry, teacher } = choice;
@@ -63,9 +61,8 @@ export default function ClassTestPicker({
           })
         ) : (
           <p role="status" className="text-muted-foreground p-3 text-sm">
-            {quiz
-              ? "No labs scheduled on this day."
-              : "No eligible classes on this day. Teachers with two class tests are excluded."}
+            No eligible classes on this day. Teachers with two class tests are
+            excluded.
           </p>
         );
       }}

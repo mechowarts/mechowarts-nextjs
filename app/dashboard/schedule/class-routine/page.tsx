@@ -280,7 +280,7 @@ export default async function ClassRoutinePage({
         {dayExams?.map((exam) => (
           <div
             key={exam.id}
-            className="bg-accent text-accent-foreground flex flex-wrap items-center gap-x-3 border-b px-4 py-2 text-sm"
+            className="text-foreground flex flex-wrap items-center gap-x-3 border-b border-violet-500/30 bg-violet-500/15 px-4 py-2 text-sm"
           >
             <strong>
               {data?.courses.find((c) => c.id === exam.courseId)?.code} ·

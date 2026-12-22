@@ -59,13 +59,12 @@ export default function FinalEditorSheet({
     editing?.examDate ?? initialDate ?? "",
   );
   const [startTime, setStartTime] = useState(
-    normalizeTime(editing?.startTime) ?? "09:00",
+    normalizeTime(editing?.startTime) ?? "14:00",
   );
   const [endTime, setEndTime] = useState(
-    normalizeTime(editing?.endTime) ?? "12:00",
+    normalizeTime(editing?.endTime) ?? "17:00",
   );
   const [room, setRoom] = useState(editing?.room ?? "");
-  const [syllabus, setSyllabus] = useState(editing?.syllabus ?? "");
   const action = useScheduleAction();
   const save = async () => {
     if (!courseId) {
@@ -82,7 +81,6 @@ export default function FinalEditorSheet({
         startTime,
         endTime,
         room,
-        syllabus,
         expectedVersion: semester.version,
       }),
     );
@@ -175,22 +173,13 @@ export default function FinalEditorSheet({
                     />
                   </div>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="final-room">Room</Label>
                   <Input
                     id="final-room"
                     value={room}
                     onChange={(event) => setRoom(event.target.value)}
                     placeholder="Exam Hall"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="final-syllabus">Syllabus</Label>
-                  <Input
-                    id="final-syllabus"
-                    value={syllabus}
-                    onChange={(event) => setSyllabus(event.target.value)}
-                    placeholder="All chapters"
                   />
                 </div>
               </div>

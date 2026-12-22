@@ -53,7 +53,7 @@ function markText(result: PrivateMark | null, kind: Kind) {
     (kind === "test" ? " / 20" : " marks")
   );
 }
-function testEntry(test: TestItemView, quiz: boolean): Entry {
+function testEntry(test: TestItemView): Entry {
   return {
     id: test.id,
     kind: "test",
@@ -61,7 +61,7 @@ function testEntry(test: TestItemView, quiz: boolean): Entry {
     title: test.courseTitle,
     teacher: { name: test.teacherName, photo: test.teacherPhoto },
     description: [
-      (quiz ? "Quiz " : "CT") + test.slotNumber + " · " + test.teacherName,
+      "CT" + test.slotNumber + " · " + test.teacherName,
       test.dateLabel ?? (test.plannedWeek ? "Week " + test.plannedWeek : null),
       test.state === "planned" && test.plannedDay,
       test.timeLabel,
@@ -92,14 +92,12 @@ export default function ExamActions({
 }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [viewMode, setViewMode] = useState<
-    "classes" | "test" | "quiz" | "lab-finals" | "final"
+    "classes" | "test" | "lab-finals" | "final"
   >("classes");
   const close = () => setSelection(null);
   const scheduled = [...view.upcoming, ...view.past];
   const tests = view.markGroups.flatMap((group) =>
-    [...group.tests, ...group.cancelledTests].map((test) =>
-      testEntry(test, viewMode === "quiz"),
-    ),
+    [...group.tests, ...group.cancelledTests].map((test) => testEntry(test)),
   );
   const finals: Entry[] = scheduled
     .filter((item) => item.kind === "final")
@@ -148,7 +146,6 @@ export default function ExamActions({
           <SelectContent>
             <SelectItem value="classes">Timetable</SelectItem>
             <SelectItem value="test">Class tests</SelectItem>
-            <SelectItem value="quiz">Lab quizzes</SelectItem>
             <SelectItem value="lab-finals">Lab Finals</SelectItem>
             <SelectItem value="final">Semester exams</SelectItem>
           </SelectContent>
@@ -175,7 +172,7 @@ export default function ExamActions({
         <ExamTableView
           key={viewMode}
           data={editorData ?? routineData}
-          board={viewMode}
+          board={viewMode as "test" | "final"}
           onView={
             editorData ? undefined : (kind, id) => setSelection({ kind, id })
           }

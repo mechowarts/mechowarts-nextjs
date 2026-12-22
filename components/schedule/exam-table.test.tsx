@@ -35,6 +35,7 @@ vi.mock("@/lib/schedule/actions", () => ({
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
   vi.mocked(saveClassTestAction).mockResolvedValue({ ok: true });
   vi.mocked(saveFinalExamAction).mockResolvedValue({ ok: true });
 });
@@ -298,34 +299,6 @@ it("opens a semester exam form prefilled with the clicked cell date", async () =
   );
 });
 
-it("shows only weekday lab quizzes and opens student details without editing", async () => {
-  const onView = vi.fn();
-  const lab = { ...data.courses[1], type: "lab" as const };
-  const quiz = {
-    ...data.classTests[0],
-    id: "quiz",
-    courseId: lab.id,
-    teacherAssignmentId: "t2",
-  };
-  render(
-    <ExamTableView
-      board="quiz"
-      onView={onView}
-      data={{
-        ...data,
-        courses: [data.courses[0], lab],
-        classTests: [...data.classTests, quiz],
-      }}
-    />,
-  );
-  expect(screen.queryByText("Thu")).toBeNull();
-  expect(screen.queryByText("Fri")).toBeNull();
-  expect(screen.queryByText("MTE 2205")).toBeNull();
-  expect(screen.queryByRole("button", { name: /Add / })).toBeNull();
-  await userEvent.setup().click(screen.getByTitle(/Lab quiz 1/));
-  expect(onView).toHaveBeenCalledWith("test", "quiz");
-});
-
 it("opens an existing class test from its chip", async () => {
   const user = userEvent.setup();
   render(<ExamTableView data={data} />);
@@ -412,7 +385,6 @@ it("moves a semester exam to another date", async () => {
       startTime: "09:00",
       endTime: "12:00",
       room: "Hall 1",
-      syllabus: "All chapters",
       expectedVersion: 2,
     }),
   );
@@ -438,7 +410,6 @@ it("offers only the routine tables", async () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "Timetable",
       "Class tests",
-      "Lab quizzes",
       "Lab Finals",
       "Semester exams",
     ]);
@@ -658,7 +629,7 @@ it("selects only the teacher's slide topics and saves manual exclusions", async 
     screen.getByRole("checkbox", { name: "Topic 9", checked: false }),
   ).toBeTruthy();
 });
-it("offers scheduled labs for quizzes and only theory courses for semester exams", async () => {
+it("offers only theory courses for semester exams", async () => {
   const user = userEvent.setup();
   const labData: SemesterData = {
     ...withClasses,
@@ -675,19 +646,133 @@ it("offers scheduled labs for quizzes and only theory courses for semester exams
     ],
     finalExams: [],
   };
-  const { rerender } = render(<ExamTableView board="quiz" data={labData} />);
-  await user.click(
-    screen.getByRole("button", { name: "Add lab quiz Monday Week 3" }),
-  );
-  expect(screen.queryByRole("button", { name: /MTE 2205.*FRB/ })).toBeNull();
-  await user.click(screen.getByRole("button", { name: /MTE 2207.*MHR/ }));
-  expect(saveClassTestAction).toHaveBeenCalledWith(
-    expect.objectContaining({ courseId: "course2", teacherAssignmentId: "t2" }),
-  );
-  rerender(<ExamTableView board="final" data={labData} />);
+  render(<ExamTableView board="final" data={labData} />);
   await user.click(
     screen.getByRole("button", { name: "Add semester exam Tuesday Week 14" }),
   );
   expect(screen.getByRole("button", { name: /MTE 2205.*Theory/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /MTE 2207/ })).toBeNull();
+});
+
+it("defaults a new semester exam to 2 PM-5 PM, allows editing times, and hides syllabus", async () => {
+  const user = userEvent.setup();
+  render(<ExamTableView board="final" data={{ ...data, finalExams: [] }} />);
+  await user.click(
+    screen.getByRole("button", { name: "Add semester exam Tuesday Week 14" }),
+  );
+  await user.click(screen.getByRole("button", { name: /MTE 2205.*Theory/ }));
+  expect(screen.queryByLabelText("Syllabus")).toBeNull();
+  const start = screen.getByLabelText("Start") as HTMLInputElement;
+  const end = screen.getByLabelText("End") as HTMLInputElement;
+  expect(start.value).toBe("14:00");
+  expect(end.value).toBe("17:00");
+  fireEvent.change(start, { target: { value: "15:00" } });
+  fireEvent.change(end, { target: { value: "18:00" } });
+  expect(screen.queryByLabelText("Syllabus")).toBeNull();
+  expect(start.value).toBe("15:00");
+  expect(end.value).toBe("18:00");
+  await user.click(screen.getByRole("button", { name: "Save semester exam" }));
+  expect(saveFinalExamAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      startTime: "15:00",
+      endTime: "18:00",
+    }),
+  );
+});
+
+it("remembers the chosen starting week for semester exams", async () => {
+  const user = userEvent.setup();
+  const scroll = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  try {
+    const { unmount } = render(<ExamTableView board="final" data={data} />);
+    expect(screen.getByText("Week 14")).toBeTruthy();
+    screen.getByRole("combobox", { name: "Starting week" }).focus();
+    await user.keyboard("{Enter}{ArrowDown}{Enter}");
+    expect(screen.queryByText("Week 14")).toBeNull();
+    expect(screen.getByText("Week 15")).toBeTruthy();
+    expect(
+      window.localStorage.getItem(
+        "mechowarts:schedule:start-week:final:semester",
+      ),
+    ).not.toBeNull();
+    unmount();
+    render(<ExamTableView board="final" data={data} />);
+    expect(screen.queryByText("Week 14")).toBeNull();
+    expect(screen.getByText("Week 15")).toBeTruthy();
+  } finally {
+    HTMLElement.prototype.scrollIntoView = scroll;
+  }
+});
+
+it("remembers the chosen starting week for class tests", async () => {
+  const user = userEvent.setup();
+  const scroll = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  try {
+    const { unmount } = render(<ExamTableView board="test" data={data} />);
+    screen.getByRole("combobox", { name: "Starting week" }).focus();
+    await user.keyboard("{Enter}{ArrowDown}{Enter}");
+    expect(screen.queryByText("Week 1")).toBeNull();
+    expect(screen.getByText("Week 2")).toBeTruthy();
+    unmount();
+    render(<ExamTableView board="test" data={data} />);
+    expect(screen.queryByText("Week 1")).toBeNull();
+    expect(screen.getByText("Week 2")).toBeTruthy();
+  } finally {
+    HTMLElement.prototype.scrollIntoView = scroll;
+  }
+});
+
+it("hides empty class test weeks once every test is placed", () => {
+  const template = data.classTests[0];
+  const placed: SemesterData = {
+    ...data,
+    classTests: [
+      { ...template, id: "t1a", confirmedDate: "2026-11-22" },
+      { ...template, id: "t1b", confirmedDate: "2026-11-23" },
+      {
+        ...template,
+        id: "t2a",
+        courseId: "course2",
+        teacherAssignmentId: "t2",
+        confirmedDate: "2026-11-30",
+      },
+      {
+        ...template,
+        id: "t2b",
+        courseId: "course2",
+        teacherAssignmentId: "t2",
+        confirmedDate: "2026-12-01",
+      },
+    ],
+  };
+  render(<ExamTableView board="test" data={placed} />);
+  const tests = screen.getByRole("region", { name: "Class tests table" });
+  const headers = within(tests).getAllByRole("columnheader");
+  expect(headers).toHaveLength(3);
+  expect(headers[1].textContent).toContain("Week 2");
+  expect(headers[2].textContent).toContain("Week 3");
+});
+
+it("hides empty semester exam weeks once every final is placed", () => {
+  const exam = data.finalExams[0];
+  const placed: SemesterData = {
+    ...data,
+    finalExams: [
+      { ...exam, examDate: "2027-02-23" },
+      {
+        ...exam,
+        id: "exam2",
+        courseId: "course2",
+        examDate: "2027-03-09",
+      },
+    ],
+  };
+  render(<ExamTableView board="final" data={placed} />);
+  const exams = screen.getByRole("region", { name: "Semester exams table" });
+  const headers = within(exams).getAllByRole("columnheader");
+  expect(headers).toHaveLength(3);
+  expect(headers[1].textContent).toContain("Week 15");
+  expect(headers[2].textContent).toContain("Week 17");
 });

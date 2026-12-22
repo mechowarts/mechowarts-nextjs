@@ -492,10 +492,26 @@ it("edits the selected semester exam in place", async () => {
   render(exams(true));
   await openBoard(user, true);
   await user.click(screen.getByTitle(/Semester exam/));
-  expect(screen.getByDisplayValue("All chapters")).toBeTruthy();
+  expect(screen.getByDisplayValue("Hall 1")).toBeTruthy();
+  expect((screen.getByLabelText("Start") as HTMLInputElement).value).toBe(
+    "09:00",
+  );
+  expect(screen.queryByLabelText("Syllabus")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Start"), {
+    target: { value: "14:00" },
+  });
+  fireEvent.change(screen.getByLabelText("End"), {
+    target: { value: "17:00" },
+  });
   await user.click(screen.getByRole("button", { name: "Save semester exam" }));
   expect(saveFinalExamAction).toHaveBeenCalledWith(
-    expect.objectContaining({ id: "exam", courseId: "course", room: "Hall 1" }),
+    expect.objectContaining({
+      id: "exam",
+      courseId: "course",
+      room: "Hall 1",
+      startTime: "14:00",
+      endTime: "17:00",
+    }),
   );
 });
 it.each([

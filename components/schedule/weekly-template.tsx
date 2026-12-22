@@ -233,7 +233,7 @@ export default function WeeklyTemplate({
                         entry.secondTeacherAssignmentId,
                       ].filter(Boolean);
                       const style = cn(
-                        "pointer-events-auto flex w-full min-w-0 flex-1 flex-col gap-0.5 border-l-4 px-2 py-1 text-left hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                        "pointer-events-auto flex w-full min-w-0 flex-1 flex-col gap-0.5 border-l-4 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
                         entry.kind === "lab"
                           ? "border-accent-foreground/60 bg-accent text-accent-foreground"
                           : "border-primary bg-secondary text-secondary-foreground",
@@ -381,6 +381,17 @@ export default function WeeklyTemplate({
                         </div>
                       );
                     })}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-[16] grid grid-cols-9"
+                >
+                  {periods.map((slot) => (
+                    <div
+                      key={slot.period}
+                      className="border-foreground/20 border-r last:border-r-0"
+                    />
+                  ))}
                 </div>
                 {drag && (
                   <div

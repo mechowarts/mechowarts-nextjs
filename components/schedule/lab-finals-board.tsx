@@ -27,6 +27,7 @@ import type { SemesterData, LabViva } from "@/lib/schedule/types";
 import ActionError from "./action-error";
 import CalendarEntryLink from "./calendar-entry-link";
 import { useScheduleAction } from "./use-schedule-action";
+import { cn } from "@/lib/utils";
 
 const blank: LabViva = { date: "", first: "", second: "", room: "" };
 
@@ -119,7 +120,10 @@ export default function LabFinalsBoard({
                   return (
                     <div
                       key={group}
-                      className="flex min-w-0 flex-col gap-1 border-r p-3 last:border-0"
+                      className={cn(
+                        "flex min-w-0 flex-col gap-1 border-r p-3 last:border-0",
+                        slot && "bg-amber-500/10",
+                      )}
                     >
                       {editable ? (
                         <Select
@@ -257,7 +261,7 @@ export default function LabFinalsBoard({
               )}
             </>
           ) : plan.viva && !issue ? (
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap gap-4 rounded-lg bg-amber-500/10 px-3 py-2">
               <strong>{formatDateLabel(viva.date)}</strong>
               {labGroups.map((group) => (
                 <span key={group}>
