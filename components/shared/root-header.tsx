@@ -1,39 +1,23 @@
-import RollLogout from "@/components/roll-logout";
-import { getStudentSession } from "@/lib/student-session";
-import { UserButton } from "@clerk/nextjs";
-import { Bot } from "lucide-react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { Button } from "../ui/button";
-
-async function RootHeader() {
-  const session = await getStudentSession();
-  if (session && !session.allowed) redirect("/sign-in");
-
+import Brand from "./brand";
+import { ArrowUpRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+export default function RootHeader() {
   return (
-    <header className="bg-background/80 sticky top-0 z-50 w-full border-b px-3 py-3 backdrop-blur-md sm:px-6">
-      <div className="container mx-auto flex items-center justify-between gap-2">
-        <Link href="/" className="cursor-pointer">
-          <div className="flex items-center gap-2">
-            <Bot className="bg-primary text-primary-foreground h-8 w-8 rounded-sm object-contain p-1" />
-            <span className="font-semibold tracking-tight">Mechowarts</span>
-          </div>
+    <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 border-b px-5 py-5 sm:px-10">
+      <Link href="/" className="min-w-0">
+        <Brand />
+      </Link>{" "}
+      <nav className="flex items-center gap-8 text-sm">
+        <Link className="hover:text-primary hidden sm:inline" href="#features">
+          Explore the portal
         </Link>
-
-        {session ? (
-          session.profile?.roll ? (
-            <RollLogout />
-          ) : (
-            <UserButton />
-          )
-        ) : (
-          <Button asChild variant="outline">
-            <Link href="/sign-in">Sign in</Link>
-          </Button>
-        )}
-      </div>
+        <Button size="sm" variant="outline" asChild>
+          <Link href="/sign-in">
+            Sign in <ArrowUpRight />
+          </Link>
+        </Button>
+      </nav>
     </header>
   );
 }
-
-export default RootHeader;

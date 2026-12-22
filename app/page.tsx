@@ -2,21 +2,57 @@ import Hero from "@/components/shared/hero";
 import RootFooter from "@/components/shared/root-footer";
 import RootHeader from "@/components/shared/root-header";
 import { getStudentSession } from "@/lib/student-session";
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { siteUrl } from "@/lib/site";
+import type { Metadata } from "next";
+import styles from "./home.module.css";
 
+const title = "Mechowarts | RUET Mechatronics Student Portal";
+const description =
+  "Find your RUET Mechatronics classes, labs and exams, track attendance, study with a Pomodoro timer and chat with your series.";
 export const metadata: Metadata = {
-  title: "Mechowarts | Welcome",
-  description:
-    "Mechowarts helps students manage courses, track academic progress, and stay connected with study resources in one focused dashboard.",
+  title,
+  description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Mechowarts",
+    title,
+    description,
+    images: [
+      {
+        url: "/share.png",
+        width: 1200,
+        height: 630,
+        alt: "Mechowarts · RUET Mechatronics",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: ["/share.png"],
+  },
 };
-
 export default async function Home() {
   const session = await getStudentSession();
   if (session?.allowed) redirect("/dashboard");
-
   return (
-    <div className="selection:bg-primary selection:text-background from-background to-muted/40 flex min-h-screen flex-col bg-linear-to-b">
+    <div className={styles.home}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: "Mechowarts",
+            url: siteUrl.href,
+            description,
+          }).replaceAll("<", "\\u003c"),
+        }}
+      />
       <RootHeader />
       <Hero />
       <RootFooter />

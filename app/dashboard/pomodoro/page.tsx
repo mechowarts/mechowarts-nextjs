@@ -1,14 +1,45 @@
-import { Timer } from "lucide-react";
-import ComingSoon from "@/components/dashboard/coming-soon";
+import { ChartColumn } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
+import { getScheduleAccess } from "@/lib/schedule/access";
+import { activeTimer, tags } from "@/lib/focus/data";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import HeaderActions from "@/components/dashboard/header-actions";
+import FocusTimer from "./timer";
 
-export const metadata = { title: "Pomodoro Timer | Mechowarts" };
-
-export default async function PomodoroTimerPage() {
+export const metadata = { title: "Pomodoro | Mechowarts" };
+export default async function Pomodoro({
+  searchParams,
+}: {
+  searchParams: Promise<{ course?: string }>;
+}) {
   await requireStudent();
+  const access = await getScheduleAccess();
+  if (!access) return null;
+  const roll = access.studentId.slice(8);
+  const [courses, active, { course }] = await Promise.all([
+    tags(access.ownSeries),
+    activeTimer(roll),
+    searchParams,
+  ]);
+  const selected = courses.find((c) => c.id === course)?.id;
   return (
-    <ComingSoon icon={Timer}>
-      Plan focused study sessions with timed breaks.
-    </ComingSoon>
+    <div className="mx-auto max-w-xl">
+      <HeaderActions>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/dashboard/pomodoro/stats">
+            <ChartColumn />
+            Stats &amp; leaderboard
+          </Link>
+        </Button>
+      </HeaderActions>
+      <FocusTimer
+        roll={roll}
+        courses={courses}
+        initial={active.session}
+        selected={selected}
+        serverNow={active.now}
+      />
+    </div>
   );
 }

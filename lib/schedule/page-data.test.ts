@@ -90,6 +90,7 @@ describe("isArchived and isReadOnly (AC-6, AC-8)", () => {
   const context = {
     access: {
       userId: "user_1",
+      studentId: "student:2408020",
       email: "2408020@student.ruet.ac.bd",
       isAdmin: false,
       ownSeries: "24",

@@ -71,7 +71,7 @@ export async function getSchedulePageContext(
         selectedSemester,
         access.isAdmin || access.ownSeries !== selectedSeries
           ? null
-          : access.userId,
+          : access.studentId,
         input.routineOnly,
         input.includeFinals,
         canEdit || !input.routineOnly,

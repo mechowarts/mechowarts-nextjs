@@ -1,14 +1,17 @@
-import { MessageSquare } from "lucide-react";
-import ComingSoon from "@/components/dashboard/coming-soon";
-import { requireStudent } from "@/lib/student-session";
+import { requireStudent, getStudentSession } from "@/lib/student-session";
+import { studentDirectory } from "@/lib/student-directory";
+import { refreshChat } from "@/lib/chat/actions";
+import { GROUP } from "@/lib/chat/model";
+import Chat from "@/components/chat/chat";
 
 export const metadata = { title: "Chat | Mechowarts" };
 
 export default async function ChatPage() {
   await requireStudent();
-  return (
-    <ComingSoon icon={MessageSquare}>
-      A place to discuss coursework and share updates with classmates.
-    </ComingSoon>
-  );
+  if ((await getStudentSession())?.pendingApproval) return null;
+  const [directory, initial] = await Promise.all([
+    studentDirectory(),
+    refreshChat(GROUP),
+  ]);
+  return <Chat key={initial.me} initial={initial} {...directory} />;
 }

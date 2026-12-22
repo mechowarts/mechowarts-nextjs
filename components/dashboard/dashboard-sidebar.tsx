@@ -10,13 +10,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import Brand from "@/components/shared/brand";
 import RollLogout from "@/components/roll-logout";
 import { cn } from "@/lib/utils";
 import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import {
   BookOpen,
-  Bot,
   Calendar,
   Calculator,
   ChevronRight,
@@ -63,6 +63,7 @@ const groupItems: SidebarItem[] = [
       },
     ],
   },
+  { label: "Pomodoro Timer", href: "/dashboard/pomodoro", icon: Timer },
   { label: "MTE Family", href: "/dashboard/family", icon: Users },
   { label: "Chat", href: "/dashboard/chat", icon: MessageSquare },
 ];
@@ -84,7 +85,6 @@ const toolItems: SidebarItem[] = [
     href: "/dashboard/report-cover",
     icon: FileOutput,
   },
-  { label: "Pomodoro Timer", href: "/dashboard/pomodoro", icon: Timer },
 ];
 
 function rememberSchedulePage(page: "class-routine" | "exam-schedule") {
@@ -294,19 +294,7 @@ export default function DashboardSidebar({
       )}
     >
       <div className="border-border flex h-12 shrink-0 items-center justify-between border-b px-3">
-        {!isCompact ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <div className="bg-primary flex h-8 w-8 items-center justify-center rounded-md">
-              <Bot
-                className="text-primary-foreground h-4 w-4"
-                aria-hidden="true"
-              />
-            </div>
-            <span className="text-foreground truncate text-base font-bold tracking-tight">
-              Mechowarts
-            </span>
-          </div>
-        ) : null}
+        {!isCompact ? <Brand /> : null}
 
         <button
           type="button"

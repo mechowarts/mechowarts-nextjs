@@ -43,6 +43,7 @@ export default function DashboardShell({
   const listParams = new URLSearchParams(params.toString());
   listParams.delete("course");
   const calendar = pathname.startsWith("/dashboard/schedule/class-routine");
+  const chat = pathname === "/dashboard/chat";
   const routine = pathname === "/dashboard/schedule/exam-schedule";
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [menuReady, setMenuReady] = useState(false);
@@ -118,7 +119,7 @@ export default function DashboardShell({
             </SheetContent>
             <div
               className={
-                calendar || routine
+                calendar || routine || chat
                   ? "flex h-dvh min-w-0 flex-1 flex-col overflow-hidden"
                   : "min-w-0 flex-1"
               }
@@ -143,11 +144,11 @@ export default function DashboardShell({
               <main
                 hidden={navigating}
                 className={
-                  calendar
+                  calendar || chat
                     ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
                     : routine
                       ? "min-h-0 min-w-0 flex-1 overflow-auto"
-                      : "min-w-0 px-4 py-5 md:px-6 lg:px-8"
+                      : "max-w-full min-w-0 overflow-x-clip px-4 py-5 md:px-6 lg:px-8"
                 }
               >
                 {children}

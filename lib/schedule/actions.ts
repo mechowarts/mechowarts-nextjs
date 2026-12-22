@@ -2638,7 +2638,7 @@ export async function setTopicStudyAction(input: {
         .for("share");
       if (!course || !syllabusTopicTextByKey(course.syllabus).has(topicKey))
         throw new ActionError("Choose a topic in your active semester.");
-      await writeTopicStudy(tx, access.userId, courseId, [topicKey], status);
+      await writeTopicStudy(tx, access.studentId, courseId, [topicKey], status);
     });
     return undefined;
   });
@@ -2673,7 +2673,7 @@ export async function setStudyProgressAction(input: {
         .for("share");
       if (!slide)
         throw new ActionError("Choose a slide in your active semester.");
-      const userId = access.userId;
+      const userId = access.studentId;
       const syllabus = syllabusTopicTextByKey(slide.syllabus);
       const keys = [
         ...new Set(slide.keys.filter((key) => syllabus.has(key))),
@@ -2996,7 +2996,7 @@ export async function savePrivateResultAction(input: {
     const db = getScheduleDb();
     const version = await db.transaction(async (tx) => {
       await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${`result:${access.userId}:${input.assessmentId}`}))`,
+        sql`select pg_advisory_xact_lock(hashtext(${`result:${access.studentId}:${input.assessmentId}`}))`,
       );
 
       const assessment = final ? finalExams : classTests;
@@ -3034,7 +3034,7 @@ export async function savePrivateResultAction(input: {
         ? privateFinalResults.finalExamId
         : privateResults.classTestId;
       const where = and(
-        eq(table.clerkUserId, access.userId),
+        eq(table.clerkUserId, access.studentId),
         eq(idColumn, input.assessmentId),
       );
       const [existing] = await tx
@@ -3049,7 +3049,7 @@ export async function savePrivateResultAction(input: {
           true,
         );
       const values = {
-        clerkUserId: access.userId,
+        clerkUserId: access.studentId,
         state: input.state,
         score:
           scoreCents === null ? null : roundedScoreCentsToNumeric(scoreCents),

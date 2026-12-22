@@ -246,3 +246,16 @@ it("moves overflowing tools into a menu while keeping the table selector visible
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(row.textContent).toContain("Week settings");
 });
+
+it("keeps Pomodoro near the top and active on the stats page", () => {
+  route.path = "/dashboard/pomodoro/stats";
+  render(shell(false));
+  const nav = screen.getByRole("navigation", { name: "Dashboard navigation" });
+  const timer = within(nav).getByRole("link", { name: "Pomodoro Timer" });
+  const family = within(nav).getByRole("link", { name: "MTE Family" });
+  expect(
+    timer.compareDocumentPosition(family) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(timer.getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("heading", { name: "Pomodoro stats" })).toBeTruthy();
+});

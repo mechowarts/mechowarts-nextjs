@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { getScheduleDb } from "@/db";
 import { series, seriesRepresentatives } from "@/db/schema";
+import { studentDataId } from "@/lib/student-data";
 import { getStudentSession } from "@/lib/student-session";
 
 import { isScheduleAdminEmail, seriesLabel } from "./config";
@@ -12,6 +13,7 @@ import type { SeriesOption } from "./types";
 
 export interface ScheduleAccess {
   userId: string;
+  studentId: string;
   email: string;
   isAdmin: boolean;
   ownSeries: string;
@@ -33,12 +35,13 @@ export const getScheduleAccess = cache(
     const ownSeries = (user.roll ?? email).slice(0, 2);
     const db = getScheduleDb();
 
-    const [allSeries, repRows] = await Promise.all([
+    const [allSeries, repRows, studentId] = await Promise.all([
       db.select().from(series).orderBy(asc(series.code)),
       db
         .select()
         .from(seriesRepresentatives)
         .where(eq(seriesRepresentatives.clerkUserId, user.id)),
+      studentDataId(user),
     ]);
 
     const configuredSeriesCodes = allSeries.map((row) => row.code);
@@ -66,6 +69,7 @@ export const getScheduleAccess = cache(
 
     return {
       userId: user.id,
+      studentId,
       email,
       isAdmin,
       ownSeries,

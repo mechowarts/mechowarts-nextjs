@@ -14,6 +14,10 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/lib/student-data", () => ({
+  studentDataId: async (user: { roll?: string; email: string }) =>
+    "student:" + (user.roll ?? user.email.slice(0, 7)),
+}));
 vi.mock("server-only", () => ({}));
 
 vi.mock("react", async (importOriginal) => {
@@ -205,6 +209,7 @@ it("does not grant Clerk roles or identity to a matching roll login", async () =
   expect(access?.editableSeries).toEqual([]);
   expect(access?.series.map((s) => s.code)).toEqual(["24"]);
   expect(access?.userId).toBe("roll:example");
+  expect(access?.studentId).toBe("student:2408020");
 });
 
 it("gives a pending roll account no schedule access", async () => {

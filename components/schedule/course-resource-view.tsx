@@ -1,3 +1,6 @@
+import { courseMinutes } from "@/lib/focus/data";
+import { duration } from "@/lib/focus/format";
+import { Timer } from "lucide-react";
 import SchedulePickers from "@/components/schedule/schedule-pickers";
 import HeaderTool from "@/components/dashboard/header-tool";
 import CourseQuickActions from "@/components/schedule/course-quick-actions";
@@ -109,18 +112,19 @@ export default async function CourseResourceView({
     .map((row) => row.id);
   const personal =
     here && here.state !== "draft" && access.ownSeries === selectedSeries;
-  const [slides, books, study] = localIds.length
+  const [slides, books, study, minutes] = localIds.length
     ? await Promise.all([
-        getLectureSlides(localIds, personal ? access.userId : null),
+        getLectureSlides(localIds, personal ? access.studentId : null),
 
         db
           .select()
           .from(courseBooks)
           .where(eq(courseBooks.courseId, localIds[0]))
           .orderBy(asc(courseBooks.title)),
-        personal ? getTopicStudy(localIds[0], access.userId) : undefined,
+        personal ? getTopicStudy(localIds[0], access.studentId) : undefined,
+        personal ? courseMinutes(access.studentId.slice(8), localIds[0]) : 0,
       ])
-    : [[], [], undefined];
+    : [[], [], undefined, 0];
   function arrow(offset: number) {
     const target = levels[index + offset];
     if (!target || visibleLevel(current, target) !== target) return null;
@@ -247,6 +251,7 @@ export default async function CourseResourceView({
         <h2 className="mt-2 text-lg leading-snug font-semibold tracking-tight">
           {c.title}
         </h2>
+
         <p className="text-muted-foreground mt-1 text-xs">
           {[
             c.credits &&
@@ -363,6 +368,16 @@ export default async function CourseResourceView({
               {c.title}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
+              {dashboard && personal && (
+                <Link
+                  className="text-primary mt-2 inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
+                  href={"/dashboard/pomodoro?course=" + localIds[0]}
+                >
+                  <Timer className="size-4" />
+                  {duration(minutes)} studied
+                  {here.state === "active" ? " · Start focus" : ""}
+                </Link>
+              )}
               <CourseSyllabus
                 code={c.code}
                 syllabus={c.syllabus}

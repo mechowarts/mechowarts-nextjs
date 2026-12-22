@@ -9,6 +9,7 @@ import {
 } from "@/lib/schedule/dashboard-access";
 import { Button } from "@/components/ui/button";
 
+export const metadata = { robots: { index: false, follow: false } };
 export default async function DashboardLayout({
   children,
 }: Readonly<{

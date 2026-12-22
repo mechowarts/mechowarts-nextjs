@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Geist_Mono, Playfair_Display, Inter } from "next/font/google";
@@ -17,8 +18,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: siteUrl,
   title: "Mechowarts",
-  description: "A students portal",
+  description: "Student portal for Mechatronics Engineering at RUET",
 };
 
 export default function RootLayout({

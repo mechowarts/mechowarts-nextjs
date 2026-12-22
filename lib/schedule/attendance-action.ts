@@ -71,7 +71,7 @@ export async function recordAttendanceBatch(
         "Some classes are unavailable. Refresh the calendar and try again.",
     };
   const db = getScheduleDb();
-  const userId = access.userId;
+  const userId = access.studentId;
   if (present === null) {
     await db.delete(attendance).where(
       and(

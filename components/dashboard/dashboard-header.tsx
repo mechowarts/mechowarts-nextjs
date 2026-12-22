@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Bell, Menu, Ellipsis } from "lucide-react";
 
 function pageTitle(pathname: string) {
+  if (pathname === "/dashboard/pomodoro/stats") return "Pomodoro stats";
   if (pathname === "/dashboard") return "Home";
   if (pathname === "/dashboard/family") return "MTE Family";
   if (pathname === "/dashboard/report-cover") return "Report Cover Generator";

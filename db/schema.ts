@@ -10,6 +10,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  serial,
   text,
   time,
   timestamp,
@@ -563,3 +564,82 @@ export const rollAttempts = pgTable("roll_attempts", {
   attempts: integer("attempts").notNull(),
   until: timestamp("until", { withTimezone: true }).notNull(),
 });
+
+// Each legacy account contributes its private data at most once.
+export const studentDataLinks = pgTable("student_data_links", {
+  accountId: text("account_id").primaryKey(),
+  roll: varchar("roll", { length: 7 }).notNull(),
+  linkedAt: timestamp("linked_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const chatGroups = pgTable("chat_groups", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: varchar("name", { length: 64 }).notNull(),
+  creator: varchar("creator", { length: 7 }).notNull(),
+});
+export const chatMembers = pgTable(
+  "chat_members",
+  {
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => chatGroups.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roll, t.groupId] })],
+);
+
+export const focusSessions = pgTable(
+  "focus_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    courseId: uuid("course_id").references(() => courses.id, {
+      onDelete: "set null",
+    }),
+    minutes: integer("minutes").notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    pausedMs: integer("paused_ms"),
+  },
+  (t) => [
+    index("focus_student").on(t.roll, t.endsAt),
+    index("focus_end").on(t.endsAt),
+    check(
+      "focus_duration",
+      sql`${t.minutes} in (15,25,50) and ((${t.endsAt} is null) <> (${t.pausedMs} is null))`,
+    ),
+  ],
+);
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: serial("id").primaryKey(),
+    clientId: uuid("client_id").notNull(),
+    sender: varchar("sender", { length: 7 }).notNull(),
+    groupId: uuid("group_id").references(() => chatGroups.id, {
+      onDelete: "cascade",
+    }),
+    recipient: varchar("recipient", { length: 7 }),
+    seriesCode: varchar("series_code", { length: 2 }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    unique("chat_sender_request").on(t.sender, t.clientId),
+    index("chat_group_messages").on(t.groupId, t.id),
+    index("chat_series_messages").on(t.seriesCode, t.id),
+    index("chat_outgoing").on(t.sender, t.recipient, t.id),
+    index("chat_incoming").on(t.recipient, t.sender, t.id),
+    check(
+      "chat_destination",
+      sql`num_nonnulls(${t.recipient},${t.seriesCode},${t.groupId})=1 and (${t.seriesCode} is null or ${t.seriesCode}=left(${t.sender},2)) and ${t.sender} is distinct from ${t.recipient}`,
+    ),
+    check(
+      "chat_body_length",
+      sql`char_length(trim(${t.body})) between 1 and 4000`,
+    ),
+  ],
+);
