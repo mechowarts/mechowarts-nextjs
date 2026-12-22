@@ -49,6 +49,7 @@ function routineClassEntry(
     courseId,
     courseCode: course.code,
     courseTitle: course.title,
+    teacherAssignmentId,
     teacherName: teacherById.get(teacherAssignmentId) ?? "Teacher not set",
     room,
     day,
@@ -133,9 +134,16 @@ function collectEntries(
       (c) =>
         c.action === "remove" &&
         c.weeklyMeetingId === meeting.id &&
-        c.targetDate === date,
+        c.targetDate &&
+        weekStartFor(c.targetDate) === weekStart,
     );
-    if (removedForWeek || removedForDate) continue;
+    const replaced = changes.some(
+      (c) =>
+        c.replacesMeetingId === meeting.id &&
+        c.originalDate &&
+        weekStartFor(c.originalDate) === weekStart,
+    );
+    if (removedForWeek || removedForDate || replaced) continue;
     const second = meeting.secondTeacherAssignmentId;
     const switched =
       second && meeting.switchWeek && ordinal >= meeting.switchWeek;
@@ -153,6 +161,7 @@ function collectEntries(
     );
     if (entry) {
       if (second && !meeting.switchWeek) {
+        entry.secondTeacherAssignmentId = second;
         entry.teacherName += " / " + lookups.teacherById.get(second);
       }
       entries.push({
@@ -209,7 +218,19 @@ function collectEntries(
       "calendar",
       `change:${change.id}`,
     );
-    if (entry) entries.push({ ...entry, labGroup: change.labGroup });
+    if (entry) {
+      if (change.secondTeacherAssignmentId) {
+        entry.secondTeacherAssignmentId = change.secondTeacherAssignmentId;
+        entry.teacherName +=
+          " / " + lookups.teacherById.get(change.secondTeacherAssignmentId);
+      }
+      if (change.originalDate && change.replacesMeetingId) {
+        entry.attendanceId = `weekly:${change.replacesMeetingId}:${change.originalDate}/${change.originalDate}`;
+      } else if (change.originalDate) {
+        entry.attendanceId = entry.key + "/" + change.originalDate;
+      }
+      entries.push({ ...entry, labGroup: change.labGroup });
+    }
   }
 
   return entries;

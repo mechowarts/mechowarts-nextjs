@@ -313,6 +313,9 @@ async function loadSemesterDataFromTx(
     calendarChanges: changeRows.map((row) => ({
       id: row.id,
       targetDate: row.targetDate,
+      originalDate: row.originalDate,
+      replacesMeetingId: row.replacesMeetingId,
+      secondTeacherAssignmentId: row.secondTeacherAssignmentId,
       weekStartDate: row.weekStartDate,
       action: row.action as CalendarChangeAction,
       weeklyMeetingId: row.weeklyMeetingId,
@@ -1199,7 +1202,12 @@ export async function deleteTeacherAction(input: {
       const usedByChanges = await tx
         .select({ id: calendarChanges.id })
         .from(calendarChanges)
-        .where(eq(calendarChanges.teacherAssignmentId, teacher.id))
+        .where(
+          or(
+            eq(calendarChanges.teacherAssignmentId, teacher.id),
+            eq(calendarChanges.secondTeacherAssignmentId, teacher.id),
+          ),
+        )
         .limit(1);
       if (usedByMeetings.length || usedByTests.length || usedByChanges.length) {
         throw new ActionError(
@@ -1482,6 +1490,8 @@ export async function deleteWeeklyMeetingAction(input: {
 }
 
 export async function addCalendarChangeAction(input: {
+  originalDate?: string;
+  secondTeacherAssignmentId?: string | null;
   replaceId?: string;
   labGroup?: LabGroup | null;
   semesterId: string;
@@ -1531,21 +1541,12 @@ export async function addCalendarChangeAction(input: {
         input.seriesCode,
         input.expectedVersion,
       );
-      if (input.replaceId) {
-        const [removed] = await tx
-          .delete(calendarChanges)
-          .where(
-            and(
-              eq(calendarChanges.id, input.replaceId),
-              eq(calendarChanges.semesterId, input.semesterId),
-              eq(calendarChanges.action, "add"),
-            ),
-          )
-          .returning({ id: calendarChanges.id });
-        if (!removed)
-          throw new ActionError("That calendar entry no longer exists.");
-      }
       const data = await loadSemesterDataFromTx(tx, input.semesterId);
+      const previous = data.calendarChanges.find(
+        (c) => c.id === input.replaceId && c.action === "add",
+      );
+      if (input.replaceId && (!previous || input.action !== "add"))
+        throw new ActionError("That calendar entry no longer exists.");
       const semesterCourseIds = new Set(
         data.courses.map((course) => course.id),
       );
@@ -1587,6 +1588,41 @@ export async function addCalendarChangeAction(input: {
         input.semesterId,
       );
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
+      const secondTeacherAssignmentId = input.secondTeacherAssignmentId ?? null;
+      if (secondTeacherAssignmentId) {
+        if (secondTeacherAssignmentId === input.teacherAssignmentId)
+          throw new ActionError("Choose two different teachers.");
+        await getTeacherForCourse(
+          tx,
+          secondTeacherAssignmentId,
+          input.courseId,
+        );
+      }
+      let replacesMeetingId = previous?.replacesMeetingId ?? null;
+      let originalDate =
+        previous?.originalDate ?? previous?.targetDate ?? targetDate;
+      if (!previous && input.weeklyMeetingId) {
+        if (
+          !input.originalDate ||
+          !isDateString(input.originalDate) ||
+          !targetDate
+        )
+          throw new ActionError("Choose a valid class date.");
+        const source = buildRoutineBaseEntries(
+          weekStartFor(input.originalDate),
+          data,
+        ).find(
+          (entry) =>
+            entry.weeklyMeetingId === input.weeklyMeetingId &&
+            entry.date === input.originalDate,
+        );
+        if (!source)
+          throw new ActionError(
+            "That class is no longer scheduled on this date.",
+          );
+        replacesMeetingId = input.weeklyMeetingId;
+        originalDate = input.originalDate;
+      }
       const firstPeriod = requireInteger(
         input.firstPeriod,
         "First period",
@@ -1630,9 +1666,29 @@ export async function addCalendarChangeAction(input: {
         ? targetDate
         : addDays(effectiveWeekStart, DAY_OFFSETS[day]);
       const labGroup = validateLabGroup(input.labGroup, course.type);
-      const existingEntries = buildRoutineBaseEntries(effectiveWeekStart, data);
-      const conflict = existingEntries.find(
+      const values = {
+        semesterId: input.semesterId,
+        targetDate,
+        weekStartDate,
+        originalDate,
+        replacesMeetingId,
+        action: "add" as const,
+        labGroup,
+        courseId: course.id,
+        teacherAssignmentId: input.teacherAssignmentId,
+        secondTeacherAssignmentId,
+        day,
+        firstPeriod,
+        periodCount,
+        room,
+      };
+      // Evaluate the proposed calendar, including its effect on teaching-week rotations.
+      const id = previous?.id ?? crypto.randomUUID();
+      data.calendarChanges = data.calendarChanges.filter((c) => c.id !== id);
+      data.calendarChanges.push({ ...values, id, weeklyMeetingId: null });
+      const conflict = buildRoutineBaseEntries(effectiveWeekStart, data).find(
         (entry) =>
+          entry.key !== "change:" + id &&
           entry.date === effectiveDate &&
           groupsOverlap(labGroup, entry.labGroup) &&
           periodRangesOverlap(
@@ -1642,30 +1698,24 @@ export async function addCalendarChangeAction(input: {
             periodCount,
           ),
       );
-      if (conflict) {
+      if (conflict)
         throw new ActionError(
-          `This added class overlaps ${conflict.courseCode} on that day.`,
+          "This class overlaps " + conflict.courseCode + " on that day.",
         );
+      if (previous) {
+        await tx
+          .update(calendarChanges)
+          .set({
+            ...values,
+            updatedAt: new Date(),
+            version: sql`${calendarChanges.version} + 1`,
+          })
+          .where(eq(calendarChanges.id, id));
+      } else {
+        await tx.insert(calendarChanges).values({ ...values, id });
       }
-
-      const [created] = await tx
-        .insert(calendarChanges)
-        .values({
-          semesterId: input.semesterId,
-          targetDate,
-          weekStartDate,
-          action: "add",
-          labGroup,
-          courseId: course.id,
-          teacherAssignmentId: input.teacherAssignmentId,
-          day,
-          firstPeriod,
-          periodCount,
-          room,
-        })
-        .returning({ id: calendarChanges.id });
       await bumpSemesterVersion(tx, input.semesterId);
-      return created.id;
+      return id;
     });
     return { id: changeId };
   });
@@ -1688,14 +1738,26 @@ export async function deleteCalendarChangeAction(input: {
         input.seriesCode,
         input.expectedVersion,
       );
-      await tx
+      const [deleted] = await tx
         .delete(calendarChanges)
         .where(
           and(
             eq(calendarChanges.id, input.id),
             eq(calendarChanges.semesterId, input.semesterId),
           ),
-        );
+        )
+        .returning();
+      if (!deleted)
+        throw new ActionError("That calendar entry no longer exists.");
+      // Deleting a replacement skips the occurrence instead of revealing its template again.
+      if (deleted.replacesMeetingId && deleted.originalDate) {
+        await tx.insert(calendarChanges).values({
+          semesterId: input.semesterId,
+          action: "remove",
+          weeklyMeetingId: deleted.replacesMeetingId,
+          weekStartDate: weekStartFor(deleted.originalDate),
+        });
+      }
       await bumpSemesterVersion(tx, input.semesterId);
     });
     return undefined;

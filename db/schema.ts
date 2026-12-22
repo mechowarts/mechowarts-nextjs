@@ -239,6 +239,14 @@ export const calendarChanges = pgTable(
       .notNull()
       .references(() => semesters.id),
     targetDate: date("target_date"),
+    originalDate: date("original_date"),
+    replacesMeetingId: uuid("replaces_meeting_id").references(
+      () => weeklyMeetings.id,
+      { onDelete: "set null" },
+    ),
+    secondTeacherAssignmentId: uuid("second_teacher_assignment_id").references(
+      () => teacherAssignments.id,
+    ),
     weekStartDate: date("week_start_date"),
     action: calendarChangeAction("action").notNull(),
     weeklyMeetingId: uuid("weekly_meeting_id").references(

@@ -63,6 +63,9 @@ export interface WeeklyMeetingView {
 }
 
 export interface CalendarChangeView {
+  originalDate?: string | null;
+  replacesMeetingId?: string | null;
+  secondTeacherAssignmentId?: string | null;
   id: string;
   targetDate: string | null;
   weekStartDate: string | null;
@@ -149,6 +152,10 @@ export interface SemesterData {
 }
 
 export interface RoutineGridEntry {
+  attendanceId?: string;
+  originalDate?: string;
+  teacherAssignmentId?: string;
+  secondTeacherAssignmentId?: string | null;
   weeklyMeetingId?: string;
   key: string;
   kind: "class" | "lab" | "test";

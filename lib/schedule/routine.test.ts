@@ -1,5 +1,5 @@
 import { timetableIssue } from "./timetable";
-import { attendanceStats, semesterClasses } from "./attendance";
+import { attendanceStats, occurrenceId, semesterClasses } from "./attendance";
 import { calendarDate, matchesFilters } from "./calendar";
 import { overviewWeeks, teachingWeekStarts, classTestSlot } from "./calendar";
 import { describe, expect, it } from "vitest";
@@ -618,4 +618,59 @@ it("requires three theory meetings and swaps both lab slots after the selected t
   expect(timetableIssue(data)).toContain("one alternating slot");
   data.weeklyMeetings.pop();
   expect(timetableIssue(data)).toBeNull();
+});
+
+it("keeps a moved calendar occurrence independent of later timetable edits", () => {
+  const data = baseData();
+  const meeting = data.weeklyMeetings[0];
+  const original = buildWeekEntries("2026-12-12", data).find(
+    (e) => e.weeklyMeetingId === meeting.id,
+  )!;
+  data.calendarChanges.push({
+    id: "exception",
+    action: "add",
+    weeklyMeetingId: null,
+    replacesMeetingId: meeting.id,
+    originalDate: "2026-12-12",
+    targetDate: "2026-12-15",
+    weekStartDate: null,
+    courseId: meeting.courseId,
+    teacherAssignmentId: "t2",
+    secondTeacherAssignmentId: "t1",
+    day: "Tue",
+    firstPeriod: 5,
+    periodCount: 1,
+    room: "Extra room",
+  });
+  meeting.room = "Updated room";
+  meeting.day = "Wed";
+  meeting.firstPeriod = 7;
+  const week = buildWeekEntries("2026-12-12", data);
+  expect(week.some((e) => e.weeklyMeetingId === meeting.id)).toBe(false);
+  expect(occurrenceId(week.find((e) => e.source === "calendar")!)).toBe(
+    occurrenceId(original),
+  );
+  expect(week.find((e) => e.source === "calendar")).toMatchObject({
+    date: "2026-12-15",
+    room: "Extra room",
+    firstPeriod: 5,
+    teacherAssignmentId: "t2",
+    secondTeacherAssignmentId: "t1",
+  });
+  expect(
+    buildWeekEntries("2026-12-19", data).find(
+      (e) => e.weeklyMeetingId === meeting.id,
+    ),
+  ).toMatchObject({ day: "Wed", firstPeriod: 7, room: "Updated room" });
+  data.calendarChanges[0].targetDate = "2026-12-22";
+  expect(
+    buildWeekEntries("2026-12-12", data).some(
+      (e) => e.weeklyMeetingId === meeting.id,
+    ),
+  ).toBe(false);
+  expect(
+    buildWeekEntries("2026-12-19", data).filter(
+      (e) => e.courseId === meeting.courseId,
+    ),
+  ).toHaveLength(3);
 });

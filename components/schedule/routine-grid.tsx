@@ -164,7 +164,13 @@ export default function RoutineGrid({
           isSchoolDay(day) &&
           (drag.date !== date || drag.firstPeriod !== firstPeriod)
         ) {
-          onEdit?.({ ...drag, date, day, firstPeriod });
+          onEdit?.({
+            ...drag,
+            originalDate: drag.date,
+            date,
+            day,
+            firstPeriod,
+          });
         }
       },
     };
@@ -487,7 +493,6 @@ export default function RoutineGrid({
               if (slotIndex < 0) return null;
               const dayIndex = DAYS.indexOf(entry.day);
               if (dayIndex < 0) return null;
-              const meetingId = entry.weeklyMeetingId;
               const KindIcon = entry.kind === "lab" ? FlaskConical : BookOpen;
               const kindLabel =
                 entry.kind === "lab"
@@ -521,11 +526,7 @@ export default function RoutineGrid({
                   <button
                     type="button"
                     aria-label={
-                      (!onEdit
-                        ? "View "
-                        : meetingId
-                          ? "Edit weekly " + entry.kind + " "
-                          : "Edit " + entry.kind + " ") +
+                      (onEdit ? "Edit " + entry.kind + " " : "View ") +
                       entry.courseCode +
                       " " +
                       entry.day +

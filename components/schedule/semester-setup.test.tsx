@@ -13,6 +13,7 @@ import ExamActions from "./exam-actions";
 import { buildExamView } from "@/lib/schedule/exam";
 import TopicTracker from "./topic-tracker";
 import {
+  addCalendarChangeAction,
   changeVacationAction,
   savePrivateResultAction,
   saveFinalExamAction,
@@ -32,6 +33,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/schedule/actions", () => ({
   savePrivateResultAction: vi.fn().mockResolvedValue({ ok: true }),
   saveFinalExamAction: vi.fn().mockResolvedValue({ ok: true }),
+  addCalendarChangeAction: vi.fn().mockResolvedValue({ ok: true }),
   changeVacationAction: vi.fn().mockResolvedValue({ ok: true }),
   updateTopicsAction: vi.fn().mockResolvedValue({ ok: true }),
   saveClassTestAction: vi.fn().mockResolvedValue({ ok: true }),
@@ -151,11 +153,11 @@ const grid = {
 it("opens the selected weekly meeting on right-click with its existing details", async () => {
   render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
   const cell = screen.getByRole("button", {
-    name: "Edit weekly class MTE 2205 Sun P6",
+    name: "Edit class MTE 2205 Sun P6",
   });
   expect(fireEvent.contextMenu(cell)).toBe(false);
   expect(
-    await screen.findByRole("dialog", { name: "Edit weekly class" }),
+    await screen.findByRole("dialog", { name: "Edit class" }),
   ).toBeTruthy();
   expect(screen.getByDisplayValue("R-404")).toBeTruthy();
   expect(screen.getByLabelText("Teacher").textContent).toContain("FRB");
@@ -343,7 +345,7 @@ it("lets editors assign selected topics across chapters together", () => {
   );
 });
 
-it("prefills a dropped weekly class and preserves its details", () => {
+it("saves a dropped class only for that occurrence and preserves both teachers", async () => {
   render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
   const dataTransfer = { setData: vi.fn() };
   fireEvent.dragStart(screen.getByText("MTE 2205"), { dataTransfer });
@@ -355,6 +357,22 @@ it("prefills a dropped weekly class and preserves its details", () => {
     screen.getByRole("combobox", { name: "Start period" }).textContent,
   ).toContain("P2");
   expect(screen.getByDisplayValue("R-404")).toBeTruthy();
+  expect(screen.queryByLabelText("Repeat")).toBeNull();
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "Save entry" }));
+  expect(addCalendarChangeAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      action: "add",
+      scope: "date",
+      originalDate: "2026-12-13",
+      targetDate: "2026-12-15",
+      weeklyMeetingId: "meeting",
+      firstPeriod: 2,
+      teacherAssignmentId: "t2",
+      secondTeacherAssignmentId: "t1",
+    }),
+  );
 });
 it("rejects a lab drop spanning a break", () => {
   const onEdit = vi.fn();
@@ -573,4 +591,44 @@ it("folds exam sections independently and restores the entries", async () => {
   await user.click(tests.getByRole("button", { expanded: false }));
   expect(tests.getAllByRole("listitem")).toHaveLength(1);
   expect(screen.getAllByRole("button", { expanded: false })).toHaveLength(2);
+});
+
+it("deletes a calendar occurrence without deleting its weekly meeting", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+    const user = userEvent.setup();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit class MTE 2205 Sun P6" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(addCalendarChangeAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "remove",
+        weeklyMeetingId: "meeting",
+        scope: "week",
+        weekStartDate: weekStart,
+      }),
+    );
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
+it("only adds dated classes from Calendar", async () => {
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Add entry" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.queryByLabelText("Repeat")).toBeNull();
+  await user.type(dialog.getByLabelText("Room"), "Room 302");
+  await user.click(dialog.getByRole("button", { name: "Add entry" }));
+  expect(addCalendarChangeAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      action: "add",
+      scope: "date",
+      targetDate: weekStart,
+      room: "Room 302",
+    }),
+  );
 });

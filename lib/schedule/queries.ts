@@ -321,6 +321,9 @@ export async function loadSemesterData(
     calendarChanges: changeRows.map((row) => ({
       id: row.id,
       targetDate: row.targetDate,
+      originalDate: row.originalDate,
+      replacesMeetingId: row.replacesMeetingId,
+      secondTeacherAssignmentId: row.secondTeacherAssignmentId,
       weekStartDate: row.weekStartDate,
       action: row.action as CalendarChangeAction,
       weeklyMeetingId: row.weeklyMeetingId,

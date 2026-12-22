@@ -15,7 +15,7 @@ export function semesterClasses(data: SemesterData) {
 }
 
 export function occurrenceId(entry: RoutineGridEntry) {
-  return entry.key + "/" + entry.date;
+  return entry.attendanceId ?? entry.key + "/" + entry.date;
 }
 
 export type Session = { id: string; date: string; present?: boolean };
