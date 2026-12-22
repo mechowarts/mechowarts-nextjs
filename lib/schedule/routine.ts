@@ -85,6 +85,7 @@ export function weeklyTemplateEntries(data: SemesterData) {
       {
         ...entry,
         weeklyMeetingId: meeting.id,
+        secondTeacherAssignmentId: meeting.secondTeacherAssignmentId,
         labGroup: meeting.labGroup,
         teacherName: second
           ? [entry.teacherName, second].join(" / ")
@@ -299,7 +300,20 @@ export function applyTestReplacements(
 
 export function buildWeekEntries(weekStart: string, data: SemesterData) {
   const base = buildRoutineBaseEntries(weekStart, data);
-  return applyTestReplacements(base, weekStart, data);
+  const entries = applyTestReplacements(base, weekStart, data);
+  const finals = data.semester.labFinals?.finals;
+  if (!finals?.length) return entries;
+  return entries.map((entry) =>
+    entry.kind === "lab" &&
+    finals.some(
+      (f) =>
+        f.courseId === entry.courseId &&
+        f.slot === entry.key &&
+        (!entry.labGroup || entry.labGroup === f.group),
+    )
+      ? { ...entry, labFinal: true }
+      : entry,
+  );
 }
 
 export function weekHasTeachingClass(weekStart: string, data: SemesterData) {

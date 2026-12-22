@@ -1,4 +1,5 @@
 import "server-only";
+import { chronologicalTests } from "./class-tests";
 
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
@@ -51,6 +52,7 @@ function mapSemester(row: typeof semesters.$inferSelect): SemesterOption {
     level: row.level,
     academicSession: row.academicSession,
     firstTeachingDate: row.firstTeachingDate,
+    labFinals: row.labFinals,
     vacations: row.vacations,
     targetTeachingWeeks: row.targetTeachingWeeks,
     state: row.state as SemesterState,
@@ -189,6 +191,8 @@ export async function loadSemesterData(
   semester: SemesterOption,
   resultsUserId: string | null,
   routineOnly = false,
+  includeFinals = false,
+  includeTestResources = false,
 ): Promise<SemesterData> {
   const db = getScheduleDb();
   const semesterId = semester.id;
@@ -198,38 +202,55 @@ export async function loadSemesterData(
     .where(eq(courses.semesterId, semesterId))
     .orderBy(asc(courses.code));
   const courseIds = courseRows.map((row) => row.id);
-  const [teacherRows, meetingRows, changeRows, testRows, finalRows] =
-    await Promise.all([
-      getCourseTeachers(courseIds),
+  const [
+    teacherRows,
+    meetingRows,
+    changeRows,
+    testRows,
+    finalRows,
+    assignments,
+    slides,
+  ] = await Promise.all([
+    getCourseTeachers(courseIds),
 
-      courseIds.length > 0
-        ? db
-            .select()
-            .from(weeklyMeetings)
-            .where(inArray(weeklyMeetings.courseId, courseIds))
-        : [],
-      db
-        .select()
-        .from(calendarChanges)
-        .where(eq(calendarChanges.semesterId, semesterId))
-        .orderBy(desc(calendarChanges.createdAt)),
+    courseIds.length > 0
+      ? db
+          .select()
+          .from(weeklyMeetings)
+          .where(inArray(weeklyMeetings.courseId, courseIds))
+      : [],
+    db
+      .select()
+      .from(calendarChanges)
+      .where(eq(calendarChanges.semesterId, semesterId))
+      .orderBy(desc(calendarChanges.createdAt)),
 
-      courseIds.length > 0
-        ? db
-            .select()
-            .from(classTests)
-            .where(inArray(classTests.courseId, courseIds))
-            .orderBy(asc(classTests.slotNumber))
-        : [],
+    courseIds.length > 0
+      ? db
+          .select()
+          .from(classTests)
+          .where(inArray(classTests.courseId, courseIds))
+          .orderBy(asc(classTests.slotNumber))
+      : [],
 
-      !routineOnly && courseIds.length > 0
-        ? db
-            .select()
-            .from(finalExams)
-            .where(inArray(finalExams.courseId, courseIds))
-            .orderBy(asc(finalExams.examDate))
-        : [],
-    ]);
+    (!routineOnly || includeFinals) && courseIds.length > 0
+      ? db
+          .select()
+          .from(finalExams)
+          .where(inArray(finalExams.courseId, courseIds))
+          .orderBy(asc(finalExams.examDate))
+      : [],
+    includeTestResources && courseIds.length
+      ? db
+          .select({
+            teacherId: topicProgress.teacherId,
+            topicKey: topicProgress.topicKey,
+          })
+          .from(topicProgress)
+          .where(inArray(topicProgress.courseId, courseIds))
+      : [],
+    includeTestResources ? getLectureSlides(courseIds, null) : [],
+  ]);
   const testIds = testRows.map((row) => row.id);
   const [attendanceRows, finalMarks, resultRows] = await Promise.all([
     routineOnly && resultsUserId && courseIds.length
@@ -247,7 +268,7 @@ export async function loadSemesterData(
             ),
           )
       : [],
-    resultsUserId && finalRows.length
+    !routineOnly && resultsUserId && finalRows.length
       ? db
           .select()
           .from(privateFinalResults)
@@ -300,10 +321,21 @@ export async function loadSemesterData(
         courseId: teacher.courseId,
         teacherName: teacher.teacherName,
         photo: teacher.photo,
+        topicKeys: assignments
+          .filter((row) => row.teacherId === teacher.id)
+          .map((row) => row.topicKey),
+        slides: slides
+          .filter((row) => row.teacherAssignmentId === teacher.id)
+          .map(({ id, title, driveUrl, topicKeys }) => ({
+            id,
+            title,
+            driveUrl,
+            topicKeys,
+          })),
       })),
   }));
 
-  return {
+  const data: SemesterData = {
     semester,
     courses: courseViews,
     weeklyMeetings: meetingRows.map((row) => ({
@@ -352,6 +384,7 @@ export async function loadSemesterData(
       topics: row.topics,
       topicKeys: row.topicKeys ?? [],
       slideCount: row.slideCount ?? null,
+      slideIds: row.slideIds,
       state: row.state as ClassTestState,
       cancellationNotice: row.cancellationNotice,
       version: row.version,
@@ -377,6 +410,7 @@ export async function loadSemesterData(
       version: row.version,
     })),
   };
+  return { ...data, classTests: chronologicalTests(data) };
 }
 
 export async function listSeriesOptions(): Promise<SeriesOption[]> {

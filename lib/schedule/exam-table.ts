@@ -105,7 +105,7 @@ export function finalExamWeeks(
       columns.push({
         week,
         number: null,
-        label: "Exam week " + examWeek,
+        label: "Week " + (teaching.length + examWeek),
         range: formatWeekRange(week),
       });
       continue;

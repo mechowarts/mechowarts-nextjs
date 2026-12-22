@@ -1,5 +1,7 @@
 "use client";
 
+import CalendarEntryLink from "./calendar-entry-link";
+
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -47,7 +49,10 @@ import {
 } from "@/lib/schedule/groups";
 import MeetingTeacherPicker from "./meeting-teacher-picker";
 import LabGroupPicker from "./lab-group-picker";
-import SyllabusTopicsPicker from "./syllabus-topics-picker";
+import TestSyllabus, {
+  teacherSelection,
+  type TestSelection,
+} from "./test-syllabus";
 
 import type {
   LabGroup,
@@ -71,6 +76,8 @@ type Props = {
     entry?: RoutineGridEntry;
     day?: ScheduleDayName;
     firstPeriod?: number;
+    courseId?: string;
+    group?: "first" | "second";
   };
   weeklyOnly?: boolean;
   weekStart: string;
@@ -79,7 +86,13 @@ type Props = {
 export default function RoutineEntryDialog(props: Props) {
   const entry = props.initial.entry;
   const [template, setTemplate] = useState<Template | "vacation">(
-    props.initial.vacation ? "vacation" : (entry?.kind ?? "class"),
+    props.initial.vacation
+      ? "vacation"
+      : (entry?.kind ??
+          (props.data.courses.find((c) => c.id === props.initial.courseId)
+            ?.type === "lab"
+            ? "lab"
+            : "class")),
   );
   return (
     <Dialog
@@ -90,7 +103,7 @@ export default function RoutineEntryDialog(props: Props) {
     >
       <DialogContent className="overflow-y-auto sm:max-h-[90dvh] sm:max-w-xl">
         <DialogHeader className="pr-9">
-          <DialogTitle>
+          <DialogTitle className="text-sm">
             {props.weeklyOnly && entry
               ? entry.courseCode + " settings"
               : props.initial.vacation
@@ -99,17 +112,20 @@ export default function RoutineEntryDialog(props: Props) {
                   ? "Edit " + (template === "test" ? "class test" : template)
                   : "Add entry"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {template === "vacation"
               ? "Weekly classes pause through the end date. Confirmed tests and one-time sessions stay scheduled."
               : props.weeklyOnly
                 ? "This weekly schedule applies throughout the semester."
                 : template === "test"
-                  ? "Confirm a class test for this week. Saving makes this test visible to students."
+                  ? "Confirm a class test for this week. Students see it once class tests are published."
                   : "Changes apply only to this occurrence. The weekly timetable stays the same."}
           </DialogDescription>
+          {props.weeklyOnly && entry && (
+            <CalendarEntryLink data={props.data} entry={entry} />
+          )}
         </DialogHeader>
-        {!entry && !props.initial.vacation && (
+        {!entry && !props.initial.courseId && !props.initial.vacation && (
           <div
             className={
               props.weeklyOnly
@@ -172,7 +188,8 @@ function EntryFields({
       : c.type === (template === "lab" ? "lab" : "theory"),
   );
   const firstCourse =
-    courses.find((c) => c.id === entry?.courseId) ?? courses[0];
+    courses.find((c) => c.id === (entry?.courseId ?? initial.courseId)) ??
+    courses[0];
   const [courseId, setCourseId] = useState(firstCourse?.id ?? "");
   const [teacherId, setTeacherId] = useState(
     entry?.teacherAssignmentId ??
@@ -216,16 +233,18 @@ function EntryFields({
   const [labGroup, setLabGroup] = useState<LabGroup | null>(
     entry
       ? (entry.labGroup ?? null)
-      : weeklyOnly && alternatingLab(firstCourse)
-        ? "second"
-        : "pending",
+      : initial.group
+        ? initial.group
+        : weeklyOnly && alternatingLab(firstCourse)
+          ? "second"
+          : "pending",
   );
   const [room, setRoom] = useState(entry?.room ?? "");
 
-  const [topicKeys, setTopicKeys] = useState<string[]>(test?.topicKeys ?? []);
-  const [slideCountInput, setSlideCountInput] = useState(
-    test?.slideCount != null ? String(test.slideCount) : "",
-  );
+  const [selection, setSelection] = useState<TestSelection>({
+    topicKeys: test?.topicKeys ?? [],
+    slideIds: test?.slideIds ?? [],
+  });
   const [plan, setPlan] = useState("");
   const originalPeriod =
     test?.customStartTime && test.customEndTime
@@ -286,8 +305,10 @@ function EntryFields({
               periodCount: custom ? null : Number(periodCount),
               customStartTime: start || null,
               customEndTime: end || null,
-              topicKeys,
-              slideCount: slideCountInput ? Number(slideCountInput) : null,
+              ...teacherSelection(
+                teachers.find((t) => t.id === teacherId),
+                selection,
+              ),
               cancellationNotice: null,
             })
           : !weeklyOnly
@@ -365,17 +386,13 @@ function EntryFields({
               onChange={(e) => {
                 const t = plans.find((t) => t.id === e.target.value);
                 setPlan(e.target.value);
-                if (!t) {
-                  setTopicKeys([]);
-                  setSlideCountInput("");
-                }
+                setSelection({
+                  topicKeys: t?.topicKeys ?? [],
+                  slideIds: t?.slideIds ?? [],
+                });
                 if (t) {
                   setTeacherId(t.teacherAssignmentId);
                   setRoom(t.room ?? "");
-                  setTopicKeys(t.topicKeys ?? []);
-                  setSlideCountInput(
-                    t.slideCount != null ? String(t.slideCount) : "",
-                  );
                 }
               }}
             >
@@ -388,26 +405,6 @@ function EntryFields({
               ))}
             </select>
           )}
-          <div className="space-y-2">
-            <p className="text-sm font-medium">Syllabus topics</p>
-            <SyllabusTopicsPicker
-              chapters={selectedCourse?.chapters ?? []}
-              value={topicKeys}
-              onChange={setTopicKeys}
-            />
-            <div className="space-y-1.5">
-              <Label htmlFor="test-slide-count">Lecture slides to study</Label>
-              <Input
-                id="test-slide-count"
-                type="number"
-                min={0}
-                max={999}
-                value={slideCountInput}
-                onChange={(e) => setSlideCountInput(e.target.value)}
-                placeholder="Optional"
-              />
-            </div>
-          </div>
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -417,8 +414,7 @@ function EntryFields({
             value={courseId || undefined}
             onValueChange={(value) => {
               setCourseId(value);
-              setTopicKeys([]);
-              setSlideCountInput("");
+              setSelection({ slideIds: [], topicKeys: [] });
               setPlan("");
               setSecond("");
               setSwitchWeek("");
@@ -453,6 +449,7 @@ function EntryFields({
             teachers={teachers}
             value={teacherId}
             onChange={(v) => {
+              if (exam) setSelection({ slideIds: [], topicKeys: [] });
               if (v === second) setSecond(teacherId);
               setTeacherId(v);
             }}
@@ -630,6 +627,15 @@ function EntryFields({
         </div>
       </div>
 
+      {exam && (
+        <TestSyllabus
+          key={teacherId}
+          course={selectedCourse}
+          teacher={teachers.find((t) => t.id === teacherId)}
+          value={selection}
+          onChange={setSelection}
+        />
+      )}
       {!teachers.length && (
         <p className="text-muted-foreground">
           Add a matching course and teacher in Semester setup.
@@ -665,7 +671,7 @@ function EntryFields({
           );
         })}
       <ActionError error={action.error} />
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="bg-popover sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t py-3">
         {entry && (
           <Button variant="ghost" disabled={action.pending} onClick={remove}>
             Delete

@@ -14,6 +14,8 @@ import RoutineGrid from "@/components/schedule/routine-grid";
 import SectionLocked from "@/components/schedule/section-locked";
 import {
   formatWeekRange,
+  formatTimeRange,
+  formatTime12,
   isDateString,
   parseDateOnly,
   formatDateLabel,
@@ -25,6 +27,7 @@ import {
   getSchedulePageContext,
   isArchived,
 } from "@/lib/schedule/page-data";
+import { labFinalIssue, labFinalOptions } from "@/lib/schedule/lab-finals";
 import { occurrenceId, semesterClasses } from "@/lib/schedule/attendance";
 import { buildWeekEntries } from "@/lib/schedule/routine";
 import { requireStudent } from "@/lib/student-session";
@@ -42,6 +45,7 @@ export default async function ClassRoutinePage({
   const params = await searchParams;
   const context = await getSchedulePageContext({
     routineOnly: true,
+    includeFinals: value(params.view) === "day",
     series: value(params.series),
     semester: value(params.semester),
   });
@@ -213,6 +217,24 @@ export default async function ClassRoutinePage({
         : view === "day"
           ? formatDateLabel(date)
           : formatWeekRange(weekStart);
+  const plan = calendar?.semester.labFinals;
+  const viva =
+    calendar &&
+    plan?.viva &&
+    (view === "day"
+      ? plan.viva.date === date
+      : view === "week" && weekStartFor(plan.viva.date) === weekStart) &&
+    !labFinalIssue(labFinalOptions(calendar), plan)
+      ? plan.viva
+      : null;
+  const dayExams = data?.finalExams.filter(
+    (exam) =>
+      view === "day" &&
+      exam.examDate === date &&
+      data.courses.some((c) => c.id === exam.courseId && c.type === "theory") &&
+      (!filters.course || exam.courseId === filters.course) &&
+      (canEdit || data.semester.finalsPublishedAt || exam.published),
+  );
   const editable = canEdit && !isArchived(context);
   return (
     <WeekOptions
@@ -242,26 +264,55 @@ export default async function ClassRoutinePage({
         weekTitle={weekTitle}
         label={label}
       />
-      {!data ? (
-        <p className="p-8 text-center">
-          {!seriesOptions.length
-            ? "Your series is not configured yet"
-            : canEdit
-              ? "Create a draft in Semester setup."
-              : "No semester published yet"}
-        </p>
-      ) : !visible ? (
-        <SectionLocked section="routine" canEdit={false} />
-      ) : editable ? (
-        <ClassRoutineActions
-          key={data.semester.id + date + view}
-          data={{ ...data, results: [], finalExams: [] }}
-          seriesCode={selectedSeries}
-          grid={grid}
-        />
-      ) : (
-        <RoutineGrid {...grid} />
-      )}
+      <div className="flex h-full min-h-0 flex-col">
+        {viva && (
+          <div className="bg-accent text-accent-foreground flex flex-wrap items-center gap-x-3 border-b px-4 py-2 text-sm">
+            <strong>Lab viva · {formatDateLabel(viva.date)}</strong>
+            {group !== "second" && (
+              <span>1st 30 · {formatTime12(viva.first)}</span>
+            )}
+            {group !== "first" && (
+              <span>2nd 30 · {formatTime12(viva.second)}</span>
+            )}
+            <span>{viva.room}</span>
+          </div>
+        )}
+        {dayExams?.map((exam) => (
+          <div
+            key={exam.id}
+            className="bg-accent text-accent-foreground flex flex-wrap items-center gap-x-3 border-b px-4 py-2 text-sm"
+          >
+            <strong>
+              {data?.courses.find((c) => c.id === exam.courseId)?.code} ·
+              Semester exam
+            </strong>
+            <span>{formatTimeRange(exam.startTime, exam.endTime)}</span>
+            {exam.room && <span>{exam.room}</span>}
+          </div>
+        ))}
+        <div className="min-h-0 flex-1">
+          {!data ? (
+            <p className="p-8 text-center">
+              {!seriesOptions.length
+                ? "Your series is not configured yet"
+                : canEdit
+                  ? "Create a draft in Semester setup."
+                  : "No semester published yet"}
+            </p>
+          ) : !visible ? (
+            <SectionLocked section="routine" canEdit={false} />
+          ) : editable ? (
+            <ClassRoutineActions
+              key={data.semester.id + date + view}
+              data={{ ...data, results: [], finalExams: [] }}
+              seriesCode={selectedSeries}
+              grid={grid}
+            />
+          ) : (
+            <RoutineGrid {...grid} />
+          )}
+        </div>
+      </div>
     </WeekOptions>
   );
 }

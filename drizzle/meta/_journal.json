@@ -120,6 +120,20 @@
       "when": 1797960945943,
       "tag": "0016_calendar_occurrence_overrides",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797962777857,
+      "tag": "0017_test_slide_selection",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797963983530,
+      "tag": "0018_lab_finals",
+      "breakpoints": true
     }
   ]
 }

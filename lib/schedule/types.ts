@@ -14,7 +14,20 @@ export interface SeriesOption {
 }
 
 export type Vacation = { name: string; start: string; end: string };
+export type LabFinal = {
+  courseId: string;
+  group: "first" | "second";
+  slot: string;
+};
+export type LabViva = {
+  date: string;
+  first: string;
+  second: string;
+  room: string;
+};
+export type LabFinals = { finals: LabFinal[]; viva: LabViva | null };
 export interface SemesterOption {
+  labFinals?: LabFinals | null;
   vacations?: Vacation[];
   id: string;
   seriesCode: string;
@@ -30,6 +43,8 @@ export interface SemesterOption {
 }
 
 export interface TeacherView {
+  topicKeys?: string[];
+  slides?: Pick<LectureSlideView, "id" | "title" | "topicKeys" | "driveUrl">[];
   photo?: string;
   id: string;
   courseId: string;
@@ -81,6 +96,7 @@ export interface CalendarChangeView {
 }
 
 export interface ClassTestView {
+  slideIds?: string[];
   published?: boolean;
   id: string;
   courseId: string;
@@ -152,6 +168,7 @@ export interface SemesterData {
 }
 
 export interface RoutineGridEntry {
+  labFinal?: boolean;
   attendanceId?: string;
   originalDate?: string;
   teacherAssignmentId?: string;

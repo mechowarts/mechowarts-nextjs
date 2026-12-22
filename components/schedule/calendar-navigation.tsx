@@ -132,210 +132,217 @@ export default function CalendarNavigation({
     </>
   );
   return (
-    <HeaderActions>
-      {week && (
-        <>
-          <WeekPicker
-            week={week}
-            label={view === "month" || view === "semester" ? label : weekTitle}
-          />
-          <div className="hidden w-24 min-[500px]:block">{viewSelect}</div>
-          {(
-            [
-              ["Previous " + view, step(-1), ChevronLeft],
-              ["Today", today, CalendarDays],
-              ["Next " + view, step(1), ChevronRight],
-            ] as const
-          ).map(([name, target, Icon]) =>
-            view === "semester" && name !== "Today" ? null : (
-              <HeaderTool key={name} label={name}>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className={
-                    name === "Today" && view !== "semester"
-                      ? "max-[365px]:hidden"
-                      : undefined
-                  }
-                  asChild
-                >
-                  <Link
-                    aria-label={name}
-                    href={href(
-                      target,
-                      group,
-                      view === "semester" ? "week" : view,
-                    )}
-                  >
-                    <Icon />
-                  </Link>
-                </Button>
-              </HeaderTool>
-            ),
-          )}
-          {(view === "week" || view === "day") && (
-            <span className="hidden min-w-0 shrink! truncate px-2 text-sm font-medium xl:block">
-              {label}
-            </span>
-          )}
-        </>
-      )}
-      <span className="ml-auto" />
-      <div
-        className={
-          week
-            ? "hidden items-center gap-1 xl:flex [&>select]:w-32"
-            : "flex min-w-0 gap-1 [&>select]:max-w-32"
-        }
-      >
-        {selectors}
-      </div>
-      {week && (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              size="icon-sm"
-              variant={
-                filters.kind ||
-                filters.course ||
-                filters.teacher ||
-                group ||
-                filters.weekends
-                  ? "secondary"
-                  : "ghost"
+    <>
+      <HeaderActions primary>
+        {week && (
+          <>
+            <WeekPicker
+              week={week}
+              label={
+                view === "month" || view === "semester" ? label : weekTitle
               }
-              aria-label="Calendar settings"
-              title="Calendar settings"
-            >
-              <ListFilter />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            className="max-h-[85dvh] max-w-[calc(100vw-1rem)] overflow-y-auto"
-          >
-            <form
-              className="grid gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const values = new FormData(e.currentTarget);
-                const get = (key: string) => String(values.get(key) ?? "");
-                router.push(
-                  href(date, get("group"), view, {
-                    weekends: values.has("weekends"),
-                    course: get("course"),
-                    kind: get("kind"),
-                    teacher: get("teacher"),
-                  }),
-                );
-                setOpen(false);
-              }}
-            >
-              <h2 className="text-sm font-semibold">Calendar settings</h2>
+            />
+            <div className="hidden w-24 min-[500px]:block">{viewSelect}</div>
+            {(
+              [
+                ["Previous " + view, step(-1), ChevronLeft],
+                ["Today", today, CalendarDays],
+                ["Next " + view, step(1), ChevronRight],
+              ] as const
+            ).map(([name, target, Icon]) =>
+              view === "semester" && name !== "Today" ? null : (
+                <HeaderTool key={name} label={name}>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className={
+                      name === "Today" && view !== "semester"
+                        ? "max-[365px]:hidden"
+                        : undefined
+                    }
+                    asChild
+                  >
+                    <Link
+                      aria-label={name}
+                      href={href(
+                        target,
+                        group,
+                        view === "semester" ? "week" : view,
+                      )}
+                    >
+                      <Icon />
+                    </Link>
+                  </Button>
+                </HeaderTool>
+              ),
+            )}
+            {(view === "week" || view === "day") && (
+              <span className="hidden min-w-0 shrink! truncate px-2 text-sm font-medium xl:block">
+                {label}
+              </span>
+            )}
+          </>
+        )}
+      </HeaderActions>
+      <HeaderActions>
+        <div
+          className={
+            week
+              ? "hidden items-center gap-1 xl:flex [&>select]:w-32"
+              : "flex min-w-0 gap-1 [&>select]:max-w-32"
+          }
+        >
+          {selectors}
+        </div>
+        {week && (
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
               <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-[365px]:hidden"
-                onClick={() => {
+                size="icon-sm"
+                variant={
+                  filters.kind ||
+                  filters.course ||
+                  filters.teacher ||
+                  group ||
+                  filters.weekends
+                    ? "secondary"
+                    : "ghost"
+                }
+                aria-label="Calendar settings"
+                title="Calendar settings"
+              >
+                <ListFilter />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              className="max-h-[85dvh] max-w-[calc(100vw-1rem)] overflow-y-auto"
+            >
+              <form
+                className="grid gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const values = new FormData(e.currentTarget);
+                  const get = (key: string) => String(values.get(key) ?? "");
                   router.push(
-                    href(today, group, view === "semester" ? "week" : view),
+                    href(date, get("group"), view, {
+                      weekends: values.has("weekends"),
+                      course: get("course"),
+                      kind: get("kind"),
+                      teacher: get("teacher"),
+                    }),
                   );
                   setOpen(false);
                 }}
               >
-                Today
-              </Button>
-              <label className="grid gap-1 text-xs min-[500px]:hidden">
-                Calendar view{viewSelect}
-              </label>
-              {(options.length > 1 || semesters.length > 1) && (
-                <div className="grid min-w-0 gap-2 xl:hidden">{selectors}</div>
-              )}
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox name="weekends" defaultChecked={filters.weekends} />{" "}
-                Show weekends
-              </label>
-              <label className="grid gap-1 text-xs">
-                Event type
-                <select
-                  name="kind"
-                  defaultValue={filters.kind}
-                  className={style}
-                >
-                  <option value="">All events</option>
-                  <option value="class">Classes</option>
-                  <option value="lab">Labs</option>
-                  <option value="test">Class tests</option>
-                </select>
-              </label>
-              <label className="grid min-w-0 gap-1 text-xs">
-                Course
-                <select
-                  name="course"
-                  defaultValue={filters.course}
-                  className={style + " w-full min-w-0"}
-                >
-                  <option value="">All courses</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.code} · {c.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-xs">
-                Teacher
-                <select
-                  name="teacher"
-                  defaultValue={filters.teacher}
-                  className={style}
-                >
-                  <option value="">All teachers</option>
-                  {teachers.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              {showGroups && (
-                <label className="grid gap-1 text-xs">
-                  Lab group
-                  <select
-                    name="group"
-                    defaultValue={group ?? ""}
-                    className={style}
-                  >
-                    <option value="">All rolls</option>
-                    <option value="first">{labLabels.first}</option>
-                    <option value="second">{labLabels.second}</option>
-                  </select>
-                </label>
-              )}
-              <div className="flex justify-between">
+                <h2 className="text-sm font-semibold">Calendar settings</h2>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
+                  className="min-[365px]:hidden"
                   onClick={() => {
                     router.push(
-                      href(date, null, view, {
-                        weekends: false,
-                        course: "",
-                        teacher: "",
-                        kind: "",
-                      }),
+                      href(today, group, view === "semester" ? "week" : view),
                     );
                     setOpen(false);
                   }}
                 >
-                  Reset
+                  Today
                 </Button>
-                <Button size="sm">Apply</Button>
-              </div>
-            </form>
-          </PopoverContent>
-        </Popover>
-      )}
-    </HeaderActions>
+                <label className="grid gap-1 text-xs min-[500px]:hidden">
+                  Calendar view{viewSelect}
+                </label>
+                {(options.length > 1 || semesters.length > 1) && (
+                  <div className="grid min-w-0 gap-2 xl:hidden">
+                    {selectors}
+                  </div>
+                )}
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox name="weekends" defaultChecked={filters.weekends} />{" "}
+                  Show weekends
+                </label>
+                <label className="grid gap-1 text-xs">
+                  Event type
+                  <select
+                    name="kind"
+                    defaultValue={filters.kind}
+                    className={style}
+                  >
+                    <option value="">All events</option>
+                    <option value="class">Classes</option>
+                    <option value="lab">Labs</option>
+                    <option value="test">Class tests</option>
+                  </select>
+                </label>
+                <label className="grid min-w-0 gap-1 text-xs">
+                  Course
+                  <select
+                    name="course"
+                    defaultValue={filters.course}
+                    className={style + " w-full min-w-0"}
+                  >
+                    <option value="">All courses</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.code} · {c.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs">
+                  Teacher
+                  <select
+                    name="teacher"
+                    defaultValue={filters.teacher}
+                    className={style}
+                  >
+                    <option value="">All teachers</option>
+                    {teachers.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
+                {showGroups && (
+                  <label className="grid gap-1 text-xs">
+                    Lab group
+                    <select
+                      name="group"
+                      defaultValue={group ?? ""}
+                      className={style}
+                    >
+                      <option value="">All rolls</option>
+                      <option value="first">{labLabels.first}</option>
+                      <option value="second">{labLabels.second}</option>
+                    </select>
+                  </label>
+                )}
+                <div className="flex justify-between">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      router.push(
+                        href(date, null, view, {
+                          weekends: false,
+                          course: "",
+                          teacher: "",
+                          kind: "",
+                        }),
+                      );
+                      setOpen(false);
+                    }}
+                  >
+                    Reset
+                  </Button>
+                  <Button size="sm">Apply</Button>
+                </div>
+              </form>
+            </PopoverContent>
+          </Popover>
+        )}
+      </HeaderActions>
+    </>
   );
 }

@@ -60,11 +60,17 @@ export default function SchedulePickers({
       {seriesOptions.length > 1 ? (
         <div
           className={
-            compact ? "w-24 sm:w-28" : "flex min-w-[170px] flex-col gap-1.5"
+            compact
+              ? "w-24 in-data-[header-menu]:w-full! sm:w-28"
+              : "flex min-w-[170px] flex-col gap-1.5"
           }
         >
           <Label
-            className={compact ? "sr-only" : undefined}
+            className={
+              compact
+                ? "sr-only in-data-[header-menu]:not-sr-only in-data-[header-menu]:mb-2 in-data-[header-menu]:text-xs"
+                : undefined
+            }
             htmlFor="series-picker"
           >
             Series

@@ -1,0 +1,2214 @@
+{
+  "id": "8faba145-1936-4568-9e5a-b2fa87f912e9",
+  "prevId": "c74e9f05-1346-4bb5-80bd-ebf71a2d15cf",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.private_attendance": {
+      "name": "private_attendance",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurrence": {
+          "name": "occurrence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "present": {
+          "name": "present",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "private_attendance_course_id_courses_id_fk": {
+          "name": "private_attendance_course_id_courses_id_fk",
+          "tableFrom": "private_attendance",
+          "tableTo": "courses",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "private_attendance_user_id_course_id_occurrence_pk": {
+          "name": "private_attendance_user_id_course_id_occurrence_pk",
+          "columns": ["user_id", "course_id", "occurrence"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.calendar_changes": {
+      "name": "calendar_changes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "semester_id": {
+          "name": "semester_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_date": {
+          "name": "target_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_date": {
+          "name": "original_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaces_meeting_id": {
+          "name": "replaces_meeting_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "second_teacher_assignment_id": {
+          "name": "second_teacher_assignment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "week_start_date": {
+          "name": "week_start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "calendar_change_action",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weekly_meeting_id": {
+          "name": "weekly_meeting_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "teacher_assignment_id": {
+          "name": "teacher_assignment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lab_group": {
+          "name": "lab_group",
+          "type": "lab_group",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day": {
+          "name": "day",
+          "type": "schedule_day",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_period": {
+          "name": "first_period",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_count": {
+          "name": "period_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "room": {
+          "name": "room",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "calendar_changes_semester_date_idx": {
+          "name": "calendar_changes_semester_date_idx",
+          "columns": [
+            {
+              "expression": "semester_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendar_changes_semester_id_semesters_id_fk": {
+          "name": "calendar_changes_semester_id_semesters_id_fk",
+          "tableFrom": "calendar_changes",
+          "tableTo": "semesters",
+          "columnsFrom": ["semester_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_changes_replaces_meeting_id_weekly_meetings_id_fk": {
+          "name": "calendar_changes_replaces_meeting_id_weekly_meetings_id_fk",
+          "tableFrom": "calendar_changes",
+          "tableTo": "weekly_meetings",
+          "columnsFrom": ["replaces_meeting_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "calendar_changes_second_teacher_assignment_id_teacher_assignments_id_fk": {
+          "name": "calendar_changes_second_teacher_assignment_id_teacher_assignments_id_fk",
+          "tableFrom": "calendar_changes",
+          "tableTo": "teacher_assignments",
+          "columnsFrom": ["second_teacher_assignment_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_changes_weekly_meeting_id_weekly_meetings_id_fk": {
+          "name": "calendar_changes_weekly_meeting_id_weekly_meetings_id_fk",
+          "tableFrom": "calendar_changes",
+          "tableTo": "weekly_meetings",
+          "columnsFrom": ["weekly_meeting_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_changes_course_teacher_fk": {
+          "name": "calendar_changes_course_teacher_fk",
+          "tableFrom": "calendar_changes",
+          "tableTo": "teacher_assignments",
+          "columnsFrom": ["course_id", "teacher_assignment_id"],
+          "columnsTo": ["course_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "calendar_changes_one_target_check": {
+          "name": "calendar_changes_one_target_check",
+          "value": "(\"calendar_changes\".\"target_date\" is not null and \"calendar_changes\".\"week_start_date\" is null) or (\"calendar_changes\".\"target_date\" is null and \"calendar_changes\".\"week_start_date\" is not null)"
+        },
+        "calendar_changes_action_shape_check": {
+          "name": "calendar_changes_action_shape_check",
+          "value": "(\"calendar_changes\".\"action\" = 'remove' and \"calendar_changes\".\"weekly_meeting_id\" is not null) or (\"calendar_changes\".\"action\" = 'add' and \"calendar_changes\".\"weekly_meeting_id\" is null and \"calendar_changes\".\"course_id\" is not null and \"calendar_changes\".\"teacher_assignment_id\" is not null and \"calendar_changes\".\"day\" is not null and \"calendar_changes\".\"first_period\" is not null and \"calendar_changes\".\"period_count\" is not null and \"calendar_changes\".\"room\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.class_tests": {
+      "name": "class_tests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "teacher_assignment_id": {
+          "name": "teacher_assignment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published": {
+          "name": "published",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "slot_number": {
+          "name": "slot_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "planned_day": {
+          "name": "planned_day",
+          "type": "schedule_day",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "planned_week": {
+          "name": "planned_week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirmed_date": {
+          "name": "confirmed_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_start": {
+          "name": "period_start",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_count": {
+          "name": "period_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "custom_start_time": {
+          "name": "custom_start_time",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "custom_end_time": {
+          "name": "custom_end_time",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "room": {
+          "name": "room",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "topics": {
+          "name": "topics",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "topic_keys": {
+          "name": "topic_keys",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "slide_count": {
+          "name": "slide_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slide_ids": {
+          "name": "slide_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "state": {
+          "name": "state",
+          "type": "class_test_state",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'planned'"
+        },
+        "cancellation_notice": {
+          "name": "cancellation_notice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "class_tests_course_id_idx": {
+          "name": "class_tests_course_id_idx",
+          "columns": [
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "class_tests_course_teacher_fk": {
+          "name": "class_tests_course_teacher_fk",
+          "tableFrom": "class_tests",
+          "tableTo": "teacher_assignments",
+          "columnsFrom": ["course_id", "teacher_assignment_id"],
+          "columnsTo": ["course_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "class_tests_teacher_slot_unique": {
+          "name": "class_tests_teacher_slot_unique",
+          "nullsNotDistinct": false,
+          "columns": ["teacher_assignment_id", "slot_number"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "class_tests_slot_number_check": {
+          "name": "class_tests_slot_number_check",
+          "value": "\"class_tests\".\"slot_number\" > 0"
+        },
+        "class_tests_slide_count_check": {
+          "name": "class_tests_slide_count_check",
+          "value": "\"class_tests\".\"slide_count\" is null or \"class_tests\".\"slide_count\" between 0 and 999"
+        },
+        "class_tests_planned_week_check": {
+          "name": "class_tests_planned_week_check",
+          "value": "\"class_tests\".\"planned_week\" is null or \"class_tests\".\"planned_week\" > 0"
+        },
+        "class_tests_period_pair_check": {
+          "name": "class_tests_period_pair_check",
+          "value": "(\"class_tests\".\"period_start\" is null and \"class_tests\".\"period_count\" is null) or (\"class_tests\".\"period_start\" is not null and \"class_tests\".\"period_count\" is not null and \"class_tests\".\"period_start\" between 1 and 9 and \"class_tests\".\"period_count\" between 1 and 9)"
+        },
+        "class_tests_custom_time_pair_check": {
+          "name": "class_tests_custom_time_pair_check",
+          "value": "(\"class_tests\".\"custom_start_time\" is null and \"class_tests\".\"custom_end_time\" is null) or (\"class_tests\".\"custom_start_time\" is not null and \"class_tests\".\"custom_end_time\" is not null and \"class_tests\".\"custom_end_time\" > \"class_tests\".\"custom_start_time\")"
+        },
+        "class_tests_confirmed_schedule_check": {
+          "name": "class_tests_confirmed_schedule_check",
+          "value": "\"class_tests\".\"state\" <> 'confirmed' or (\"class_tests\".\"confirmed_date\" is not null and ((\"class_tests\".\"period_start\" is not null and \"class_tests\".\"period_count\" is not null and \"class_tests\".\"custom_start_time\" is null and \"class_tests\".\"custom_end_time\" is null) or (\"class_tests\".\"period_start\" is null and \"class_tests\".\"period_count\" is null and \"class_tests\".\"custom_start_time\" is not null and \"class_tests\".\"custom_end_time\" is not null)))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.course_books": {
+      "name": "course_books",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author": {
+          "name": "author",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "course_books_course_idx": {
+          "name": "course_books_course_idx",
+          "columns": [
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "course_books_course_id_courses_id_fk": {
+          "name": "course_books_course_id_courses_id_fk",
+          "tableFrom": "course_books",
+          "tableTo": "courses",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.courses": {
+      "name": "courses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "semester_id": {
+          "name": "semester_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "course_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credits": {
+          "name": "credits",
+          "type": "numeric(4, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lab_switch_after_week": {
+          "name": "lab_switch_after_week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact": {
+          "name": "contact",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "syllabus": {
+          "name": "syllabus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "courses_semester_id_idx": {
+          "name": "courses_semester_id_idx",
+          "columns": [
+            {
+              "expression": "semester_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "courses_semester_id_semesters_id_fk": {
+          "name": "courses_semester_id_semesters_id_fk",
+          "tableFrom": "courses",
+          "tableTo": "semesters",
+          "columnsFrom": ["semester_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "courses_semester_code_unique": {
+          "name": "courses_semester_code_unique",
+          "nullsNotDistinct": false,
+          "columns": ["semester_id", "code"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.curriculum": {
+      "name": "curriculum",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "varchar(24)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "course_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "elective": {
+          "name": "elective",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "credits": {
+          "name": "credits",
+          "type": "numeric(4, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact": {
+          "name": "contact",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "syllabus": {
+          "name": "syllabus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.final_exams": {
+      "name": "final_exams",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published": {
+          "name": "published",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "exam_date": {
+          "name": "exam_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_time": {
+          "name": "end_time",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "room": {
+          "name": "room",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "syllabus": {
+          "name": "syllabus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "final_exams_exam_date_idx": {
+          "name": "final_exams_exam_date_idx",
+          "columns": [
+            {
+              "expression": "exam_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "final_exams_course_id_courses_id_fk": {
+          "name": "final_exams_course_id_courses_id_fk",
+          "tableFrom": "final_exams",
+          "tableTo": "courses",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "final_exams_course_unique": {
+          "name": "final_exams_course_unique",
+          "nullsNotDistinct": false,
+          "columns": ["course_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "final_exams_time_range_check": {
+          "name": "final_exams_time_range_check",
+          "value": "\"final_exams\".\"end_time\" > \"final_exams\".\"start_time\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.lecture_slides": {
+      "name": "lecture_slides",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "teacher_assignment_id": {
+          "name": "teacher_assignment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "drive_url": {
+          "name": "drive_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic_keys": {
+          "name": "topic_keys",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "taught_topic_keys": {
+          "name": "taught_topic_keys",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "taught_without_topics": {
+          "name": "taught_without_topics",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "lecture_slides_course_id_idx": {
+          "name": "lecture_slides_course_id_idx",
+          "columns": [
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lecture_slides_teacher_id_idx": {
+          "name": "lecture_slides_teacher_id_idx",
+          "columns": [
+            {
+              "expression": "teacher_assignment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lecture_slides_course_sort_idx": {
+          "name": "lecture_slides_course_sort_idx",
+          "columns": [
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lecture_slides_course_id_courses_id_fk": {
+          "name": "lecture_slides_course_id_courses_id_fk",
+          "tableFrom": "lecture_slides",
+          "tableTo": "courses",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lecture_slides_teacher_assignment_id_teacher_assignments_id_fk": {
+          "name": "lecture_slides_teacher_assignment_id_teacher_assignments_id_fk",
+          "tableFrom": "lecture_slides",
+          "tableTo": "teacher_assignments",
+          "columnsFrom": ["teacher_assignment_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.private_final_results": {
+      "name": "private_final_results",
+      "schema": "",
+      "columns": {
+        "clerk_user_id": {
+          "name": "clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "final_exam_id": {
+          "name": "final_exam_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "result_state",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "score": {
+          "name": "score",
+          "type": "numeric(6, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "private_final_results_exam_idx": {
+          "name": "private_final_results_exam_idx",
+          "columns": [
+            {
+              "expression": "final_exam_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "private_final_results_final_exam_id_final_exams_id_fk": {
+          "name": "private_final_results_final_exam_id_final_exams_id_fk",
+          "tableFrom": "private_final_results",
+          "tableTo": "final_exams",
+          "columnsFrom": ["final_exam_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "private_final_results_clerk_user_id_final_exam_id_pk": {
+          "name": "private_final_results_clerk_user_id_final_exam_id_pk",
+          "columns": ["clerk_user_id", "final_exam_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "private_final_results_score_check": {
+          "name": "private_final_results_score_check",
+          "value": "(\"private_final_results\".\"state\" = 'score' and \"private_final_results\".\"score\" is not null and \"private_final_results\".\"score\" >= 0) or (\"private_final_results\".\"state\" = 'absent' and \"private_final_results\".\"score\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.private_results": {
+      "name": "private_results",
+      "schema": "",
+      "columns": {
+        "clerk_user_id": {
+          "name": "clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "class_test_id": {
+          "name": "class_test_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "result_state",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "score": {
+          "name": "score",
+          "type": "numeric(4, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "private_results_class_test_id_idx": {
+          "name": "private_results_class_test_id_idx",
+          "columns": [
+            {
+              "expression": "class_test_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "private_results_class_test_id_class_tests_id_fk": {
+          "name": "private_results_class_test_id_class_tests_id_fk",
+          "tableFrom": "private_results",
+          "tableTo": "class_tests",
+          "columnsFrom": ["class_test_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "private_results_clerk_user_id_class_test_id_pk": {
+          "name": "private_results_clerk_user_id_class_test_id_pk",
+          "columns": ["clerk_user_id", "class_test_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "private_results_score_range_check": {
+          "name": "private_results_score_range_check",
+          "value": "(\"private_results\".\"state\" = 'score' and \"private_results\".\"score\" is not null and \"private_results\".\"score\" between 0 and 20) or (\"private_results\".\"state\" = 'absent' and \"private_results\".\"score\" is null)"
+        },
+        "private_results_two_decimal_places_check": {
+          "name": "private_results_two_decimal_places_check",
+          "value": "\"private_results\".\"score\" is null or \"private_results\".\"score\" = round(\"private_results\".\"score\", 2)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.private_slide_progress": {
+      "name": "private_slide_progress",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slide_id": {
+          "name": "slide_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "private_slide_progress_slide_id_lecture_slides_id_fk": {
+          "name": "private_slide_progress_slide_id_lecture_slides_id_fk",
+          "tableFrom": "private_slide_progress",
+          "tableTo": "lecture_slides",
+          "columnsFrom": ["slide_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "private_slide_progress_user_id_slide_id_pk": {
+          "name": "private_slide_progress_user_id_slide_id_pk",
+          "columns": ["user_id", "slide_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "private_slide_progress_status_check": {
+          "name": "private_slide_progress_status_check",
+          "value": "\"private_slide_progress\".\"status\" in ('In progress','Done')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.private_topic_progress": {
+      "name": "private_topic_progress",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic_key": {
+          "name": "topic_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "private_topic_progress_course_id_courses_id_fk": {
+          "name": "private_topic_progress_course_id_courses_id_fk",
+          "tableFrom": "private_topic_progress",
+          "tableTo": "courses",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "private_topic_progress_user_id_course_id_topic_key_pk": {
+          "name": "private_topic_progress_user_id_course_id_topic_key_pk",
+          "columns": ["user_id", "course_id", "topic_key"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "private_topic_progress_status_check": {
+          "name": "private_topic_progress_status_check",
+          "value": "\"private_topic_progress\".\"status\" in ('Studying','Learned')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.roll_accounts": {
+      "name": "roll_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "roll": {
+          "name": "roll",
+          "type": "varchar(7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "series_code": {
+          "name": "series_code",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_name": {
+          "name": "full_name",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "roll_accounts_series_code_series_code_fk": {
+          "name": "roll_accounts_series_code_series_code_fk",
+          "tableFrom": "roll_accounts",
+          "tableTo": "series",
+          "columnsFrom": ["series_code"],
+          "columnsTo": ["code"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "roll_accounts_roll_unique": {
+          "name": "roll_accounts_roll_unique",
+          "nullsNotDistinct": false,
+          "columns": ["roll"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "roll_matches_series": {
+          "name": "roll_matches_series",
+          "value": "\"roll_accounts\".\"roll\" ~ '^[0-9]{2}08[0-9]{3}$' and left(\"roll_accounts\".\"roll\",2)=\"roll_accounts\".\"series_code\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.roll_attempts": {
+      "name": "roll_attempts",
+      "schema": "",
+      "columns": {
+        "roll": {
+          "name": "roll",
+          "type": "varchar(7)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "until": {
+          "name": "until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.roll_sessions": {
+      "name": "roll_sessions",
+      "schema": "",
+      "columns": {
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires": {
+          "name": "expires",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "roll_sessions_account_idx": {
+          "name": "roll_sessions_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "roll_sessions_account_id_roll_accounts_id_fk": {
+          "name": "roll_sessions_account_id_roll_accounts_id_fk",
+          "tableFrom": "roll_sessions",
+          "tableTo": "roll_accounts",
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.semesters": {
+      "name": "semesters",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "series_code": {
+          "name": "series_code",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "academic_session": {
+          "name": "academic_session",
+          "type": "varchar(9)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_teaching_date": {
+          "name": "first_teaching_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lab_finals": {
+          "name": "lab_finals",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vacations": {
+          "name": "vacations",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "target_teaching_weeks": {
+          "name": "target_teaching_weeks",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "semester_state",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "routine_published_at": {
+          "name": "routine_published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tests_published_at": {
+          "name": "tests_published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finals_published_at": {
+          "name": "finals_published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "semesters_one_active_per_series": {
+          "name": "semesters_one_active_per_series",
+          "columns": [
+            {
+              "expression": "series_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"semesters\".\"state\" = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "semesters_series_state_idx": {
+          "name": "semesters_series_state_idx",
+          "columns": [
+            {
+              "expression": "series_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "semesters_series_code_series_code_fk": {
+          "name": "semesters_series_code_series_code_fk",
+          "tableFrom": "semesters",
+          "tableTo": "series",
+          "columnsFrom": ["series_code"],
+          "columnsTo": ["code"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "semesters_series_level_session_unique": {
+          "name": "semesters_series_level_session_unique",
+          "nullsNotDistinct": false,
+          "columns": ["series_code", "level", "academic_session"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "semesters_target_weeks_check": {
+          "name": "semesters_target_weeks_check",
+          "value": "\"semesters\".\"target_teaching_weeks\" in (13, 14)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.series": {
+      "name": "series",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "varchar(2)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "series_code_two_digits": {
+          "name": "series_code_two_digits",
+          "value": "\"series\".\"code\" ~ '^[0-9]{2}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.series_representatives": {
+      "name": "series_representatives",
+      "schema": "",
+      "columns": {
+        "series_code": {
+          "name": "series_code",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clerk_user_id": {
+          "name": "clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "series_representatives_clerk_user_id_idx": {
+          "name": "series_representatives_clerk_user_id_idx",
+          "columns": [
+            {
+              "expression": "clerk_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "series_representatives_series_code_series_code_fk": {
+          "name": "series_representatives_series_code_series_code_fk",
+          "tableFrom": "series_representatives",
+          "tableTo": "series",
+          "columnsFrom": ["series_code"],
+          "columnsTo": ["code"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "series_representatives_series_code_clerk_user_id_pk": {
+          "name": "series_representatives_series_code_clerk_user_id_pk",
+          "columns": ["series_code", "clerk_user_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.teacher_assignments": {
+      "name": "teacher_assignments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "teacher_name": {
+          "name": "teacher_name",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "teacher_assignments_course_id_idx": {
+          "name": "teacher_assignments_course_id_idx",
+          "columns": [
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "teacher_assignments_course_id_courses_id_fk": {
+          "name": "teacher_assignments_course_id_courses_id_fk",
+          "tableFrom": "teacher_assignments",
+          "tableTo": "courses",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "teacher_assignments_teacher_name_teachers_name_fk": {
+          "name": "teacher_assignments_teacher_name_teachers_name_fk",
+          "tableFrom": "teacher_assignments",
+          "tableTo": "teachers",
+          "columnsFrom": ["teacher_name"],
+          "columnsTo": ["name"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "teacher_assignments_course_id_id_unique": {
+          "name": "teacher_assignments_course_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["course_id", "id"]
+        },
+        "teacher_assignments_course_teacher_unique": {
+          "name": "teacher_assignments_course_teacher_unique",
+          "nullsNotDistinct": false,
+          "columns": ["course_id", "teacher_name"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.teachers": {
+      "name": "teachers",
+      "schema": "",
+      "columns": {
+        "ruet_profile": {
+          "name": "ruet_profile",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(160)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "full_name": {
+          "name": "full_name",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.topic_progress": {
+      "name": "topic_progress",
+      "schema": "",
+      "columns": {
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic_key": {
+          "name": "topic_key",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "teacher_id": {
+          "name": "teacher_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Planned'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "topic_progress_course_id_courses_id_fk": {
+          "name": "topic_progress_course_id_courses_id_fk",
+          "tableFrom": "topic_progress",
+          "tableTo": "courses",
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "topic_progress_teacher_id_teacher_assignments_id_fk": {
+          "name": "topic_progress_teacher_id_teacher_assignments_id_fk",
+          "tableFrom": "topic_progress",
+          "tableTo": "teacher_assignments",
+          "columnsFrom": ["teacher_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "topic_progress_course_id_topic_key_pk": {
+          "name": "topic_progress_course_id_topic_key_pk",
+          "columns": ["course_id", "topic_key"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.weekly_meetings": {
+      "name": "weekly_meetings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "teacher_assignment_id": {
+          "name": "teacher_assignment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "second_teacher_assignment_id": {
+          "name": "second_teacher_assignment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "switch_week": {
+          "name": "switch_week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lab_group": {
+          "name": "lab_group",
+          "type": "lab_group",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day": {
+          "name": "day",
+          "type": "schedule_day",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_period": {
+          "name": "first_period",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_count": {
+          "name": "period_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "room": {
+          "name": "room",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "weekly_meetings_day_period_idx": {
+          "name": "weekly_meetings_day_period_idx",
+          "columns": [
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "first_period",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "weekly_meetings_course_teacher_fk": {
+          "name": "weekly_meetings_course_teacher_fk",
+          "tableFrom": "weekly_meetings",
+          "tableTo": "teacher_assignments",
+          "columnsFrom": ["course_id", "teacher_assignment_id"],
+          "columnsTo": ["course_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "weekly_meetings_second_teacher_fk": {
+          "name": "weekly_meetings_second_teacher_fk",
+          "tableFrom": "weekly_meetings",
+          "tableTo": "teacher_assignments",
+          "columnsFrom": ["course_id", "second_teacher_assignment_id"],
+          "columnsTo": ["course_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "weekly_meetings_switch_check": {
+          "name": "weekly_meetings_switch_check",
+          "value": "(\"weekly_meetings\".\"second_teacher_assignment_id\" is null and \"weekly_meetings\".\"switch_week\" is null) or\n    (\"weekly_meetings\".\"second_teacher_assignment_id\" is not null and \"weekly_meetings\".\"second_teacher_assignment_id\" <> \"weekly_meetings\".\"teacher_assignment_id\"\n    and (\"weekly_meetings\".\"switch_week\" is null or \"weekly_meetings\".\"switch_week\" between 2 and 14))"
+        },
+        "weekly_meetings_first_period_check": {
+          "name": "weekly_meetings_first_period_check",
+          "value": "\"weekly_meetings\".\"first_period\" between 1 and 9"
+        },
+        "weekly_meetings_period_count_check": {
+          "name": "weekly_meetings_period_count_check",
+          "value": "\"weekly_meetings\".\"period_count\" between 1 and 9"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.calendar_change_action": {
+      "name": "calendar_change_action",
+      "schema": "public",
+      "values": ["add", "remove"]
+    },
+    "public.class_test_state": {
+      "name": "class_test_state",
+      "schema": "public",
+      "values": ["planned", "confirmed", "cancelled"]
+    },
+    "public.course_type": {
+      "name": "course_type",
+      "schema": "public",
+      "values": ["theory", "lab"]
+    },
+    "public.lab_group": {
+      "name": "lab_group",
+      "schema": "public",
+      "values": ["pending", "first", "second"]
+    },
+    "public.result_state": {
+      "name": "result_state",
+      "schema": "public",
+      "values": ["score", "absent"]
+    },
+    "public.schedule_day": {
+      "name": "schedule_day",
+      "schema": "public",
+      "values": ["Sat", "Sun", "Mon", "Tue", "Wed"]
+    },
+    "public.semester_state": {
+      "name": "semester_state",
+      "schema": "public",
+      "values": ["draft", "active", "archived"]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

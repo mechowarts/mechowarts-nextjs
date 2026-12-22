@@ -14,11 +14,11 @@ import { buildExamView } from "@/lib/schedule/exam";
 import TopicTracker from "./topic-tracker";
 import {
   addCalendarChangeAction,
+  saveClassTestAction,
   changeVacationAction,
   savePrivateResultAction,
   saveFinalExamAction,
   updateTopicsAction,
-  saveClassTestAction,
 } from "@/lib/schedule/actions";
 import RoutineGrid from "./routine-grid";
 import SemesterSetup from "./semester-setup";
@@ -451,7 +451,7 @@ const examData: SemesterData = {
     {
       id: "exam",
       courseId: "course",
-      examDate: "2026-12-22",
+      examDate: "2027-02-23",
       startTime: "09:00",
       endTime: "12:00",
       room: "Hall 1",
@@ -463,6 +463,7 @@ const examData: SemesterData = {
 function exams(admin: boolean, schedule = examData) {
   return (
     <ExamActions
+      routineData={schedule}
       active
       isAdmin={admin}
       editorData={admin ? schedule : null}
@@ -471,47 +472,26 @@ function exams(admin: boolean, schedule = examData) {
     />
   );
 }
-it("opens a complete class test form from the empty section", async () => {
-  const user = userEvent.setup();
-  render(exams(true, editable));
-  await user.click(screen.getByRole("button", { name: "Cards" }));
-  expect(screen.getAllByRole("button", { name: /^Add / })).toHaveLength(3);
-  await user.click(screen.getByRole("button", { name: "Add class test" }));
-  expect(screen.queryByLabelText("Date")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Planned week"), {
-    target: { value: "4" },
-  });
-  expect(screen.getByDisplayValue("R-404")).toBeTruthy();
-  expect(
-    screen.getByRole("combobox", { name: "Start period" }).textContent,
-  ).toContain("P6");
-  fireEvent.change(screen.getByLabelText("Room"), {
-    target: { value: "Other room" },
-  });
-  await user.click(screen.getByRole("button", { name: "Save test" }));
-  expect(saveClassTestAction).toHaveBeenCalledWith(
-    expect.objectContaining({
-      courseId: "course",
-      teacherAssignmentId: "t1",
-      confirmedDate: "2026-12-13",
-      periodStart: 6,
-      periodCount: 1,
-      room: "Other room",
-      state: "confirmed",
-    }),
-  );
-  expect(screen.queryByRole("dialog")).toBeNull();
-});
+async function openBoard(
+  user: ReturnType<typeof userEvent.setup>,
+  final: boolean,
+) {
+  const scroll = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  try {
+    screen.getByRole("combobox", { name: "Routine table" }).focus();
+    await user.keyboard(
+      final ? "{Enter}{End}{Enter}" : "{Enter}{ArrowDown}{Enter}",
+    );
+  } finally {
+    HTMLElement.prototype.scrollIntoView = scroll;
+  }
+}
 it("edits the selected semester exam in place", async () => {
   const user = userEvent.setup();
   render(exams(true));
-  await user.click(screen.getByRole("button", { name: "Cards" }));
-  await user.click(
-    within(screen.getByRole("region", { name: "Semester exams" })).getByRole(
-      "button",
-      { name: /Hall 1/ },
-    ),
-  );
+  await openBoard(user, true);
+  await user.click(screen.getByTitle(/Semester exam/));
   expect(screen.getByDisplayValue("All chapters")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Save semester exam" }));
   expect(saveFinalExamAction).toHaveBeenCalledWith(
@@ -526,12 +506,12 @@ it.each([
   async (section, kind, assessmentId, label, score, expectedVersion) => {
     const user = userEvent.setup();
     render(exams(false));
+    await openBoard(user, kind === "final");
     expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
     await user.click(
-      within(screen.getByRole("region", { name: section })).getByRole(
-        "button",
-        { name: /MTE 2205/ },
-      ),
+      within(
+        screen.getByRole("region", { name: section + " table" }),
+      ).getByRole("button", { name: /MTE 2205/ }),
     );
     if (kind === "final") expect(screen.getByDisplayValue("72.5")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(label), {
@@ -563,34 +543,15 @@ it("keeps credits next to the course code and shows both teacher avatars", () =>
 it("shows the assigned teacher on the test card and in the student dialog", async () => {
   const user = userEvent.setup();
   render(exams(false));
+  await openBoard(user, false);
   const card = within(
-    screen.getByRole("region", { name: "Class tests" }),
+    screen.getByRole("region", { name: "Class tests table" }),
   ).getByRole("button", { name: /MTE 2205/ });
   expect(card.querySelector('[data-slot="avatar"]')).toBeTruthy();
   await user.click(card);
   expect(
     screen.getByRole("dialog").querySelector('[data-slot="avatar"]'),
   ).toBeTruthy();
-});
-
-it("folds exam sections independently and restores the entries", async () => {
-  const user = userEvent.setup();
-  render(exams(false));
-  for (const title of [
-    "Upcoming assessments",
-    "Class tests",
-    "Semester exams",
-  ]) {
-    const section = within(screen.getByRole("region", { name: title }));
-    const toggle = section.getByRole("button", { expanded: true });
-    await user.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(section.queryAllByRole("listitem")).toHaveLength(0);
-  }
-  const tests = within(screen.getByRole("region", { name: "Class tests" }));
-  await user.click(tests.getByRole("button", { expanded: false }));
-  expect(tests.getAllByRole("listitem")).toHaveLength(1);
-  expect(screen.getAllByRole("button", { expanded: false })).toHaveLength(2);
 });
 
 it("deletes a calendar occurrence without deleting its weekly meeting", async () => {

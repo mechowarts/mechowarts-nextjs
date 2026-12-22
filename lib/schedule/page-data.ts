@@ -51,6 +51,7 @@ export async function getSchedulePageContext(
     series?: string;
     semester?: string;
     routineOnly?: boolean;
+    includeFinals?: boolean;
   },
   adminAccess?: ScheduleAccess,
 ): Promise<SchedulePageContext | null> {
@@ -72,6 +73,8 @@ export async function getSchedulePageContext(
           ? null
           : access.userId,
         input.routineOnly,
+        input.includeFinals,
+        canEdit || !input.routineOnly,
       )
     : null;
 

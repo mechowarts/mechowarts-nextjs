@@ -1,0 +1,94 @@
+"use client";
+import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from "@/components/ui/popover";
+import type { CourseView } from "@/lib/schedule/types";
+import { cn } from "@/lib/utils";
+
+export function EmptySlot({
+  label,
+  disabled,
+  children,
+  className,
+}: {
+  label: string;
+  disabled: boolean;
+  children: (close: () => void) => ReactNode;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={label}
+          title={label}
+          disabled={disabled}
+          className={cn(
+            "hover:bg-primary/5 absolute inset-0 h-full w-full rounded-none p-0 focus-visible:ring-inset",
+            className,
+          )}
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={label}
+        className="max-h-[min(22rem,var(--radix-popover-content-available-height))] gap-1 overflow-y-auto p-1"
+      >
+        {open && children(() => setOpen(false))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function CourseSlot({
+  courses,
+  label,
+  disabled,
+  onChoose,
+  className,
+}: {
+  courses: CourseView[];
+  label: string;
+  disabled: boolean;
+  onChoose: (course: CourseView) => void;
+  className?: string;
+}) {
+  return (
+    <EmptySlot label={label} disabled={disabled} className={className}>
+      {(close) =>
+        courses.length ? (
+          courses.map((course) => (
+            <Button
+              key={course.id}
+              type="button"
+              variant="ghost"
+              className="h-auto flex-col items-start gap-0 px-2 py-2 text-left"
+              onClick={() => {
+                close();
+                onChoose(course);
+              }}
+            >
+              <span>
+                {course.code} · {course.type === "lab" ? "Lab" : "Theory"}
+              </span>
+              <span className="text-muted-foreground max-w-full truncate text-xs">
+                {course.title}
+              </span>
+            </Button>
+          ))
+        ) : (
+          <p role="status" className="text-muted-foreground p-3 text-sm">
+            No eligible courses for this slot.
+          </p>
+        )
+      }
+    </EmptySlot>
+  );
+}

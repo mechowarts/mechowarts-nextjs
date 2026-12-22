@@ -4,6 +4,13 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { startTransition, type ComponentProps } from "react";
 import { userEvent } from "@testing-library/user-event";
 import DashboardShell from "./dashboard-shell";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
 import HeaderActions from "./header-actions";
 
 vi.mock("@/lib/roll-actions", () => ({ rollLogout: vi.fn() }));
@@ -146,15 +153,18 @@ it.each(["Theories", "Sessionals", "Routine"])(
   },
 );
 
-it("keeps the calendar flush and places actions next to notifications without an Actions toggle", () => {
+it("keeps the calendar flush and shows actions inline when they fit", () => {
   render(shell(true));
   const banner = screen.getByRole("banner");
-  const toolbar = within(banner).getByText("Edit routine").parentElement!;
-  expect(toolbar.parentElement).toBe(banner);
+  expect(
+    within(banner).getByRole("button", { name: "Edit routine" }),
+  ).toBeTruthy();
   expect(within(banner).getByLabelText("Notifications").parentElement).toBe(
     banner,
   );
-  expect(within(banner).queryByText("Actions")).toBeNull();
+  expect(
+    within(banner).queryByRole("button", { name: "More page actions" }),
+  ).toBeNull();
   expect(banner.classList.contains("flex-wrap")).toBe(false);
   expect(screen.getByRole("main").classList.contains("p-0")).toBe(true);
 });
@@ -179,4 +189,60 @@ it("collapses admin navigation and limits roles to admins", async () => {
   expect(screen.getByRole("link", { name: "Series & roles" })).toBeTruthy();
   await user.click(toggle);
   expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
+});
+it("moves overflowing tools into a menu while keeping the table selector visible", async () => {
+  const user = userEvent.setup();
+  let measure = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        measure = callback;
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  render(
+    <DashboardShell profile={null} isAdmin={false} canManage={false}>
+      <HeaderActions primary>
+        <button>Routine table</button>
+      </HeaderActions>
+      <HeaderActions>
+        <button>Week settings</button>
+        <Select defaultValue="1">
+          <SelectTrigger aria-label="Starting week">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="1">Week 1</SelectItem>
+            <SelectItem value="2">Week 2</SelectItem>
+          </SelectContent>
+        </Select>
+      </HeaderActions>
+    </DashboardShell>,
+  );
+  const row = document.getElementById("page-actions")!.parentElement!;
+  Object.defineProperty(row, "offsetWidth", { value: 400 });
+  act(() => measure());
+  expect(screen.getByRole("button", { name: "Routine table" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "More page actions" }));
+  const menu = screen.getByRole("dialog", { name: "Page actions" });
+  expect(
+    within(menu).getByRole("button", { name: "Week settings" }),
+  ).toBeTruthy();
+  const trigger = within(menu).getByRole("combobox");
+  const scroll = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  try {
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Week 2" }));
+    expect(within(menu).getByRole("combobox").textContent).toContain("Week 2");
+  } finally {
+    HTMLElement.prototype.scrollIntoView = scroll;
+  }
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(row.textContent).toContain("Week settings");
 });

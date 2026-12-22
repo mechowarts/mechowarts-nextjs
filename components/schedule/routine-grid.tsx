@@ -345,6 +345,7 @@ export default function RoutineGrid({
                           >
                             P{item.firstPeriod}{" "}
                             {item.kind === "test" ? "Class test · " : ""}
+                            {item.labFinal && "Lab final · "}
                             {item.courseCode} {creditLabel(item)}
                           </button>
                           {entryActions(item)}
@@ -570,6 +571,7 @@ export default function RoutineGrid({
                       {entry.courseTitle}
                     </span>
                   </p>
+                  {entry.labFinal && <strong>Lab final</strong>}
                   {teacherLine(entry)}
                   {entry.labGroup && (
                     <p className="font-medium">{labLabels[entry.labGroup]}</p>
@@ -606,6 +608,7 @@ export default function RoutineGrid({
           <DialogContent className="max-h-[90dvh] gap-3 overflow-y-auto rounded-2xl p-5 max-sm:top-auto max-sm:bottom-0 max-sm:h-auto max-sm:max-h-[92dvh] max-sm:rounded-t-2xl sm:max-w-lg">
             <div className="space-y-1 pr-9">
               <div className="text-primary flex items-center gap-2 text-xs font-semibold">
+                {detail.labFinal && "Lab final · "}
                 {detail.courseCode} {creditLabel(detail)}
               </div>
               <DialogTitle className="text-lg leading-tight tracking-tight">

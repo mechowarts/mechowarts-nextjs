@@ -4,7 +4,14 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { SheetTrigger } from "@/components/ui/sheet";
 
-import { Bell, Menu } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { Bell, Menu, Ellipsis } from "lucide-react";
 
 function pageTitle(pathname: string) {
   if (pathname === "/dashboard") return "Home";
@@ -81,11 +88,13 @@ export default function DashboardHeader({
   course,
   editToggle,
   actionsRef,
+  primaryRef,
   pathname,
   navigating,
 }: {
   course: { code: string; href: string } | null;
   editToggle?: React.ReactNode;
+  primaryRef: (node: HTMLDivElement | null) => void;
   actionsRef: (node: HTMLDivElement | null) => void;
   pathname: string;
   navigating: boolean;
@@ -152,14 +161,12 @@ export default function DashboardHeader({
           </ol>
         </nav>
       </div>
-      <div
-        ref={actionsRef}
-        id="page-actions"
-        hidden={navigating}
-        className={cn(
-          "flex min-w-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto py-1 whitespace-nowrap sm:gap-1 [&_[data-size=icon-sm]]:max-sm:size-8 [&_[data-slot=button]]:rounded-lg [&_svg]:size-4 [&>*]:shrink-0",
-          calendar ? "flex-1 max-sm:gap-0" : "ml-auto",
-        )}
+      <PageTools
+        key={pathname}
+        primaryRef={primaryRef}
+        actionsRef={actionsRef}
+        calendar={calendar}
+        navigating={navigating}
       />
       {editToggle}
       <button
@@ -172,5 +179,112 @@ export default function DashboardHeader({
         <span className="bg-primary absolute top-2 right-2 h-1.5 w-1.5 rounded-full" />
       </button>
     </header>
+  );
+}
+
+type TargetRef = (node: HTMLDivElement | null) => void;
+
+function PageTools({
+  actionsRef,
+  primaryRef,
+  calendar,
+  navigating,
+}: {
+  actionsRef: TargetRef;
+  primaryRef: TargetRef;
+  calendar: boolean;
+  navigating: boolean;
+}) {
+  const area = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    const container = area.current;
+    const tools = row.current;
+    if (!container || !tools || open || typeof ResizeObserver === "undefined")
+      return;
+    const observer = new ResizeObserver(() => {
+      setOverflow(tools.offsetWidth > container.clientWidth);
+    });
+    observer.observe(container);
+    observer.observe(tools);
+    return () => observer.disconnect();
+  }, [open]);
+
+  return (
+    <div
+      hidden={navigating}
+      className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-size=icon-sm]]:max-sm:size-8 [&_svg]:size-4"
+    >
+      <div
+        ref={primaryRef}
+        className={cn(
+          "flex min-w-0 items-center gap-1 empty:hidden",
+          calendar ? "max-sm:gap-0" : "max-w-[calc(100%-2.5rem)] shrink-0",
+        )}
+      />
+      <div
+        className={cn(
+          "relative flex min-w-9 justify-end overflow-hidden",
+          calendar ? "flex-1" : "max-w-max flex-auto",
+          overflow && "max-w-none flex-1",
+        )}
+        ref={area}
+      >
+        <div
+          ref={row}
+          className={cn(
+            "flex w-max shrink-0 items-center gap-1 py-1 whitespace-nowrap [&>*]:shrink-0",
+            overflow && "invisible absolute",
+          )}
+        >
+          <div
+            id="page-actions"
+            className="contents"
+            ref={open ? undefined : actionsRef}
+          />
+        </div>
+        {overflow && (
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="More page actions"
+              >
+                <Ellipsis />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              aria-label="Page actions"
+              ref={panel}
+              onInteractOutside={(event) => {
+                // Header actions are React portals. Radix treats their events as outside the panel.
+                const target = event.target;
+                if (
+                  target instanceof Element &&
+                  (panel.current?.contains(target) ||
+                    target.closest(
+                      '[data-slot="select-content"], [data-slot="popover-content"]',
+                    ))
+                )
+                  event.preventDefault();
+              }}
+              className="max-h-[80dvh] max-w-[calc(100vw-1rem)] overflow-y-auto p-3"
+            >
+              <div
+                ref={open ? actionsRef : undefined}
+                data-header-menu=""
+                className="grid min-w-0 gap-3 [&_[data-size=icon-sm]]:after:content-[attr(aria-label)] [&_[data-slot=button]]:h-10 [&_[data-slot=button]]:w-full [&_[data-slot=button]]:justify-start [&_[data-slot=button]]:gap-2 [&_[data-slot=button]]:px-3 [&_[role=combobox]]:h-10 [&_[role=combobox]]:w-full [&_[role=combobox]]:px-3 [&_[role=combobox]]:text-sm"
+              />
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
+    </div>
   );
 }

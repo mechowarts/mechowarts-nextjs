@@ -1,0 +1,1 @@
+ALTER TABLE "class_tests" ADD COLUMN "slide_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;

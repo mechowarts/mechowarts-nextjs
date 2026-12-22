@@ -1,5 +1,7 @@
 "use client";
 
+import CalendarEntryLink from "./calendar-entry-link";
+
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -34,20 +36,24 @@ export default function FinalEditorSheet({
   close,
   data,
   initialDate,
+  initialCourseId,
 }: {
   editing?: FinalExamView;
   close: () => void;
   data: SemesterData;
   initialDate?: string;
+  initialCourseId?: string;
 }) {
   const { semester } = data;
+  const label = "Semester exam";
   const courses = data.courses.filter(
     (c) =>
-      c.id === editing?.courseId ||
-      !data.finalExams.some((exam) => exam.courseId === c.id),
+      c.type === "theory" &&
+      (c.id === editing?.courseId ||
+        !data.finalExams.some((exam) => exam.courseId === c.id)),
   );
   const [courseId, setCourseId] = useState(
-    editing?.courseId ?? courses[0]?.id ?? "",
+    editing?.courseId ?? initialCourseId ?? courses[0]?.id ?? "",
   );
   const [examDate, setExamDate] = useState(
     editing?.examDate ?? initialDate ?? "",
@@ -63,7 +69,7 @@ export default function FinalEditorSheet({
   const action = useScheduleAction();
   const save = async () => {
     if (!courseId) {
-      action.setError({ message: "Choose a course for the final exam." });
+      action.setError({ message: "Choose a course." });
       return;
     }
     const ok = await action.run(() =>
@@ -84,7 +90,7 @@ export default function FinalEditorSheet({
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this semester exam?")) return;
+    if (!confirm("Delete this " + label.toLowerCase() + "?")) return;
     const ok = await action.run(() =>
       deleteFinalExamAction({
         id,
@@ -104,20 +110,18 @@ export default function FinalEditorSheet({
       }}
     >
       <SheetContent side="right" className="w-full sm:max-w-xl">
-        <SheetHeader>
-          <SheetTitle>
-            {editing ? "Edit semester exam" : "Add semester exam"}
-          </SheetTitle>
-          <SheetDescription>
-            Schedule one semester exam per course in Dhaka time. Students can
-            see saved exams when the semester is active.
+        <SheetHeader className="shrink-0 px-5 py-4 pr-14">
+          <SheetTitle className="text-sm">{label}</SheetTitle>
+          <SheetDescription className="sr-only">
+            Edit {label.toLowerCase()}
           </SheetDescription>
+          {editing && <CalendarEntryLink data={data} entry={editing} />}
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6">
           {!courses.length ? (
             <p>
               {data.courses.length
-                ? "Every course already has an exam. Select an existing exam to edit it."
+                ? "No eligible courses remaining."
                 : "Add a course in Semester setup first."}
             </p>
           ) : (
@@ -192,23 +196,25 @@ export default function FinalEditorSheet({
               </div>
 
               <ActionError error={action.error} />
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={save} disabled={action.pending || !examDate}>
-                  {action.pending ? "Saving…" : "Save semester exam"}
-                </Button>
-                {editing && (
-                  <Button
-                    variant="destructive"
-                    disabled={action.pending}
-                    onClick={() => remove(editing.id)}
-                  >
-                    Delete exam
-                  </Button>
-                )}
-              </div>
             </>
           )}
         </div>
+        {courses.length > 0 && (
+          <div className="bg-popover flex shrink-0 flex-wrap justify-end gap-2 border-t px-5 py-3">
+            <Button onClick={save} disabled={action.pending || !examDate}>
+              {action.pending ? "Saving…" : "Save " + label.toLowerCase()}
+            </Button>
+            {editing && (
+              <Button
+                variant="destructive"
+                disabled={action.pending}
+                onClick={() => remove(editing.id)}
+              >
+                Delete exam
+              </Button>
+            )}
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

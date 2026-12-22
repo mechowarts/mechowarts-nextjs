@@ -146,7 +146,21 @@ export default async function ExamSchedulePage({
               type,
               credits,
               labSwitchAfterWeek,
-              teachers,
+              teachers: teachers.map(
+                ({ id, courseId, teacherName, photo, slides }) => ({
+                  id,
+                  courseId,
+                  teacherName,
+                  photo,
+                  slides: slides
+                    ?.filter((slide) =>
+                      visible.classTests.some((test) =>
+                        test.slideIds?.includes(slide.id),
+                      ),
+                    )
+                    .map((slide) => ({ ...slide, topicKeys: [] })),
+                }),
+              ),
             }),
           ),
           weeklyMeetings:

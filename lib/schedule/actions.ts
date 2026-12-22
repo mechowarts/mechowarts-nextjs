@@ -1,5 +1,7 @@
 "use server";
 
+import { labFinalIssue, labFinalOptions } from "./lab-finals";
+import { classTestIssue, hasTestSlot, TESTS_PER_TEACHER } from "./class-tests";
 import { splitSyllabus } from "./syllabus";
 import { statuses, type TopicStudyStatus, type TopicStatus } from "./topics";
 import { clerkClient } from "@clerk/nextjs/server";
@@ -57,6 +59,7 @@ import type {
   ClassTestState,
   CourseType,
   LabGroup,
+  LabFinals,
   ScheduleDayName,
   SemesterData,
   SemesterState,
@@ -266,6 +269,7 @@ async function loadSemesterDataFromTx(
       level: semesterRow.level,
       academicSession: semesterRow.academicSession,
       firstTeachingDate: semesterRow.firstTeachingDate,
+      labFinals: semesterRow.labFinals,
       vacations: semesterRow.vacations,
       targetTeachingWeeks: semesterRow.targetTeachingWeeks,
       state: semesterRow.state as SemesterState,
@@ -343,6 +347,7 @@ async function loadSemesterDataFromTx(
       topics: row.topics,
       topicKeys: row.topicKeys ?? [],
       slideCount: row.slideCount ?? null,
+      slideIds: row.slideIds,
       state: row.state as ClassTestState,
       cancellationNotice: row.cancellationNotice,
       version: row.version,
@@ -403,6 +408,7 @@ async function assertNoAssessmentOverlap(
   tx: ScheduleTx,
   semesterId: string,
   candidate: {
+    kind: CourseType | "final";
     date: string;
     startTime: string;
     endTime: string;
@@ -413,7 +419,7 @@ async function assertNoAssessmentOverlap(
   const candidateStart = utcMilliseconds(candidate.date, candidate.startTime);
   const candidateEnd = utcMilliseconds(candidate.date, candidate.endTime);
   const courseRows = await tx
-    .select({ id: courses.id })
+    .select({ id: courses.id, type: courses.type })
     .from(courses)
     .where(eq(courses.semesterId, semesterId));
   const courseIds = courseRows.map((row) => row.id);
@@ -431,6 +437,15 @@ async function assertNoAssessmentOverlap(
   for (const test of confirmedTests) {
     if (test.id === candidate.excludeTestId) continue;
     if (!test.confirmedDate) continue;
+    if (
+      test.confirmedDate === candidate.date &&
+      courseRows.find((c) => c.id === test.courseId)?.type === candidate.kind
+    )
+      throw new ActionError(
+        candidate.kind === "lab"
+          ? "A lab quiz is already scheduled for this day."
+          : "A class test is already scheduled for this day.",
+      );
     const range = classTestTimeRange({
       periodStart: test.periodStart,
       periodCount: test.periodCount,
@@ -453,6 +468,14 @@ async function assertNoAssessmentOverlap(
     .where(inArray(finalExams.courseId, courseIds));
   for (const exam of finals) {
     if (exam.id === candidate.excludeFinalId) continue;
+    if (
+      candidate.kind === "final" &&
+      exam.examDate === candidate.date &&
+      courseRows.find((c) => c.id === exam.courseId)?.type === "theory"
+    )
+      throw new ActionError(
+        "A semester exam is already scheduled for this day.",
+      );
     const startTime = normalizeTime(exam.startTime);
     const endTime = normalizeTime(exam.endTime);
     if (!startTime || !endTime) continue;
@@ -1806,6 +1829,10 @@ export async function publishSectionAction(input: {
             })
             .where(eq(semesters.id, semester.id));
         } else if (input.section === "tests") {
+          const issue = classTestIssue(
+            await loadSemesterDataFromTx(tx, semester.id),
+          );
+          if (issue) throw new ActionError(issue);
           await tx
             .update(semesters)
             .set({
@@ -1831,6 +1858,37 @@ export async function publishSectionAction(input: {
 }
 
 /* ───────────────────────── Assessment edit actions ─────────────────────────── */
+
+async function nextTestSlot(
+  tx: ScheduleTx,
+  teacherAssignmentId: string,
+  enforceLimit: boolean,
+  editingId?: string,
+) {
+  const existing = await tx
+    .select({
+      id: classTests.id,
+      slotNumber: classTests.slotNumber,
+      state: classTests.state,
+      plannedWeek: classTests.plannedWeek,
+      plannedDay: classTests.plannedDay,
+      confirmedDate: classTests.confirmedDate,
+    })
+    .from(classTests)
+    .where(eq(classTests.teacherAssignmentId, teacherAssignmentId));
+  if (
+    enforceLimit &&
+    existing.filter((test) => test.id !== editingId && hasTestSlot(test))
+      .length >= TESTS_PER_TEACHER
+  )
+    throw new ActionError(
+      "This teacher already has two class tests for this course.",
+    );
+  return (
+    existing.find((t) => t.id === editingId)?.slotNumber ??
+    existing.reduce((max, row) => Math.max(max, row.slotNumber), 0) + 1
+  );
+}
 
 export async function addClassTestAction(input: {
   semesterId: string;
@@ -1868,12 +1926,7 @@ export async function addClassTestAction(input: {
         throw new ActionError("Use the lab quizzes table to schedule a quiz.");
       }
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
-      const existing = await tx
-        .select({ slotNumber: classTests.slotNumber })
-        .from(classTests)
-        .where(eq(classTests.teacherAssignmentId, input.teacherAssignmentId));
-      const nextSlot =
-        existing.reduce((max, row) => Math.max(max, row.slotNumber), 0) + 1;
+      const nextSlot = await nextTestSlot(tx, input.teacherAssignmentId, true);
       const [created] = await tx
         .insert(classTests)
         .values({
@@ -1910,6 +1963,7 @@ export async function saveClassTestAction(input: {
   room: string | null;
   topicKeys?: string[];
   slideCount?: number | null;
+  slideIds?: string[];
   cancellationNotice: string | null;
   expectedVersion: number;
 }): Promise<ActionResult<{ id: string }>> {
@@ -2077,6 +2131,44 @@ export async function saveClassTestAction(input: {
         seenKeys.add(key);
         topicKeys.push(key);
       }
+      if (topicKeys.length) {
+        const assigned = await tx
+          .select({ key: topicProgress.topicKey })
+          .from(topicProgress)
+          .where(
+            and(
+              eq(topicProgress.courseId, course.id),
+              eq(topicProgress.teacherId, input.teacherAssignmentId),
+              inArray(topicProgress.topicKey, topicKeys),
+            ),
+          );
+        if (assigned.length !== topicKeys.length)
+          throw new ActionError("Choose only topics assigned to this teacher.");
+      }
+      if (
+        input.slideIds !== undefined &&
+        (!Array.isArray(input.slideIds) ||
+          input.slideIds.some((id) => typeof id !== "string"))
+      )
+        throw new ActionError("Choose valid lecture slides.");
+      const slideIds = [...new Set(input.slideIds ?? [])];
+      if (slideIds.length) {
+        const owned = await tx
+          .select({ id: lectureSlides.id })
+          .from(lectureSlides)
+          .where(
+            and(
+              eq(lectureSlides.courseId, course.id),
+              eq(lectureSlides.teacherAssignmentId, input.teacherAssignmentId),
+            ),
+          );
+        const available = new Set(owned.map((s) => s.id));
+        if (slideIds.some((id) => !available.has(id)))
+          throw new ActionError(
+            "Choose slides uploaded for this teacher and course.",
+          );
+      }
+      if (input.slideIds !== undefined) slideCount = slideIds.length || null;
       const topics =
         topicKeys
           .map((key) => topicTextByKey.get(key))
@@ -2099,16 +2191,30 @@ export async function saveClassTestAction(input: {
           date: confirmedDate,
           startTime: range.startTime,
           endTime: range.endTime,
+          kind: course.type,
           excludeTestId: input.id,
         });
       }
 
+      const slotNumber = await nextTestSlot(
+        tx,
+        input.teacherAssignmentId,
+        course.type === "theory" &&
+          hasTestSlot({
+            state: input.state,
+            confirmedDate,
+            plannedDay,
+            plannedWeek,
+          }),
+        input.id,
+      );
       const values = {
         courseId: input.courseId,
         teacherAssignmentId: input.teacherAssignmentId,
         plannedWeek,
         plannedDay,
-        published: true,
+        published: course.type === "lab",
+        slotNumber,
         confirmedDate,
         periodStart,
         periodCount,
@@ -2118,6 +2224,7 @@ export async function saveClassTestAction(input: {
         topics,
         topicKeys,
         slideCount,
+        slideIds,
         state: input.state,
         cancellationNotice,
       };
@@ -2156,16 +2263,9 @@ export async function saveClassTestAction(input: {
         return existing.id;
       }
 
-      const existingTests = await tx
-        .select({ slotNumber: classTests.slotNumber })
-        .from(classTests)
-        .where(eq(classTests.teacherAssignmentId, input.teacherAssignmentId));
-      const slotNumber =
-        existingTests.reduce((max, row) => Math.max(max, row.slotNumber), 0) +
-        1;
       const [created] = await tx
         .insert(classTests)
-        .values({ ...values, slotNumber })
+        .values(values)
         .returning({ id: classTests.id });
       await bumpSemesterVersion(tx, input.semesterId);
       return created.id;
@@ -2205,7 +2305,7 @@ export async function deleteClassTestAction(input: {
         .limit(1);
       if (results.length > 0) {
         throw new ActionError(
-          "This test has saved student results. Cancel it instead of deleting it.",
+          "This test has saved student results and cannot be removed.",
         );
       }
       await tx.delete(classTests).where(eq(classTests.id, test.id));
@@ -2654,6 +2754,52 @@ export async function deleteLectureSlideAction(input: {
   });
 }
 
+export async function saveLabFinalsAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+  plan: LabFinals;
+}): Promise<ActionResult<void>> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    await getScheduleDb().transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      const data = await loadSemesterDataFromTx(tx, input.semesterId);
+      const issue = labFinalIssue(labFinalOptions(data), input.plan);
+      if (issue) throw new ActionError(issue);
+      const { finals, viva } = input.plan;
+      await tx
+        .update(semesters)
+        .set({
+          labFinals: {
+            finals: finals.map(({ courseId, group, slot }) => ({
+              courseId,
+              group,
+              slot,
+            })),
+            viva: viva
+              ? {
+                  date: viva.date,
+                  first: viva.first,
+                  second: viva.second,
+                  room: viva.room.trim(),
+                }
+              : null,
+          },
+          version: sql`${semesters.version} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(eq(semesters.id, input.semesterId));
+    });
+  });
+}
+
 export async function saveFinalExamAction(input: {
   id?: string;
   semesterId: string;
@@ -2692,7 +2838,15 @@ export async function saveFinalExamAction(input: {
         input.seriesCode,
         input.expectedVersion,
       );
-      await getCourseForSemester(tx, input.courseId, input.semesterId);
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      if (course.type !== "theory")
+        throw new ActionError(
+          "Semester exams are only available for theory courses.",
+        );
 
       let existingId: string | null = null;
       if (input.id) {
@@ -2722,6 +2876,7 @@ export async function saveFinalExamAction(input: {
         date: input.examDate,
         startTime: start,
         endTime: end,
+        kind: "final",
         excludeFinalId: existingId ?? undefined,
       });
 

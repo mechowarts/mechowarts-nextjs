@@ -1,5 +1,7 @@
 "use client";
 
+import CalendarEntryLink from "./calendar-entry-link";
+
 import { useState, useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -37,14 +39,16 @@ import {
   validatePeriodSpan,
 } from "@/lib/schedule/dates";
 import type {
-  ClassTestState,
   ScheduleDayName,
   ClassTestView,
   SemesterData,
 } from "@/lib/schedule/types";
 
 import TeacherAvatar from "./teacher-avatar";
-import SyllabusTopicsPicker from "./syllabus-topics-picker";
+import TestSyllabus, {
+  teacherSelection,
+  type TestSelection,
+} from "./test-syllabus";
 import { classTestSlot, teachingWeekStarts } from "@/lib/schedule/calendar";
 import ActionError from "./action-error";
 import { useScheduleAction } from "./use-schedule-action";
@@ -98,9 +102,6 @@ export default function ClassTestEditorSheet({
   const [plannedWeek, setPlannedWeek] = useState(
     String(originalWeek || editing?.plannedWeek || initialWeek || ""),
   );
-  const [state, setState] = useState<ClassTestState>(
-    editing?.state ?? "confirmed",
-  );
   const slot = useMemo(
     () =>
       classTestSlot(
@@ -146,17 +147,14 @@ export default function ClassTestEditorSheet({
   );
   const [roomOverride, setRoom] = useState(editing?.room ?? undefined);
   const room = roomOverride ?? meeting?.room ?? "";
-  const [topicKeys, setTopicKeys] = useState<string[]>(
-    editing?.topicKeys ?? [],
-  );
-  const [slideCountInput, setSlideCountInput] = useState(
-    editing?.slideCount != null ? String(editing.slideCount) : "",
-  );
-  const [notice, setNotice] = useState(editing?.cancellationNotice ?? "");
+  const [selection, setSelection] = useState<TestSelection>({
+    topicKeys: editing?.topicKeys ?? [],
+    slideIds: editing?.slideIds ?? [],
+  });
   const editAction = useScheduleAction();
   const teachers = theoryCourses.find((c) => c.id === courseId)?.teachers ?? [];
   const selectedCourse = theoryCourses.find((c) => c.id === courseId);
-  const chapters = selectedCourse?.chapters ?? [];
+  const teacher = teachers.find((t) => t.id === teacherId);
   const countOptions = PERIOD_OPTIONS.filter((n) =>
     validatePeriodSpan(Number(periodStart), n),
   );
@@ -199,17 +197,16 @@ export default function ClassTestEditorSheet({
           plannedDay ??
           (resolvedDay && isSchoolDay(resolvedDay) ? resolvedDay : null),
         plannedWeek: plannedWeek ? Number(plannedWeek) : null,
-        state,
-        confirmedDate: state === "planned" ? null : date,
+        state: "confirmed",
+        confirmedDate: date,
         timeMode: timeMode === "unset" ? "period" : timeMode,
         periodStart: timeMode === "period" ? Number(periodStart) : null,
         periodCount: timeMode === "period" ? Number(periodCount) : null,
         customStartTime: timeMode === "custom" ? customStart : null,
         customEndTime: timeMode === "custom" ? customEnd : null,
         room,
-        topicKeys,
-        slideCount: slideCountInput ? Number(slideCountInput) : null,
-        cancellationNotice: state === "cancelled" ? notice : null,
+        ...teacherSelection(teacher, selection),
+        cancellationNotice: null,
         expectedVersion: semester.version,
       }),
     );
@@ -217,7 +214,14 @@ export default function ClassTestEditorSheet({
   };
 
   const removeTest = async (id: string) => {
-    if (!confirm("Delete this class test?")) return;
+    if (
+      !confirm(
+        isQuiz
+          ? "Delete this lab quiz?"
+          : "Remove this class test from the schedule? The original class will return.",
+      )
+    )
+      return;
     const ok = await editAction.run(() =>
       deleteClassTestAction({
         id,
@@ -237,16 +241,14 @@ export default function ClassTestEditorSheet({
       }}
     >
       <SheetContent side="right" className="w-full sm:max-w-2xl">
-        <SheetHeader>
-          <SheetTitle>
-            {editing ? "Edit " : "Add "}
-            {isQuiz ? "lab quiz" : "class test"}
+        <SheetHeader className="shrink-0 px-5 py-4 pr-14">
+          <SheetTitle className="text-sm">
+            {selectedCourse?.code} · {isQuiz ? "Lab quiz" : "Class test"}
           </SheetTitle>
-          <SheetDescription>
-            Choose a teaching week. The date follows the planned day or the
-            first class for this course. Students can see saved tests when the
-            semester is active.
+          <SheetDescription className="sr-only">
+            Edit schedule and syllabus
           </SheetDescription>
+          {editing && <CalendarEntryLink data={data} entry={editing} />}
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -257,8 +259,7 @@ export default function ClassTestEditorSheet({
                 value={courseId || undefined}
                 onValueChange={(value) => {
                   setCourseId(value);
-                  setTopicKeys([]);
-                  setSlideCountInput("");
+                  setSelection({ slideIds: [], topicKeys: [] });
                   const course = theoryCourses.find(
                     (item) => item.id === value,
                   );
@@ -288,7 +289,10 @@ export default function ClassTestEditorSheet({
               <Label htmlFor="test-teacher">Teacher</Label>
               <Select
                 value={teacherId || undefined}
-                onValueChange={setTeacherId}
+                onValueChange={(id) => {
+                  setTeacherId(id);
+                  setSelection({ slideIds: [], topicKeys: [] });
+                }}
                 disabled={!!editing || teachers.length === 0}
               >
                 <SelectTrigger
@@ -314,28 +318,6 @@ export default function ClassTestEditorSheet({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="test-state">State</Label>
-              <Select
-                value={state}
-                onValueChange={(value) => setState(value as ClassTestState)}
-              >
-                <SelectTrigger
-                  id="test-state"
-                  className="border-b-input w-full border-b px-2"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="planned">Tentative</SelectItem>
-                  <SelectItem value="confirmed">Confirmed</SelectItem>
-                  {editing && (
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
               <Label htmlFor="test-planned-week-edit">Planned week</Label>
               <Input
                 id="test-planned-week-edit"
@@ -347,7 +329,7 @@ export default function ClassTestEditorSheet({
                   setRescheduled(true);
                   setPlannedWeek(event.target.value);
                 }}
-                placeholder={state === "confirmed" ? "Week number" : "Optional"}
+                placeholder="Week number"
               />
             </div>
             {dayPicker}
@@ -469,44 +451,13 @@ export default function ClassTestEditorSheet({
                 placeholder="L-201"
               />
             </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              {editing?.topics &&
-                !editing.topicKeys?.length &&
-                !topicKeys.length && (
-                  <p className="text-muted-foreground text-xs">
-                    Current topics: {editing.topics}. Select syllabus topics to
-                    replace them.
-                  </p>
-                )}
-              <SyllabusTopicsPicker
-                chapters={chapters}
-                value={topicKeys}
-                onChange={setTopicKeys}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="test-slide-count">Lecture slides to study</Label>
-              <Input
-                id="test-slide-count"
-                type="number"
-                min={0}
-                max={999}
-                value={slideCountInput}
-                onChange={(event) => setSlideCountInput(event.target.value)}
-                placeholder="Optional"
-              />
-            </div>
-            {state === "cancelled" ? (
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="test-notice">Cancellation notice</Label>
-                <Input
-                  id="test-notice"
-                  value={notice}
-                  onChange={(event) => setNotice(event.target.value)}
-                  placeholder="Cancelled by the teacher. A new date will be announced."
-                />
-              </div>
-            ) : null}
+            <TestSyllabus
+              key={teacherId}
+              course={selectedCourse}
+              teacher={teacher}
+              value={selection}
+              onChange={setSelection}
+            />
           </div>
           <p className="text-muted-foreground text-xs">
             {timeMode === "unset"
@@ -519,27 +470,25 @@ export default function ClassTestEditorSheet({
             <p>Assign a teacher to a theory course in Semester setup first.</p>
           )}
           <ActionError error={editAction.error} />
-          <div className="flex flex-wrap gap-2">
+        </div>
+        <div className="bg-popover flex shrink-0 flex-wrap justify-end gap-2 border-t px-5 py-3">
+          <Button
+            onClick={saveEdit}
+            disabled={
+              editAction.pending || !teacherId || !date || timeMode === "unset"
+            }
+          >
+            {editAction.pending ? "Saving…" : "Save test"}
+          </Button>
+          {editing && (
             <Button
-              onClick={saveEdit}
-              disabled={
-                editAction.pending ||
-                !teacherId ||
-                (state === "confirmed" && !date)
-              }
+              variant="destructive"
+              disabled={editAction.pending}
+              onClick={() => removeTest(editing.id)}
             >
-              {editAction.pending ? "Saving…" : "Save test"}
+              {isQuiz ? "Delete quiz" : "Remove from slot"}
             </Button>
-            {editing && (
-              <Button
-                variant="destructive"
-                disabled={editAction.pending}
-                onClick={() => removeTest(editing.id)}
-              >
-                Delete test
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       </SheetContent>
     </Sheet>

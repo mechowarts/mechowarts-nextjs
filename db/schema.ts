@@ -91,6 +91,8 @@ export const semesters = pgTable(
     level: varchar("level", { length: 3 }).notNull(),
     academicSession: varchar("academic_session", { length: 9 }).notNull(),
     firstTeachingDate: date("first_teaching_date").notNull(),
+    labFinals:
+      jsonb("lab_finals").$type<import("@/lib/schedule/types").LabFinals>(),
     vacations: jsonb("vacations")
       .$type<import("@/lib/schedule/types").Vacation[]>()
       .default([])
@@ -301,6 +303,7 @@ export const classTests = pgTable(
     topics: text("topics"),
     topicKeys: jsonb("topic_keys").$type<string[]>().default([]).notNull(),
     slideCount: integer("slide_count"),
+    slideIds: jsonb("slide_ids").$type<string[]>().default([]).notNull(),
     state: classTestState("state").default("planned").notNull(),
     cancellationNotice: text("cancellation_notice"),
     ...timestamps,

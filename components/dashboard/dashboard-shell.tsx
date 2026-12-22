@@ -13,7 +13,7 @@ import {
   useOptimistic,
   useState,
 } from "react";
-import { HeaderActionsTarget } from "./header-actions";
+import { HeaderActionsTarget, PrimaryActionsTarget } from "./header-actions";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 const DesktopSidebar = memo(DashboardSidebar);
@@ -62,6 +62,7 @@ export default function DashboardShell({
   }, [isMobileSidebarOpen, menuReady]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
+  const [primary, setPrimary] = useState<HTMLDivElement | null>(null);
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const sidebar = {
     profile,
@@ -89,66 +90,72 @@ export default function DashboardShell({
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
   return (
-    <HeaderActionsTarget value={actions}>
-      <div className="text-foreground bg-background flex min-h-dvh items-start">
-        <DesktopSidebar
-          {...sidebar}
-          collapsed={isSidebarCollapsed}
-          onToggleCollapse={toggleCollapse}
-        />
-        <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
-          <SheetContent
-            side="left"
-            className="h-dvh max-w-[min(20rem,90vw)] gap-0 p-0 data-open:animate-none"
-            aria-describedby={undefined}
-            showCloseButton={false}
+    <PrimaryActionsTarget value={primary}>
+      <HeaderActionsTarget value={actions}>
+        <div className="text-foreground bg-background flex min-h-dvh items-start">
+          <DesktopSidebar
+            {...sidebar}
+            collapsed={isSidebarCollapsed}
+            onToggleCollapse={toggleCollapse}
+          />
+          <Sheet
+            open={isMobileSidebarOpen}
+            onOpenChange={setIsMobileSidebarOpen}
           >
-            <SheetTitle className="sr-only">Dashboard menu</SheetTitle>
-            <DashboardSidebar
-              {...sidebar}
-              mobileOpen
-              loading={!menuReady}
-              onMobileClose={() => setIsMobileSidebarOpen(false)}
-            />
-          </SheetContent>
-          <div
-            className={
-              calendar || routine
-                ? "flex h-dvh min-w-0 flex-1 flex-col overflow-hidden"
-                : "min-w-0 flex-1"
-            }
-          >
-            <DashboardHeader
-              course={
-                course
-                  ? {
-                      code: course,
-                      href:
-                        pathname + (listParams.size ? "?" + listParams : ""),
-                    }
-                  : null
-              }
-              editToggle={editToggle}
-              actionsRef={setActions}
-              pathname={pathname}
-              navigating={navigating}
-            />
-            {navigating && <DashboardLoading />}
-            <main
-              hidden={navigating}
+            <SheetContent
+              side="left"
+              className="h-dvh max-w-[min(20rem,90vw)] gap-0 p-0 data-open:animate-none"
+              aria-describedby={undefined}
+              showCloseButton={false}
+            >
+              <SheetTitle className="sr-only">Dashboard menu</SheetTitle>
+              <DashboardSidebar
+                {...sidebar}
+                mobileOpen
+                loading={!menuReady}
+                onMobileClose={() => setIsMobileSidebarOpen(false)}
+              />
+            </SheetContent>
+            <div
               className={
-                calendar
-                  ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
-                  : routine
-                    ? "min-h-0 min-w-0 flex-1 overflow-auto"
-                    : "min-w-0 px-4 py-5 md:px-6 lg:px-8"
+                calendar || routine
+                  ? "flex h-dvh min-w-0 flex-1 flex-col overflow-hidden"
+                  : "min-w-0 flex-1"
               }
             >
-              {children}
-            </main>
-          </div>
-        </Sheet>
-      </div>
-    </HeaderActionsTarget>
+              <DashboardHeader
+                course={
+                  course
+                    ? {
+                        code: course,
+                        href:
+                          pathname + (listParams.size ? "?" + listParams : ""),
+                      }
+                    : null
+                }
+                editToggle={editToggle}
+                actionsRef={setActions}
+                primaryRef={setPrimary}
+                pathname={pathname}
+                navigating={navigating}
+              />
+              {navigating && <DashboardLoading />}
+              <main
+                hidden={navigating}
+                className={
+                  calendar
+                    ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
+                    : routine
+                      ? "min-h-0 min-w-0 flex-1 overflow-auto"
+                      : "min-w-0 px-4 py-5 md:px-6 lg:px-8"
+                }
+              >
+                {children}
+              </main>
+            </div>
+          </Sheet>
+        </div>
+      </HeaderActionsTarget>
+    </PrimaryActionsTarget>
   );
 }

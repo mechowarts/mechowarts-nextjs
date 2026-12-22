@@ -1,9 +1,24 @@
 "use client";
 
 import { useState, type DragEvent } from "react";
-import { ClipboardList, GraduationCap, Plus } from "lucide-react";
+import { CalendarPlus, ClipboardList, GraduationCap, Send } from "lucide-react";
+import HeaderActions from "@/components/dashboard/header-actions";
+import HeaderTool from "@/components/dashboard/header-tool";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+} from "@/components/ui/select";
+import { classTestIssue, chronologicalTests } from "@/lib/schedule/class-tests";
+import { CourseSlot } from "./empty-slot";
+import TeacherAvatar from "./teacher-avatar";
+import ClassTestPicker, { type TestChoice } from "./class-test-picker";
 import { Button } from "@/components/ui/button";
 import {
+  publishSectionAction,
   saveClassTestAction,
   saveFinalExamAction,
 } from "@/lib/schedule/actions";
@@ -46,7 +61,12 @@ type EditorState =
       week?: number;
       day?: ScheduleDayName;
     }
-  | { kind: "final"; editing?: FinalExamView; date?: string };
+  | {
+      kind: "final";
+      editing?: FinalExamView;
+      date?: string;
+      courseId?: string;
+    };
 
 function cellKey(week: string, day: ExamTableDay) {
   return week + "|" + day;
@@ -61,6 +81,8 @@ export default function ExamTableView({
   board?: "test" | "quiz" | "final";
   onView?: (kind: "test" | "final", id: string) => void;
 }) {
+  const finalsBoard = board === "final";
+  const finalLabel = "Semester exam";
   const quiz = board === "quiz";
   const heading = quiz ? "Lab quizzes" : "Class tests";
   const days = EXAM_TABLE_DAYS.filter((item) => isSchoolDay(item.day));
@@ -69,6 +91,44 @@ export default function ExamTableView({
   const [over, setOver] = useState<string>();
   const [extraWeeks, setExtraWeeks] = useState(4);
   const action = useScheduleAction();
+  const [examStart, setExamStart] = useState("");
+  const [startWeek, setStartWeek] = useState(1);
+  const testBoard = !finalsBoard && !quiz;
+  function publishTests() {
+    const issue = classTestIssue(data);
+    if (issue) return action.setError({ message: issue });
+    void action.run(() =>
+      publishSectionAction({
+        semesterId: data.semester.id,
+        seriesCode: data.semester.seriesCode,
+        section: "tests",
+        expectedVersion: data.semester.version,
+      }),
+    );
+  }
+
+  function scheduleTest({ entry, teacher }: TestChoice, week: number) {
+    void action.run(() =>
+      saveClassTestAction({
+        semesterId: data.semester.id,
+        seriesCode: data.semester.seriesCode,
+        expectedVersion: data.semester.version,
+        courseId: entry.courseId,
+        teacherAssignmentId: teacher.id,
+        plannedWeek: week,
+        plannedDay: entry.day,
+        state: "confirmed",
+        confirmedDate: entry.date,
+        timeMode: "period",
+        periodStart: entry.firstPeriod,
+        periodCount: entry.periodCount,
+        room: entry.room,
+        customStartTime: null,
+        customEndTime: null,
+        cancellationNotice: null,
+      }),
+    );
+  }
 
   const courses = new Map(data.courses.map((course) => [course.id, course]));
   const teachers = new Map<string, string>();
@@ -78,14 +138,41 @@ export default function ExamTableView({
     }
   }
 
-  const tests = data.classTests.filter(
+  const tests = chronologicalTests(data).filter(
     (test) => (courses.get(test.courseId)?.type === "lab") === quiz,
   );
-  const testWeeks = classTestWeeks({
+  const allWeeks = classTestWeeks({
     ...data,
     classTests: tests,
   });
-  const examWeeks = finalExamWeeks(data, extraWeeks);
+  const teachingWeeks = allWeeks.filter((column) => column.number !== null);
+  const firstWeek = testBoard
+    ? teachingWeeks.find((column) => column.number === startWeek)
+    : undefined;
+  const testWeeks = firstWeek
+    ? allWeeks.filter((column) => column.week >= firstWeek.week)
+    : allWeeks;
+  const assessments = data.finalExams.filter(
+    (exam) => courses.get(exam.courseId)?.type === "theory",
+  );
+  const finalColumns = finalExamWeeks(
+    { ...data, finalExams: assessments },
+    extraWeeks,
+  );
+  const afterClasses = finalColumns.filter(
+    (column) => column.week > (teachingWeeks.at(-1)?.week ?? ""),
+  );
+  const firstExamWeek =
+    afterClasses.find((column) => column.week === examStart) ?? afterClasses[0];
+  const examWeeks =
+    finalsBoard && firstExamWeek
+      ? afterClasses.filter((column) => column.week >= firstExamWeek.week)
+      : finalColumns;
+  const remainingCourses = data.courses.filter(
+    (course) =>
+      course.type === "theory" &&
+      !data.finalExams.some((exam) => exam.courseId === course.id),
+  );
   const testsByCell = new Map<string, ClassTestView[]>();
   const unscheduledTests: ClassTestView[] = [];
   const sortedTests = tests.sort(
@@ -101,7 +188,7 @@ export default function ExamTableView({
       ),
   );
   for (const test of sortedTests) {
-    const placement = classTestPlacement(test, testWeeks);
+    const placement = classTestPlacement(test, allWeeks);
     if (!placement) {
       unscheduledTests.push(test);
       continue;
@@ -112,7 +199,7 @@ export default function ExamTableView({
     testsByCell.set(key, group);
   }
   const finalsByCell = new Map<string, FinalExamView[]>();
-  const sortedFinals = [...data.finalExams].sort(
+  const sortedFinals = assessments.sort(
     (left, right) =>
       left.examDate.localeCompare(right.examDate) ||
       left.startTime.localeCompare(right.startTime) ||
@@ -129,7 +216,9 @@ export default function ExamTableView({
   }
 
   function canDrop(item: DragItem, column: ExamWeekColumn, day: ExamTableDay) {
-    if (item.kind === "final") return true;
+    const key = cellKey(column.week, day);
+    if (item.kind === "final") return !finalsByCell.has(key);
+    if (testsByCell.has(key)) return false;
     if (item.test.state === "cancelled" || !isSchoolDay(day)) return false;
     if (item.test.state === "planned") return column.number !== null;
     return true;
@@ -182,8 +271,8 @@ export default function ExamTableView({
         teacherAssignmentId: test.teacherAssignmentId,
         plannedWeek: column.number ?? test.plannedWeek ?? null,
         plannedDay: isSchoolDay(day) ? day : null,
-        state: test.state,
-        confirmedDate: test.state === "confirmed" ? targetDate : null,
+        state: "confirmed",
+        confirmedDate: targetDate,
         timeMode: test.customStartTime ? "custom" : "period",
         periodStart: test.periodStart,
         periodCount: test.periodCount,
@@ -192,6 +281,7 @@ export default function ExamTableView({
         room: test.room,
         topicKeys: test.topicKeys ?? [],
         slideCount: test.slideCount ?? null,
+        slideIds: test.slideIds,
         cancellationNotice: test.cancellationNotice,
         expectedVersion: data.semester.version,
       }),
@@ -243,12 +333,6 @@ export default function ExamTableView({
     const course = courses.get(test.courseId);
     const code = course?.code ?? "Course";
     const teacher = teachers.get(test.teacherAssignmentId) ?? "Teacher not set";
-    const stateLabel =
-      test.state === "planned"
-        ? "Tentative"
-        : test.state === "cancelled"
-          ? "Cancelled"
-          : "Confirmed";
     const title = [
       code,
       course?.title,
@@ -256,7 +340,6 @@ export default function ExamTableView({
       teacher,
       classTestShortTime(test),
       test.room,
-      stateLabel,
       test.cancellationNotice,
       test.topics,
     ]
@@ -280,33 +363,29 @@ export default function ExamTableView({
           setOver(undefined);
         }}
         className={cn(
-          "focus-visible:ring-ring w-full rounded-lg border px-2 py-1.5 text-left text-xs shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none",
-          test.state === "cancelled"
-            ? "border-destructive/40 bg-destructive/10 text-muted-foreground border-dashed"
-            : test.state === "planned"
-              ? "border-border bg-muted/50 text-foreground hover:border-primary/60 border-dashed"
-              : "border-primary/40 bg-primary/10 text-foreground hover:border-primary border-solid",
+          "focus-visible:ring-primary border-destructive/50 bg-destructive/20 text-foreground flex w-full flex-1 flex-col gap-0.5 border-l-4 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >
-        <span className="flex items-center gap-1">
+        <span className="flex w-full items-center gap-1">
           <span className="min-w-0 flex-1 truncate font-semibold">{code}</span>
-          <span
-            className={cn(
-              "shrink-0 rounded px-1 text-[10px] font-semibold",
-              test.state === "cancelled"
-                ? "bg-destructive/15 text-destructive"
-                : test.state === "planned"
-                  ? "bg-secondary text-secondary-foreground"
-                  : "bg-primary/15 text-foreground",
-            )}
-          >
+          <span className="shrink-0 text-[10px] font-semibold">
             {quiz ? "Quiz " : "CT"}
             {test.slotNumber}
           </span>
         </span>
-        <span className="text-muted-foreground mt-0.5 block truncate text-[11px]">
-          {teacher} · {classTestShortTime(test)}
+        <span className="text-muted-foreground flex max-w-full items-center gap-1 text-[11px]">
+          <TeacherAvatar
+            compact
+            name={teacher}
+            photo={
+              course?.teachers.find((t) => t.id === test.teacherAssignmentId)
+                ?.photo
+            }
+          />
+          <span className="truncate">
+            {teacher} · {classTestShortTime(test)}
+          </span>
         </span>
       </button>
     );
@@ -318,7 +397,7 @@ export default function ExamTableView({
     const title = [
       code,
       course?.title,
-      "Semester exam",
+      finalLabel,
       finalShortTime(exam),
       exam.room,
       exam.syllabus,
@@ -343,17 +422,15 @@ export default function ExamTableView({
           setOver(undefined);
         }}
         className={cn(
-          "border-primary/40 bg-primary/10 text-foreground hover:border-primary focus-visible:ring-ring w-full rounded-lg border px-2 py-1.5 text-left text-xs shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none",
+          "focus-visible:ring-primary border-primary bg-secondary text-secondary-foreground flex w-full flex-1 flex-col gap-0.5 border-l-4 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >
-        <span className="flex items-center gap-1">
+        <span className="flex w-full items-center gap-1">
           <span className="min-w-0 flex-1 truncate font-semibold">{code}</span>
-          <span className="bg-primary/15 text-foreground shrink-0 rounded px-1 text-[10px] font-semibold">
-            Final
-          </span>
+          <span className="shrink-0 text-[10px] font-semibold">Final</span>
         </span>
-        <span className="text-muted-foreground mt-0.5 block truncate text-[11px]">
+        <span className="text-muted-foreground block max-w-full truncate text-[11px]">
           {finalShortTime(exam)}
           {exam.room ? " · " + exam.room : ""}
         </span>
@@ -369,15 +446,82 @@ export default function ExamTableView({
           : "space-y-4",
       )}
     >
+      {finalsBoard && firstExamWeek && (
+        <HeaderActions>
+          <span className="hidden text-xs font-medium in-data-[header-menu]:block">
+            Starting week
+          </span>
+          <Select value={firstExamWeek.week} onValueChange={setExamStart}>
+            <SelectTrigger aria-label="Starting week" className="w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {afterClasses.map((column) => (
+                  <SelectItem key={column.week} value={column.week}>
+                    From {column.label} · {column.range}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setExtraWeeks((count) => count + 1)}
+          >
+            <CalendarPlus className="hidden in-data-[header-menu]:block" />
+            Show another week
+          </Button>
+        </HeaderActions>
+      )}
+      {testBoard && (
+        <HeaderActions>
+          <span className="hidden text-xs font-medium in-data-[header-menu]:block">
+            Starting week
+          </span>
+          <Select
+            value={String(firstWeek?.number ?? 1)}
+            onValueChange={(value) => setStartWeek(Number(value))}
+          >
+            <SelectTrigger aria-label="Starting week" className="w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {teachingWeeks.map((column) => (
+                  <SelectItem key={column.week} value={String(column.number)}>
+                    From {column.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          {!onView && !data.semester.testsPublishedAt && (
+            <HeaderTool label="Publish class tests">
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="outline"
+                aria-label="Publish class tests"
+                disabled={action.pending}
+                onClick={publishTests}
+              >
+                <Send />
+              </Button>
+            </HeaderTool>
+          )}
+        </HeaderActions>
+      )}
       {!board && (
         <p className="text-muted-foreground text-xs sm:text-sm">
-          Use the + in a cell to add an assessment, or drag a chip to another
-          cell to reschedule it.
+          Select a cell to add an assessment, or drag a chip to another cell to
+          reschedule it.
         </p>
       )}
       <ActionError error={action.error} />
 
-      {board !== "final" && (
+      {!finalsBoard && (
         <section
           aria-label={heading + " table"}
           className={board ? "flex min-h-0 flex-1 flex-col gap-2" : "space-y-2"}
@@ -464,7 +608,10 @@ export default function ExamTableView({
                         const key = cellKey(column.week, day);
                         const items = testsByCell.get(key) ?? [];
                         const canAdd =
-                          !onView && column.number !== null && schoolDay;
+                          !onView &&
+                          column.number !== null &&
+                          schoolDay &&
+                          !items.length;
                         const dragProps = dragTarget("test", column, day);
                         const overNow = over === "test:" + key;
                         return (
@@ -474,26 +621,20 @@ export default function ExamTableView({
                             data-day={day}
                             {...dragProps}
                             className={cn(
-                              "border-border hover:bg-muted/20 min-w-36 border-r border-b p-1.5 align-top transition-colors last:border-r-0",
+                              "border-border hover:bg-muted/20 relative h-px min-w-36 border-r border-b p-0 align-top transition-colors last:border-r-0",
                               !schoolDay && "bg-muted/30",
                               overNow &&
                                 "bg-primary/10 ring-primary ring-2 ring-inset",
                             )}
                           >
-                            <div className="flex flex-col gap-1">
+                            <div className="flex h-full flex-col">
                               {items.map(renderTestChip)}
                               {canAdd && (
-                                <button
-                                  type="button"
-                                  disabled={action.pending}
-                                  onClick={() =>
-                                    setEditor({
-                                      kind: "test",
-                                      week: column.number!,
-                                      day: day as ScheduleDayName,
-                                    })
-                                  }
-                                  aria-label={
+                                <ClassTestPicker
+                                  data={data}
+                                  week={column.week}
+                                  day={day as ScheduleDayName}
+                                  label={
                                     (quiz
                                       ? "Add lab quiz "
                                       : "Add class test ") +
@@ -501,18 +642,12 @@ export default function ExamTableView({
                                     " " +
                                     column.label
                                   }
-                                  className={cn(
-                                    "text-muted-foreground hover:border-primary/60 hover:bg-primary/5 hover:text-primary focus-visible:ring-ring flex min-h-7 w-full items-center justify-center rounded-md border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50",
-                                    items.length === 0
-                                      ? "border-border/70 min-h-14"
-                                      : "border-transparent",
-                                  )}
-                                >
-                                  <Plus
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                  />
-                                </button>
+                                  quiz={quiz}
+                                  disabled={action.pending}
+                                  onChoose={(choice) =>
+                                    scheduleTest(choice, column.number!)
+                                  }
+                                />
                               )}
                             </div>
                           </td>
@@ -527,33 +662,17 @@ export default function ExamTableView({
         </section>
       )}
 
-      {(!board || board === "final") && (
+      {(!board || finalsBoard) && (
         <section
-          aria-label="Semester exams table"
+          aria-label={finalLabel + "s table"}
           className={board ? "flex min-h-0 flex-1 flex-col gap-2" : "space-y-2"}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            {!board && (
-              <h2 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
-                <GraduationCap
-                  className="text-primary size-4 shrink-0"
-                  aria-hidden="true"
-                />
-                Semester exams
-                <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
-                  {data.finalExams.length}
-                </span>
-              </h2>
-            )}
-            <Button
-              size="xs"
-              variant="outline"
-              className="ml-auto"
-              onClick={() => setExtraWeeks((count) => count + 1)}
-            >
-              Show another week
-            </Button>
-          </div>
+          {!board && (
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              <GraduationCap className="size-4" />
+              Semester exams
+            </h2>
+          )}
           <div
             className={cn(
               "bg-card overflow-auto",
@@ -567,8 +686,7 @@ export default function ExamTableView({
               )}
             >
               <caption className="sr-only">
-                Semester exams by day and week. Each cell has an add button;
-                drag a semester exam to move it.
+                {finalLabel}s by day and week.
               </caption>
               <thead>
                 <tr>
@@ -584,7 +702,7 @@ export default function ExamTableView({
                       scope="col"
                       className={cn(
                         "bg-card border-border min-w-36 border-r border-b px-2 py-2 align-top font-semibold last:border-r-0",
-                        column.label.startsWith("Exam week") && "bg-primary/5",
+                        afterClasses.includes(column) && "bg-primary/5",
                       )}
                     >
                       <span className="block truncate">{column.label}</span>
@@ -617,37 +735,34 @@ export default function ExamTableView({
                           data-day={day}
                           {...dragProps}
                           className={cn(
-                            "border-border hover:bg-muted/20 min-w-36 border-r border-b p-1.5 align-top transition-colors last:border-r-0",
-                            column.label.startsWith("Exam week") &&
-                              "bg-primary/5",
+                            "border-border hover:bg-muted/20 relative h-px min-w-36 border-r border-b p-0 align-top transition-colors last:border-r-0",
+                            afterClasses.includes(column) && "bg-primary/5",
                             overNow &&
                               "bg-primary/10 ring-primary ring-2 ring-inset",
                           )}
                         >
-                          <div className="flex flex-col gap-1">
+                          <div className="flex h-full flex-col">
                             {items.map(renderFinalChip)}
-                            {!onView && (
-                              <button
-                                type="button"
-                                disabled={action.pending}
-                                onClick={() =>
-                                  setEditor({ kind: "final", date: targetDate })
-                                }
-                                aria-label={
-                                  "Add semester exam " +
+                            {!onView && !items.length && (
+                              <CourseSlot
+                                courses={remainingCourses}
+                                label={
+                                  "Add " +
+                                  finalLabel.toLowerCase() +
+                                  " " +
                                   label +
                                   " " +
                                   column.label
                                 }
-                                className={cn(
-                                  "text-muted-foreground hover:border-primary/60 hover:bg-primary/5 hover:text-primary focus-visible:ring-ring flex min-h-7 w-full items-center justify-center rounded-md border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50",
-                                  items.length === 0
-                                    ? "border-border/70 min-h-14"
-                                    : "border-transparent",
-                                )}
-                              >
-                                <Plus className="size-3.5" aria-hidden="true" />
-                              </button>
+                                disabled={action.pending}
+                                onChoose={(course) =>
+                                  setEditor({
+                                    kind: "final",
+                                    date: targetDate,
+                                    courseId: course.id,
+                                  })
+                                }
+                              />
                             )}
                           </div>
                         </td>
@@ -684,6 +799,7 @@ export default function ExamTableView({
           data={data}
           editing={editor.editing}
           initialDate={editor.date}
+          initialCourseId={editor.courseId}
           close={() => setEditor(null)}
         />
       )}
