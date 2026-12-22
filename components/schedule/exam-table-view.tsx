@@ -13,7 +13,8 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { classTestIssue, chronologicalTests } from "@/lib/schedule/class-tests";
-import { CourseSlot } from "./empty-slot";
+import { routineEntryStyle } from "./routine-entry-style";
+import { CourseSlot, EmptySlot } from "./empty-slot";
 import TeacherAvatar from "./teacher-avatar";
 import ClassTestPicker, { type TestChoice } from "./class-test-picker";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,9 @@ import {
   type ExamWeekColumn,
 } from "@/lib/schedule/exam-table";
 import {
+  addDays,
+  formatShortDate,
+  isDateString,
   dayNameForDate,
   isSchoolDay,
   weekStartFor,
@@ -67,6 +71,10 @@ type EditorState =
       date?: string;
       courseId?: string;
     };
+
+function revealWeek(node: HTMLTableCellElement | null) {
+  node?.scrollIntoView?.({ inline: "end", block: "nearest" });
+}
 
 function cellKey(week: string, day: ExamTableDay) {
   return week + "|" + day;
@@ -133,7 +141,7 @@ export default function ExamTableView({
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [drag, setDrag] = useState<DragItem | null>(null);
   const [over, setOver] = useState<string>();
-  const [extraWeeks, setExtraWeeks] = useState(4);
+  const [addedWeeks, setAddedWeeks] = useState<string[]>([]);
   const action = useScheduleAction();
   const testBoard = !finalsBoard;
   const startWeekKey = `mechowarts:schedule:start-week:test:${data.semester.id}`;
@@ -209,12 +217,19 @@ export default function ExamTableView({
   const assessments = data.finalExams.filter(
     (exam) => courses.get(exam.courseId)?.type === "theory",
   );
+  const lastTeachingWeek = teachingWeeks.at(-1)?.week;
+  const savedWeek =
+    lastTeachingWeek &&
+    isDateString(examStart) &&
+    examStart <= addDays(lastTeachingWeek, 7 * 260)
+      ? weekStartFor(examStart)
+      : undefined;
   const finalColumns = finalExamWeeks(
     { ...data, finalExams: assessments },
-    extraWeeks,
+    addedWeeks.at(-1) ?? savedWeek,
   );
   const afterClasses = finalColumns.filter(
-    (column) => column.week > (teachingWeeks.at(-1)?.week ?? ""),
+    (column) => column.week > (lastTeachingWeek ?? ""),
   );
   const firstExamWeek = finalsBoard
     ? (afterClasses.find((column) => column.week === examStart) ??
@@ -281,7 +296,14 @@ export default function ExamTableView({
       assessments.some((exam) => exam.courseId === course.id),
     );
   const examWeeks = allFinalsPlaced
-    ? weekHasEntries(examWeeksFromStart, placedFinalWeeks)
+    ? weekHasEntries(
+        examWeeksFromStart,
+        new Set([
+          ...placedFinalWeeks,
+          ...addedWeeks,
+          ...(savedWeek ? [savedWeek] : []),
+        ]),
+      )
     : examWeeksFromStart;
   for (const exam of sortedFinals) {
     const placement = finalExamPlacement(exam);
@@ -438,7 +460,8 @@ export default function ExamTableView({
           setOver(undefined);
         }}
         className={cn(
-          "focus-visible:ring-primary border-destructive/50 bg-destructive/20 text-foreground flex w-full flex-1 flex-col gap-0.5 border-l-4 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset",
+          routineEntryStyle,
+          "border-destructive/50 bg-destructive/20",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >
@@ -496,7 +519,8 @@ export default function ExamTableView({
           setOver(undefined);
         }}
         className={cn(
-          "focus-visible:ring-primary text-foreground flex w-full flex-1 flex-col gap-0.5 border-l-4 border-violet-500 bg-violet-500/15 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset",
+          routineEntryStyle,
+          "border-violet-500 bg-violet-500/15",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >
@@ -545,7 +569,13 @@ export default function ExamTableView({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setExtraWeeks((count) => count + 1)}
+            onClick={() => {
+              const lastVisible = examWeeks.at(-1);
+              const next = lastVisible
+                ? addDays(lastVisible.week, 7)
+                : firstExamWeek.week;
+              setAddedWeeks((previous) => [...previous, next]);
+            }}
           >
             <CalendarPlus className="hidden in-data-[header-menu]:block" />
             Show another week
@@ -774,10 +804,12 @@ export default function ExamTableView({
                     <th
                       key={column.week}
                       scope="col"
-                      className={cn(
-                        "bg-card border-border min-w-36 border-r border-b px-2 py-2 align-top font-semibold last:border-r-0",
-                        afterClasses.includes(column) && "bg-primary/5",
-                      )}
+                      ref={
+                        addedWeeks.at(-1) === column.week
+                          ? revealWeek
+                          : undefined
+                      }
+                      className="bg-card border-border min-w-36 border-r border-b px-2 py-2 align-top font-semibold last:border-r-0"
                     >
                       <span className="block truncate">{column.label}</span>
                       <span className="text-muted-foreground block text-[11px] font-normal">
@@ -810,34 +842,67 @@ export default function ExamTableView({
                           {...dragProps}
                           className={cn(
                             "border-border hover:bg-muted/20 relative h-px min-w-36 border-r border-b p-0 align-top transition-colors last:border-r-0",
-                            afterClasses.includes(column) && "bg-primary/5",
                             overNow &&
                               "bg-primary/10 ring-primary ring-2 ring-inset",
                           )}
                         >
                           <div className="flex h-full flex-col">
                             {items.map(renderFinalChip)}
-                            {!onView && !items.length && (
-                              <CourseSlot
-                                courses={remainingCourses}
-                                label={
-                                  "Add " +
-                                  finalLabel.toLowerCase() +
-                                  " " +
-                                  label +
-                                  " " +
-                                  column.label
-                                }
-                                disabled={action.pending}
-                                onChoose={(course) =>
-                                  setEditor({
-                                    kind: "final",
-                                    date: targetDate,
-                                    courseId: course.id,
-                                  })
-                                }
-                              />
-                            )}
+                            {!onView &&
+                              !items.length &&
+                              (allFinalsPlaced ? (
+                                <EmptySlot
+                                  label={
+                                    "Move semester exam to " +
+                                    label +
+                                    " " +
+                                    column.label
+                                  }
+                                  disabled={action.pending}
+                                >
+                                  {(close) =>
+                                    sortedFinals.map((exam) => (
+                                      <Button
+                                        key={exam.id}
+                                        type="button"
+                                        variant="ghost"
+                                        className="justify-start"
+                                        onClick={() => {
+                                          close();
+                                          setEditor({
+                                            kind: "final",
+                                            editing: exam,
+                                            date: targetDate,
+                                          });
+                                        }}
+                                      >
+                                        Move {courses.get(exam.courseId)?.code}{" "}
+                                        from {formatShortDate(exam.examDate)}
+                                      </Button>
+                                    ))
+                                  }
+                                </EmptySlot>
+                              ) : (
+                                <CourseSlot
+                                  courses={remainingCourses}
+                                  label={
+                                    "Add " +
+                                    finalLabel.toLowerCase() +
+                                    " " +
+                                    label +
+                                    " " +
+                                    column.label
+                                  }
+                                  disabled={action.pending}
+                                  onChoose={(course) =>
+                                    setEditor({
+                                      kind: "final",
+                                      date: targetDate,
+                                      courseId: course.id,
+                                    })
+                                  }
+                                />
+                              ))}
                           </div>
                         </td>
                       );

@@ -8,7 +8,7 @@ export const labGroups = ["first", "second"] as const;
 export function labFinalOptions(data: SemesterData) {
   const weeks = teachingWeekStarts(data);
   const entries = weeks.flatMap((week, index) =>
-    buildWeekEntries(week, data).map((entry) => ({
+    buildWeekEntries(week, data, weeks).map((entry) => ({
       ...entry,
       week: index + 1,
     })),

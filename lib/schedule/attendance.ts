@@ -1,5 +1,4 @@
-import { overviewWeeks } from "./calendar";
-import { buildWeekEntries } from "./routine";
+import { teachingWeekStarts, buildWeekEntries } from "./routine";
 import type { RoutineGridEntry, SemesterData } from "./types";
 
 export function semesterClasses(data: SemesterData) {
@@ -9,8 +8,9 @@ export function semesterClasses(data: SemesterData) {
         ...data,
         classTests: data.classTests.filter((test) => test.published),
       };
-  return overviewWeeks(visible, "semester", visible.semester.firstTeachingDate)
-    .flatMap(({ week }) => buildWeekEntries(week, visible))
+  const weeks = teachingWeekStarts(visible);
+  return weeks
+    .flatMap((week) => buildWeekEntries(week, visible, weeks))
     .filter((entry) => entry.kind !== "test");
 }
 

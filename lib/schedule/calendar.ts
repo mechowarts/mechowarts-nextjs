@@ -1,7 +1,6 @@
 import {
   addDays,
   DAY_OFFSETS,
-  SCHOOL_DAYS,
   dayNameForDate,
   isSchoolDay,
   daysBetween,
@@ -11,10 +10,12 @@ import {
 } from "./dates";
 import {
   buildRoutineBaseEntries,
-  getTeachingWeekSummary,
-  weekHasTeachingClass,
+  availableDays,
+  teachingWeekStarts,
 } from "./routine";
 import type { SemesterData, ScheduleDayName } from "./types";
+
+export { teachingWeekStarts };
 
 export type CalendarView = "day" | "week" | "month" | "semester";
 export function moveMonth(date: string, offset: number) {
@@ -22,10 +23,22 @@ export function moveMonth(date: string, offset: number) {
   first.setUTCMonth(first.getUTCMonth() + offset);
   return formatDateOnly(first);
 }
-export function weekLabel(data: SemesterData, start: string) {
-  const summary = getTeachingWeekSummary(data, start);
-  if (summary.weekIndex < 1) return "Before semester";
-  if (summary.isTeachingWeek) return "Week " + summary.teachingWeekOrdinal;
+export function weekLabel(
+  data: SemesterData,
+  start: string,
+  teaching = teachingWeekStarts(data),
+) {
+  if (start < weekStartFor(data.semester.firstTeachingDate))
+    return "Before semester";
+  const index = teaching.indexOf(start);
+  if (index >= 0) return "Week " + (index + 1);
+  const last = teaching.at(-1);
+  if (
+    last &&
+    start > last &&
+    data.finalExams.some((exam) => weekStartFor(exam.examDate) === start)
+  )
+    return "Week " + (teaching.length + daysBetween(last, start) / 7);
   return inactiveWeekLabel(data, start);
 }
 function inactiveWeekLabel(data: SemesterData, start: string) {
@@ -47,25 +60,29 @@ export function overviewWeeks(
   const start = weekStartFor(
     month ? moveMonth(date, 0) : data.semester.firstTeachingDate,
   );
-  const target = data.semester.targetTeachingWeeks;
+  const teaching = teachingWeekStarts(data);
   const limit = month
     ? Math.ceil(daysBetween(start, moveMonth(date, 1)) / 7)
-    : data.weeklyMeetings.length
-      ? 260
-      : target;
-  const weeks = [];
-  let ordinal = 0;
-  for (let i = 0; i < limit; i++) {
-    const week = addDays(start, i * 7);
-    const label = month
-      ? weekLabel(data, week)
-      : weekHasTeachingClass(week, data)
-        ? "Week " + ++ordinal
-        : inactiveWeekLabel(data, week);
-    weeks.push({ week, label });
-    if (!month && ordinal === target) break;
+    : daysBetween(start, teaching.at(-1) ?? start) / 7 + 1;
+  const starts = new Set(
+    Array.from({ length: limit }, (_, i) => addDays(start, i * 7)),
+  );
+  if (!month) {
+    for (const exam of data.finalExams) starts.add(weekStartFor(exam.examDate));
   }
-  return weeks;
+  return [...starts]
+    .sort()
+    .map((week) => ({ week, label: weekLabel(data, week, teaching) }));
+}
+
+export function calendarFinals(data: SemesterData, canEdit: boolean) {
+  return data.finalExams.filter(
+    (exam) =>
+      (canEdit || data.semester.finalsPublishedAt || exam.published) &&
+      data.courses.some(
+        (course) => course.id === exam.courseId && course.type === "theory",
+      ),
+  );
 }
 
 export type CalendarFilters = {
@@ -88,33 +105,6 @@ export function matchesFilters(
     (!filters.kind || e.kind === filters.kind) &&
     (!filters.course || e.courseId === filters.course) &&
     (!filters.teacher || e.teacherName.split(" / ").includes(filters.teacher))
-  );
-}
-
-export function teachingWeekStarts(data: SemesterData) {
-  const start = weekStartFor(data.semester.firstTeachingDate);
-  const weeks: string[] = [];
-  for (
-    let i = 0;
-    i < 260 && weeks.length < data.semester.targetTeachingWeeks;
-    i++
-  ) {
-    const week = addDays(start, i * 7);
-    if (
-      data.weeklyMeetings.length
-        ? weekHasTeachingClass(week, data)
-        : availableDays(data, week).length > 0
-    )
-      weeks.push(week);
-  }
-  return weeks;
-}
-
-function availableDays(data: SemesterData, week: string) {
-  return SCHOOL_DAYS.map((day) => addDays(week, DAY_OFFSETS[day])).filter(
-    (date) =>
-      date >= data.semester.firstTeachingDate &&
-      !data.semester.vacations?.some((v) => v.start <= date && date <= v.end),
   );
 }
 

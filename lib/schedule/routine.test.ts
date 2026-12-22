@@ -1,6 +1,11 @@
 import { timetableIssue } from "./timetable";
 import { attendanceStats, occurrenceId, semesterClasses } from "./attendance";
-import { calendarDate, matchesFilters } from "./calendar";
+import {
+  calendarDate,
+  matchesFilters,
+  calendarFinals,
+  weekLabel,
+} from "./calendar";
 import { overviewWeeks, teachingWeekStarts, classTestSlot } from "./calendar";
 import { describe, expect, it } from "vitest";
 
@@ -592,6 +597,7 @@ it("requires three theory meetings and swaps both lab slots after the selected t
   lab.credits = "1.50";
   const slot = data.weeklyMeetings[2];
   slot.labGroup = "first";
+  slot.periodCount = 3;
   expect(timetableIssue(data)).toContain("2/3");
   data.weeklyMeetings.push({
     ...data.weeklyMeetings[1],
@@ -608,6 +614,12 @@ it("requires three theory meetings and swaps both lab slots after the selected t
   expect(timetableIssue(data)).toContain("switch week");
   lab.labSwitchAfterWeek = 2;
   expect(timetableIssue(data)).toBeNull();
+  slot.firstPeriod = 2;
+  expect(timetableIssue(data)).toContain("P1, P4 or P7");
+  slot.firstPeriod = 4;
+  slot.periodCount = 2;
+  expect(timetableIssue(data)).toContain("three periods");
+  slot.periodCount = 3;
   const groups = (week: string) =>
     buildWeekEntries(week, data)
       .filter((e) => e.kind === "lab")
@@ -673,4 +685,80 @@ it("keeps a moved calendar occurrence independent of later timetable edits", () 
       (e) => e.courseId === meeting.courseId,
     ),
   ).toHaveLength(3);
+});
+it("accepts one all-rolls 1.5-credit lab without a switch week", () => {
+  const data = baseData();
+  const lab = data.courses[1];
+  data.courses = [lab];
+  lab.credits = "1.50";
+  const slot = { ...data.weeklyMeetings[2], periodCount: 3, labGroup: null };
+  data.weeklyMeetings = [slot];
+  expect(timetableIssue(data)).toBeNull();
+  data.weeklyMeetings.push({
+    ...slot,
+    id: "extra",
+    day: "Wed",
+    labGroup: "second",
+  });
+  expect(timetableIssue(data)).toContain(lab.code);
+});
+
+it("stops repeating after the last teaching week while retaining dated changes", () => {
+  const data = baseData();
+  data.semester.targetTeachingWeeks = 2;
+  data.semester.vacations = [
+    { name: "Break", start: "2026-12-19", end: "2026-12-25" },
+  ];
+  expect(buildWeekEntries("2026-12-26", data)).toHaveLength(3);
+  expect(buildWeekEntries("2027-01-02", data)).toEqual([]);
+  expect(weekHasTeachingClass("2027-01-02", data)).toBe(false);
+  expect(getTeachingWeekSummary(data, "2027-01-02").teachingWeekOrdinal).toBe(
+    0,
+  );
+  data.calendarChanges.push({
+    id: "extra",
+    action: "add",
+    courseId: "c1",
+    teacherAssignmentId: "t1",
+    targetDate: "2027-01-03",
+    weekStartDate: null,
+    weeklyMeetingId: null,
+    firstPeriod: 1,
+    periodCount: 1,
+    day: "Sun",
+    room: "301",
+  });
+  expect(buildWeekEntries("2027-01-02", data).map((e) => e.key)).toEqual([
+    "change:extra",
+  ]);
+});
+
+it("includes visible theory exams in the semester and week picker without extending attendance", () => {
+  const data = baseData();
+  data.semester.targetTeachingWeeks = 2;
+  data.semester.finalsPublishedAt = null;
+  const exam = {
+    id: "final",
+    courseId: "c1",
+    examDate: "2027-01-03",
+    startTime: "14:00",
+    endTime: "17:00",
+    room: "Hall",
+    version: 1,
+    syllabus: null,
+  };
+  data.finalExams = [
+    exam,
+    { ...exam, id: "lab", courseId: "c2", published: true },
+  ];
+  expect(calendarFinals(data, false)).toEqual([]);
+  expect(calendarFinals(data, true)).toEqual([exam]);
+  data.semester.finalsPublishedAt = "2026-12-19";
+  data.finalExams = calendarFinals(data, false);
+  expect(overviewWeeks(data, "semester", "2026-12-12").at(-1)).toEqual({
+    week: "2027-01-02",
+    label: "Week 4",
+  });
+  expect(weekLabel(data, "2027-01-02")).toBe("Week 4");
+  expect(semesterClasses(data)).toHaveLength(6);
 });

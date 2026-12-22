@@ -77,7 +77,7 @@ export function classTestWeeks(data: SemesterData): ExamWeekColumn[] {
 
 export function finalExamWeeks(
   data: SemesterData,
-  extraWeeks = 4,
+  throughWeek?: string,
 ): ExamWeekColumn[] {
   const teaching = teachingColumns(data);
   const teachingByWeek = new Map(
@@ -86,7 +86,8 @@ export function finalExamWeeks(
   const fallback = weekStartFor(data.semester.firstTeachingDate);
   const teachingLast = teaching.at(-1)?.week ?? null;
   let first = teaching[0]?.week ?? fallback;
-  let last = addDays(teachingLast ?? fallback, 7 * Math.max(0, extraWeeks));
+  let last = addDays(teachingLast ?? fallback, 28);
+  if (throughWeek && throughWeek > last) last = throughWeek;
   for (const exam of data.finalExams) {
     const week = weekStartFor(exam.examDate);
     if (week < first) first = week;

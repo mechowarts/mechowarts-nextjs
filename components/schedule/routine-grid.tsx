@@ -23,6 +23,7 @@ import {
   isSchoolDay,
   dayNameForDate,
   formatShortDate,
+  formatTimeRange,
   periodRangesOverlap,
 } from "@/lib/schedule/dates";
 import type { RoutineGridEntry, ScheduleDayName } from "@/lib/schedule/types";
@@ -55,7 +56,26 @@ function slotRowIndex(period: number) {
   return PERIOD_SLOTS.findIndex((slot) => slot.period === period);
 }
 
+type CalendarExam = {
+  id: string;
+  code: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  room: string | null;
+};
+function ExamEntry({ exam }: { exam: CalendarExam }) {
+  return (
+    <div className="border-l-4 border-violet-500 bg-violet-500/15 px-2 py-1 text-xs">
+      <strong>{exam.code} · Semester exam</strong>
+      <div>{formatTimeRange(exam.startTime, exam.endTime)}</div>
+      {exam.room && <div>{exam.room}</div>}
+    </div>
+  );
+}
+
 export interface GridData {
+  exams?: CalendarExam[];
   weekStart: string;
   entries: RoutineGridEntry[];
   today?: string;
@@ -70,6 +90,7 @@ export default function RoutineGrid({
   view = "week",
   date: anchor,
   weeks = [],
+  exams = [],
   vacations = [],
   courseInfo = {},
   weekends = false,
@@ -255,8 +276,17 @@ export default function RoutineGrid({
       fallback={weeks.length ? "Week" : "Period"}
     />
   );
+  const examsOn = (date: string) =>
+    exams
+      .filter((exam) => exam.date === date)
+      .map((exam) => <ExamEntry key={exam.id} exam={exam} />);
+  const hasExams = DAYS.some((day) =>
+    exams.some((exam) => exam.date === addDays(weekStart, DAY_OFFSETS[day])),
+  );
+  const firstRow = hasExams ? 3 : 2;
   const rowTemplate = [
     "40px",
+    ...(hasExams ? ["auto"] : []),
     ...PERIOD_SLOTS.map((slot) =>
       slot.period < 0 ? "34px" : "minmax(96px,1fr)",
     ),
@@ -318,6 +348,7 @@ export default function RoutineGrid({
                         {formatShortDate(date)}
                       </span>
                       {vacationLabel(date)}
+                      {examsOn(date)}
                       {items.map((item) => (
                         <div
                           key={item.key}
@@ -415,8 +446,24 @@ export default function RoutineGrid({
               );
             })}
 
+            {hasExams && (
+              <>
+                <div className="bg-card sticky left-0 z-10 border-r border-b p-2 text-xs font-semibold">
+                  Exams
+                </div>
+                {DAYS.map((day) => (
+                  <div
+                    key={day}
+                    className="grid grid-cols-1 border-r border-b"
+                    style={{ gridColumn: "span 2" }}
+                  >
+                    {examsOn(addDays(weekStart, DAY_OFFSETS[day]))}
+                  </div>
+                ))}
+              </>
+            )}
             {PERIOD_SLOTS.map((slot, slotIndex) => {
-              const gridRow = slotIndex + 2;
+              const gridRow = slotIndex + firstRow;
               const isBreak = slot.period < 0;
               return (
                 <Fragment key={slot.label}>
@@ -508,7 +555,7 @@ export default function RoutineGrid({
                 gridColumn: parallel.includes(entry)
                   ? dayIndex * 2 + (entry.labGroup === "second" ? 3 : 2)
                   : dayIndex * 2 + 2 + " / span 2",
-                gridRow: `${slotIndex + 2} / span ${entry.periodCount}`,
+                gridRow: `${slotIndex + firstRow} / span ${entry.periodCount}`,
               };
               return (
                 <div

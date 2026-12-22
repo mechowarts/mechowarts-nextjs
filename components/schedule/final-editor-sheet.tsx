@@ -56,7 +56,7 @@ export default function FinalEditorSheet({
     editing?.courseId ?? initialCourseId ?? courses[0]?.id ?? "",
   );
   const [examDate, setExamDate] = useState(
-    editing?.examDate ?? initialDate ?? "",
+    initialDate ?? editing?.examDate ?? "",
   );
   const [startTime, setStartTime] = useState(
     normalizeTime(editing?.startTime) ?? "14:00",

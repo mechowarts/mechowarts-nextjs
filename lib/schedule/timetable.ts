@@ -7,10 +7,37 @@ import {
 import { periodRangesOverlap } from "./dates";
 import type { SemesterData, WeeklyMeetingView, CourseView } from "./types";
 
-export function weeklyLimit(course: Pick<CourseView, "type" | "credits">) {
+export const LAB_STARTS = [1, 4, 7];
+export const LAB_PERIODS = 3;
+
+export function validLabSlot(firstPeriod: number, periodCount: number) {
+  return LAB_STARTS.includes(firstPeriod) && periodCount === LAB_PERIODS;
+}
+
+type WeeklyCourse = Pick<CourseView, "id" | "type" | "credits">;
+
+export function remainingLabGroup(
+  course: WeeklyCourse,
+  slots: WeeklyMeetingView[],
+) {
+  if (!splitLab(course) || slots.length !== 1) return null;
+  const group = slots[0].labGroup;
+  return group === "first" ? "second" : group === "second" ? "first" : null;
+}
+
+export function weeklySlotAvailable(
+  course: WeeklyCourse,
+  meetings: WeeklyMeetingView[],
+) {
+  const slots = meetings.filter((m) => m.courseId === course.id);
+  if (splitLab(course))
+    return !slots.length || !!remainingLabGroup(course, slots);
+  return slots.length < weeklyLimit(course);
+}
+
+function weeklyLimit(course: Pick<CourseView, "type" | "credits">) {
   if (course.type === "theory") return 3;
   if (alternatingLab(course)) return 1;
-  if (splitLab(course)) return 2;
   return Infinity;
 }
 
@@ -50,6 +77,11 @@ export function timetableIssue(data: SemesterData) {
   const issues: string[] = [];
   for (const course of data.courses) {
     const slots = data.weeklyMeetings.filter((m) => m.courseId === course.id);
+    if (
+      course.type === "lab" &&
+      slots.some((m) => !validLabSlot(m.firstPeriod, m.periodCount))
+    )
+      issues.push(course.code + " (three periods starting at P1, P4 or P7)");
     const count = slots.length;
     const limit = weeklyLimit(course);
     if (course.type === "theory" && count !== limit)
@@ -63,6 +95,7 @@ export function timetableIssue(data: SemesterData) {
       );
     if (
       splitLab(course) &&
+      !(count === 1 && slots[0].labGroup == null) &&
       (count !== 2 ||
         !slots.some((m) => m.labGroup === "first") ||
         !slots.some((m) => m.labGroup === "second") ||
@@ -70,7 +103,10 @@ export function timetableIssue(data: SemesterData) {
         course.labSwitchAfterWeek < 1 ||
         course.labSwitchAfterWeek >= data.semester.targetTeachingWeeks)
     )
-      issues.push(course.code + " (one slot per group and a switch week)");
+      issues.push(
+        course.code +
+          " (one slot for all rolls or one per group and a switch week)",
+      );
   }
   if (issues.length)
     return "Complete the timetable before publishing. " + issues.join(", ");

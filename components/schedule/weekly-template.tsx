@@ -14,7 +14,13 @@ import HeaderActions from "@/components/dashboard/header-actions";
 import HeaderTool from "@/components/dashboard/header-tool";
 import { Button } from "@/components/ui/button";
 import { CourseSlot } from "./empty-slot";
-import { timetableIssue, weeklyLimit } from "@/lib/schedule/timetable";
+import { routineEntryStyle } from "./routine-entry-style";
+import {
+  LAB_STARTS,
+  LAB_PERIODS,
+  timetableIssue,
+  weeklySlotAvailable,
+} from "@/lib/schedule/timetable";
 import {
   publishSectionAction,
   saveWeeklyMeetingAction,
@@ -50,17 +56,14 @@ export default function WeeklyTemplate({
     firstPeriod: number;
     entry?: RoutineGridEntry;
     courseId?: string;
-    group?: "first" | "second";
   } | null>(null);
   const action = useScheduleAction();
   const [drag, setDrag] = useState<RoutineGridEntry | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const entries = weeklyTemplateEntries(data);
   const courses = new Map(data.courses.map((course) => [course.id, course]));
-  const available = data.courses.filter(
-    (course) =>
-      data.weeklyMeetings.filter((m) => m.courseId === course.id).length <
-      weeklyLimit(course),
+  const available = data.courses.filter((course) =>
+    weeklySlotAvailable(course, data.weeklyMeetings),
   );
   function endDrag() {
     setDrag(null);
@@ -72,6 +75,7 @@ export default function WeeklyTemplate({
       !editable ||
       action.pending ||
       !drag ||
+      (drag.kind === "lab" && !LAB_STARTS.includes(firstPeriod)) ||
       (drag.day === day && drag.firstPeriod === firstPeriod)
     )
       return;
@@ -82,6 +86,7 @@ export default function WeeklyTemplate({
     void action.run(() =>
       saveWeeklyMeetingAction({
         ...meeting,
+        periodCount: drag.kind === "lab" ? LAB_PERIODS : meeting.periodCount,
         day,
         firstPeriod,
         semesterId: data.semester.id,
@@ -185,34 +190,31 @@ export default function WeeklyTemplate({
                         e.firstPeriod <= slot.period &&
                         slot.period < e.firstPeriod + e.periodCount,
                     );
-                    const group =
-                      occupying.length === 1 ? occupying[0].labGroup : null;
-                    const parallel = group === "first" || group === "second";
+                    const labFits =
+                      LAB_STARTS.includes(slot.period) &&
+                      !entries.some(
+                        (e) =>
+                          e.day === day &&
+                          e.firstPeriod < slot.period + LAB_PERIODS &&
+                          e.firstPeriod + e.periodCount > slot.period,
+                      );
                     return (
                       <div
                         className="relative border-r last:border-0"
                         key={slot.period}
                       >
-                        {editable && (!occupying.length || parallel) && (
+                        {editable && !occupying.length && (
                           <CourseSlot
-                            courses={
-                              parallel
-                                ? available.filter((c) => c.type === "lab")
-                                : available
-                            }
+                            courses={available.filter(
+                              (c) => c.type !== "lab" || labFits,
+                            )}
                             disabled={action.pending}
                             label={"Add class or lab " + day + " " + slot.label}
-                            className={parallel ? "top-auto h-1/2" : undefined}
                             onChoose={(course) =>
                               setEditor({
                                 day,
                                 firstPeriod: slot.period,
                                 courseId: course.id,
-                                group: parallel
-                                  ? group === "first"
-                                    ? "second"
-                                    : "first"
-                                  : undefined,
                               })
                             }
                           />
@@ -228,27 +230,38 @@ export default function WeeklyTemplate({
                       const group = entry.labGroup && labLabels[entry.labGroup];
                       const course = courses.get(entry.courseId);
                       const alternating = alternatingLab(course);
+                      const parallel =
+                        entry.kind === "lab" &&
+                        entries.some(
+                          (other) =>
+                            other.key !== entry.key &&
+                            other.day === day &&
+                            other.firstPeriod === entry.firstPeriod,
+                        );
                       const assigned = [
                         entry.teacherAssignmentId,
                         entry.secondTeacherAssignmentId,
                       ].filter(Boolean);
                       const style = cn(
-                        "pointer-events-auto flex w-full min-w-0 flex-1 flex-col gap-0.5 border-l-4 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                        routineEntryStyle,
+                        "pointer-events-auto",
                         entry.kind === "lab"
-                          ? "border-accent-foreground/60 bg-accent text-accent-foreground"
-                          : "border-primary bg-secondary text-secondary-foreground",
+                          ? "border-accent-foreground/60 bg-accent"
+                          : "border-primary bg-secondary",
                       );
                       const content = (
                         <>
-                          <span className="flex flex-wrap items-baseline gap-x-1.5">
-                            <strong>{entry.courseCode}</strong>
+                          <span className="flex w-full items-center gap-1">
+                            <span className="min-w-0 flex-1 truncate font-semibold">
+                              {entry.courseCode}
+                            </span>
                             {course?.credits && (
-                              <span className="text-muted-foreground text-[11px] font-medium whitespace-nowrap">
+                              <span className="shrink-0 text-[10px] font-semibold">
                                 {Number(course.credits)} cr
                               </span>
                             )}
                           </span>
-                          <span className="flex flex-wrap gap-x-2 gap-y-1">
+                          <span className="text-muted-foreground flex max-w-full flex-wrap gap-x-2 gap-y-1 text-[11px]">
                             {assigned.map((id) => {
                               const teacher = course?.teachers.find(
                                 (t) => t.id === id,
@@ -271,12 +284,13 @@ export default function WeeklyTemplate({
                               );
                             })}
                           </span>
-                          <span className="text-muted-foreground text-[11px]">
+                          <span className="text-muted-foreground max-w-full truncate text-[11px]">
                             {[
                               entry.room,
                               group,
                               alternating && "Even weeks · alternates weekly",
-                              course?.labSwitchAfterWeek &&
+                              group &&
+                                course?.labSwitchAfterWeek &&
                                 "Swap after week " + course.labSwitchAfterWeek,
                             ]
                               .filter(Boolean)
@@ -297,11 +311,8 @@ export default function WeeklyTemplate({
                               entry.periodCount,
                           }}
                           className={cn(
-                            "flex min-w-0 flex-col",
-                            entry.labGroup === "first" ||
-                              entry.labGroup === "second"
-                              ? "border-b"
-                              : "row-span-2",
+                            "relative flex min-w-0 flex-col",
+                            parallel ? "border-b" : "row-span-2",
                           )}
                         >
                           <button
@@ -310,7 +321,7 @@ export default function WeeklyTemplate({
                               style,
                               "relative",
                               editable &&
-                                "cursor-grab pr-7 active:cursor-grabbing",
+                                "cursor-grab active:cursor-grabbing [&>span:nth-child(2)]:pr-5 [&>span:nth-child(3)]:pr-5",
                             )}
                             disabled={action.pending}
                             draggable={editable}
@@ -336,7 +347,7 @@ export default function WeeklyTemplate({
                             {editable && (
                               <span
                                 aria-hidden
-                                className="absolute inset-y-0 right-0 flex w-7 touch-none items-center justify-center"
+                                className="absolute top-5 right-0 bottom-0 flex w-7 touch-none items-center justify-center"
                                 onPointerDown={(event) => {
                                   if (event.pointerType !== "touch") return;
                                   event.currentTarget.setPointerCapture(
@@ -399,6 +410,8 @@ export default function WeeklyTemplate({
                     aria-hidden
                   >
                     {periods.map(({ period }) => {
+                      if (drag.kind === "lab" && !LAB_STARTS.includes(period))
+                        return null;
                       const key = day + ":" + period;
                       return (
                         <div
@@ -406,6 +419,7 @@ export default function WeeklyTemplate({
                           data-drop-slot={key}
                           className={cn(
                             "border-r border-dashed",
+                            drag.kind === "lab" && "col-span-3",
                             over === key &&
                               "bg-primary/15 ring-primary ring-2 ring-inset",
                           )}
@@ -453,12 +467,15 @@ export default function WeeklyTemplate({
               <dd>{selected.room}</dd>
               <dt>Teacher</dt>
               <dd>{selected.teacherName}</dd>
-              {courses.get(selected.courseId)?.labSwitchAfterWeek && (
-                <>
-                  <dt>Swap after week</dt>
-                  <dd>{courses.get(selected.courseId)?.labSwitchAfterWeek}</dd>
-                </>
-              )}
+              {selected.labGroup &&
+                courses.get(selected.courseId)?.labSwitchAfterWeek && (
+                  <>
+                    <dt>Swap after week</dt>
+                    <dd>
+                      {courses.get(selected.courseId)?.labSwitchAfterWeek}
+                    </dd>
+                  </>
+                )}
               {selectedMeeting.switchWeek && (
                 <>
                   <dt>Switch week</dt>

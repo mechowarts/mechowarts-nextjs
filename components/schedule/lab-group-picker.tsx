@@ -15,16 +15,19 @@ export default function LabGroupPicker({
   value,
   onChange,
   id,
+  disabled,
 }: {
   label?: string;
   value: LabGroup | null;
   onChange: (value: LabGroup | null) => void;
   id: string;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Select
+        disabled={disabled}
         value={value ?? "all"}
         onValueChange={(v) => onChange(v === "all" ? null : (v as LabGroup))}
       >

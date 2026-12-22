@@ -1,8 +1,9 @@
-import { alternatingLab, scheduledGroup } from "./groups";
+import { scheduledGroup } from "./groups";
 import {
   addDays,
   classTestTimeRange,
   DAY_OFFSETS,
+  SCHOOL_DAYS,
   dayNameForDate,
   daysBetween,
   isSchoolDay,
@@ -98,14 +99,15 @@ export function weeklyTemplateEntries(data: SemesterData) {
 export function buildRoutineBaseEntries(
   weekStart: string,
   data: SemesterData,
+  teaching = teachingWeekStarts(data),
 ): RoutineGridEntry[] {
-  const hasSwitch =
-    data.weeklyMeetings.some((m) => m.switchWeek) ||
-    data.courses.some((c) => alternatingLab(c) || c.labSwitchAfterWeek);
-  const ordinal = hasSwitch
-    ? getTeachingWeekSummary(data, weekStart).teachingWeekOrdinal
-    : 0;
-  return collectEntries(weekStart, data, ordinal);
+  const ordinal = teaching.indexOf(weekStart) + 1;
+  // Explicit calendar changes can still occur outside the repeating timetable.
+  return collectEntries(
+    weekStart,
+    ordinal ? data : { ...data, weeklyMeetings: [] },
+    ordinal,
+  );
 }
 
 // Counting teaching weeks must not itself depend on teacher rotations.
@@ -298,8 +300,12 @@ export function applyTestReplacements(
   return entries;
 }
 
-export function buildWeekEntries(weekStart: string, data: SemesterData) {
-  const base = buildRoutineBaseEntries(weekStart, data);
+export function buildWeekEntries(
+  weekStart: string,
+  data: SemesterData,
+  teaching = teachingWeekStarts(data),
+) {
+  const base = buildRoutineBaseEntries(weekStart, data, teaching);
   const entries = applyTestReplacements(base, weekStart, data);
   const finals = data.semester.labFinals?.finals;
   if (!finals?.length) return entries;
@@ -316,56 +322,51 @@ export function buildWeekEntries(weekStart: string, data: SemesterData) {
   );
 }
 
-export function weekHasTeachingClass(weekStart: string, data: SemesterData) {
-  return collectEntries(weekStart, data, 0).some(
-    (entry) => entry.kind === "class" || entry.kind === "lab",
+export function teachingWeekStarts(data: SemesterData) {
+  const start = weekStartFor(data.semester.firstTeachingDate);
+  const weeks: string[] = [];
+  for (
+    let i = 0;
+    i < 260 && weeks.length < data.semester.targetTeachingWeeks;
+    i++
+  ) {
+    const week = addDays(start, i * 7);
+    if (
+      data.weeklyMeetings.length
+        ? collectEntries(week, data, 0).length > 0
+        : availableDays(data, week).length > 0
+    )
+      weeks.push(week);
+  }
+  return weeks;
+}
+
+export function availableDays(data: SemesterData, week: string) {
+  return SCHOOL_DAYS.map((day) => addDays(week, DAY_OFFSETS[day])).filter(
+    (date) =>
+      date >= data.semester.firstTeachingDate &&
+      !data.semester.vacations?.some((v) => v.start <= date && date <= v.end),
   );
+}
+
+export function weekHasTeachingClass(weekStart: string, data: SemesterData) {
+  return teachingWeekStarts(data).includes(weekStart);
 }
 
 export function getTeachingWeekSummary(
   data: SemesterData,
   selectedWeekStart: string,
 ): TeachingWeekSummary {
-  const firstWeekStart = weekStartFor(data.semester.firstTeachingDate);
-  const weekIndex =
-    Math.floor(daysBetween(firstWeekStart, selectedWeekStart) / 7) + 1;
+  const first = weekStartFor(data.semester.firstTeachingDate);
   const target = data.semester.targetTeachingWeeks;
-
-  const statusCache = new Map<number, boolean>();
-  const isTeaching = (index: number) => {
-    if (index < 1) return false;
-    const cached = statusCache.get(index);
-    if (cached !== undefined) return cached;
-    const value = weekHasTeachingClass(
-      addDays(firstWeekStart, (index - 1) * 7),
-      data,
-    );
-    statusCache.set(index, value);
-    return value;
-  };
-
-  let teachingWeeksCounted = 0;
-  for (let i = 1; i <= target; i += 1) {
-    if (isTeaching(i)) teachingWeeksCounted += 1;
-  }
-
-  const selectedIsTeaching = weekIndex >= 1 && isTeaching(weekIndex);
-  let teachingWeekOrdinal = 0;
-  if (selectedIsTeaching && weekIndex <= 260) {
-    for (let i = 1; i <= weekIndex; i += 1) {
-      if (isTeaching(i)) teachingWeekOrdinal += 1;
-    }
-  } else if (selectedIsTeaching) {
-    for (let i = 1; i <= 260; i += 1) {
-      if (isTeaching(i)) teachingWeekOrdinal += 1;
-    }
-  }
-
+  const weeks = teachingWeekStarts(data);
+  const ordinal = weeks.indexOf(selectedWeekStart) + 1;
+  const end = addDays(first, target * 7);
   return {
-    weekIndex,
-    isTeachingWeek: selectedIsTeaching,
-    teachingWeekOrdinal,
-    teachingWeeksCounted,
+    weekIndex: Math.floor(daysBetween(first, selectedWeekStart) / 7) + 1,
+    isTeachingWeek: ordinal > 0,
+    teachingWeekOrdinal: ordinal,
+    teachingWeeksCounted: weeks.filter((week) => week < end).length,
     targetTeachingWeeks: target,
   };
 }

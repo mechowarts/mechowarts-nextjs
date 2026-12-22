@@ -293,3 +293,31 @@ it("keeps scrollbar offsets aligned with resized sticky headings", () => {
   expect(viewport.style.getPropertyValue("--calendar-axis")).toBe("88px");
   expect(viewport.style.getPropertyValue("--calendar-header")).toBe("64px");
 });
+
+it.each(["day", "week", "month", "semester"] as const)(
+  "shows semester exams in %s view",
+  (view) => {
+    render(
+      <RoutineGrid
+        weekStart={entry.date}
+        date={entry.date}
+        view={view}
+        entries={[]}
+        weeks={view === "month" || view === "semester" ? weeks : []}
+        exams={[
+          {
+            id: "exam",
+            code: "MTE 2101",
+            date: entry.date,
+            startTime: "14:00",
+            endTime: "17:00",
+            room: "Hall 1",
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("MTE 2101 · Semester exam")).toBeTruthy();
+    expect(screen.getByText("2:00 PM – 5:00 PM")).toBeTruthy();
+    expect(screen.getByText("Hall 1")).toBeTruthy();
+  },
+);

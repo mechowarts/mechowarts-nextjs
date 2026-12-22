@@ -1,6 +1,8 @@
 import {
   overviewWeeks,
+  teachingWeekStarts,
   calendarDate,
+  calendarFinals,
   matchesFilters,
   weekLabel,
   type CalendarView,
@@ -14,7 +16,6 @@ import RoutineGrid from "@/components/schedule/routine-grid";
 import SectionLocked from "@/components/schedule/section-locked";
 import {
   formatWeekRange,
-  formatTimeRange,
   formatTime12,
   isDateString,
   parseDateOnly,
@@ -45,7 +46,7 @@ export default async function ClassRoutinePage({
   const params = await searchParams;
   const context = await getSchedulePageContext({
     routineOnly: true,
-    includeFinals: value(params.view) === "day",
+    includeFinals: true,
     series: value(params.series),
     semester: value(params.semester),
   });
@@ -71,9 +72,14 @@ export default async function ClassRoutinePage({
         : (data?.semester.firstTeachingDate ?? initialWeek);
   const calendar =
     visible && data
-      ? canEdit || data.semester.testsPublishedAt
-        ? data
-        : { ...data, classTests: data.classTests.filter((t) => t.published) }
+      ? {
+          ...data,
+          finalExams: calendarFinals(data, canEdit),
+          classTests:
+            canEdit || data.semester.testsPublishedAt
+              ? data.classTests
+              : data.classTests.filter((t) => t.published),
+        }
       : null;
   const courses =
     calendar?.courses.map((c) => ({
@@ -89,7 +95,7 @@ export default async function ClassRoutinePage({
   const kind = value(params.kind) ?? "";
   const filters = {
     weekends: value(params.weekends) === "1",
-    kind: ["class", "lab", "test"].includes(kind) ? kind : "",
+    kind: ["class", "lab", "test", "final"].includes(kind) ? kind : "",
     course: courses.find((c) => c.id === value(params.course))?.id ?? "",
     teacher: teachers.find((t) => t === value(params.teacher)) ?? "",
   };
@@ -105,9 +111,10 @@ export default async function ClassRoutinePage({
       : calendar
         ? overviewWeeks(calendar, view, date)
         : [];
+  const teaching = calendar ? teachingWeekStarts(calendar) : [];
   const all = calendar
     ? (weeks.length ? weeks.map((w) => w.week) : [weekStart]).flatMap((start) =>
-        buildWeekEntries(start, calendar),
+        buildWeekEntries(start, calendar, teaching),
       )
     : [];
   const personal =
@@ -196,6 +203,27 @@ export default async function ClassRoutinePage({
         },
       ]),
     ),
+    exams: (calendar?.finalExams ?? []).flatMap((exam) => {
+      const course = calendar?.courses.find((c) => c.id === exam.courseId);
+      if (
+        !course ||
+        (filters.kind && filters.kind !== "final") ||
+        (filters.course && course.id !== filters.course) ||
+        (filters.teacher &&
+          !course.teachers.some((t) => t.teacherName === filters.teacher))
+      )
+        return [];
+      return [
+        {
+          id: exam.id,
+          code: course.code,
+          date: exam.examDate,
+          startTime: exam.startTime,
+          endTime: exam.endTime,
+          room: exam.room,
+        },
+      ];
+    }),
     vacations: calendar?.semester.vacations ?? [],
     entries: all.filter(
       (e) =>
@@ -204,7 +232,7 @@ export default async function ClassRoutinePage({
         (view !== "day" || e.date === date),
     ),
   };
-  const weekTitle = calendar ? weekLabel(calendar, weekStart) : "";
+  const weekTitle = calendar ? weekLabel(calendar, weekStart, teaching) : "";
   const label =
     view === "month"
       ? parseDateOnly(date).toLocaleDateString("en-GB", {
@@ -227,14 +255,6 @@ export default async function ClassRoutinePage({
     !labFinalIssue(labFinalOptions(calendar), plan)
       ? plan.viva
       : null;
-  const dayExams = data?.finalExams.filter(
-    (exam) =>
-      view === "day" &&
-      exam.examDate === date &&
-      data.courses.some((c) => c.id === exam.courseId && c.type === "theory") &&
-      (!filters.course || exam.courseId === filters.course) &&
-      (canEdit || data.semester.finalsPublishedAt || exam.published),
-  );
   const editable = canEdit && !isArchived(context);
   return (
     <WeekOptions
@@ -277,19 +297,6 @@ export default async function ClassRoutinePage({
             <span>{viva.room}</span>
           </div>
         )}
-        {dayExams?.map((exam) => (
-          <div
-            key={exam.id}
-            className="text-foreground flex flex-wrap items-center gap-x-3 border-b border-violet-500/30 bg-violet-500/15 px-4 py-2 text-sm"
-          >
-            <strong>
-              {data?.courses.find((c) => c.id === exam.courseId)?.code} ·
-              Semester exam
-            </strong>
-            <span>{formatTimeRange(exam.startTime, exam.endTime)}</span>
-            {exam.room && <span>{exam.room}</span>}
-          </div>
-        ))}
         <div className="min-h-0 flex-1">
           {!data ? (
             <p className="p-8 text-center">

@@ -466,7 +466,10 @@ it("shows a single weekly template with parallel labs across their periods", asy
   expect(screen.getAllByRole("columnheader")).toHaveLength(10);
   const labs = screen.getAllByRole("cell");
   expect(labs).toHaveLength(2);
-  for (const lab of labs) expect(lab.style.gridColumn).toBe("1 / span 3");
+  for (const lab of labs) {
+    expect(lab.style.gridColumn).toBe("1 / span 3");
+    expect(lab.classList.contains("row-span-2")).toBe(false);
+  }
   await user.click(
     screen.getByRole("button", { name: "Add class or lab Wed P4" }),
   );
@@ -775,4 +778,140 @@ it("hides empty semester exam weeks once every final is placed", () => {
   expect(headers).toHaveLength(3);
   expect(headers[1].textContent).toContain("Week 15");
   expect(headers[2].textContent).toContain("Week 17");
+});
+it("fills a single lab cell and limits lab creation and drops to three-period blocks", async () => {
+  const { default: WeeklyTemplate } = await import("./weekly-template");
+  const user = userEvent.setup();
+  const lab = { ...data.courses[0], type: "lab" as const, credits: "1.50" };
+  const meeting = {
+    ...withClasses.weeklyMeetings[0],
+    firstPeriod: 1,
+    periodCount: 3,
+    labGroup: "first" as const,
+  };
+  const { container } = render(
+    <WeeklyTemplate
+      data={{
+        ...data,
+        courses: [lab, data.courses[1]],
+        weeklyMeetings: [meeting],
+      }}
+      editable
+    />,
+  );
+  const cell = screen.getByRole("cell");
+  expect(cell.classList.contains("row-span-2")).toBe(true);
+  const button = within(cell).getByRole("button", { name: /MTE 2205/ });
+  fireEvent.dragStart(button, { dataTransfer: { setData: vi.fn() } });
+  expect(
+    Array.from(container.querySelectorAll('[data-drop-slot^="Wed:"]'), (e) =>
+      e.getAttribute("data-drop-slot"),
+    ),
+  ).toEqual(["Wed:1", "Wed:4", "Wed:7"]);
+  fireEvent.dragEnd(button);
+  await user.click(
+    screen.getByRole("button", { name: "Add class or lab Wed P2" }),
+  );
+  expect(within(screen.getByRole("dialog")).queryByText(/MTE 2205/)).toBeNull();
+  await user.keyboard("{Escape}");
+  await user.click(
+    screen.getByRole("button", { name: "Add class or lab Wed P7" }),
+  );
+  await user.click(screen.getByRole("button", { name: /MTE 2205.*Lab/ }));
+  expect(screen.getByLabelText("Periods").textContent).toBe("3");
+  expect(screen.getByLabelText("Periods").hasAttribute("disabled")).toBe(true);
+});
+
+it("adds an exam beyond the last scheduled week even when it is past the default range", async () => {
+  const user = userEvent.setup();
+  render(
+    <ExamTableView
+      board="final"
+      data={{
+        ...data,
+        finalExams: [{ ...data.finalExams[0], examDate: "2027-03-23" }],
+      }}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Show another week" }));
+  await user.click(
+    screen.getByRole("button", { name: "Add semester exam Tuesday Week 20" }),
+  );
+  await user.click(screen.getByRole("button", { name: /MTE 2207.*Theory/ }));
+  await user.click(screen.getByRole("button", { name: "Save semester exam" }));
+  expect(saveFinalExamAction).toHaveBeenCalledWith(
+    expect.objectContaining({ courseId: "course2", examDate: "2027-03-30" }),
+  );
+});
+
+it("keeps a manually added week available for moving a fully scheduled exam", async () => {
+  const user = userEvent.setup();
+  render(
+    <ExamTableView
+      board="final"
+      data={{
+        ...data,
+        courses: [data.courses[0]],
+        finalExams: [{ ...data.finalExams[0], examDate: "2027-02-23" }],
+      }}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Show another week" }));
+  await user.click(
+    screen.getByRole("button", {
+      name: "Move semester exam to Tuesday Week 16",
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: /Move MTE 2205/ }));
+  await user.click(screen.getByRole("button", { name: "Save semester exam" }));
+  expect(saveFinalExamAction).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "exam", examDate: "2027-03-02" }),
+  );
+});
+it("counts all rolls as a complete lab and reserves a second slot only for the other 30", async () => {
+  const { default: WeeklyTemplate } = await import("./weekly-template");
+  const user = userEvent.setup();
+  const courses = data.courses.map((c) => ({
+    ...c,
+    type: "lab" as const,
+    credits: "1.50",
+  }));
+  const meeting = { ...withClasses.weeklyMeetings[0], periodCount: 3 };
+  const { rerender } = render(
+    <WeeklyTemplate
+      data={{
+        ...data,
+        courses,
+        weeklyMeetings: [{ ...meeting, labGroup: null }],
+      }}
+      editable
+    />,
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Add class or lab Wed P1" }),
+  );
+  expect(within(screen.getByRole("dialog")).queryByText(/MTE 2205/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: /MTE 2207.*Lab/ }));
+  expect(screen.getByLabelText("Course").textContent).toContain("MTE 2207");
+  await user.keyboard("{Escape}");
+  rerender(
+    <WeeklyTemplate
+      data={{
+        ...data,
+        courses,
+        weeklyMeetings: [{ ...meeting, labGroup: "first" }],
+      }}
+      editable
+    />,
+  );
+  expect(
+    screen.queryByRole("button", { name: /Add parallel lab|Add 2nd 30/ }),
+  ).toBeNull();
+  await user.click(
+    screen.getByRole("button", { name: "Add class or lab Wed P1" }),
+  );
+  await user.click(screen.getByRole("button", { name: /MTE 2205.*Lab/ }));
+  const group = screen.getByLabelText("Lab group");
+  expect(group.textContent).toContain("2nd 30");
+  expect(group.hasAttribute("disabled")).toBe(true);
 });

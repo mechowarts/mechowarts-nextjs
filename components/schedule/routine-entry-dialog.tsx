@@ -47,6 +47,12 @@ import {
   labLabels,
   splitLab,
 } from "@/lib/schedule/groups";
+import {
+  LAB_STARTS,
+  LAB_PERIODS,
+  remainingLabGroup,
+  weeklySlotAvailable,
+} from "@/lib/schedule/timetable";
 import MeetingTeacherPicker from "./meeting-teacher-picker";
 import LabGroupPicker from "./lab-group-picker";
 import TestSyllabus, {
@@ -77,7 +83,6 @@ type Props = {
     day?: ScheduleDayName;
     firstPeriod?: number;
     courseId?: string;
-    group?: "first" | "second";
   };
   weeklyOnly?: boolean;
   weekStart: string;
@@ -182,11 +187,24 @@ function EntryFields({
   );
   const test = data.classTests.find((t) => "test:" + t.id === entry?.key);
   const exam = template === "test";
-  const courses = data.courses.filter((c) =>
-    exam && test
-      ? c.id === test.courseId
-      : c.type === (template === "lab" ? "lab" : "theory"),
-  );
+  const others = data.weeklyMeetings.filter((m) => m.id !== meeting?.id);
+  const courses = data.courses.filter((c) => {
+    if (exam && test) return c.id === test.courseId;
+    if (c.type !== (template === "lab" ? "lab" : "theory")) return false;
+    return (
+      !weeklyOnly ||
+      c.id === meeting?.courseId ||
+      weeklySlotAvailable(c, others)
+    );
+  });
+  function requiredGroup(course: (typeof courses)[number] | undefined) {
+    return weeklyOnly && course
+      ? remainingLabGroup(
+          course,
+          others.filter((m) => m.courseId === course.id),
+        )
+      : null;
+  }
   const firstCourse =
     courses.find((c) => c.id === (entry?.courseId ?? initial.courseId)) ??
     courses[0];
@@ -206,15 +224,21 @@ function EntryFields({
       ) ??
       "Sat",
   );
+  const weeklyLab = weeklyOnly && template === "lab";
   const [firstPeriod, setFirstPeriod] = useState(
-    String(initial.firstPeriod ?? 1),
+    weeklyLab && !LAB_STARTS.includes(initial.firstPeriod ?? 1)
+      ? ""
+      : String(initial.firstPeriod ?? 1),
   );
   const [periodCount, setPeriodCount] = useState(
     String(
-      entry?.periodCount ??
-        (template === "lab" && validatePeriodSpan(initial.firstPeriod ?? 1, 3)
-          ? 3
-          : 1),
+      weeklyLab
+        ? LAB_PERIODS
+        : (entry?.periodCount ??
+            (template === "lab" &&
+            validatePeriodSpan(initial.firstPeriod ?? 1, 3)
+              ? 3
+              : 1)),
     ),
   );
   const [second, setSecond] = useState(
@@ -231,13 +255,12 @@ function EntryFields({
     String(firstCourse?.labSwitchAfterWeek ?? ""),
   );
   const [labGroup, setLabGroup] = useState<LabGroup | null>(
-    entry
-      ? (entry.labGroup ?? null)
-      : initial.group
-        ? initial.group
+    requiredGroup(firstCourse) ??
+      (entry
+        ? (entry.labGroup ?? null)
         : weeklyOnly && alternatingLab(firstCourse)
           ? "second"
-          : "pending",
+          : "pending"),
   );
   const [room, setRoom] = useState(entry?.room ?? "");
 
@@ -328,7 +351,7 @@ function EntryFields({
                 ...values,
                 id: meeting?.id,
                 labSwitchAfterWeek:
-                  splitLab(selectedCourse) && labSwitch
+                  splitLab(selectedCourse) && labGroup && labSwitch
                     ? Number(labSwitch)
                     : null,
                 secondTeacherAssignmentId: second || null,
@@ -421,7 +444,8 @@ function EntryFields({
               const course = courses.find((item) => item.id === value);
               setLabSwitch(String(course?.labSwitchAfterWeek ?? ""));
               setLabGroup(
-                weeklyOnly && alternatingLab(course) ? "second" : "pending",
+                requiredGroup(course) ??
+                  (weeklyOnly && alternatingLab(course) ? "second" : "pending"),
               );
               setTeacherId(course?.teachers[0]?.id ?? "");
             }}
@@ -479,6 +503,7 @@ function EntryFields({
                   : "Lab group"
               }
               id="meeting-group"
+              disabled={!!requiredGroup(selectedCourse)}
               value={labGroup}
               onChange={setLabGroup}
             />
@@ -492,22 +517,25 @@ function EntryFields({
               )}
           </div>
         )}
-        {weeklyOnly && splitLab(selectedCourse) && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="lab-switch">Swap slots after teaching week</Label>
-            <Input
-              id="lab-switch"
-              type="number"
-              min={1}
-              max={semester.targetTeachingWeeks - 1}
-              value={labSwitch}
-              onChange={(event) => setLabSwitch(event.target.value)}
-            />
-            <p className="text-muted-foreground text-xs">
-              Applies to both groups for this course.
-            </p>
-          </div>
-        )}
+        {weeklyOnly &&
+          splitLab(selectedCourse) &&
+          labGroup &&
+          labGroup !== "pending" && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="lab-switch">Swap slots after teaching week</Label>
+              <Input
+                id="lab-switch"
+                type="number"
+                min={1}
+                max={semester.targetTeachingWeeks - 1}
+                value={labSwitch}
+                onChange={(event) => setLabSwitch(event.target.value)}
+              />
+              <p className="text-muted-foreground text-xs">
+                Applies to both groups for this course.
+              </p>
+            </div>
+          )}
         {weeklyOnly && second && selectedCourse?.type === "theory" && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="switch-week">Switch in teaching week</Label>
@@ -585,10 +613,10 @@ function EntryFields({
                   id="meeting-first-period"
                   className="border-b-input w-full border-b px-2"
                 >
-                  <SelectValue />
+                  <SelectValue placeholder="Choose period" />
                 </SelectTrigger>
                 <SelectContent>
-                  {PERIOD_OPTIONS.map((period) => (
+                  {(weeklyLab ? LAB_STARTS : PERIOD_OPTIONS).map((period) => (
                     <SelectItem key={period} value={String(period)}>
                       P{period}
                     </SelectItem>
@@ -598,7 +626,11 @@ function EntryFields({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="meeting-period-count">Periods</Label>
-              <Select value={periodCount} onValueChange={setPeriodCount}>
+              <Select
+                disabled={weeklyLab}
+                value={periodCount}
+                onValueChange={setPeriodCount}
+              >
                 <SelectTrigger
                   id="meeting-period-count"
                   className="border-b-input w-full border-b px-2"
@@ -678,7 +710,7 @@ function EntryFields({
           </Button>
         )}
         <Button
-          disabled={action.pending || !courseId || !teacherId}
+          disabled={action.pending || !courseId || !teacherId || !firstPeriod}
           onClick={save}
         >
           {entry ? "Save entry" : exam ? "Confirm test" : "Add entry"}

@@ -273,6 +273,7 @@ export default function CalendarNavigation({
                     <option value="class">Classes</option>
                     <option value="lab">Labs</option>
                     <option value="test">Class tests</option>
+                    <option value="final">Semester exams</option>
                   </select>
                 </label>
                 <label className="grid min-w-0 gap-1 text-xs">

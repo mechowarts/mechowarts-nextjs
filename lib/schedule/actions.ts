@@ -50,7 +50,13 @@ import {
   weekStartFor,
 } from "./dates";
 import { groupsOverlap, splitLab } from "./groups";
-import { timetableIssue, weeklyLimit, meetingsConflict } from "./timetable";
+import {
+  validLabSlot,
+  timetableIssue,
+  weeklySlotAvailable,
+  remainingLabGroup,
+  meetingsConflict,
+} from "./timetable";
 import { buildRoutineBaseEntries } from "./routine";
 import { canonicalDriveUrl, parseDriveLink } from "./drive";
 import type {
@@ -1304,6 +1310,10 @@ export async function saveWeeklyMeetingAction(input: {
         input.courseId,
         input.semesterId,
       );
+      if (course.type === "lab" && !validLabSlot(firstPeriod, periodCount))
+        throw new ActionError(
+          "Labs take three periods and must start at P1, P4 or P7.",
+        );
       const labGroup = validateLabGroup(input.labGroup, course.type);
       const secondTeacherAssignmentId = input.secondTeacherAssignmentId ?? null;
       if (secondTeacherAssignmentId !== null) {
@@ -1334,9 +1344,23 @@ export async function saveWeeklyMeetingAction(input: {
       const data = await loadSemesterDataFromTx(tx, input.semesterId);
       const byId = new Map(data.courses.map((c) => [c.id, c]));
       const selected = byId.get(course.id)!;
-      if (splitLab(selected) && input.labSwitchAfterWeek !== undefined) {
+      const others = data.weeklyMeetings.filter((m) => m.id !== input.id);
+      const siblings = others.filter((m) => m.courseId === course.id);
+      if (!weeklySlotAvailable(selected, others))
+        throw new ActionError(
+          course.code + " already has its maximum number of weekly slots.",
+        );
+      const requiredGroup = remainingLabGroup(selected, siblings);
+      if (requiredGroup && labGroup !== requiredGroup)
+        throw new ActionError(
+          "Choose the other group for the second lab slot.",
+        );
+      if (
+        splitLab(selected) &&
+        (labGroup === null || input.labSwitchAfterWeek !== undefined)
+      ) {
         selected.labSwitchAfterWeek =
-          input.labSwitchAfterWeek === null
+          labGroup === null || input.labSwitchAfterWeek === null
             ? null
             : requireInteger(
                 input.labSwitchAfterWeek,
@@ -1355,26 +1379,6 @@ export async function saveWeeklyMeetingAction(input: {
             .where(eq(courses.id, course.id));
         }
       }
-      const others = data.weeklyMeetings.filter((m) => m.id !== input.id);
-      const siblings = others.filter((m) => m.courseId === course.id);
-      if (
-        siblings.length >= weeklyLimit(course) &&
-        !data.weeklyMeetings.some(
-          (m) => m.id === input.id && m.courseId === course.id,
-        )
-      )
-        throw new ActionError(
-          course.code + " already has its maximum number of weekly slots.",
-        );
-      if (
-        splitLab(selected) &&
-        labGroup &&
-        labGroup !== "pending" &&
-        siblings.some((m) => m.labGroup === labGroup)
-      )
-        throw new ActionError(
-          "Choose the other group for the second lab slot.",
-        );
       const candidate = {
         id: input.id ?? "new",
         courseId: course.id,
