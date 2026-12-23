@@ -78,7 +78,6 @@ const groupItems: SidebarItem[] = [
     ],
   },
   { label: "Chat", href: "/dashboard/chat", icon: MessageSquare },
-  { label: "My profile", href: "/dashboard/profile", icon: User },
 ];
 
 const resourceItems: SidebarItem[] = [
@@ -371,38 +370,39 @@ export default function DashboardSidebar({
               onNavigate={onNavigate}
             />
 
-            {(canManage || isAdmin) && (
-              <SidebarSection
-                items={[
-                  {
-                    label: "Administration",
-                    href: "/dashboard/admin",
-                    icon: ShieldCheck,
-                    subitems: [
-                      ...(canManage || isAdmin
-                        ? [
-                            {
-                              label: "Semester setup",
-                              href: "/dashboard/admin/semesters",
-                            },
-                            {
-                              label: "Users & roles",
-                              href: "/dashboard/admin/roll-access",
-                            },
-                          ]
-                        : []),
-                      {
-                        label: "Teacher directory",
-                        href: "/dashboard/admin/teachers",
-                      },
-                    ],
-                  },
-                ]}
-                collapsed={isCompact}
-                pathname={pathname}
-                onNavigate={onNavigate}
-              />
-            )}
+            {(canManage || isAdmin) &&
+              pathname.startsWith("/dashboard/admin") && (
+                <SidebarSection
+                  items={[
+                    {
+                      label: "Administration",
+                      href: "/dashboard/admin",
+                      icon: ShieldCheck,
+                      subitems: [
+                        ...(canManage || isAdmin
+                          ? [
+                              {
+                                label: "Semester setup",
+                                href: "/dashboard/admin/semesters",
+                              },
+                              {
+                                label: "Users & roles",
+                                href: "/dashboard/admin/roll-access",
+                              },
+                            ]
+                          : []),
+                        {
+                          label: "Teacher directory",
+                          href: "/dashboard/admin/teachers",
+                        },
+                      ],
+                    },
+                  ]}
+                  collapsed={isCompact}
+                  pathname={pathname}
+                  onNavigate={onNavigate}
+                />
+              )}
             <div className="mt-4">
               <SidebarSection
                 title="Courses"
@@ -457,7 +457,35 @@ export default function DashboardSidebar({
             </button>
             <div className="flex items-center gap-2.5 rounded-lg px-1 py-1">
               {profile?.roll ? (
-                <RollLogout />
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      aria-label="Profile"
+                      className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold focus-visible:ring-2 focus-visible:ring-offset-2"
+                    >
+                      {profile.fullName.slice(0, 2).toUpperCase()}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent side="top" align="start" className="w-56 p-1">
+                    <Link
+                      href="/dashboard/profile"
+                      className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm"
+                    >
+                      <User className="size-4" />
+                      My profile
+                    </Link>
+                    {(isAdmin || canManage) && (
+                      <Link
+                        href="/dashboard/admin"
+                        className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm"
+                      >
+                        <ShieldCheck className="size-4" />
+                        Administration
+                      </Link>
+                    )}
+                    <RollLogout withLabel />
+                  </PopoverContent>
+                </Popover>
               ) : (
                 <UserButton
                   appearance={{
@@ -467,7 +495,22 @@ export default function DashboardSidebar({
                         "focus-visible:ring-2 focus-visible:ring-ring",
                     },
                   }}
-                />
+                >
+                  <UserButton.MenuItems>
+                    <UserButton.Link
+                      label="My profile"
+                      labelIcon={<User className="size-4" />}
+                      href="/dashboard/profile"
+                    />
+                    {(isAdmin || canManage) && (
+                      <UserButton.Link
+                        label="Administration"
+                        labelIcon={<ShieldCheck className="size-4" />}
+                        href="/dashboard/admin"
+                      />
+                    )}
+                  </UserButton.MenuItems>
+                </UserButton>
               )}
               {!isCompact ? (
                 <div className="min-w-0 flex-1">
