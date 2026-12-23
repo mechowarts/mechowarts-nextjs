@@ -122,7 +122,7 @@ export default function LabFinalsBoard({
                       key={group}
                       className={cn(
                         "flex min-w-0 flex-col gap-1 border-r p-3 last:border-0",
-                        slot && "bg-amber-500/10",
+                        slot && "bg-warning-surface",
                       )}
                     >
                       {editable ? (
@@ -261,7 +261,7 @@ export default function LabFinalsBoard({
               )}
             </>
           ) : plan.viva && !issue ? (
-            <div className="flex flex-wrap gap-4 rounded-lg bg-amber-500/10 px-3 py-2">
+            <div className="bg-warning-surface flex flex-wrap gap-4 rounded-lg px-3 py-2">
               <strong>{formatDateLabel(viva.date)}</strong>
               {labGroups.map((group) => (
                 <span key={group}>

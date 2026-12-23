@@ -33,13 +33,11 @@ export default function CourseSyllabus({
   code,
   syllabus,
   study,
-  studyCourseId,
   ...tracker
 }: ComponentProps<typeof TopicTracker> & {
   code: string;
   syllabus?: string | null;
   study?: TopicStudy;
-  studyCourseId?: string;
 }) {
   const statuses = new Map(
     tracker.progress.map((row) => [row.topicKey, row.status]),

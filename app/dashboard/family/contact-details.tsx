@@ -9,7 +9,7 @@ export default function ContactDetails({
   office: string;
 }) {
   return (
-    <div className="mt-4 flex flex-col gap-3 border-t pt-4 wrap-anywhere [&_svg]:size-4 [&_svg]:shrink-0">
+    <div className="mt-2 flex flex-col gap-1 wrap-anywhere [&_a]:min-h-8 [&_a]:max-w-full [&_svg]:size-4 [&_svg]:shrink-0">
       {phone && (
         <a
           className="text-primary flex w-fit items-center gap-3 hover:underline"
@@ -29,7 +29,7 @@ export default function ContactDetails({
         </a>
       )}
 
-      <p className="text-muted-foreground flex items-start gap-3">
+      <p className="text-muted-foreground flex min-h-8 items-start gap-3 pt-1.5">
         <MapPin className="mt-0.5" aria-label="Office" />
         {office || "Office not listed"}
       </p>

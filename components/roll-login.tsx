@@ -2,7 +2,8 @@
 import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSignIn } from "@clerk/nextjs";
-import { ArrowLeft, Bot } from "lucide-react";
+import Brand from "@/components/shared/brand";
+import { ArrowLeft } from "lucide-react";
 import { rollLogin, getRollAccountName } from "@/lib/roll-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +56,7 @@ function GoogleButton() {
             d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.84 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"
           />
         </svg>
-        Continue with Google
+        {starting ? "Opening Google…" : "Continue with Google"}
       </Button>
       {failed && (
         <p role="alert" className="text-destructive text-sm">
@@ -96,8 +97,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
         href="/"
         className="mx-auto flex w-fit items-center gap-2 text-base font-semibold tracking-tight"
       >
-        <Bot className="bg-primary text-primary-foreground size-8 rounded-lg p-1.5" />
-        Mechowarts
+        <Brand />
       </Link>
       <h1 className="mt-6 text-center text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
         {step === "register"
@@ -108,7 +108,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
       </h1>
       <p className="text-muted-foreground mt-2 text-center text-sm">
         {step === "roll"
-          ? "Enter your roll number to continue"
+          ? "Use your RUET student Google account or an approved Mechatronics roll number."
           : "Roll number " + roll}
       </p>
       {rejected && (
@@ -122,6 +122,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!/^[0-9]{2}08[0-9]{3}$/.test(roll)) {
+              e.currentTarget.querySelector("input")?.focus();
               setError(
                 "Enter a seven-digit Mechatronics roll number, such as 2408001.",
               );
@@ -129,12 +130,26 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
             }
             setError("");
             setGreeting(undefined);
-            setStep("login");
+            const trigger = (e.nativeEvent as SubmitEvent).submitter;
+            setStep(
+              trigger instanceof HTMLButtonElement &&
+                trigger.value === "request"
+                ? "register"
+                : "login",
+            );
           }}
         >
-          <Label htmlFor="roll" className="text-sm font-medium">
-            Roll number
-          </Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="roll" className="text-sm font-medium">
+              Roll number
+            </Label>
+            <span
+              id="roll-hint"
+              className="text-muted-foreground text-xs tabular-nums"
+            >
+              Example 24-08-001
+            </span>
+          </div>
           <div className="relative mt-2">
             <input
               className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
@@ -144,7 +159,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
               autoComplete="username"
               value={roll}
               aria-invalid={!!error}
-              aria-describedby={error ? "roll-error" : undefined}
+              aria-describedby={error ? "roll-error" : "roll-hint"}
               onChange={(e) => {
                 const digits = e.target.value
                   .replace(/[^0-9]/g, "")
@@ -210,6 +225,14 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
           <Button className="mt-6 w-full" type="submit">
             Continue
           </Button>
+          <Button
+            className="mt-1 w-full"
+            type="submit"
+            value="request"
+            variant="link"
+          >
+            First time? Request roll access
+          </Button>
         </form>
       ) : (
         <Credentials
@@ -225,14 +248,14 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
       <div className="grid gap-2.5">
         <GoogleButton />
         {step === "roll" ? (
-          <Button asChild variant="outline">
+          <Button asChild variant="ghost">
             <Link href="/">
               <ArrowLeft className="size-4" />
               Go back
             </Link>
           </Button>
         ) : (
-          <Button variant="outline" onClick={() => setStep("roll")}>
+          <Button variant="ghost" onClick={() => setStep("roll")}>
             <ArrowLeft className="size-4" />
             Go back
           </Button>
@@ -252,7 +275,7 @@ function Credentials({
 }) {
   const [message, submit, pending] = useActionState(rollLogin, "");
   return (
-    <form action={submit} className="mt-5 grid gap-2">
+    <form action={submit} className="mt-5 grid gap-2" aria-busy={pending}>
       <input
         type="hidden"
         name="mode"
@@ -268,6 +291,7 @@ function Credentials({
           </p>
           <Label htmlFor="fullName">Full name</Label>
           <Input
+            autoFocus
             id="fullName"
             name="fullName"
             autoComplete="name"
@@ -280,6 +304,7 @@ function Credentials({
       <Label htmlFor="password">Password</Label>
       <Input
         type="password"
+        autoFocus={!register}
         id="password"
         name="password"
         autoComplete={register ? "new-password" : "current-password"}
@@ -297,7 +322,7 @@ function Credentials({
         {pending ? "Please wait…" : register ? "Request approval" : "Sign in"}
       </Button>
       <button
-        className="text-primary py-1 text-sm hover:underline"
+        className="text-primary min-h-11 py-1 text-sm hover:underline"
         type="button"
         disabled={pending}
         onClick={toggle}

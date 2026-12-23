@@ -1,5 +1,6 @@
 "use client";
-import { useActionState } from "react";
+import ConfirmAction from "@/components/shared/confirm-action";
+import { useActionState, useRef } from "react";
 import { reviewRoll } from "@/lib/roll-actions";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +12,8 @@ export default function RollReview({
   approved: boolean;
 }) {
   const [error, submit, busy] = useActionState(reviewRoll, "");
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const label = approved ? "Revoke" : "Reject";
   return (
     <form action={submit} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
@@ -19,26 +22,28 @@ export default function RollReview({
           Approve
         </Button>
       )}
-      <Button
-        size="sm"
-        variant="destructive"
-        disabled={busy}
+      <button
+        type="submit"
+        hidden
         formNoValidate
-        onClick={(e) => {
-          if (
-            !window.confirm(
-              approved
-                ? "Revoke this login and end its sessions? Re-registration creates a new account without previous marks."
-                : "Reject this request? The student may apply again.",
-            )
-          )
-            e.preventDefault();
-        }}
+        ref={submitButton}
         name="decision"
         value={approved ? "revoke" : "reject"}
+      />
+      <ConfirmAction
+        title={approved ? "Revoke this login?" : "Reject this request?"}
+        description={
+          approved
+            ? "This ends all sessions. Registering again creates a new account without the previous marks."
+            : "The student will need to request access again."
+        }
+        confirm={label}
+        onConfirm={() => submitButton.current?.click()}
       >
-        {approved ? "Revoke" : "Reject"}
-      </Button>
+        <Button type="button" size="sm" variant="destructive" disabled={busy}>
+          {label}
+        </Button>
+      </ConfirmAction>
       {error && (
         <p role="alert" className="text-destructive w-full text-sm">
           {error}

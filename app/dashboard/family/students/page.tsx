@@ -1,3 +1,7 @@
+import DirectorySearch, {
+  directoryOptions,
+  type DirectoryProps,
+} from "../directory-search";
 import Link from "next/link";
 import { UserRoundPen, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +15,8 @@ import { visibleDetails } from "@/lib/student-profile";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
 
 export const metadata = { title: "MTE Family · Students | Mechowarts" };
-export default async function FamilyStudentsPage() {
+export default async function FamilyStudentsPage(props: DirectoryProps = {}) {
+  const { q, sorted, matches, order } = await directoryOptions(props);
   await requireStudent();
   const session = await getStudentSession();
   if (!session?.allowed || session.pendingApproval || !session.profile)
@@ -27,7 +32,7 @@ export default async function FamilyStudentsPage() {
     fields.push(row);
     byRoll.set(row.roll, fields);
   }
-  const students = people.flatMap((person) => {
+  const shared = people.flatMap((person) => {
     const fields = visibleDetails(
       byRoll.get(person.roll) ?? [],
       viewer,
@@ -37,6 +42,10 @@ export default async function FamilyStudentsPage() {
       ? [{ ...person, fields, series: person.roll.slice(0, 2) }]
       : [];
   });
+  const students = order(
+    shared.filter((p) => matches(p.name, p.roll)),
+    (p) => p.name,
+  );
   const series = [...new Set(students.map((p) => p.series))].sort().reverse();
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -56,7 +65,13 @@ export default async function FamilyStudentsPage() {
           Some profiles could not be loaded. Refresh to try again.
         </p>
       )}
-      {!series.length && (
+      <DirectorySearch
+        page="students"
+        q={q}
+        sorted={sorted}
+        count={students.length}
+      />
+      {!q && !series.length && (
         <div className="bg-card text-muted-foreground flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center text-sm">
           <Users className="size-6" />
           No shared profiles yet.
@@ -68,16 +83,13 @@ export default async function FamilyStudentsPage() {
           <section key={code}>
             <h2 className="mb-3 flex items-center gap-2 font-semibold">
               {code} Series
-              <span className="bg-secondary text-secondary-foreground rounded-full px-2 py-1 text-xs">
+              <span className="text-muted-foreground text-sm font-normal">
                 {members.length}
               </span>
             </h2>
-            <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <ul className="bg-card grid divide-y rounded-xl border lg:grid-cols-2 lg:[&>li]:border-b lg:[&>li:last-child]:border-b-0 lg:[&>li:nth-child(odd)]:border-r lg:[&>li:nth-last-child(2):nth-child(odd)]:border-b-0">
               {members.map((p) => (
-                <li
-                  key={p.roll}
-                  className="bg-card min-w-0 rounded-xl border p-4 text-sm"
-                >
+                <li key={p.roll} className="min-w-0 p-4 text-sm sm:p-5">
                   <div className="flex items-center gap-3">
                     <TeacherAvatar name={p.name} photo={p.image ?? undefined} />
                     <div className="min-w-0">

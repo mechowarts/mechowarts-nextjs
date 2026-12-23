@@ -183,7 +183,7 @@ export default function LectureSlides({
   );
 
   function removeSlide(id: string) {
-    if (!editor || !window.confirm("Delete this lecture slide?")) return;
+    if (!editor) return;
     void action.run(() =>
       deleteLectureSlideAction({
         id,

@@ -461,7 +461,7 @@ export default function ExamTableView({
         }}
         className={cn(
           routineEntryStyle,
-          "border-destructive/50 bg-destructive/20",
+          "border-warning bg-warning-surface",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >
@@ -520,7 +520,7 @@ export default function ExamTableView({
         }}
         className={cn(
           routineEntryStyle,
-          "border-violet-500 bg-violet-500/15",
+          "border-primary bg-secondary",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >

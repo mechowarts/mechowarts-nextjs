@@ -53,7 +53,7 @@ export default function SchedulePickers({
     <div
       className={
         compact
-          ? "flex items-center"
+          ? "flex items-center gap-2 in-data-[header-menu]:flex-col in-data-[header-menu]:items-stretch"
           : "flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5"
       }
     >
@@ -110,8 +110,21 @@ export default function SchedulePickers({
       ) : null}
 
       {semesterOptions.length > 1 ? (
-        <div className="flex min-w-[240px] flex-col gap-1.5">
-          <Label htmlFor="semester-picker">Semester</Label>
+        <div
+          className={
+            compact
+              ? "flex w-44 flex-col gap-1.5 in-data-[header-menu]:w-full"
+              : "flex min-w-0 flex-col gap-1.5"
+          }
+        >
+          <Label
+            className={
+              compact ? "sr-only in-data-[header-menu]:not-sr-only" : undefined
+            }
+            htmlFor="semester-picker"
+          >
+            Semester
+          </Label>
           <Select
             value={selectedSemesterId ?? undefined}
             onValueChange={(value) =>

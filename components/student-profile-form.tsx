@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useState, useEffect } from "react";
 import { LockKeyhole, Users, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,6 +67,15 @@ export default function StudentProfileForm({
   const [scope, setScope] = useState(audience);
   const [details, setDetails] = useState(initial);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   return (
     <form
       action={submit}
@@ -74,7 +83,7 @@ export default function StudentProfileForm({
       className="mx-auto flex max-w-3xl flex-col gap-4 text-sm"
     >
       <input type="hidden" name="roll" value={roll} />
-      <section className="bg-card rounded-xl border p-5">
+      <section className="panel">
         <div className="flex items-center gap-3">
           <span className="bg-secondary text-secondary-foreground grid size-12 place-items-center rounded-full">
             <UserRound />
@@ -133,6 +142,14 @@ export default function StudentProfileForm({
                 name={key}
                 maxLength={160}
                 placeholder={placeholder}
+                inputMode={
+                  key === "whatsapp"
+                    ? "tel"
+                    : key === "facebook"
+                      ? "url"
+                      : "text"
+                }
+                autoComplete={key === "whatsapp" ? "tel" : "off"}
                 value={details[key].value ?? ""}
                 onChange={(e) => {
                   setDirty(true);
@@ -158,9 +175,9 @@ export default function StudentProfileForm({
           </div>
         ))}
       </section>
-      <div className="bg-card sticky bottom-0 flex items-center justify-end gap-3 rounded-xl border p-3">
+      <div className="safe-bottom bg-card sticky bottom-0 flex items-center justify-between gap-3 rounded-xl border p-3">
         <p role="status" className="text-muted-foreground text-xs">
-          {!dirty && !pending && message}
+          {dirty ? "Unsaved changes" : !pending && message}
         </p>
         <Button disabled={pending}>
           {pending ? "Saving…" : "Save profile"}

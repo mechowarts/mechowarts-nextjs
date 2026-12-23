@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -483,10 +484,22 @@ async function openBoard(
     await user.keyboard(
       final ? "{Enter}{End}{Enter}" : "{Enter}{ArrowDown}{Enter}",
     );
+    const grid = screen.queryByRole("button", { name: "Show grid" });
+    if (grid) await user.click(grid);
   } finally {
     HTMLElement.prototype.scrollIntoView = scroll;
   }
 }
+it("opens a shared class-test list and returns focus to the selected assessment", async () => {
+  const user = userEvent.setup();
+  const view = exams(false);
+  render(<ExamActions {...view.props} initialBoard="test" />);
+  const test = screen.getByRole("button", { name: /MTE 2205/ });
+  await user.click(test);
+  expect(screen.getByLabelText("Score out of 20")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(test));
+});
 it("edits the selected semester exam in place", async () => {
   const user = userEvent.setup();
   render(exams(true));

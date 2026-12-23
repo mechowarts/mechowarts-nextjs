@@ -65,7 +65,7 @@ export default function Users({
         />
         <select
           aria-label="Series"
-          className="bg-card rounded-md border p-2 text-sm"
+          className="bg-card border-input min-w-0 rounded-md border p-2 text-sm"
           value={series}
           onChange={(e) => setSeries(e.target.value)}
         >
@@ -78,7 +78,7 @@ export default function Users({
         </select>
         <select
           aria-label="Approval status"
-          className="bg-card rounded-md border p-2 text-sm"
+          className="bg-card border-input min-w-0 rounded-md border p-2 text-sm"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
@@ -87,6 +87,24 @@ export default function Users({
           <option value="approved">Approved ({approved.length})</option>
         </select>
       </div>
+      {(search || series || status) && (
+        <div className="flex items-center gap-2">
+          <p role="status" className="text-muted-foreground text-sm">
+            {rows.length} of {accounts.length} accounts
+          </p>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setSearch("");
+              setSeries("");
+              setStatus("");
+            }}
+          >
+            Clear filters
+          </Button>
+        </div>
+      )}
       {notice && (
         <p role="status" className="text-primary text-sm">
           {notice}

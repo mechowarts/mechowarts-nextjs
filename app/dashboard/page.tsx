@@ -3,9 +3,8 @@ import {
   ArrowUpRight,
   CalendarDays,
   Timer,
-  CalendarCheck,
-  BookOpen,
-  ClipboardCheck,
+  ArrowRight,
+  ChevronRight,
 } from "lucide-react";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
@@ -50,81 +49,39 @@ export default async function DashboardPage() {
   const rate = (r: number | null) =>
     r === null ? "—" : Math.round(r * 100) + "%";
   const max = Math.max(1, ...Object.values(focus.daily));
-  const metrics = [
-    {
-      label: "Today’s schedule",
-      value: agenda.length,
-      detail: "Classes and assessments",
-      Icon: CalendarDays,
-    },
-    {
-      label: "Attendance",
-      value: rate(attendance.rate),
-      detail:
-        attendance.attended +
-        " of " +
-        attendance.recorded +
-        " classes attended",
-      Icon: CalendarCheck,
-    },
-    {
-      label: "Study time today",
-      value: duration(focus.today),
-      detail: duration(focus.minutes) + " this week",
-      Icon: Timer,
-    },
-    {
-      label: "Courses",
-      value: courses.length,
-      detail: data ? "Semester " + data.semester.level : "No active semester",
-      Icon: BookOpen,
-    },
-  ];
+
   return (
-    <div className="@container mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-5 text-sm wrap-anywhere">
+    <div className="@container mx-auto flex max-w-7xl flex-col gap-5 text-sm wrap-anywhere">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-xs font-medium">
             {formatDateLabel(today)} · {access.ownSeries} Series
+            {data && " · Semester " + data.semester.level}
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+          <p className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
             Welcome back, {profile?.fullName.split(" ")[0] || roll}
-          </h1>
+          </p>
         </div>
         <Button asChild>
           <Link href="/dashboard/pomodoro">
-            <Timer />
+            <Timer data-icon="inline-start" />
             Start studying
           </Link>
         </Button>
       </header>
-      <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
-        {metrics.map(({ label, value, detail, Icon }) => (
-          <section
-            key={label}
-            className="bg-card flex flex-col gap-2 rounded-xl border p-4"
-          >
-            <div className="flex items-center justify-between gap-1 text-xs font-medium">
-              <span>{label}</span>
-              <Icon className="text-primary size-4 shrink-0" />
-            </div>
-            <strong className="text-2xl tracking-tight tabular-nums">
-              {value}
-            </strong>
-            <span className="text-muted-foreground text-xs">{detail}</span>
-          </section>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
-          <section className="bg-card min-w-0 rounded-xl border p-4 @lg:p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Today’s schedule</h2>
-              <Link
-                className="text-primary flex items-center gap-1 text-xs font-medium hover:underline"
-                href={calendar + today}
-              >
-                Calendar <ArrowUpRight className="size-4" />
+      <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)]">
+        <div className="panel min-w-0">
+          <section>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">
+                Today’s schedule{" "}
+                <span className="text-muted-foreground ml-1 text-sm font-normal">
+                  {agenda.length}
+                </span>
+              </h2>
+              <Link className="section-link" href={calendar + today}>
+                <CalendarDays aria-hidden className="size-4" />
+                Calendar
               </Link>
             </div>
             {agenda.length ? (
@@ -132,9 +89,9 @@ export default async function DashboardPage() {
                 <Link
                   href={calendar + today + "&view=day"}
                   key={e.id}
-                  className="hover:bg-muted flex items-start gap-3 border-t py-4"
+                  className="hover:bg-secondary/50 flex items-start gap-3 border-t py-4"
                 >
-                  <time className="text-muted-foreground w-16 shrink-0 text-xs tabular-nums">
+                  <time className="text-muted-foreground w-20 shrink-0 text-xs tabular-nums">
                     {formatTime12(e.time)}
                   </time>
                   <div className="border-primary min-w-0 flex-1 border-l-2 pl-3">
@@ -149,7 +106,7 @@ export default async function DashboardPage() {
                 </Link>
               ))
             ) : (
-              <p className="text-muted-foreground border-t py-6">
+              <p className="text-muted-foreground border-t pt-4">
                 {!data
                   ? "Your schedule will appear when your semester starts."
                   : !data.semester.routinePublishedAt
@@ -158,60 +115,72 @@ export default async function DashboardPage() {
               </p>
             )}
           </section>
-          <section className="bg-card min-w-0 rounded-xl border p-4 @lg:p-5">
-            <h2 className="mb-4 text-base font-semibold">
-              Attendance by course
-            </h2>
-            {courses.map((c) => (
+          <section className="mt-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">Upcoming assessments</h2>
               <Link
-                key={c.id}
-                href={
-                  "/dashboard/" +
-                  (c.type === "lab" ? "sessionals" : "theories") +
-                  "?course=" +
-                  encodeURIComponent(c.code)
-                }
-                className="hover:bg-muted flex items-center gap-4 border-t py-3"
+                className="section-link"
+                href="/dashboard/schedule/exam-schedule?board=test"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{c.code}</p>
-                  <p className="text-muted-foreground truncate text-xs">
-                    {c.title}
-                  </p>
-                </div>
-                <span className="text-muted-foreground text-xs tabular-nums">
-                  {c.stats.attended}/{c.stats.recorded}
-                </span>
-                <div className="bg-muted hidden h-1.5 w-20 overflow-hidden rounded-full @lg:block">
-                  <div
-                    className="bg-primary h-full"
-                    style={{ width: rate(c.stats.rate ?? 0) }}
-                  />
-                </div>
-                <strong className="w-12 text-right tabular-nums">
-                  {rate(c.stats.rate)}
-                </strong>
+                Class tests <ArrowRight className="size-4" aria-hidden />
               </Link>
-            ))}
-            {!courses.length && (
-              <p className="text-muted-foreground">No courses assigned yet.</p>
+            </div>
+            {upcoming.length ? (
+              upcoming.map((e) => (
+                <Link
+                  key={e.id}
+                  href={calendar + e.date + "&view=day"}
+                  className="hover:bg-secondary/50 group flex items-center gap-3 border-t py-3 last:pb-0"
+                >
+                  <time
+                    dateTime={e.date}
+                    className="text-secondary-foreground bg-secondary w-14 shrink-0 rounded-md py-2.5 text-center text-xs font-semibold tabular-nums"
+                  >
+                    {formatShortDate(e.date)}
+                  </time>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">
+                      {e.code} <span className="font-normal">· {e.kind}</span>
+                    </p>
+                    <p className="text-muted-foreground mt-1 text-xs tabular-nums">
+                      {[formatTime12(e.time), e.room]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <ChevronRight
+                    className="text-muted-foreground group-hover:text-primary size-4"
+                    aria-hidden
+                  />
+                </Link>
+              ))
+            ) : (
+              <p className="text-muted-foreground border-t pt-4">
+                No upcoming assessments scheduled.
+              </p>
             )}
           </section>
         </div>
-        <div className="grid min-w-0 grid-cols-1 gap-4">
-          <section className="bg-card min-w-0 rounded-xl border p-4 @lg:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Weekly focus</h2>
-              <Link
-                href="/dashboard/pomodoro/stats"
-                className="text-primary inline-flex items-center gap-1 text-xs"
-              >
-                Leaderboard <ArrowUpRight className="size-4" />
-              </Link>
-            </div>
-            <p className="text-muted-foreground mt-1 text-xs">
-              {duration(focus.minutes)} · {focus.count} completed sessions
-            </p>
+        <section className="panel min-w-0 @4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Study time</h2>
+            <Link className="section-link" href="/dashboard/pomodoro/stats">
+              Leaderboard <ArrowUpRight aria-hidden className="size-4" />
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-6 border-t pt-4 tabular-nums">
+            {[
+              [duration(focus.today), "Today"],
+              [duration(focus.minutes), "This week"],
+              [focus.count, "Sessions"],
+            ].map(([n, label]) => (
+              <div key={label}>
+                <p className="text-muted-foreground text-xs">{label}</p>
+                <p className="mt-1 text-xl font-semibold">{n}</p>
+              </div>
+            ))}
+          </div>
+          {focus.count ? (
             <div className="mt-5 grid grid-cols-7 gap-1">
               {["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"].map(
                 (day, i) => {
@@ -220,10 +189,10 @@ export default async function DashboardPage() {
                   return (
                     <div
                       key={day}
-                      className="flex min-w-0 flex-col items-center justify-end gap-2 text-center text-[11px]"
+                      className="flex min-w-0 flex-col items-center justify-end gap-2 text-center text-xs"
                     >
                       <span>{minutes ? duration(minutes) : "–"}</span>
-                      <div className="bg-muted flex h-24 w-5 items-end overflow-hidden rounded-md">
+                      <div className="bg-muted flex h-16 w-4 items-end overflow-hidden rounded-md">
                         <div
                           className={cn(
                             "bg-primary w-full rounded-md",
@@ -244,41 +213,90 @@ export default async function DashboardPage() {
                 },
               )}
             </div>
-          </section>
-          <section className="bg-card min-w-0 rounded-xl border p-4 @lg:p-5">
-            <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
-              <ClipboardCheck className="text-primary size-4" />
-              Upcoming assessments
-            </h2>
-            {upcoming.length ? (
-              upcoming.map((e) => (
-                <Link
-                  key={e.id}
-                  href={calendar + e.date}
-                  className="hover:bg-muted flex items-center gap-3 border-t py-3"
-                >
-                  <span className="bg-secondary text-secondary-foreground rounded-lg p-2 text-xs font-semibold">
-                    {formatShortDate(e.date)}
-                  </span>
-                  <div>
-                    <p className="font-medium">
-                      {e.code} · {e.kind}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      {[formatTime12(e.time), e.room]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                </Link>
-              ))
-            ) : (
-              <p className="text-muted-foreground">
-                No upcoming assessments scheduled.
+          ) : (
+            <p className="text-muted-foreground mt-4 border-t pt-4 text-sm leading-relaxed">
+              Finish a focus session to see your weekly chart.{" "}
+              <Link
+                href="/dashboard/pomodoro"
+                className="text-primary font-medium hover:underline"
+              >
+                Open timer
+              </Link>
+            </p>
+          )}
+          <nav
+            aria-label="Schedule shortcuts"
+            className="mt-5 flex flex-col border-t pt-3"
+          >
+            {(
+              [
+                ["classes", "Weekly timetable"],
+                ["final", "Semester exams"],
+                ["lab-finals", "Lab finals"],
+              ] as const
+            ).map(([board, name]) => (
+              <Link
+                key={board}
+                className="hover:text-primary flex min-h-11 items-center justify-between gap-3 font-medium"
+                href={"/dashboard/schedule/exam-schedule?board=" + board}
+              >
+                {name}
+                <ArrowRight
+                  className="text-muted-foreground size-4"
+                  aria-hidden
+                />
+              </Link>
+            ))}
+          </nav>
+        </section>
+        <section className="panel min-w-0 @4xl:col-start-1">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">Attendance by course</h2>
+              <p className="text-muted-foreground mt-1 text-xs">
+                {attendance.attended} of {attendance.recorded} classes attended
+                · {courses.length} courses
               </p>
-            )}
-          </section>
-        </div>
+            </div>
+            <strong className="text-primary text-xl font-semibold tabular-nums">
+              {rate(attendance.rate)}
+            </strong>
+          </div>
+          {courses.map((c) => (
+            <Link
+              key={c.id}
+              href={
+                "/dashboard/" +
+                (c.type === "lab" ? "sessionals" : "theories") +
+                "?course=" +
+                encodeURIComponent(c.code)
+              }
+              className="hover:bg-secondary/50 flex items-center gap-3 border-t py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{c.code}</p>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  {c.title}
+                </p>
+              </div>
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {c.stats.attended}/{c.stats.recorded}
+              </span>
+              <div className="bg-muted hidden h-1.5 w-20 overflow-hidden rounded-md @4xl:block">
+                <div
+                  className="bg-primary h-full"
+                  style={{ width: rate(c.stats.rate ?? 0) }}
+                />
+              </div>
+              <strong className="w-11 text-right tabular-nums">
+                {rate(c.stats.rate)}
+              </strong>
+            </Link>
+          ))}
+          {!courses.length && (
+            <p className="text-muted-foreground">No courses assigned yet.</p>
+          )}
+        </section>
       </div>
     </div>
   );

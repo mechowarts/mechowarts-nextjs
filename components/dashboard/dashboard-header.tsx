@@ -15,31 +15,13 @@ import { Menu, Ellipsis } from "lucide-react";
 import NotificationMenu from "@/components/notifications/notification-menu";
 
 function pageTitle(pathname: string) {
-  if (pathname === "/dashboard/pomodoro/stats") return "Pomodoro stats";
   if (pathname === "/dashboard") return "Home";
-  if (pathname === "/dashboard/family") return "MTE Family";
-  if (pathname === "/dashboard/profile") return "My profile";
-  if (pathname === "/dashboard/report-cover") return "Report Cover Generator";
-  if (
-    pathname === "/dashboard/admin" ||
-    pathname.startsWith("/dashboard/admin/")
-  ) {
-    return segmentLabel(pathname.split("/").at(-1)!);
-  }
-  if (pathname === "/dashboard/schedule") return "Schedule";
-  if (pathname.startsWith("/dashboard/schedule/class-routine"))
-    return "Calendar";
-  if (pathname.startsWith("/dashboard/schedule/exam-schedule"))
-    return "Routine";
-  const segment = pathname.split("/").filter(Boolean).pop();
-  if (!segment) return "Dashboard";
-  return segment
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  if (pathname === "/dashboard/family/teachers") return "Teachers";
+  return segmentLabel(pathname.split("/").at(-1) || "Dashboard");
 }
-
 const SEGMENT_LABELS: Record<string, string> = {
+  profile: "My profile",
+  stats: "Pomodoro stats",
   schedule: "Schedule",
   "class-routine": "Calendar",
   "exam-schedule": "Routine",
@@ -83,7 +65,12 @@ function breadcrumbTrail(pathname: string): Crumb[] {
       trail.push({ label: "Administration", href: "/dashboard/admin" });
       continue;
     }
-    trail.push({ label: segmentLabel(segment) });
+    trail.push({
+      label:
+        segment === "teachers" && segments[i - 1] === "family"
+          ? "Teachers"
+          : segmentLabel(segment),
+    });
   }
   return trail;
 }
@@ -111,11 +98,11 @@ export default function DashboardHeader({
     crumbs.push({ label: course.code });
   }
   return (
-    <header className="bg-card sticky top-0 z-40 flex h-12 shrink-0 items-center gap-1 border-b px-1.5 sm:gap-3 sm:px-4">
+    <header className="bg-card workspace-bar sticky top-0 z-40 flex shrink-0 items-center gap-1 border-b px-1.5 sm:gap-3 sm:px-4">
       <SheetTrigger asChild>
         <button
           type="button"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors md:hidden"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors lg:hidden"
           aria-label="Open menu"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
@@ -125,45 +112,47 @@ export default function DashboardHeader({
       <div className="flex min-w-0 flex-col justify-center">
         <h1
           className={cn(
-            "min-w-0 shrink-0 truncate text-sm font-semibold tracking-tight max-sm:max-w-[28vw] sm:text-base",
+            "min-w-0 shrink-0 truncate text-sm font-semibold tracking-tight max-sm:max-w-[36vw] sm:text-base",
             calendar && "max-lg:sr-only",
           )}
         >
           {title}
         </h1>
-        <nav
-          aria-label="Breadcrumb"
-          className="text-muted-foreground hidden min-w-0 overflow-hidden text-[10px] leading-tight sm:block"
-        >
-          <ol className="flex items-center gap-1 whitespace-nowrap">
-            {crumbs.map((crumb, index) => {
-              const isLast = index === crumbs.length - 1;
-              return (
-                <li
-                  key={index + crumb.label}
-                  className="flex min-w-0 items-center gap-1"
-                >
-                  {index > 0 && <span aria-hidden="true">/</span>}
-                  {crumb.href && !isLast ? (
-                    <Link
-                      href={crumb.href}
-                      className="hover:text-foreground truncate underline underline-offset-4"
-                    >
-                      {crumb.label}
-                    </Link>
-                  ) : (
-                    <span
-                      aria-current={isLast ? "page" : undefined}
-                      className="truncate"
-                    >
-                      {crumb.label}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+        {crumbs.length > 1 && (
+          <nav
+            aria-label="Breadcrumb"
+            className="text-muted-foreground hidden min-w-0 overflow-hidden text-xs leading-tight sm:block"
+          >
+            <ol className="flex items-center gap-1 whitespace-nowrap">
+              {crumbs.map((crumb, index) => {
+                const isLast = index === crumbs.length - 1;
+                return (
+                  <li
+                    key={index + crumb.label}
+                    className="flex min-w-0 items-center gap-1"
+                  >
+                    {index > 0 && <span aria-hidden="true">/</span>}
+                    {crumb.href && !isLast ? (
+                      <Link
+                        href={crumb.href}
+                        className="hover:text-foreground truncate underline underline-offset-4"
+                      >
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span
+                        aria-current={isLast ? "page" : undefined}
+                        className="truncate"
+                      >
+                        {crumb.label}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        )}
       </div>
       <PageTools
         key={pathname}
@@ -213,7 +202,7 @@ function PageTools({
   return (
     <div
       hidden={navigating}
-      className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-size=icon-sm]]:max-sm:size-8 [&_svg]:size-4"
+      className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-size=icon-sm]]:max-sm:size-9 [&_svg]:size-4"
     >
       <div
         ref={primaryRef}

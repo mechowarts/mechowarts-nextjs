@@ -279,15 +279,15 @@ export default function NotificationMenu() {
   }
 
   const needsIosInstall = ios && !installed && !subscribed;
-  const showDot = ready && supported && !subscribed;
+  const showDot = ready && subscribed;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors"
-          title="Notifications"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors"
+          title={showDot ? "Notifications enabled" : "Notifications"}
           aria-label="Notifications"
         >
           <Bell className="h-4 w-4" aria-hidden="true" />
@@ -299,7 +299,7 @@ export default function NotificationMenu() {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-[min(22rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
+        className="max-h-[min(80dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-1rem))] gap-0 overflow-y-auto p-0"
       >
         <PopoverHeader className="border-b px-4 py-3">
           <PopoverTitle className="text-sm font-semibold tracking-normal normal-case">

@@ -32,6 +32,7 @@ export default async function ExamSchedulePage({
     access,
     canEdit,
     seriesOptions,
+    semesterOptions,
     selectedSeries,
     selectedSemester,
     data,
@@ -59,11 +60,13 @@ export default async function ExamSchedulePage({
   }
 
   const seriesPicker =
-    seriesOptions.length > 1 ? (
+    seriesOptions.length > 1 || semesterOptions.length > 1 ? (
       <HeaderActions>
         <SchedulePickers
           seriesOptions={seriesOptions}
           selectedSeries={selectedSeries}
+          semesterOptions={semesterOptions}
+          selectedSemesterId={selectedSemester?.id}
           compact
         />
       </HeaderActions>
@@ -106,7 +109,7 @@ export default async function ExamSchedulePage({
   };
   const view = buildExamViewNow(visible);
   return (
-    <div className="flex h-full min-w-0 flex-col gap-3">
+    <div className="flex h-full min-w-0 flex-col">
       {seriesPicker}
 
       {archived ? (
@@ -172,7 +175,8 @@ export default async function ExamSchedulePage({
               ? data.calendarChanges
               : [],
         }}
-        key={data.semester.id}
+        initialBoard={value(params.board)}
+        key={data.semester.id + ":" + value(params.board)}
         view={view}
         isAdmin={access.isAdmin}
         active={data.semester.state === "active"}

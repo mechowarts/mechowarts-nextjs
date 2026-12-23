@@ -71,14 +71,13 @@ export default function CourseBooks({
                       edit: () => edit(row),
                       pending: action.pending,
                       remove: () => {
-                        if (window.confirm("Remove this book from the course?"))
-                          void action.run(() =>
-                            changeCourseBookAction({
-                              ...editor,
-                              remove: true,
-                              id: row.id,
-                            }),
-                          );
+                        void action.run(() =>
+                          changeCourseBookAction({
+                            ...editor,
+                            remove: true,
+                            id: row.id,
+                          }),
+                        );
                       },
                     }
                   : undefined

@@ -1,4 +1,5 @@
 "use client";
+import ConfirmAction from "@/components/shared/confirm-action";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Coffee, Pause, Play, RotateCcw } from "lucide-react";
@@ -80,8 +81,8 @@ export default function FocusTimer({
   }
   const active = !!session || !!rest;
   return (
-    <section className="bg-card flex min-h-[calc(100dvh-5.5rem)] flex-col items-center justify-center gap-5 rounded-xl border p-4 sm:p-6">
-      <div className="bg-muted flex gap-1 rounded-xl p-1">
+    <section className="bg-card mx-auto flex min-h-[calc(100dvh-var(--bar-height)-2.5rem)] max-w-3xl flex-col items-center justify-center gap-5 rounded-xl border p-4 sm:p-6">
+      <div className="bg-muted flex max-w-full gap-1 rounded-lg p-1 [&_button]:min-w-0 [&_button]:shrink [&_button]:px-2 sm:[&_button]:px-4">
         {([15, 25, 50] as const).map((m) => (
           <Button
             type="button"
@@ -96,7 +97,7 @@ export default function FocusTimer({
           </Button>
         ))}
       </div>
-      <div className="relative grid aspect-square w-full max-w-[clamp(13rem,calc(100dvh-26rem),45rem)] place-items-center">
+      <div className="relative grid aspect-square w-full max-w-[clamp(13rem,calc(100dvh-26rem),27rem)] place-items-center">
         <svg
           viewBox="0 0 200 200"
           className="absolute inset-0 size-full -rotate-90"
@@ -130,7 +131,7 @@ export default function FocusTimer({
           </p>
           <div
             role="timer"
-            className="text-[clamp(2.5rem,min(12vw,8dvh),7rem)] font-semibold tracking-tight tabular-nums"
+            className="text-[clamp(2.5rem,min(13vw,8dvh),7rem)] font-semibold tracking-tight tabular-nums"
           >
             {countdown(left)}
           </div>
@@ -180,14 +181,17 @@ export default function FocusTimer({
                 </>
               )}
             </Button>
-            <Button
-              disabled={pending}
-              variant="outline"
-              onClick={() => run({ type: "cancel", id: session.id })}
+            <ConfirmAction
+              title="Reset this focus session?"
+              description="This stops the timer. Time from an unfinished session won’t count toward your study totals."
+              confirm="Reset timer"
+              onConfirm={() => void run({ type: "cancel", id: session.id })}
             >
-              <RotateCcw />
-              Reset
-            </Button>
+              <Button disabled={pending} variant="outline">
+                <RotateCcw data-icon="inline-start" />
+                Reset
+              </Button>
+            </ConfirmAction>
           </>
         ) : rest ? (
           <Button variant="outline" onClick={() => setRest(null)}>

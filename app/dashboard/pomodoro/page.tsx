@@ -29,14 +29,14 @@ export default async function Pomodoro({
         <Button
           asChild
           variant="outline"
-          size="icon-sm"
+          size="sm"
           title="Stats and leaderboard"
         >
           <Link
             href="/dashboard/pomodoro/stats"
             aria-label="Stats and leaderboard"
           >
-            <ChartColumn />
+            <ChartColumn data-icon="inline-start" /> Stats
           </Link>
         </Button>
       </HeaderActions>

@@ -1,3 +1,4 @@
+import ConfirmAction from "@/components/shared/confirm-action";
 import type { ReactNode } from "react";
 import {
   BookOpen,
@@ -31,7 +32,7 @@ export function ResourceSection({
         <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <Icon className="text-primary size-5" aria-hidden />
           {heading}
-          <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs tabular-nums">
+          <span className="text-muted-foreground text-sm font-normal tabular-nums">
             {count}
           </span>
         </h3>
@@ -114,17 +115,25 @@ export function ResourceRow({
             >
               <Pencil />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              title={"Delete " + kind}
-              aria-label={"Delete " + title}
-              className="hover:text-destructive"
-              disabled={controls.pending}
-              onClick={controls.remove}
+            <ConfirmAction
+              title={"Remove this " + kind + "?"}
+              description={
+                "“" + title + "” will be removed from this course for everyone."
+              }
+              confirm={"Remove " + kind}
+              onConfirm={controls.remove}
             >
-              <Trash2 />
-            </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title={"Delete " + kind}
+                aria-label={"Delete " + title}
+                className="hover:text-destructive"
+                disabled={controls.pending}
+              >
+                <Trash2 />
+              </Button>
+            </ConfirmAction>
           </>
         )}
       </div>

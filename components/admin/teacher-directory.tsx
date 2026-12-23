@@ -24,6 +24,7 @@ export type DirectoryEntry = {
   ruetProfile?: string | null;
 };
 
+const profiles = new Map(faculty.map((p) => [p.profile, p]));
 export default function TeacherDirectory({
   directory,
   canEdit,
@@ -35,7 +36,7 @@ export default function TeacherDirectory({
   const action = useScheduleAction();
   const [search, setSearch] = useState("");
   const [failed, setFailed] = useState<string[]>([]);
-  const profiles = new Map(faculty.map((p) => [p.profile, p]));
+
   const rows = directory.filter((t) =>
     [t.name, t.fullName, profiles.get(t.ruetProfile ?? "")?.department]
       .join(" ")
@@ -46,6 +47,7 @@ export default function TeacherDirectory({
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Input
+          type="search"
           aria-label="Search teachers"
           placeholder="Name, initials or department"
           className="bg-card max-w-xs"
@@ -62,13 +64,17 @@ export default function TeacherDirectory({
         </a>
       </div>
 
-      {!rows.length && <p>No matching teachers.</p>}
-      <ul className="grid gap-3 lg:grid-cols-2">
+      <p className="text-muted-foreground text-sm" role="status">
+        {rows.length
+          ? rows.length + " of " + directory.length + " teachers"
+          : "No matching teachers. Try a name or department."}
+      </p>
+      <ul className="bg-card grid overflow-hidden rounded-xl border lg:grid-cols-2">
         {rows.map((t) => {
           const profile = profiles.get(t.ruetProfile ?? "");
           return (
             <li
-              className="bg-card flex items-start gap-3 rounded-xl border p-3"
+              className="bg-card flex items-start gap-3 border-b p-4 lg:odd:border-r"
               key={t.name}
             >
               {profile && !failed.includes(profile.photo) ? (

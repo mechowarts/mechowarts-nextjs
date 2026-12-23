@@ -23,22 +23,19 @@ export default async function PomodoroStats() {
           Back to timer
         </Link>
       </Button>
-      <div className="grid grid-cols-3 gap-2 [&>div]:min-w-0 [&>div]:px-2 sm:[&>div]:px-4">
+      <div className="panel grid grid-cols-3 divide-x [&>div]:min-w-0 [&>div]:px-2 sm:[&>div]:px-4">
         {[
           ["Today", duration(stats.today)],
           ["This week", duration(stats.minutes)],
           ["Sessions this week", stats.count],
         ].map(([label, value]) => (
-          <div
-            key={label}
-            className="bg-card flex flex-col gap-1 rounded-xl border p-4"
-          >
+          <div key={label} className="flex flex-col gap-1 px-2">
             <span className="text-muted-foreground text-xs">{label}</span>
             <strong className="text-xl tabular-nums">{value}</strong>
           </div>
         ))}
       </div>
-      <section className="bg-card rounded-xl border p-5">
+      <section className="panel">
         <h2 className="flex items-center gap-2 font-semibold">
           <Trophy className="text-primary size-5" />
           Weekly leaderboard

@@ -1,4 +1,5 @@
 "use client";
+import ConfirmAction from "@/components/shared/confirm-action";
 import {
   Dialog,
   DialogContent,
@@ -96,29 +97,37 @@ export default function AdminPanel({ rows }: { rows: AdminSeriesRow[] }) {
                     <span className="break-all">
                       {rep.email ?? rep.clerkUserId}
                     </span>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      className="text-destructive"
-                      disabled={action.pending}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Remove this representative from " +
-                              row.label +
-                              "?",
-                          )
-                        )
-                          void action.run(() =>
+                    <ConfirmAction
+                      title="Remove representative?"
+                      description={
+                        (rep.email ?? rep.clerkUserId) +
+                        " will lose management access to " +
+                        row.label +
+                        "."
+                      }
+                      confirm="Remove"
+                      onConfirm={() =>
+                        void action.run(
+                          () =>
                             removeRepresentativeAction({
                               seriesCode: row.code,
                               clerkUserId: rep.clerkUserId,
                             }),
-                          );
-                      }}
+                          () =>
+                            setNotice(
+                              "Representative removed from " + row.label + ".",
+                            ),
+                        )
+                      }
                     >
-                      Remove
-                    </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={action.pending}
+                      >
+                        Remove
+                      </Button>
+                    </ConfirmAction>
                   </li>
                 ))}
               </ul>
@@ -161,7 +170,8 @@ export default function AdminPanel({ rows }: { rows: AdminSeriesRow[] }) {
                       })
                     : createSeriesAction({ code }),
                 () => {
-                  if (!assign)
+                  if (assign) setNotice("Representative assigned.");
+                  else
                     setNotice(
                       "Series added. You can now assign a representative.",
                     );

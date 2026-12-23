@@ -83,7 +83,7 @@ export default function DashboardShell({
     [],
   );
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 48rem)");
+    const desktop = window.matchMedia("(min-width: 64rem)");
     const closeOnDesktop = () => {
       if (desktop.matches) setIsMobileSidebarOpen(false);
     };
@@ -94,6 +94,12 @@ export default function DashboardShell({
     <PrimaryActionsTarget value={primary}>
       <HeaderActionsTarget value={actions}>
         <div className="text-foreground bg-background flex min-h-dvh items-start">
+          <a
+            href="#main"
+            className="focus:bg-card focus:text-primary sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:p-3"
+          >
+            Skip to content
+          </a>
           <DesktopSidebar
             {...sidebar}
             collapsed={isSidebarCollapsed}
@@ -142,13 +148,15 @@ export default function DashboardShell({
               />
               {navigating && <DashboardLoading />}
               <main
+                id="main"
+                tabIndex={-1}
                 hidden={navigating}
                 className={
                   calendar || chat
                     ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
                     : routine
-                      ? "min-h-0 min-w-0 flex-1 overflow-auto"
-                      : "max-w-full min-w-0 overflow-x-clip px-4 py-5 md:px-6 lg:px-8"
+                      ? "min-h-0 min-w-0 flex-1 overflow-auto pb-[env(safe-area-inset-bottom)]"
+                      : "safe-bottom max-w-full min-w-0 overflow-x-clip px-4 py-5 md:px-6 lg:px-8"
                 }
               >
                 {children}

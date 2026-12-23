@@ -269,27 +269,27 @@ export default async function ClassRoutinePage({
         semester: data?.semester.id ?? "",
       }}
     >
-      <CalendarNavigation
-        filters={filters}
-        courses={courses}
-        teachers={teachers}
-        series={selectedSeries}
-        options={seriesOptions}
-        semesters={semesterOptions}
-        semester={data?.semester}
-        week={visible ? weekStart : undefined}
-        group={group}
-        showGroups={
-          !!group ||
-          all.some((e) => e.labGroup === "first" || e.labGroup === "second")
-        }
-        today={today}
-        view={view}
-        date={date}
-        weekTitle={weekTitle}
-        label={label}
-      />
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-full min-h-0 flex-col pb-[env(safe-area-inset-bottom)]">
+        <CalendarNavigation
+          filters={filters}
+          courses={courses}
+          teachers={teachers}
+          series={selectedSeries}
+          options={seriesOptions}
+          semesters={semesterOptions}
+          semester={data?.semester}
+          week={visible ? weekStart : undefined}
+          group={group}
+          showGroups={
+            !!group ||
+            all.some((e) => e.labGroup === "first" || e.labGroup === "second")
+          }
+          today={today}
+          view={view}
+          date={date}
+          weekTitle={weekTitle}
+          label={label}
+        />
         {viva && (
           <div className="bg-accent text-accent-foreground flex flex-wrap items-center gap-x-3 border-b px-4 py-2 text-sm">
             <strong>Lab viva · {formatDateLabel(viva.date)}</strong>

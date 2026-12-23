@@ -1,6 +1,6 @@
 import { courseMinutes } from "@/lib/focus/data";
 import { duration } from "@/lib/focus/format";
-import { Timer } from "lucide-react";
+import { Timer, ArrowLeft } from "lucide-react";
 import SchedulePickers from "@/components/schedule/schedule-pickers";
 import HeaderTool from "@/components/dashboard/header-tool";
 import CourseQuickActions from "@/components/schedule/course-quick-actions";
@@ -143,7 +143,7 @@ export default async function CourseResourceView({
     );
   }
   return (
-    <div className="space-y-2">
+    <div className="mx-auto flex max-w-7xl flex-col gap-3">
       <HeaderActions>
         {seriesOptions.length > 1 && (
           <SchedulePickers
@@ -156,7 +156,18 @@ export default async function CourseResourceView({
         <span className="text-sm font-semibold">{selected}</span>
         {arrow(1)}
       </HeaderActions>
-      {!rows.length && <p>No courses have been added for this semester.</p>}
+      {dashboard && (
+        <Link href={base} className="section-link w-fit sm:hidden">
+          <ArrowLeft aria-hidden className="size-4" />
+          All {type === "lab" ? "sessionals" : "theories"} · {selected}
+        </Link>
+      )}
+      {!rows.length && (
+        <p role="status" className="panel text-muted-foreground">
+          No courses have been added for semester {selected}. Use the semester
+          controls to browse other terms.
+        </p>
+      )}
       {renderCourses()}
     </div>
   );
@@ -173,7 +184,7 @@ export default async function CourseResourceView({
           <CollapsibleTrigger className="group hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold focus-visible:ring-2">
             <Icon className="text-primary size-4" aria-hidden />
             {type === "lab" ? "Sessional (Lab)" : "Theory"}
-            <span className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs tabular-nums">
+            <span className="text-muted-foreground text-sm tabular-nums">
               {group.length}
             </span>
             <ChevronDown
@@ -239,16 +250,11 @@ export default async function CourseResourceView({
           <span className="text-primary text-sm font-semibold tracking-wide">
             {c.code}
           </span>
-          <span className="bg-secondary text-secondary-foreground inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium">
-            <CourseIcon className="size-3.5" aria-hidden="true" />
-            {"elective" in c && c.elective
-              ? "Elective"
-              : c.type === "lab"
-                ? "Lab"
-                : "Theory"}
-          </span>
+          {"elective" in c && c.elective && (
+            <span className="text-muted-foreground text-xs">Elective</span>
+          )}
         </div>
-        <h2 className="mt-2 text-lg leading-snug font-semibold tracking-tight">
+        <h2 className="mt-1 text-base leading-snug font-semibold tracking-tight">
           {c.title}
         </h2>
 
@@ -263,7 +269,7 @@ export default async function CourseResourceView({
             .join(" · ")}
         </p>
         {assigned.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
             {assigned.map((t) => (
               <span
                 key={t.id}
@@ -276,7 +282,7 @@ export default async function CourseResourceView({
           </div>
         )}
         {here && topics.length > 0 && (
-          <div className="mt-auto flex flex-col gap-2 pt-5">
+          <div className="mt-auto flex flex-col gap-2 pt-4">
             <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
               <span className="text-muted-foreground">
                 <strong className="text-foreground font-semibold">
@@ -326,7 +332,7 @@ export default async function CourseResourceView({
       return (
         <article
           key={c.code}
-          className="bg-card hover:border-primary/50 flex min-w-0 flex-col rounded-xl border shadow-sm transition-[border-color,box-shadow] hover:shadow-md"
+          className="bg-card hover:border-primary/50 focus-within:border-primary flex min-w-0 flex-col rounded-xl border transition-colors"
         >
           <Link
             href={base + "&course=" + encodeURIComponent(c.code)}
@@ -334,7 +340,7 @@ export default async function CourseResourceView({
           >
             {info}
           </Link>
-          <div className="flex items-center justify-between gap-2 border-t px-4 py-1.5">
+          <div className="flex items-center justify-between gap-2 border-t px-4 py-1">
             <span className="text-muted-foreground text-xs">
               {chapters.length
                 ? chapters.length +
@@ -347,8 +353,8 @@ export default async function CourseResourceView({
         </article>
       );
     return (
-      <article key={c.code} className="min-w-0 space-y-6">
-        <header className="grid items-center gap-5 border-b pb-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <article key={c.code} className="flex min-w-0 flex-col gap-6">
+        <header className="panel grid items-center gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-3">
             <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
               <span className="text-primary bg-primary/10 inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold">
@@ -370,7 +376,7 @@ export default async function CourseResourceView({
             <div className="flex flex-wrap items-center gap-2">
               {dashboard && personal && (
                 <Link
-                  className="text-primary mt-2 inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
+                  className="text-primary inline-flex min-h-10 items-center gap-1.5 text-sm font-medium hover:underline"
                   href={"/dashboard/pomodoro?course=" + localIds[0]}
                 >
                   <Timer className="size-4" />
@@ -387,7 +393,6 @@ export default async function CourseResourceView({
                 progress={saved}
                 editor={editor}
                 study={study}
-                studyCourseId={"id" in c ? c.id : undefined}
               />
               {routine && (
                 <Button variant="outline" size="sm" asChild>
@@ -408,40 +413,29 @@ export default async function CourseResourceView({
             </div>
           </div>
           {here && (topics.length > 0 || showStudy) && (
-            <div className="space-y-2 lg:border-l lg:pl-6">
-              <div className="flex flex-wrap justify-between gap-2 text-xs font-medium tabular-nums">
-                {topics.length > 0 && (
-                  <span className="flex items-center gap-1.5">
-                    <span className="bg-primary size-2 rounded-full" />
-                    Class progress <strong>{percent}%</strong>
-                  </span>
-                )}
+            <div className="grid gap-3 xl:border-l xl:pl-6">
+              <div className="grid gap-2 text-xs font-medium tabular-nums">
+                <div className="flex justify-between">
+                  Class progress <strong>{percent}%</strong>
+                </div>
+                <progress
+                  className="course-progress"
+                  aria-label="Class progress"
+                  value={count}
+                  max={topics.length}
+                />
                 {showStudy && (
-                  <span className="flex items-center gap-1.5">
-                    <span className="bg-chart-1 size-2 rounded-full" />
-                    My progress <strong>{studyPercent}%</strong>
-                  </span>
-                )}
-              </div>
-              <div
-                aria-hidden
-                className="bg-muted relative h-3 overflow-hidden rounded-full"
-              >
-                {topics.length > 0 && (
-                  <div
-                    className="bg-primary absolute inset-y-0 left-0 rounded-full"
-                    style={{ width: percent + "%" }}
-                  />
-                )}
-                {showStudy && (
-                  <div
-                    className={
-                      topics.length
-                        ? "bg-chart-1 absolute inset-y-1 left-0 rounded-full"
-                        : "bg-chart-1 absolute inset-y-0 left-0 rounded-full"
-                    }
-                    style={{ width: studyPercent + "%" }}
-                  />
+                  <>
+                    <div className="flex justify-between">
+                      My progress <strong>{studyPercent}%</strong>
+                    </div>
+                    <progress
+                      className="course-progress"
+                      aria-label="My progress"
+                      value={learned}
+                      max={topics.length}
+                    />
+                  </>
                 )}
               </div>
               <div className="text-muted-foreground space-y-0.5 text-xs">

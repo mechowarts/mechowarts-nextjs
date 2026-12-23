@@ -229,7 +229,7 @@ export default function Chat({
       <aside
         aria-label="Conversations"
         className={cn(
-          "min-h-0 w-full shrink-0 flex-col border-r md:flex md:w-64 xl:w-80",
+          "min-h-0 w-full shrink-0 flex-col border-r xl:flex xl:w-72 2xl:w-80",
           mobileOpen ? "hidden" : "flex",
         )}
       >
@@ -241,7 +241,8 @@ export default function Chat({
             <Search className="text-muted-foreground pointer-events-none absolute top-3 left-3 size-4" />
             <Input
               id="chat-search"
-              className="rounded-lg px-9"
+              type="search"
+              className="rounded-lg px-9 [&::-webkit-search-cancel-button]:hidden"
               placeholder="Search by name or roll"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -310,13 +311,13 @@ export default function Chat({
       <section
         aria-label={active.name}
         className={cn(
-          "min-h-0 min-w-0 flex-1 flex-col md:flex",
+          "min-h-0 min-w-0 flex-1 flex-col xl:flex",
           mobileOpen ? "flex" : "hidden",
         )}
       >
         <div className="flex shrink-0 items-center gap-3 border-b px-3 py-3 md:px-5">
           <Button
-            className="md:hidden"
+            className="xl:hidden"
             variant="ghost"
             size="icon-sm"
             aria-label="Back to conversations"
@@ -347,7 +348,7 @@ export default function Chat({
           open={open}
         />
         <form
-          className="flex flex-col gap-2 border-t p-3 md:p-4"
+          className="safe-bottom flex flex-col gap-2 border-t p-3 md:p-4"
           onSubmit={(event) => {
             event.preventDefault();
             void send();
@@ -389,7 +390,7 @@ export default function Chat({
             </Field>
             <Button
               size="icon"
-              className="mb-0.5 rounded-xl"
+              className="size-11 rounded-lg"
               type="submit"
               aria-label="Send message"
               disabled={!draft.trim() || !!pending}

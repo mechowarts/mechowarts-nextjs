@@ -359,7 +359,7 @@ export default function RoutineGrid({
                             className={cn(
                               "min-w-16 flex-1 rounded-sm px-1 py-0.5 text-left text-xs hover:underline [&[draggable=true]]:cursor-grab",
                               item.labFinal
-                                ? "bg-amber-500/20 font-semibold"
+                                ? "bg-warning-surface font-semibold"
                                 : item.kind === "test"
                                   ? "bg-destructive/20 font-semibold"
                                   : item.kind === "lab"
@@ -566,12 +566,12 @@ export default function RoutineGrid({
                     drag && "pointer-events-none",
                     "group relative z-[15] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l-4 px-2 py-1 text-xs",
                     entry.labFinal
-                      ? "text-foreground border-amber-500 bg-amber-500/15"
+                      ? "text-foreground border-warning bg-warning-surface"
                       : entry.kind === "class"
                         ? "border-primary bg-secondary text-secondary-foreground"
                         : entry.kind === "lab"
                           ? "border-accent-foreground/60 bg-accent text-accent-foreground"
-                          : "border-destructive/50 bg-destructive/20 text-foreground",
+                          : "border-warning bg-warning-surface text-foreground",
                   )}
                 >
                   <button
@@ -604,7 +604,7 @@ export default function RoutineGrid({
                       <strong
                         title="Class test"
                         aria-label="Class test"
-                        className="bg-destructive shrink-0 rounded px-1 text-xs text-white"
+                        className="bg-destructive text-destructive-foreground shrink-0 rounded px-1 text-xs"
                       >
                         CT
                       </strong>
@@ -622,9 +622,7 @@ export default function RoutineGrid({
                     </span>
                   </p>
                   {entry.labFinal && (
-                    <strong className="text-amber-700 dark:text-amber-400">
-                      Lab final
-                    </strong>
+                    <strong className="text-warning">Lab final</strong>
                   )}
                   {teacherLine(entry)}
                   {entry.labGroup && (

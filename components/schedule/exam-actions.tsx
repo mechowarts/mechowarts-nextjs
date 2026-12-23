@@ -2,10 +2,15 @@
 
 import CalendarEntryLink from "./calendar-entry-link";
 
-import { useState } from "react";
+import { useState, useRef, useSyncExternalStore } from "react";
+
+import { Button } from "@/components/ui/button";
+import { ChevronRight, List, Table2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import HeaderActions from "@/components/dashboard/header-actions";
 import {
   Select,
+  SelectGroup,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -32,6 +37,18 @@ import TeacherAvatar from "./teacher-avatar";
 import ResultEntry from "./result-entry";
 import { testDetails } from "@/lib/schedule/exam";
 
+const boards = [
+  ["classes", "Timetable"],
+  ["test", "Class tests"],
+  ["lab-finals", "Lab Finals"],
+  ["final", "Semester exams"],
+] as const;
+const compactQuery = "(max-width: 74.99rem)";
+function subscribeLayout(notify: () => void) {
+  const media = window.matchMedia?.(compactQuery);
+  media?.addEventListener("change", notify);
+  return () => media?.removeEventListener("change", notify);
+}
 type Kind = "test" | "final";
 type Selection = { kind: Kind; id: string };
 type Entry = {
@@ -76,6 +93,7 @@ function testEntry(test: TestItemView): Entry {
 }
 
 export default function ExamActions({
+  initialBoard,
   routineData,
   view,
   editorData,
@@ -83,6 +101,7 @@ export default function ExamActions({
   isAdmin,
   active,
 }: {
+  initialBoard?: string;
   routineData: SemesterData;
   view: ExamViewData;
   editorData: SemesterData | null;
@@ -91,9 +110,32 @@ export default function ExamActions({
   active: boolean;
 }) {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [viewMode, setViewMode] = useState<
-    "classes" | "test" | "lab-finals" | "final"
-  >("classes");
+  const [viewMode, setViewMode] = useState(
+    boards.find(([key]) => key === initialBoard)?.[0] ?? "classes",
+  );
+  const compact = useSyncExternalStore(
+    subscribeLayout,
+    () => window.matchMedia?.(compactQuery).matches ?? false,
+    () => false,
+  );
+  const [useList, setUseList] = useState<boolean | null>(null);
+  const list = !editorData && (useList ?? (viewMode !== "classes" || compact));
+  const trigger = useRef<HTMLElement | null>(null);
+  function open(kind: Kind, id: string) {
+    trigger.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setSelection({ kind, id });
+  }
+  function changeBoard(board: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("board", board);
+    window.history.replaceState(null, "", url);
+    setViewMode(boards.find(([key]) => key === board)?.[0] ?? "classes");
+    setUseList(null);
+    setSelection(null);
+  }
   const close = () => setSelection(null);
   const scheduled = [...view.upcoming, ...view.past];
   const tests = view.markGroups.flatMap((group) =>
@@ -133,24 +175,65 @@ export default function ExamActions({
   return (
     <>
       <HeaderActions primary>
-        <Select
-          value={viewMode}
-          onValueChange={(value) => {
-            close();
-            setViewMode(value as typeof viewMode);
-          }}
+        <div className="min-w-0 xl:hidden">
+          <Select value={viewMode} onValueChange={changeBoard}>
+            <SelectTrigger
+              aria-label="Routine table"
+              className="w-44 max-w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {boards.map(([key, label]) => (
+                  <SelectItem key={key} value={key}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+        <nav
+          className="hidden items-center gap-1 xl:flex"
+          aria-label="Routine views"
         >
-          <SelectTrigger aria-label="Routine table" className="w-44 max-w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="classes">Timetable</SelectItem>
-            <SelectItem value="test">Class tests</SelectItem>
-            <SelectItem value="lab-finals">Lab Finals</SelectItem>
-            <SelectItem value="final">Semester exams</SelectItem>
-          </SelectContent>
-        </Select>
+          {boards.map(([key, label]) => (
+            <Button
+              key={key}
+              variant={key === viewMode ? "secondary" : "ghost"}
+              size="sm"
+              aria-current={key === viewMode ? "page" : undefined}
+              onClick={() => {
+                if (key !== viewMode) changeBoard(key);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </nav>
       </HeaderActions>
+      {!editorData && viewMode !== "lab-finals" && (
+        <div className="bg-card flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-5">
+          <p className="text-muted-foreground text-xs">
+            {routineData.semester.seriesCode} Series · Semester{" "}
+            {routineData.semester.level}
+          </p>
+          <Button variant="ghost" size="sm" onClick={() => setUseList(!list)}>
+            {list ? (
+              <>
+                <Table2 data-icon="inline-start" />
+                Show grid
+              </>
+            ) : (
+              <>
+                <List data-icon="inline-start" />
+                Show list
+              </>
+            )}
+          </Button>
+        </div>
+      )}
       {viewMode === "classes" &&
       !routineData.semester.routinePublishedAt &&
       !editorData ? (
@@ -161,6 +244,7 @@ export default function ExamActions({
         <WeeklyTemplate
           data={editorData ?? routineData}
           editable={!!editorData}
+          list={list}
         />
       ) : viewMode === "lab-finals" ? (
         <LabFinalsBoard
@@ -168,14 +252,20 @@ export default function ExamActions({
           data={editorData ?? routineData}
           editable={!!editorData}
         />
+      ) : list ? (
+        <AssessmentList
+          board={viewMode}
+          view={view}
+          entries={byId}
+          open={open}
+          showMarks={!isAdmin}
+        />
       ) : (
         <ExamTableView
           key={viewMode}
           data={editorData ?? routineData}
           board={viewMode as "test" | "final"}
-          onView={
-            editorData ? undefined : (kind, id) => setSelection({ kind, id })
-          }
+          onView={editorData ? undefined : open}
         />
       )}
       {!editorData && selected && (
@@ -185,9 +275,17 @@ export default function ExamActions({
             if (!open) close();
           }}
         >
-          <DialogContent className="max-h-[90dvh] overflow-auto">
+          <DialogContent
+            className="max-h-[90dvh] overflow-auto"
+            onCloseAutoFocus={(event) => {
+              if (trigger.current?.isConnected) {
+                event.preventDefault();
+                trigger.current.focus();
+              }
+            }}
+          >
             <DialogHeader className="pr-8">
-              <DialogTitle className="text-sm">
+              <DialogTitle className="text-base">
                 {selected.code} · {selected.title}
               </DialogTitle>
               <DialogDescription className="flex items-center gap-2">
@@ -235,5 +333,98 @@ export default function ExamActions({
         </Dialog>
       )}
     </>
+  );
+}
+
+function AssessmentList({
+  board,
+  view,
+  entries,
+  open,
+  showMarks,
+}: {
+  board: Kind;
+  view: ExamViewData;
+  entries: Map<string, Entry>;
+  open: (kind: Kind, id: string) => void;
+  showMarks: boolean;
+}) {
+  const groups = [
+    {
+      title: "Upcoming",
+      items: view.upcoming.filter((item) => item.kind === board),
+    },
+    ...(board === "test"
+      ? [
+          {
+            title: "Tentative",
+            items: view.tentativeGroups.flatMap((group) => group.tests),
+          },
+        ]
+      : []),
+    { title: "Past", items: view.past.filter((item) => item.kind === board) },
+    ...(board === "test"
+      ? [{ title: "Cancelled", items: view.cancelledTests }]
+      : []),
+  ].filter((group) => group.items.length);
+  return (
+    <div className="p-gutter min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex max-w-4xl flex-col gap-6">
+        {!groups.length && (
+          <p role="status" className="text-muted-foreground py-8 text-center">
+            No {board === "test" ? "class tests" : "semester exams"} to show for
+            this semester.
+          </p>
+        )}
+        {groups.map(({ title, items }) => (
+          <section key={title}>
+            <h2 className="mb-2 text-base font-semibold">
+              {title}{" "}
+              <span className="text-muted-foreground ml-1 text-sm font-normal">
+                {items.length}
+              </span>
+            </h2>
+            <ul className="bg-card divide-y rounded-xl border">
+              {items.map(({ id }) => {
+                const entry = entries.get(board + id);
+                if (!entry) return null;
+                const score = showMarks && markText(entry.result, entry.kind);
+                return (
+                  <li key={id}>
+                    <button
+                      onClick={() => open(board, id)}
+                      className="hover:bg-secondary/60 focus-visible:ring-primary flex min-h-16 w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm focus-visible:ring-2"
+                    >
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span
+                          className={cn(
+                            "font-semibold",
+                            entry.cancelled && "line-through",
+                          )}
+                        >
+                          {entry.code} · {entry.title}
+                        </span>
+                        <span className="text-muted-foreground text-xs leading-relaxed tabular-nums">
+                          {entry.description}
+                        </span>
+                        {score && (
+                          <span className="text-primary text-xs font-medium">
+                            My marks · {score}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronRight
+                        aria-hidden
+                        className="text-muted-foreground size-4 shrink-0"
+                      />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -81,7 +81,7 @@ export default function CalendarNavigation({
         ? calendarDate(date, offset, filters.weekends)
         : addDays(date, offset * 7);
   const style =
-    "bg-card h-8 rounded-md border text-xs font-medium shrink-0 px-1";
+    "bg-card h-10 rounded-md border border-input text-sm font-medium shrink-0 px-1";
   const viewSelect = (
     <select
       aria-label="Calendar view"
@@ -133,6 +133,24 @@ export default function CalendarNavigation({
   );
   return (
     <>
+      {week && (
+        <div className="bg-card flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1 sm:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-medium">{label}</p>
+            <p className="text-muted-foreground text-xs">
+              {series} Series{semester && " · " + semester.level}
+            </p>
+          </div>
+          <Button asChild variant="ghost" size="sm">
+            <Link
+              href={href(today, group, view === "semester" ? "week" : view)}
+            >
+              Today
+            </Link>
+          </Button>
+          <div className="w-25">{viewSelect}</div>
+        </div>
+      )}
       <HeaderActions primary>
         {week && (
           <>
@@ -142,7 +160,7 @@ export default function CalendarNavigation({
                 view === "month" || view === "semester" ? label : weekTitle
               }
             />
-            <div className="hidden w-24 min-[500px]:block">{viewSelect}</div>
+            <div className="hidden w-28 sm:block">{viewSelect}</div>
             {(
               [
                 ["Previous " + view, step(-1), ChevronLeft],
@@ -155,11 +173,7 @@ export default function CalendarNavigation({
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    className={
-                      name === "Today" && view !== "semester"
-                        ? "max-[365px]:hidden"
-                        : undefined
-                    }
+                    className={name === "Today" ? "max-sm:hidden" : undefined}
                     asChild
                   >
                     <Link
@@ -236,23 +250,7 @@ export default function CalendarNavigation({
                 }}
               >
                 <h2 className="text-sm font-semibold">Calendar settings</h2>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-[365px]:hidden"
-                  onClick={() => {
-                    router.push(
-                      href(today, group, view === "semester" ? "week" : view),
-                    );
-                    setOpen(false);
-                  }}
-                >
-                  Today
-                </Button>
-                <label className="grid gap-1 text-xs min-[500px]:hidden">
-                  Calendar view{viewSelect}
-                </label>
+
                 {(options.length > 1 || semesters.length > 1) && (
                   <div className="grid min-w-0 gap-2 xl:hidden">
                     {selectors}
@@ -262,7 +260,7 @@ export default function CalendarNavigation({
                   <Checkbox name="weekends" defaultChecked={filters.weekends} />{" "}
                   Show weekends
                 </label>
-                <label className="grid gap-1 text-xs">
+                <label className="grid gap-1 text-sm">
                   Event type
                   <select
                     name="kind"

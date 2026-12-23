@@ -1,3 +1,4 @@
+import { ThemeProvider } from "next-themes";
 import { siteUrl } from "@/lib/site";
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#0f766e",
-  colorScheme: "light",
+  colorScheme: "light dark",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -46,6 +47,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn(
         "h-full",
         "antialiased",
@@ -56,10 +58,16 @@ export default function RootLayout({
       )}
     >
       <body>
-        <ClerkProvider>
-          {children}
-          <ServiceWorkerManager />
-        </ClerkProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          disableTransitionOnChange
+        >
+          <ClerkProvider>
+            {children}
+            <ServiceWorkerManager />
+          </ClerkProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
