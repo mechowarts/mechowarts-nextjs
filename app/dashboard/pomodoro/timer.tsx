@@ -80,7 +80,7 @@ export default function FocusTimer({
   }
   const active = !!session || !!rest;
   return (
-    <section className="bg-card flex flex-col items-center gap-6 rounded-xl border p-5 sm:p-8">
+    <section className="bg-card flex min-h-[calc(100dvh-5.5rem)] flex-col items-center justify-center gap-5 rounded-xl border p-4 sm:p-6">
       <div className="bg-muted flex gap-1 rounded-xl p-1">
         {([15, 25, 50] as const).map((m) => (
           <Button
@@ -96,7 +96,7 @@ export default function FocusTimer({
           </Button>
         ))}
       </div>
-      <div className="relative grid aspect-square w-full max-w-72 place-items-center">
+      <div className="relative grid aspect-square w-full max-w-[clamp(13rem,calc(100dvh-26rem),45rem)] place-items-center">
         <svg
           viewBox="0 0 200 200"
           className="absolute inset-0 size-full -rotate-90"
@@ -130,7 +130,7 @@ export default function FocusTimer({
           </p>
           <div
             role="timer"
-            className="text-5xl font-semibold tracking-tight tabular-nums sm:text-6xl"
+            className="text-[clamp(2.5rem,min(12vw,8dvh),7rem)] font-semibold tracking-tight tabular-nums"
           >
             {countdown(left)}
           </div>

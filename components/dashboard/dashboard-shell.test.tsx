@@ -182,18 +182,18 @@ it("collapses admin navigation and limits roles to admins", async () => {
   );
   const toggle = screen.getByRole("button", { name: "Administration" });
   await user.click(toggle);
-  expect(screen.getByRole("link", { name: "Users" }).getAttribute("href")).toBe(
-    "/dashboard/admin/roll-access",
-  );
+  expect(
+    screen.getByRole("link", { name: "Users & roles" }).getAttribute("href"),
+  ).toBe("/dashboard/admin/roll-access");
   expect(screen.queryByText("Series & roles")).toBeNull();
   view.rerender(
     <DashboardShell profile={null} isAdmin canManage>
       <p>Page</p>
     </DashboardShell>,
   );
-  expect(screen.getByRole("link", { name: "Series & roles" })).toBeTruthy();
+  expect(screen.queryByText("Series & roles")).toBeNull();
   await user.click(toggle);
-  expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Users & roles" })).toBeNull();
 });
 it("moves overflowing tools into a menu while keeping the table selector visible", async () => {
   const user = userEvent.setup();
@@ -257,7 +257,7 @@ it("keeps Pomodoro near the top and active on the stats page", () => {
   render(shell(false));
   const nav = screen.getByRole("navigation", { name: "Dashboard navigation" });
   const timer = within(nav).getByRole("link", { name: "Pomodoro Timer" });
-  const family = within(nav).getByRole("link", { name: "MTE Family" });
+  const family = within(nav).getByRole("button", { name: "MTE Family" });
   expect(
     timer.compareDocumentPosition(family) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();

@@ -24,12 +24,19 @@ export default async function Pomodoro({
   ]);
   const selected = courses.find((c) => c.id === course)?.id;
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto w-full">
       <HeaderActions>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/dashboard/pomodoro/stats">
+        <Button
+          asChild
+          variant="outline"
+          size="icon-sm"
+          title="Stats and leaderboard"
+        >
+          <Link
+            href="/dashboard/pomodoro/stats"
+            aria-label="Stats and leaderboard"
+          >
             <ChartColumn />
-            Stats &amp; leaderboard
           </Link>
         </Button>
       </HeaderActions>

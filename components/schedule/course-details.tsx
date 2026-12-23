@@ -173,8 +173,8 @@ export default function CourseDetails({
             ))}
           </dl>
           <p className="text-muted-foreground text-xs">
-            {stats.recorded - stats.attended} absent · {stats.unmarked} unmarked
-            · {sessions.length} scheduled
+            {stats.recorded - stats.attended} absent · {stats.recorded}{" "}
+            completed
           </p>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
             <label className="flex items-center gap-1.5 text-xs">
@@ -192,16 +192,12 @@ export default function CourseDetails({
             <p className="text-primary text-xs font-semibold">
               {!Number.isInteger(target) || target < 1 || target > 100
                 ? "Enter 1–100%."
-                : stats.needed > stats.future
-                  ? stats.unmarked
-                    ? "Check unmarked classes to reassess this target."
-                    : "Target out of reach this semester."
-                  : "Attend " +
-                    stats.needed +
-                    " of " +
-                    stats.future +
-                    " left · Can miss " +
-                    stats.canMiss}
+                : stats.rate === null
+                  ? "No completed classes yet."
+                  : stats.rate * 100 >= target
+                    ? "On target"
+                    : (target - stats.rate * 100).toFixed(1) +
+                      " percentage points below target"}
             </p>
           </div>
           <details className="text-muted-foreground text-xs">
@@ -209,9 +205,9 @@ export default function CourseDetails({
               Estimate only · How it works
             </summary>
             <p className="mt-1">
-              Private, not official RUET eligibility. Marks use recorded
-              attendance × 10. The target treats unmarked classes through today
-              as missed. Confirm the rules with your department.
+              Only completed classes count. Each counts as present unless you
+              mark it absent. Estimated marks equal your attendance rate
+              multiplied by ten.
             </p>
           </details>
         </section>

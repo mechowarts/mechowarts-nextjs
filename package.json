@@ -20,7 +20,9 @@
     "format": "prettier --write .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "prepare": "husky"
+    "prepare": "husky",
+    "import:staff": "node scripts/import-staff.mjs",
+    "import:teachers": "node scripts/import-teachers.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.8.0",

@@ -1,4 +1,9 @@
-import { attendanceStats, occurrenceId, semesterClasses } from "./attendance";
+import {
+  attendanceStats,
+  finishedBy,
+  occurrenceId,
+  semesterClasses,
+} from "./attendance";
 import { groupsOverlap } from "./groups";
 import { calendarFinals } from "./calendar";
 import { buildWeekEntries } from "./routine";
@@ -28,6 +33,7 @@ export function overview(
     .filter((e) => groupsOverlap(group, e.labGroup))
     .map((e) => ({
       id: occurrenceId(e),
+      finished: finishedBy(e),
       courseId: e.courseId,
       date: e.date,
       present: !absences.has(e.courseId + "/" + occurrenceId(e)),

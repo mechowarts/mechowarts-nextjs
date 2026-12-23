@@ -1,0 +1,41 @@
+{
+  "source": "https://www.mte.ruet.ac.bd/staff",
+  "members": [
+    {
+      "id": "940",
+      "name": "Jamim Reza",
+      "role": "Senior Technician",
+      "photo": "https://www.mte.ruet.ac.bd/public/storage/profile/photo940.jpg",
+      "phone": "880-1517177494",
+      "email": "jamimreja@gmail.com",
+      "office": "Mechatronics Engineering Department, Room No# 331, Academic Building-3 (2nd Floor)"
+    },
+    {
+      "id": "941",
+      "name": "Md. Masum Akhtaruzzaman",
+      "role": "Lab Attendant",
+      "photo": "https://www.mte.ruet.ac.bd/public/storage/profile/photo941.jpg",
+      "phone": "880-1612448909",
+      "email": "makajol@gmail.com",
+      "office": "Room#331, GEC Building (2nd Floor)"
+    },
+    {
+      "id": "994",
+      "name": "Sumon Sarkar",
+      "role": "Lab Attendant",
+      "photo": "https://www.mte.ruet.ac.bd/public/storage/profile/photo994.jpg",
+      "phone": "880-1730120521",
+      "email": "sarkarsumon1979@gmail.com",
+      "office": "MTE Office Room"
+    },
+    {
+      "id": "876",
+      "name": "Md. Saharwardi Alam",
+      "role": "Junior Section Officer",
+      "photo": "https://www.mte.ruet.ac.bd/public/storage/profile/photo876.jpg",
+      "phone": "880-1746406859",
+      "email": "salam.mte.2014@gmail.com",
+      "office": "Room#331, GEC Building (2nd Floor)"
+    }
+  ]
+}

@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   Timer,
   Users,
+  User,
 } from "lucide-react";
 import type { StudentProfile } from "@/lib/student-session";
 
@@ -64,8 +65,18 @@ const groupItems: SidebarItem[] = [
     ],
   },
   { label: "Pomodoro Timer", href: "/dashboard/pomodoro", icon: Timer },
-  { label: "MTE Family", href: "/dashboard/family", icon: Users },
+  {
+    label: "MTE Family",
+    href: "/dashboard/family",
+    icon: Users,
+    subitems: [
+      { label: "Students", href: "/dashboard/family/students" },
+      { label: "Teachers", href: "/dashboard/family/teachers" },
+      { label: "Staff", href: "/dashboard/family/staff" },
+    ],
+  },
   { label: "Chat", href: "/dashboard/chat", icon: MessageSquare },
+  { label: "My profile", href: "/dashboard/profile", icon: User },
 ];
 
 const resourceItems: SidebarItem[] = [
@@ -353,14 +364,14 @@ export default function DashboardSidebar({
                     href: "/dashboard/admin",
                     icon: ShieldCheck,
                     subitems: [
-                      ...(canManage
+                      ...(canManage || isAdmin
                         ? [
                             {
                               label: "Semester setup",
                               href: "/dashboard/admin/semesters",
                             },
                             {
-                              label: "Users",
+                              label: "Users & roles",
                               href: "/dashboard/admin/roll-access",
                             },
                           ]
@@ -369,14 +380,6 @@ export default function DashboardSidebar({
                         label: "Teacher directory",
                         href: "/dashboard/admin/teachers",
                       },
-                      ...(isAdmin
-                        ? [
-                            {
-                              label: "Series & roles",
-                              href: "/dashboard/admin/series",
-                            },
-                          ]
-                        : []),
                     ],
                   },
                 ]}

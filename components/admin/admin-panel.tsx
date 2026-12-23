@@ -30,7 +30,7 @@ export default function AdminPanel({ rows }: { rows: AdminSeriesRow[] }) {
   const represented = rows.filter((row) => row.representatives.length);
   const assign = mode === "assign";
   return (
-    <section className="mx-auto max-w-4xl space-y-4">
+    <section className="mx-auto max-w-5xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Class representatives</h2>
         <div className="flex flex-wrap gap-2">

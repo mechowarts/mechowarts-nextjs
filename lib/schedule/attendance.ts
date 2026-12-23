@@ -1,3 +1,4 @@
+import { periodEndTime, utcMilliseconds } from "./dates";
 import { teachingWeekStarts, buildWeekEntries } from "./routine";
 import type { RoutineGridEntry, SemesterData } from "./types";
 
@@ -18,14 +19,32 @@ export function occurrenceId(entry: RoutineGridEntry) {
   return entry.attendanceId ?? entry.key + "/" + entry.date;
 }
 
-export type Session = { id: string; date: string; present?: boolean };
+export function finishedBy(
+  entry: Pick<RoutineGridEntry, "date" | "firstPeriod" | "periodCount">,
+  now = new Date(),
+) {
+  return (
+    utcMilliseconds(
+      entry.date,
+      periodEndTime(entry.firstPeriod, entry.periodCount),
+    ) <= now.getTime()
+  );
+}
+export type Session = {
+  id: string;
+  date: string;
+  present?: boolean;
+  finished?: boolean;
+};
 
 export function attendanceStats(
   sessions: Session[],
   today: string,
   target: number,
 ) {
-  const past = sessions.filter((session) => session.date <= today);
+  const past = sessions.filter(
+    (session) => session.date <= today && session.finished !== false,
+  );
   // Default present: if not explicitly absent, count as attended
   const attended = past.filter((session) => session.present !== false).length;
   // All past sessions are recorded since default is present

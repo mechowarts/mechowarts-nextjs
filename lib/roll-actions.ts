@@ -107,6 +107,15 @@ export async function rollLogin(
         .values({ accountId: account.id, digest: digest(token), expires });
       await tx.delete(rollAttempts).where(eq(rollAttempts.roll, roll));
     });
+    // Remember only the last successful account on this browser. Never expose
+    // student names through a public lookup by roll alone.
+    (await cookies()).set(rollCookie + "-welcome", account.id, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 30 * 86400,
+    });
     (await cookies()).set(rollCookie, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -118,6 +127,19 @@ export async function rollLogin(
     return "Unable to sign in right now. Please try again.";
   }
   redirect("/dashboard");
+}
+export async function getRollAccountName(roll: string) {
+  if (typeof roll !== "string" || !rollPattern.test(roll)) return null;
+  const account = z
+    .uuid()
+    .safeParse((await cookies()).get(rollCookie + "-welcome")?.value);
+  if (!account.success) return null;
+  const db = getScheduleDb();
+  const [row] = await db
+    .select({ fullName: rollAccounts.fullName })
+    .from(rollAccounts)
+    .where(and(eq(rollAccounts.id, account.data), eq(rollAccounts.roll, roll)));
+  return row?.fullName ?? null;
 }
 export async function rollLogout() {
   const jar = await cookies();

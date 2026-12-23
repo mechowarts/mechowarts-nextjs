@@ -29,7 +29,11 @@ import {
   isArchived,
 } from "@/lib/schedule/page-data";
 import { labFinalIssue, labFinalOptions } from "@/lib/schedule/lab-finals";
-import { occurrenceId, semesterClasses } from "@/lib/schedule/attendance";
+import {
+  finishedBy,
+  occurrenceId,
+  semesterClasses,
+} from "@/lib/schedule/attendance";
 import { buildWeekEntries } from "@/lib/schedule/routine";
 import { requireStudent } from "@/lib/student-session";
 
@@ -149,6 +153,7 @@ export default async function ClassRoutinePage({
             )
             .map((entry) => ({
               id: occurrenceId(entry),
+              finished: finishedBy(entry),
               date: entry.date,
               group: entry.labGroup,
               present: calendar?.attendance?.find(

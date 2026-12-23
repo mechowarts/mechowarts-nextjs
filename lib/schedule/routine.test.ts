@@ -1,5 +1,10 @@
 import { timetableIssue } from "./timetable";
-import { attendanceStats, occurrenceId, semesterClasses } from "./attendance";
+import {
+  finishedBy,
+  attendanceStats,
+  occurrenceId,
+  semesterClasses,
+} from "./attendance";
 import {
   calendarDate,
   matchesFilters,
@@ -125,6 +130,24 @@ describe("personal attendance", () => {
       needed: 1,
       future: 1,
       canMiss: 0,
+    });
+  });
+  it("waits for the last period of a lab before counting it", () => {
+    const lab = { date: today, firstPeriod: 1, periodCount: 3 };
+    const finished = finishedBy(lab, new Date(today + "T10:29:00+06:00"));
+    expect(finished).toBe(false);
+    expect(
+      attendanceStats([missed, { ...attended, finished }], today, 75),
+    ).toMatchObject({ recorded: 1, attended: 0, rate: 0 });
+    expect(finishedBy(lab, new Date(today + "T10:30:00+06:00"))).toBe(true);
+  });
+  it("ignores future sessions in the recorded rate", () => {
+    const stats = attendanceStats([future], today, 75);
+    expect(stats).toMatchObject({
+      attended: 0,
+      recorded: 0,
+      rate: null,
+      future: 1,
     });
   });
 });

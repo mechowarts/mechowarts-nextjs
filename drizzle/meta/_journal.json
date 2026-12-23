@@ -155,6 +155,13 @@
       "when": 1797977695751,
       "tag": "0021_push_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797979436874,
+      "tag": "0022_profile_family",
+      "breakpoints": true
     }
   ]
 }

@@ -11,12 +11,16 @@ export default async function AdminPage({
   if (!access || (!access.isAdmin && !access.editableSeries.length))
     redirect("/dashboard");
   const { tab, series, semester } = await searchParams;
-  const page =
+  const requested =
     tab === "teachers" || tab === "series" || tab === "roll-access"
       ? tab
-      : access.editableSeries.length
-        ? "semesters"
-        : "series";
+      : null;
+  // Series & roles now live on the Users & roles page.
+  const page =
+    requested === "series"
+      ? "roll-access"
+      : (requested ??
+        (access.editableSeries.length ? "semesters" : "roll-access"));
   const query = new URLSearchParams();
   if (series) query.set("series", series);
   if (semester) query.set("semester", semester);

@@ -18,6 +18,7 @@ function pageTitle(pathname: string) {
   if (pathname === "/dashboard/pomodoro/stats") return "Pomodoro stats";
   if (pathname === "/dashboard") return "Home";
   if (pathname === "/dashboard/family") return "MTE Family";
+  if (pathname === "/dashboard/profile") return "My profile";
   if (pathname === "/dashboard/report-cover") return "Report Cover Generator";
   if (
     pathname === "/dashboard/admin" ||
@@ -46,10 +47,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   sessionals: "Sessionals",
   admin: "Administration",
   semesters: "Semester setup",
-  "roll-access": "Users",
+  "roll-access": "Users & roles",
   teachers: "Teacher directory",
-  series: "Series & roles",
   family: "MTE Family",
+  students: "Students",
+  staff: "Staff",
   notes: "Notes",
   chat: "Chat",
   "grade-calculator": "Grade Calculator",

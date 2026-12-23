@@ -45,6 +45,12 @@ export const classTestState = pgEnum("class_test_state", [
   "cancelled",
 ]);
 export const resultState = pgEnum("result_state", ["score", "absent"]);
+export const profileVisibility = pgEnum("profile_visibility", [
+  "private",
+  "series",
+  "series_and_juniors",
+  "public",
+]);
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -140,6 +146,14 @@ export const teachers = pgTable("teachers", {
   ruetProfile: text("ruet_profile"),
   name: varchar("name", { length: 160 }).primaryKey(),
   fullName: varchar("full_name", { length: 160 }),
+  ...timestamps,
+});
+
+export const staff = pgTable("staff", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: varchar("name", { length: 160 }).notNull(),
+  role: varchar("role", { length: 120 }),
+  contact: varchar("contact", { length: 160 }),
   ...timestamps,
 });
 
@@ -547,6 +561,19 @@ export const rollAccounts = pgTable(
       sql`${t.roll} ~ '^[0-9]{2}08[0-9]{3}$' and left(${t.roll},2)=${t.seriesCode}`,
     ),
   ],
+);
+export const studentProfileFields = pgTable(
+  "student_profile_fields",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    fieldKey: text("field_key").notNull(),
+    value: text("value"),
+    visibility: profileVisibility("visibility").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roll, t.fieldKey] })],
 );
 export const rollSessions = pgTable(
   "roll_sessions",

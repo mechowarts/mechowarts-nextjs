@@ -1,9 +1,9 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSignIn } from "@clerk/nextjs";
 import { ArrowLeft, Bot } from "lucide-react";
-import { rollLogin } from "@/lib/roll-actions";
+import { rollLogin, getRollAccountName } from "@/lib/roll-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,6 +73,23 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
   const [step, setStep] = useState<"roll" | "login" | "register">("roll");
   const [error, setError] = useState("");
   const [active, setActive] = useState(-1);
+  const [greeting, setGreeting] = useState<string | null | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    if (step !== "login" || !roll) return;
+    let activeRequest = true;
+    getRollAccountName(roll)
+      .then((name) => {
+        if (activeRequest) setGreeting(name);
+      })
+      .catch(() => {
+        if (activeRequest) setGreeting(null);
+      });
+    return () => {
+      activeRequest = false;
+    };
+  }, [step, roll]);
   return (
     <section className="w-full max-w-sm text-sm">
       <Link
@@ -83,7 +100,11 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
         Mechowarts
       </Link>
       <h1 className="mt-6 text-center text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
-        {step === "register" ? "Request roll access" : "Welcome to Mechowarts"}
+        {step === "register"
+          ? "Request roll access"
+          : step === "login" && greeting
+            ? "Welcome back, " + greeting
+            : "Welcome to Mechowarts"}
       </h1>
       <p className="text-muted-foreground mt-2 text-center text-sm">
         {step === "roll"
@@ -107,6 +128,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
               return;
             }
             setError("");
+            setGreeting(undefined);
             setStep("login");
           }}
         >

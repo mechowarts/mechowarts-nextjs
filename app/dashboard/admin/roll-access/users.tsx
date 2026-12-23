@@ -53,6 +53,7 @@ export default function Users({
         : [...pending, ...approved];
   return (
     <section className="mx-auto max-w-5xl space-y-4">
+      <h2 className="font-semibold">Roll accounts</h2>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           aria-label="Search users"
