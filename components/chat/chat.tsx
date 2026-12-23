@@ -242,7 +242,7 @@ export default function Chat({
             <Input
               id="chat-search"
               type="search"
-              className="rounded-lg px-9 [&::-webkit-search-cancel-button]:hidden"
+              className="rounded-lg pr-9 pl-10 [&::-webkit-search-cancel-button]:hidden"
               placeholder="Search by name or roll"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
