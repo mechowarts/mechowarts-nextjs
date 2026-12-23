@@ -229,8 +229,8 @@ export default function Chat({
       <aside
         aria-label="Conversations"
         className={cn(
-          "min-h-0 w-full shrink-0 flex-col border-r xl:flex xl:w-72 2xl:w-80",
-          mobileOpen ? "hidden" : "flex",
+          "min-h-0 w-full shrink-0 flex-col border-r lg:flex lg:w-64 xl:w-72 2xl:w-80",
+          mobileOpen ? "max-lg:hidden" : "max-lg:flex",
         )}
       >
         <div className="p-3">
@@ -238,7 +238,7 @@ export default function Chat({
             <FieldLabel className="sr-only" htmlFor="chat-search">
               Search by name or roll
             </FieldLabel>
-            <Search className="text-muted-foreground pointer-events-none absolute top-3 left-3 size-4" />
+            <Search className="text-muted-foreground pointer-events-none absolute top-3 left-3 size-5" />
             <Input
               id="chat-search"
               type="search"
@@ -311,8 +311,8 @@ export default function Chat({
       <section
         aria-label={active.name}
         className={cn(
-          "min-h-0 min-w-0 flex-1 flex-col xl:flex",
-          mobileOpen ? "flex" : "hidden",
+          "min-h-0 min-w-0 flex-1 flex-col lg:flex",
+          mobileOpen ? "max-lg:flex" : "max-lg:hidden",
         )}
       >
         <div className="flex shrink-0 items-center gap-3 border-b px-3 py-3 md:px-5">
