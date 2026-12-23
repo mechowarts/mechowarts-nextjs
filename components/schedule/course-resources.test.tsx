@@ -176,7 +176,6 @@ it("uses original chapter text with independent class and personal markers", asy
           [second.key, "Studying"],
         ])
       }
-      studyCourseId="course"
     />,
   );
   await user.click(screen.getByRole("button", { name: "View syllabus" }));

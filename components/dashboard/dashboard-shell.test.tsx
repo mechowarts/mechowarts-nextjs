@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
-import { startTransition, type ComponentProps } from "react";
+import { startTransition, type ComponentProps, type ReactNode } from "react";
 import { userEvent } from "@testing-library/user-event";
 import DashboardShell from "./dashboard-shell";
 import {
@@ -19,7 +19,13 @@ vi.mock("@/lib/notifications/actions", () => ({
   removePushSubscription: vi.fn(),
   sendTestNotification: vi.fn(),
 }));
-vi.mock("@clerk/nextjs", () => ({ UserButton: () => null }));
+vi.mock("@clerk/nextjs", () => {
+  const UserButton = Object.assign(() => null, {
+    MenuItems: ({ children }: { children?: ReactNode }) => <>{children}</>,
+    Link: () => null,
+  });
+  return { UserButton };
+});
 const navigate = vi.fn<() => Promise<void>>();
 vi.mock("next/link", () => ({
   default: ({
@@ -173,27 +179,27 @@ it("keeps the calendar flush and shows actions inline when they fit", () => {
   expect(banner.classList.contains("flex-wrap")).toBe(false);
   expect(screen.getByRole("main").classList.contains("p-0")).toBe(true);
 });
-it("collapses admin navigation and limits roles to admins", async () => {
+it("shows admin navigation within admin pages and limits roles to admins", async () => {
   const user = userEvent.setup();
+  route.path = "/dashboard/admin/semesters";
   const view = render(
     <DashboardShell profile={null} isAdmin={false} canManage>
       <p>Page</p>
     </DashboardShell>,
   );
   const toggle = screen.getByRole("button", { name: "Administration" });
-  await user.click(toggle);
   expect(
     screen.getByRole("link", { name: "Users & roles" }).getAttribute("href"),
   ).toBe("/dashboard/admin/roll-access");
   expect(screen.queryByText("Series & roles")).toBeNull();
+  await user.click(toggle);
+  expect(screen.queryByRole("link", { name: "Users & roles" })).toBeNull();
   view.rerender(
     <DashboardShell profile={null} isAdmin canManage>
       <p>Page</p>
     </DashboardShell>,
   );
   expect(screen.queryByText("Series & roles")).toBeNull();
-  await user.click(toggle);
-  expect(screen.queryByRole("link", { name: "Users & roles" })).toBeNull();
 });
 it("moves overflowing tools into a menu while keeping the table selector visible", async () => {
   const user = userEvent.setup();

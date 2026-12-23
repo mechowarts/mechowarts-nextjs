@@ -234,15 +234,15 @@ export default function Chat({
         )}
       >
         <div className="p-3">
-          <Field className="relative">
-            <FieldLabel className="sr-only" htmlFor="chat-search">
+          <div className="relative">
+            <label className="sr-only" htmlFor="chat-search">
               Search by name or roll
-            </FieldLabel>
-            <Search className="text-muted-foreground pointer-events-none absolute top-3 left-3 size-5" />
+            </label>
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input
               id="chat-search"
               type="search"
-              className="rounded-lg pr-9 pl-10 [&::-webkit-search-cancel-button]:hidden"
+              className="rounded-lg pr-9 pl-9 [&::-webkit-search-cancel-button]:hidden"
               placeholder="Search by name or roll"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -251,14 +251,14 @@ export default function Chat({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="absolute top-0.5 right-1"
+                className="absolute top-1/2 right-1 -translate-y-1/2"
                 aria-label="Clear search"
                 onClick={() => setSearch("")}
               >
                 <X />
               </Button>
             )}
-          </Field>
+          </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {(!query || room.name.toLowerCase().includes(query)) && row(room)}

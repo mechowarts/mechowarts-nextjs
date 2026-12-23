@@ -124,11 +124,7 @@ export default function DashboardShell({
               />
             </SheetContent>
             <div
-              className={
-                calendar || routine || chat
-                  ? "flex h-dvh min-w-0 flex-1 flex-col overflow-hidden"
-                  : "min-w-0 flex-1"
-              }
+              className={"flex h-dvh min-w-0 flex-1 flex-col overflow-hidden"}
             >
               <DashboardHeader
                 course={
@@ -156,7 +152,7 @@ export default function DashboardShell({
                     ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
                     : routine
                       ? "min-h-0 min-w-0 flex-1 overflow-auto pb-[env(safe-area-inset-bottom)]"
-                      : "safe-bottom max-w-full min-w-0 overflow-x-clip px-4 py-5 md:px-6 lg:px-8"
+                      : "safe-bottom min-h-0 max-w-full min-w-0 flex-1 overflow-x-clip overflow-y-auto px-4 py-5 md:px-6 lg:px-8"
                 }
               >
                 {children}
