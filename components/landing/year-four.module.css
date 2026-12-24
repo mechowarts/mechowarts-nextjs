@@ -1,0 +1,121 @@
+.finale {
+  background: linear-gradient(#bfe6ee, #eef8ef 60%);
+}
+.sun {
+  position: absolute;
+  top: 7%;
+  right: 9%;
+  width: clamp(4.5rem, 9vw, 8rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffdf8a;
+  box-shadow: 0 0 0 1.25rem rgb(255 226 140 / 35%);
+}
+.campus {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 56%;
+}
+.action {
+  position: relative;
+  z-index: 3;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 1.25rem 1.25rem 0;
+}
+.arm {
+  position: absolute;
+  left: max(1.5rem, calc(50% - 38rem));
+  bottom: 5%;
+  height: 42%;
+}
+.crew {
+  position: absolute;
+  z-index: 1;
+  right: 7%;
+  bottom: 5%;
+  display: flex;
+  height: 48%;
+}
+.crew svg {
+  height: 100%;
+  overflow: visible;
+}
+.crew svg + svg {
+  margin-left: -1.25rem;
+}
+.crew [data-cap] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  top: 34%;
+  width: 0.5rem;
+  height: 1rem;
+  border-radius: 2px;
+  background: #e29834;
+}
+.confetti i:nth-child(3n) {
+  background: #17948a;
+}
+.confetti i:nth-child(3n + 1) {
+  background: #ed875c;
+}
+.confetti i:nth-child(even) {
+  top: 22%;
+}
+
+@media (min-width: 640px) {
+  .action {
+    padding-inline: 2.5rem;
+  }
+}
+@media (max-width: 899px) {
+  .arm {
+    display: none;
+  }
+  .sun {
+    top: 2%;
+    right: -4%;
+    opacity: 0.6;
+  }
+  .crew {
+    right: 50%;
+    height: 38%;
+    transform: translateX(50%);
+  }
+  .crew svg + svg {
+    margin-left: -2.5rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .confetti i {
+    animation: fall 2.4s cubic-bezier(0.3, 0.1, 0.6, 1) both;
+  }
+}
+@keyframes fall {
+  from {
+    transform: translateY(-45svh);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(60svh) rotate(240deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-height: 37rem) and (scripting: enabled) {
+  .finale {
+    height: 200svh;
+  }
+}

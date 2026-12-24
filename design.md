@@ -14,6 +14,17 @@ Every Schedule page should feel like a complete part of the student portal, not 
 
 The interface is calm, academic, and practical. Teal is the accent. Light and dark surfaces come from the existing theme. Schedule information is dense, so hierarchy and readable labels matter more than decoration.
 
+## Landing page exception
+
+The public landing page (`/`) tells Arif's story in full-screen scenes, so it may use illustration, 3D and scroll-driven motion. The dashboard rules above still apply everywhere else.
+
+- Keep native scrolling. Pin a scene with sticky positioning, and let every puzzle solve itself when the visitor scrolls on.
+- Skip the site header. Show Sign in in the hero, as a floating button once the hero scrolls away, and at the end.
+- Take course codes and titles from `data/curriculum.json`, and set each scene in the year that teaches its topic.
+- Make every interaction work by pointer, touch and keyboard.
+- With reduced motion or a short viewport, show the same scenes unpinned. On phones, load 3D only when requested.
+- Keep scene colors in the landing page's CSS modules and SVGs, not in the shared theme.
+
 ## Composition patterns
 
 Use the dashboard sidebar for primary navigation and the account menu. Keep the header sticky and display the page title once alongside page actions and notifications. Keep the header in a single row on every screen. Use icon buttons with tooltips and accessible names. Allow the controls to scroll horizontally on narrow screens. Keep the desktop sidebar at viewport height and use a slide-out menu on phones. Class Routine fills the working area with a weekly calendar. Use icon buttons with tooltips in the header and open individual events in dialogs. Exam Schedule groups confirmed assessments, tentative tests, past exams, and private marks by course.

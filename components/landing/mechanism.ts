@@ -2,6 +2,13 @@ import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const tau = Math.PI * 2;
+// Matches --night in home.module.css, so the bore opens onto the dark room.
+const night = 0x0b181b;
+
+function ease(value: number, from: number, to: number) {
+  const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
 
 function cut(shape: T.Shape, radius: number, x = 0, y = 0) {
   const hole = new T.Path();
@@ -53,6 +60,7 @@ export function mountMechanism(
     alpha: true,
     antialias: true,
   });
+  renderer.toneMapping = T.NeutralToneMapping;
   renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio));
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-4, 4, 4, -4, 0.1, 40);
@@ -87,10 +95,11 @@ export function mountMechanism(
     z: number,
     material: T.Material,
     bevel = 0.025,
+    curveSegments = 24,
   ) {
     const geometry = new T.ExtrudeGeometry(shape, {
       depth,
-      curveSegments: 24,
+      curveSegments,
       bevelThickness: bevel,
       bevelSize: bevel,
       bevelSegments: 3,
@@ -111,9 +120,15 @@ export function mountMechanism(
     const shape = new T.Shape();
     shape.absarc(0, 0, outer, 0, tau, false);
     cut(shape, inner);
-    blank(parent, shape, depth, z, material, 0.012);
+    blank(parent, shape, depth, z, material, 0.012, 72);
   }
   ring(assembly, 0.34, 0.16, 6.35, 0, steel);
+  const end = new T.Mesh(
+    new T.CircleGeometry(0.2, 32),
+    new T.MeshBasicMaterial({ color: night, toneMapped: false }),
+  );
+  end.position.z = -3.2;
+  assembly.add(end);
   for (const sign of [-1, 1]) {
     ring(assembly, 0.38, 0.15, 0.08, sign * 3.1, dark);
     for (let i = 0; i < 6; i++)
@@ -157,45 +172,62 @@ export function mountMechanism(
     tiltY = 0;
   function aim(event: PointerEvent) {
     if (event.pointerType !== "mouse") return;
-    const box = canvas.getBoundingClientRect();
-    targetX = ((event.clientX - box.left) / box.width - 0.5) * 0.65;
-    targetY = ((event.clientY - box.top) / box.height - 0.5) * 0.65;
+    targetX = (event.clientX / window.innerWidth - 0.5) * 0.5;
+    targetY = (event.clientY / window.innerHeight - 0.5) * 0.5;
   }
-  function reset() {
-    targetX = targetY = 0;
+  window.addEventListener("pointermove", aim);
+  let halfWidth = 4;
+  function fit() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width || !height) return;
+    halfWidth = (4 * width) / height;
+    camera.left = -halfWidth;
+    camera.right = halfWidth;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
   }
-  canvas.addEventListener("pointermove", aim);
-  canvas.addEventListener("pointerleave", reset);
-  const resize = new ResizeObserver(() => {
-    const size = canvas.clientWidth;
-    if (size) renderer.setSize(size, size, false);
-  });
+  const resize = new ResizeObserver(fit);
   resize.observe(canvas);
   let frame = 0,
     elapsed = 0,
     last = 0,
+    shown = motion.progress,
     visible = false;
   function draw(now: number) {
     const delta = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
     elapsed += delta;
-    const p = motion.progress;
-    const spread = (1 - Math.pow(Math.max(0, 1 - elapsed / 1.4), 3)) * (1 - p);
+    shown += (motion.progress - shown) * 0.2;
+    // Close the assembly, turn it end on, then travel through its hollow shaft.
+    const spread = 1 - ease(shown, 0, 0.45);
+    const away = 1 - ease(shown, 0.35, 0.66);
+    const dive = ease(shown, 0.5, 0.84);
     tiltX += (targetX - tiltX) * 0.09;
     tiltY += (targetY - tiltY) * 0.09;
+    const portrait = halfWidth < 4;
+    assembly.scale.setScalar(portrait ? Math.min(0.9, halfWidth / 2.9) : 1.3);
     assembly.rotation.set(
-      -0.76 - 0.36 * spread + tiltY,
-      0.47 - 1.26 * p + tiltX,
-      0.35 * Math.sin(elapsed * 0.65) + p * 2.4,
+      (-0.76 - 0.36 * spread + tiltY) * away,
+      (0.47 + tiltX) * away,
+      0.2 * Math.sin(elapsed * 0.65) + shown * 2.4,
       "ZXY",
     );
-    assembly.position.y = 0.11 * Math.sin(elapsed * 1.6);
+    assembly.position.set(
+      (portrait ? 0 : halfWidth * 0.46) * away,
+      ((portrait ? -1.7 : 0) + 0.09 * Math.sin(elapsed * 1.6)) * away,
+      0,
+    );
+    // Flat faces mirror the lights straight back once the assembly is end on.
+    scene.environmentIntensity = 0.5 + 0.45 * away;
+    key.intensity = 0.5 + 1.1 * away;
+    camera.zoom = Math.pow(110, dive);
+    camera.updateProjectionMatrix();
     rear.position.z = -0.77 - 1.05 * spread;
     front.position.z = 0.1 + 0.16 * spread;
     bearing.position.z = 0.93 + 1.05 * spread;
-    rear.rotation.z = -elapsed * 0.55 - p * 4;
-    front.rotation.z = elapsed * 0.42 + p * 3;
-    bearing.rotation.z = elapsed * 0.85 + p * 5;
+    rear.rotation.z = -elapsed * 0.4 - shown * 6;
+    front.rotation.z = elapsed * 0.3 + shown * 5;
+    bearing.rotation.z = elapsed * 0.6 + shown * 7;
     renderer.render(scene, camera);
     frame = requestAnimationFrame(draw);
   }
@@ -210,19 +242,17 @@ export function mountMechanism(
   });
   observer.observe(canvas);
   document.addEventListener("visibilitychange", playback);
-  const size = canvas.clientWidth;
-  renderer.setSize(size, size, false);
-  renderer.render(scene, camera);
+  fit();
   return () => {
     cancelAnimationFrame(frame);
     observer.disconnect();
     resize.disconnect();
-    canvas.removeEventListener("pointermove", aim);
-    canvas.removeEventListener("pointerleave", reset);
+    window.removeEventListener("pointermove", aim);
     document.removeEventListener("visibilitychange", playback);
     assembly.traverse((item) => {
       if (item instanceof T.Mesh) item.geometry.dispose();
     });
+    end.material.dispose();
     for (const m of [teal, steel, dark, gold, chrome]) m.dispose();
     reflections.dispose();
     renderer.dispose();

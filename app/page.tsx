@@ -1,6 +1,5 @@
-import Hero from "@/components/shared/hero";
+import Landing from "@/components/landing/landing";
 import RootFooter from "@/components/shared/root-footer";
-import RootHeader from "@/components/shared/root-header";
 import { getStudentSession } from "@/lib/student-session";
 import { redirect } from "next/navigation";
 import { siteUrl } from "@/lib/site";
@@ -53,8 +52,7 @@ export default async function Home() {
           }).replaceAll("<", "\\u003c"),
         }}
       />
-      <RootHeader />
-      <Hero />
+      <Landing />
       <RootFooter />
     </div>
   );

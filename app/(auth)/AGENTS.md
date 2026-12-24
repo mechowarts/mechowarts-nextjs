@@ -13,7 +13,6 @@ The sign-in page offers Clerk Google sign-in and a separate approved roll accoun
 | `lib/student-session.ts`                                 | Student email regex, `getStudentSession()`, `requireStudent()`     |
 | `proxy.ts`                                               | `clerkMiddleware()` only; no route logic                           |
 | `next.config.ts`                                         | 307 redirects `/auth/*` and `/sign-up/*` → `/sign-in/*`            |
-| `components/shared/root-header.tsx`                      | `UserButton` when signed in, `Sign in` link otherwise              |
 
 ## Conventions
 

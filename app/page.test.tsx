@@ -3,8 +3,7 @@ import Home from "@/app/page";
 
 const getStudentSession = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/student-session", () => ({ getStudentSession }));
-vi.mock("@/components/shared/root-header", () => ({ default: () => null }));
-vi.mock("@/components/shared/hero", () => ({ default: () => null }));
+vi.mock("@/components/landing/landing", () => ({ default: () => null }));
 vi.mock("@/components/shared/root-footer", () => ({ default: () => null }));
 
 it("redirects signed-in students to the dashboard", async () => {

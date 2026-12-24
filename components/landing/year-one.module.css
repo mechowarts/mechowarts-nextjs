@@ -1,0 +1,276 @@
+/* The room is drawn in daylight. One night layer dims it, and the LED and the
+   morning lift that layer. */
+.room {
+  --dawn: 0;
+  --shade: 0.88;
+  --bench: min(56rem, 160vw, 100svh);
+  --wall: #def2ea;
+  background: var(--night);
+}
+.room[data-lit] {
+  --shade: 0.7;
+}
+.anchor {
+  position: absolute;
+  top: 0;
+}
+.wall,
+.night {
+  position: absolute;
+  inset: 0;
+}
+.wall {
+  background: var(--wall);
+}
+.night {
+  background: var(--night);
+  opacity: calc(var(--shade) * (1 - var(--dawn)));
+}
+.desk {
+  position: absolute;
+  inset: auto 0 0;
+  height: 34%;
+  background: #bd8652;
+  border-top: 10px solid #d6a56c;
+}
+.decor {
+  position: absolute;
+  right: 2%;
+  bottom: 38%;
+  height: 56%;
+  max-width: 46%;
+}
+.window {
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  height: 38%;
+  transform: translateX(-50%);
+}
+.sky {
+  opacity: calc(1 - var(--dawn) * 1.4);
+}
+.arif {
+  position: absolute;
+  right: 11%;
+  bottom: 14%;
+  height: 50%;
+}
+
+.laptop {
+  position: absolute;
+  z-index: 2;
+  left: max(2.5rem, calc(50% - 37.5rem));
+  bottom: 9%;
+  width: min(20rem, 23vw, 44svh);
+}
+.laptop::after {
+  content: "";
+  display: block;
+  height: 0.875rem;
+  margin-inline: -1.25rem;
+  border-radius: 0.125rem 0.125rem 0.75rem 0.75rem;
+  background: #8fa5a8;
+  box-shadow: 0 0.75rem 1rem rgb(0 0 0 / 25%);
+}
+.screen {
+  aspect-ratio: 16 / 10.5;
+  overflow: hidden;
+  border: 0.5rem solid #26383c;
+  border-bottom-width: 0.75rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: #102a30;
+  box-shadow: 0 0 4rem rgb(98 216 198 / 18%);
+}
+.code {
+  padding: 1rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.code span {
+  color: #62d8c6;
+}
+.code mark {
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.25rem;
+  background: var(--lamp);
+  color: var(--ink);
+  font-weight: 700;
+}
+.portal {
+  display: grid;
+  height: 100%;
+  align-content: center;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.lab {
+  display: flex;
+  gap: 0.75rem;
+  border-block: 1px solid var(--border);
+  padding-block: 0.625rem;
+}
+.lab > span {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.lab p {
+  display: grid;
+  border-left: 3px solid var(--primary);
+  padding-left: 0.625rem;
+}
+
+.course {
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.bench {
+  position: absolute;
+  z-index: 1;
+  bottom: 1%;
+  left: 50%;
+  width: var(--bench);
+  aspect-ratio: 900 / 460;
+  transform: translateX(-50%);
+}
+.circuit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: brightness(calc(0.62 + 0.38 * var(--dawn)));
+}
+.room[data-lit] .circuit {
+  filter: none;
+}
+.glow {
+  position: absolute;
+  left: 50%;
+  top: 17%;
+  width: 190%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 236 160 / 85%),
+    rgb(255 214 110 / 42%) 14%,
+    rgb(255 206 92 / 16%) 42%,
+    transparent
+  );
+}
+.room[data-lit] .glow {
+  opacity: calc(1 - var(--dawn) * 0.75);
+}
+.pin {
+  position: absolute;
+  top: 48%;
+  width: 8.2%;
+  height: 27%;
+  transform: translateX(-50%);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .pin:hover {
+    background: rgb(255 255 255 / 14%);
+  }
+}
+.pin[data-plugged] {
+  cursor: grab;
+  touch-action: none;
+}
+.pin[data-plugged]:active {
+  cursor: grabbing;
+}
+.pin:has(:focus-visible) {
+  outline: 3px solid var(--lamp);
+  outline-offset: 2px;
+}
+
+@media (max-width: 899px) {
+  .decor,
+  .window {
+    display: none;
+  }
+  /* Beside the LED, just above the breadboard. */
+  .laptop {
+    left: max(0.75rem, calc(50% - 15rem));
+    bottom: calc(var(--bench) * 0.36);
+    width: 9.25rem;
+  }
+  .laptop::after {
+    height: 0.5rem;
+    margin-inline: -0.375rem;
+  }
+  .screen {
+    aspect-ratio: auto;
+    height: 7rem;
+    border-width: 0.25rem 0.25rem 0.375rem;
+  }
+  .code {
+    padding: 0.5rem;
+    font-size: 0.75rem;
+  }
+  .portal {
+    gap: 0;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+  .portal svg,
+  .course {
+    display: none;
+  }
+  .lab {
+    display: block;
+    border: 0;
+    padding: 0;
+  }
+  .lab p {
+    border: 0;
+    padding: 0;
+  }
+  .arif {
+    right: max(1%, calc(50% - 15rem));
+    bottom: 18%;
+    height: 34%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room[data-lit] .glow {
+    animation: flash 0.9s steps(1, end) 3;
+  }
+  .room[data-lit] .night {
+    animation: dim 0.9s steps(1, end) 3;
+  }
+}
+@keyframes flash {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes dim {
+  50% {
+    opacity: calc(0.88 * (1 - var(--dawn)));
+  }
+}
+
+/* The scene starts under the fading hero, so the shaft opens into the room. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 37rem) and (scripting: enabled) {
+  .room {
+    height: 300svh;
+    margin-top: -130svh;
+  }
+  .anchor {
+    top: 45svh;
+  }
+}
