@@ -7,6 +7,8 @@ export const PROFILE_FIELD_KEYS = [
   "facebook",
 ] as const;
 
+export const PROFILE_SAVED = "Profile saved.";
+
 export type ProfileFieldKey = (typeof PROFILE_FIELD_KEYS)[number];
 
 export const PROFILE_FIELDS: {

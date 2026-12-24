@@ -23,6 +23,7 @@ import {
   isSchoolDay,
   dayNameForDate,
   formatShortDate,
+  formatTime12,
   formatTimeRange,
   periodRangesOverlap,
 } from "@/lib/schedule/dates";
@@ -47,6 +48,21 @@ function measureCorner(corner: HTMLDivElement | null) {
   const observer = new ResizeObserver(measure);
   observer.observe(corner, { box: "border-box" });
   return () => observer.disconnect();
+}
+
+/** Opens on today when the week, month or semester doesn't fit the screen. */
+function revealToday(node: HTMLElement | null) {
+  const viewport = node?.closest<HTMLElement>(
+    '[data-slot="scroll-area-viewport"]',
+  );
+  const corner = viewport?.querySelector<HTMLElement>("[data-calendar-corner]");
+  if (!node || !viewport || !corner) return;
+  const cell = node.getBoundingClientRect();
+  const view = viewport.getBoundingClientRect();
+  if (cell.right > view.right)
+    viewport.scrollLeft += cell.left - view.left - corner.offsetWidth;
+  if (cell.bottom > view.bottom)
+    viewport.scrollTop += cell.top - view.top - corner.offsetHeight;
 }
 
 const DAY_OFFSETS = { ...teachingOffsets, Thu: 5, Fri: 6 };
@@ -307,8 +323,9 @@ export default function RoutineGrid({
               <div
                 key={d}
                 ref={d === "Week" ? measureCorner : undefined}
+                data-calendar-corner={d === "Week" ? "" : undefined}
                 className={cn(
-                  "bg-card sticky top-0 z-10 border-r border-b p-2 text-center font-semibold",
+                  "bg-card sticky top-0 z-20 border-r border-b p-2 text-center font-semibold",
                   d === "Week" && "left-0 z-30 p-1",
                 )}
               >
@@ -317,7 +334,7 @@ export default function RoutineGrid({
             ))}
             {weeks.map(({ week, label }) => (
               <Fragment key={week}>
-                <div className="bg-card sticky left-0 border-r border-b px-1 py-2 text-center font-medium">
+                <div className="bg-card sticky left-0 z-20 border-r border-b px-1 py-2 text-center font-medium">
                   <WeekPicker week={week} label={label} />
                 </div>
                 {Array.from({ length: visibleDays.length }, (_, i) => {
@@ -329,6 +346,7 @@ export default function RoutineGrid({
                   return (
                     <div
                       key={date}
+                      ref={today === date ? revealToday : undefined}
                       {...target(date)}
                       className={cn(
                         "data-over:ring-primary flex min-h-24 flex-col gap-1 border-r border-b p-1 data-over:ring-2 data-over:ring-inset",
@@ -410,6 +428,7 @@ export default function RoutineGrid({
           >
             <div
               ref={measureCorner}
+              data-calendar-corner=""
               className="bg-card border-border text-muted-foreground sticky top-0 left-0 z-30 flex items-center border-r border-b px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
             >
               {attendanceCorner}
@@ -420,6 +439,7 @@ export default function RoutineGrid({
               return (
                 <div
                   key={day}
+                  ref={isToday ? revealToday : undefined}
                   {...(drag && "vacation" in drag ? target(date) : {})}
                   style={{ gridColumn: "span 2" }}
                   className={cn(
@@ -448,7 +468,7 @@ export default function RoutineGrid({
 
             {hasExams && (
               <>
-                <div className="bg-card sticky left-0 z-10 border-r border-b p-2 text-xs font-semibold">
+                <div className="bg-card sticky left-0 z-20 border-r border-b p-2 text-xs font-semibold">
                   Exams
                 </div>
                 {DAYS.map((day) => (
@@ -483,7 +503,7 @@ export default function RoutineGrid({
                       {slot.label}
                     </span>
                     <span className="text-muted-foreground text-[11px]">
-                      {slot.time}
+                      {formatTime12(slot.time)}
                     </span>
                   </div>
                   {DAYS.map((day, dayIndex) => (

@@ -9,6 +9,7 @@ import {
   type Session,
 } from "@/lib/schedule/attendance";
 import { ChevronDown } from "lucide-react";
+import { formatDateLabel } from "@/lib/schedule/dates";
 import { groupsOverlap } from "@/lib/schedule/groups";
 import type {
   LabGroup,
@@ -64,7 +65,7 @@ export function CalendarMarks({
         <Button
           size="xs"
           variant="secondary"
-          className="text-primary relative z-20 px-2 text-xs"
+          className="text-primary relative z-10 px-2 text-xs"
           aria-label={(score ? "Edit" : "Add") + " marks for CT " + test.slot}
         >
           {score ?? "Add marks"}
@@ -246,8 +247,11 @@ export default function CourseDetails({
                     />
                   </div>
                   <p className="text-muted-foreground mt-1 break-words">
-                    {test.date ??
-                      (test.week ? "Week " + test.week : "Date pending")}{" "}
+                    {test.date
+                      ? formatDateLabel(test.date)
+                      : test.week
+                        ? "Week " + test.week
+                        : "Date pending"}{" "}
                     · {test.topics || "Topic pending"}
                     {test.slideCount != null &&
                       " · " +

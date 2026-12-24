@@ -19,6 +19,8 @@ import {
   periodLabel,
   periodRangesOverlap,
   periodStartTime,
+  relativeDay,
+  startsIn,
   timeRangeToPeriods,
   timeRangesOverlap,
   timeToMinutes,
@@ -249,5 +251,29 @@ describe("utcMilliseconds", () => {
     expect(utcMilliseconds("2026-12-15", "09:00")).toBe(
       Date.parse("2026-12-15T03:00:00.000Z"),
     );
+  });
+});
+
+describe("relativeDay and startsIn", () => {
+  it("names nearby days and leaves past ones blank", () => {
+    expect(relativeDay("2026-12-24", "2026-12-24")).toBe("Today");
+    expect(relativeDay("2026-12-24", "2026-12-25")).toBe("Tomorrow");
+    expect(relativeDay("2026-12-24", "2027-01-03")).toBe("In 10 days");
+    expect(relativeDay("2026-12-24", "2026-12-23")).toBe("");
+  });
+
+  it("counts down on the day in Dhaka time", () => {
+    const date = "2026-12-24";
+    const exam = {
+      date,
+      startMs: utcMilliseconds(date, "09:00"),
+      endMs: utcMilliseconds(date, "10:00"),
+    };
+    const at = (day: string, time: string) =>
+      startsIn(utcMilliseconds(day, time), exam);
+    expect(at("2026-12-23", "23:30")).toBe("Tomorrow");
+    expect(at(date, "00:30")).toBe("In 8h 30m");
+    expect(at(date, "09:00")).toBe("Now");
+    expect(at(date, "10:00")).toBe("");
   });
 });

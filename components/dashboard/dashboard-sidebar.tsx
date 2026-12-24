@@ -14,6 +14,8 @@ import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
 import Brand from "@/components/shared/brand";
 import RollLogout from "@/components/roll-logout";
+import FocusBadge from "@/components/focus/focus-badge";
+import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { UNSAFE_PortalProvider, UserButton } from "@clerk/nextjs";
 import Link from "next/link";
@@ -141,10 +143,13 @@ function SidebarLink({
         active
           ? "bg-secondary text-secondary-foreground font-semibold"
           : "text-foreground/75 hover:bg-accent hover:text-accent-foreground"
-      } ${collapsed ? "justify-center px-2" : ""}`}
+      } ${collapsed ? "flex-col justify-center gap-1 px-2" : ""}`}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      {!collapsed && <span className="flex-1 text-left">{label}</span>}
+      {!collapsed && (
+        <span className="flex-1 text-left whitespace-nowrap">{label}</span>
+      )}
+      {href === "/dashboard/pomodoro" && <FocusBadge compact={collapsed} />}
     </Link>
   );
 }
@@ -307,6 +312,7 @@ export default function DashboardSidebar({
   canManage,
 }: DashboardSidebarProps) {
   const { resolvedTheme, setTheme } = useTheme();
+  const hydrated = useHydrated();
   const isCompact = collapsed && !mobileOpen;
   const asideRef = useRef<HTMLElement>(null);
   // The mobile sheet is modal, so anything Clerk portals to <body> ignores
@@ -439,7 +445,7 @@ export default function DashboardSidebar({
             <button
               type="button"
               aria-label="Dark mode"
-              aria-pressed={resolvedTheme === "dark"}
+              aria-pressed={hydrated && resolvedTheme === "dark"}
               title="Dark mode"
               onClick={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
@@ -500,30 +506,32 @@ export default function DashboardSidebar({
                 </Popover>
               ) : (
                 <UNSAFE_PortalProvider getContainer={getMenuContainer}>
-                  <UserButton
-                    appearance={{
-                      elements: {
-                        userButtonAvatarBox: "h-8 w-8",
-                        userButtonTrigger:
-                          "static! focus-visible:ring-2 focus-visible:ring-ring after:absolute after:inset-0 after:rounded-lg",
-                      },
-                    }}
-                  >
-                    <UserButton.MenuItems>
-                      <UserButton.Link
-                        label="My profile"
-                        labelIcon={<User className="size-4" />}
-                        href="/dashboard/profile"
-                      />
-                      {(isAdmin || canManage) && (
+                  {hydrated && (
+                    <UserButton
+                      appearance={{
+                        elements: {
+                          userButtonAvatarBox: "h-8 w-8",
+                          userButtonTrigger:
+                            "static! focus-visible:ring-2 focus-visible:ring-ring after:absolute after:inset-0 after:rounded-lg",
+                        },
+                      }}
+                    >
+                      <UserButton.MenuItems>
                         <UserButton.Link
-                          label="Administration"
-                          labelIcon={<ShieldCheck className="size-4" />}
-                          href="/dashboard/admin"
+                          label="My profile"
+                          labelIcon={<User className="size-4" />}
+                          href="/dashboard/profile"
                         />
-                      )}
-                    </UserButton.MenuItems>
-                  </UserButton>
+                        {(isAdmin || canManage) && (
+                          <UserButton.Link
+                            label="Administration"
+                            labelIcon={<ShieldCheck className="size-4" />}
+                            href="/dashboard/admin"
+                          />
+                        )}
+                      </UserButton.MenuItems>
+                    </UserButton>
+                  )}
                 </UNSAFE_PortalProvider>
               )}
               {!isCompact ? (

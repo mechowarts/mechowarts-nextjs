@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition, useOptimistic } from "react";
+import { useState } from "react";
 import {
   statuses,
   type Chapter,
@@ -10,6 +10,24 @@ import ActionError from "./action-error";
 import { useScheduleAction } from "./use-schedule-action";
 
 type Progress = { topicKey: string; teacherId: string | null; status: string };
+type Change = { teacherId?: string | null; status?: TopicStatus };
+
+function applyChange(rows: Progress[], keys: string[], change: Change) {
+  const next = new Map(rows.map((p) => [p.topicKey, p]));
+  for (const topicKey of keys) {
+    const previous = next.get(topicKey);
+    next.set(topicKey, {
+      topicKey,
+      teacherId:
+        change.teacherId === undefined
+          ? (previous?.teacherId ?? null)
+          : change.teacherId,
+      status: change.status ?? previous?.status ?? statuses[0],
+    });
+  }
+  return [...next.values()];
+}
+
 export default function TopicTracker({
   tracked = true,
   chapters,
@@ -30,33 +48,20 @@ export default function TopicTracker({
 }) {
   const action = useScheduleAction();
   const [saved, setSaved] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const [display, apply] = useOptimistic(
-    progress,
-    (
-      rows,
-      patch: {
-        keys: string[];
-        teacherId?: string | null;
-        status?: TopicStatus;
-      },
-    ) => {
-      const next = new Map(rows.map((p) => [p.topicKey, p]));
-      for (const topicKey of patch.keys) {
-        const previous = next.get(topicKey);
-        next.set(topicKey, {
-          topicKey,
-          teacherId:
-            patch.teacherId === undefined
-              ? (previous?.teacherId ?? null)
-              : patch.teacherId,
-          status: patch.status ?? previous?.status ?? statuses[0],
-        });
-      }
-      return [...next.values()];
-    },
+  // A change shows at once. It gives way when the refreshed page brings a new
+  // version, which the next save needs anyway.
+  const [change, setChange] = useState<{
+    version?: number;
+    keys: string[];
+    values: Change;
+  }>();
+  const pending = !!change && change.version === editor?.expectedVersion;
+  const byKey = new Map(
+    (pending
+      ? applyChange(progress, change.keys, change.values)
+      : progress
+    ).map((p) => [p.topicKey, p]),
   );
-  const byKey = new Map(display.map((p) => [p.topicKey, p]));
   const [selected, setSelected] = useState<string[]>([]);
   const all = chapters.flatMap((c) => c.topics.map((t) => t.key));
   const keys = selected.filter((key) => all.includes(key));
@@ -73,18 +78,14 @@ export default function TopicTracker({
     }
     setSelected([...next]);
   }
-  function save(
-    keys: string[],
-    change: { teacherId?: string | null; status?: TopicStatus },
-  ) {
+  async function save(keys: string[], values: Change) {
     if (!editor || pending) return;
-    startTransition(async () => {
-      apply({ keys, ...change });
-      const ok = await action.run(() =>
-        updateTopicsAction({ ...editor, keys, ...change }),
-      );
-      setSaved(ok);
-    });
+    setChange({ version: editor.expectedVersion, keys, values });
+    const ok = await action.run(() =>
+      updateTopicsAction({ ...editor, keys, ...values }),
+    );
+    if (!ok) setChange(undefined);
+    setSaved(ok);
   }
   function teacherPicker(group: string[], label: string) {
     const owners = new Set(group.map((k) => byKey.get(k)?.teacherId ?? ""));

@@ -31,11 +31,18 @@ export function getScheduleDb() {
     return globalForScheduleDb.scheduleDb;
   }
 
+  // Pages load their queries in parallel, and opening a connection costs far
+  // more than a query, so keep enough warm connections between page views.
   const pool = new Pool({
     connectionString,
-    max: 5,
-    idleTimeoutMillis: 20_000,
+    max: 10,
+    idleTimeoutMillis: 60_000,
     connectionTimeoutMillis: 10_000,
+  });
+  // The pool replaces a dropped idle connection by itself. Without a listener
+  // the event would be thrown and stop the server.
+  pool.on("error", (error: Error) => {
+    console.warn("Idle database connection closed:", error.message);
   });
 
   const db = drizzle(pool, { schema });

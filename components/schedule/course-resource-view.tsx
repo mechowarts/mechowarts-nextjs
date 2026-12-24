@@ -6,14 +6,13 @@ import HeaderTool from "@/components/dashboard/header-tool";
 import CourseQuickActions from "@/components/schedule/course-quick-actions";
 import {
   CalendarDays,
-  ChevronDown,
   BookOpen,
   FlaskConical,
   CheckCircle2,
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import CourseBooks from "./course-books";
 import { ResourceSection } from "./resource-section";
@@ -27,8 +26,13 @@ import {
   getLectureSlides,
   getTopicStudy,
   getClassProgress,
+  semesterCourseIds,
 } from "@/lib/schedule/queries";
-import { pickSeries, pickSemester } from "@/lib/schedule/page-data";
+import {
+  pickSeries,
+  pickSemester,
+  preloadOwnSemesters,
+} from "@/lib/schedule/page-data";
 import { levels, visibleLevel, topicStudySummary } from "@/lib/schedule/topics";
 import { splitSyllabus } from "@/lib/schedule/syllabus";
 import CourseSyllabus from "./course-syllabus";
@@ -36,11 +40,6 @@ import CurriculumEditor from "@/components/admin/curriculum-editor";
 import HeaderActions from "@/components/dashboard/header-actions";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import LectureSlides from "./lecture-slides";
 
 export default async function CourseResourceView({
@@ -51,6 +50,7 @@ export default async function CourseResourceView({
   searchParams: Promise<{ series?: string; level?: string; course?: string }>;
 }) {
   const { series, level, course } = await searchParams;
+  await preloadOwnSemesters(series);
   const access = await getDashboardAccess();
   if (!access) redirect("/dashboard");
   const { isAdmin } = access;
@@ -72,7 +72,23 @@ export default async function CourseResourceView({
           (row) => row.level === selected && row.state === "archived",
         );
   const db = getScheduleDb();
-  const [catalog, local] = await Promise.all([
+  const personal =
+    here && here.state !== "draft" && access.ownSeries === selectedSeries;
+  // Related rows select their courses with a subquery, so the course list and
+  // everything about an opened course load in one round trip.
+  const all = here && semesterCourseIds(here.id);
+  const opened =
+    here && course ? semesterCourseIds(here.id, { code: course, type }) : null;
+  const [
+    catalog,
+    local,
+    teachers,
+    progress,
+    slides,
+    books,
+    openedStudy,
+    minutes,
+  ] = await Promise.all([
     !here || isAdmin
       ? db
           .select()
@@ -87,11 +103,19 @@ export default async function CourseResourceView({
           .where(eq(courses.semesterId, here.id))
           .orderBy(asc(courses.code))
       : [],
+    all ? getCourseTeachers(all) : [],
+    all ? getClassProgress(all) : [],
+    opened ? getLectureSlides(opened, personal ? access.studentId : null) : [],
+    opened
+      ? db
+          .select()
+          .from(courseBooks)
+          .where(inArray(courseBooks.courseId, opened))
+          .orderBy(asc(courseBooks.title))
+      : [],
+    opened && personal ? getTopicStudy(opened, access.studentId) : undefined,
+    opened && personal ? courseMinutes(access.studentId.slice(8), opened) : 0,
   ]);
-  const ids = local.map((c) => c.id);
-  const [teachers, progress] = ids.length
-    ? await Promise.all([getCourseTeachers(ids), getClassProgress(ids)])
-    : [[], []];
   const availableCourses = here
     ? local.map((c) => ({
         ...c,
@@ -115,21 +139,7 @@ export default async function CourseResourceView({
   const localIds = local
     .filter((row) => row.code === dashboard && row.type === type)
     .map((row) => row.id);
-  const personal =
-    here && here.state !== "draft" && access.ownSeries === selectedSeries;
-  const [slides, books, study, minutes] = localIds.length
-    ? await Promise.all([
-        getLectureSlides(localIds, personal ? access.studentId : null),
-
-        db
-          .select()
-          .from(courseBooks)
-          .where(eq(courseBooks.courseId, localIds[0]))
-          .orderBy(asc(courseBooks.title)),
-        personal ? getTopicStudy(localIds[0], access.studentId) : undefined,
-        personal ? courseMinutes(access.studentId.slice(8), localIds[0]) : 0,
-      ])
-    : [[], [], undefined, 0];
+  const study = localIds.length ? openedStudy : undefined;
   function arrow(offset: number) {
     const target = levels[index + offset];
     if (!target || visibleLevel(current, target) !== target) return null;
@@ -160,6 +170,13 @@ export default async function CourseResourceView({
         {arrow(-1)}
         <span className="text-sm font-semibold">{selected}</span>
         {arrow(1)}
+        {selected !== current && (
+          <Button variant="ghost" size="sm" asChild>
+            <Link href={basePath + "?series=" + selectedSeries}>
+              Current semester
+            </Link>
+          </Button>
+        )}
       </HeaderActions>
       {dashboard && (
         <Link href={base} className="section-link w-fit sm:hidden">
@@ -169,8 +186,17 @@ export default async function CourseResourceView({
       )}
       {!rows.length && (
         <p role="status" className="panel text-muted-foreground">
-          No courses have been added for semester {selected}. Use the semester
-          controls to browse other terms.
+          No courses have been added for semester {selected}.{" "}
+          {selected === current ? (
+            "Use the arrows above to browse other semesters."
+          ) : (
+            <Link
+              className="text-primary font-medium hover:underline"
+              href={basePath + "?series=" + selectedSeries}
+            >
+              Go to semester {current}
+            </Link>
+          )}
         </p>
       )}
       {renderCourses()}
@@ -180,28 +206,11 @@ export default async function CourseResourceView({
   function renderCourses() {
     if (dashboard)
       return rows.filter((row) => row.code === dashboard).map(renderCourse);
-    const group = rows;
-    if (!group.length) return null;
-    const Icon = type === "lab" ? FlaskConical : BookOpen;
+    if (!rows.length) return null;
     return (
-      <Collapsible defaultOpen key={selectedSeries + selected + type}>
-        <h2>
-          <CollapsibleTrigger className="group hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold focus-visible:ring-2">
-            <Icon className="text-primary size-4" aria-hidden />
-            {type === "lab" ? "Sessional (Lab)" : "Theory"}
-            <span className="text-muted-foreground text-sm tabular-nums">
-              {group.length}
-            </span>
-            <ChevronDown
-              className="text-muted-foreground ml-auto size-4 transition-transform group-data-[state=closed]:-rotate-90"
-              aria-hidden
-            />
-          </CollapsibleTrigger>
-        </h2>
-        <CollapsibleContent className="grid gap-3 pt-1 pb-2 sm:grid-cols-2 xl:grid-cols-3">
-          {group.map(renderCourse)}
-        </CollapsibleContent>
-      </Collapsible>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map(renderCourse)}
+      </div>
     );
   }
 
@@ -446,8 +455,11 @@ export default async function CourseResourceView({
               <div className="text-muted-foreground space-y-0.5 text-xs">
                 {topics.length > 0 && (
                   <p>
-                    {count} of {topics.length} topics taught · {chapters.length}{" "}
-                    {chapters.length === 1 ? "chapter" : "chapters"}
+                    {count} of {topics.length} topics taught
+                    {chapters.length > 0 &&
+                      " · " +
+                        chapters.length +
+                        (chapters.length === 1 ? " chapter" : " chapters")}
                   </p>
                 )}
                 {showStudy && (

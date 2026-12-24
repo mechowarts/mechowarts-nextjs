@@ -53,29 +53,48 @@ export async function approvedRoll(roll: string) {
   return row ? "roll:" + row.id : null;
 }
 
+const PAGE = 100;
 // Returns everyone loaded so far, marked incomplete, if Clerk stops responding.
-async function clerkStudents() {
-  const students: NonNullable<ReturnType<typeof clerkStudent>>[] = [];
+async function loadClerkStudents() {
   try {
     const client = await clerkClient();
-    let offset = 0;
-    while (true) {
-      const { data, totalCount } = await client.users.getUserList({
-        limit: 100,
-        offset,
-        orderBy: "+created_at",
-      });
-      for (const user of data) {
-        const student = clerkStudent(user);
-        if (student) students.push(student);
-      }
-      offset += data.length;
-      if (!data.length || offset >= totalCount) break;
-    }
-    return { students, incomplete: false };
+    const page = (offset: number) =>
+      client.users.getUserList({ limit: PAGE, offset, orderBy: "+created_at" });
+    const first = await page(0);
+    const rest = await Promise.allSettled(
+      Array.from(
+        { length: Math.max(0, Math.ceil(first.totalCount / PAGE) - 1) },
+        (_, i) => page((i + 1) * PAGE),
+      ),
+    );
+    const loaded = rest.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    );
+    return {
+      students: [first, ...loaded].flatMap(({ data }) =>
+        data.flatMap((user) => clerkStudent(user) ?? []),
+      ),
+      incomplete: loaded.length < rest.length,
+    };
   } catch {
-    return { students, incomplete: true };
+    return { students: [], incomplete: true };
   }
+}
+
+// Names and photos change rarely, and every directory page and chat needs them.
+let cached: {
+  list: ReturnType<typeof loadClerkStudents>;
+  until: number;
+} | null = null;
+function clerkStudents() {
+  if (cached && cached.until > Date.now()) return cached.list;
+  const entry = { list: loadClerkStudents(), until: Date.now() + 60_000 };
+  cached = entry;
+  // Never remember a partial list: the next visit should try again.
+  void entry.list.then(({ incomplete }) => {
+    if (incomplete && cached === entry) cached = null;
+  });
+  return entry.list;
 }
 
 export interface RegisteredUser {
@@ -135,15 +154,17 @@ export async function registeredUsers(
 }
 
 export async function studentDirectory() {
-  const rows = await getScheduleDb()
-    .select({ roll: rollAccounts.roll, name: rollAccounts.fullName })
-    .from(rollAccounts)
-    .where(isNotNull(rollAccounts.approvedBy));
+  const [rows, { students, incomplete }] = await Promise.all([
+    getScheduleDb()
+      .select({ roll: rollAccounts.roll, name: rollAccounts.fullName })
+      .from(rollAccounts)
+      .where(isNotNull(rollAccounts.approvedBy)),
+    clerkStudents(),
+  ]);
   const people = new Map<
     string,
     { roll: string; name: string; image: string | null }
   >(rows.map((row) => [row.roll, { ...row, image: null }]));
-  const { students, incomplete } = await clerkStudents();
   for (const { roll, name, image } of students)
     people.set(roll, {
       roll,

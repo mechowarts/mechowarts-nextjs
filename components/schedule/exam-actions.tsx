@@ -23,7 +23,9 @@ import {
   DialogDescription,
   DialogHeader,
 } from "@/components/ui/dialog";
-import { formatScoreCents } from "@/lib/schedule/average";
+import { formatScoreCents, type AverageSummary } from "@/lib/schedule/average";
+import { startsIn } from "@/lib/schedule/dates";
+import { useNow } from "@/lib/use-now";
 import type {
   ExamViewData,
   SemesterData,
@@ -40,7 +42,7 @@ import { testDetails } from "@/lib/schedule/exam";
 const boards = [
   ["classes", "Timetable"],
   ["test", "Class tests"],
-  ["lab-finals", "Lab Finals"],
+  ["lab-finals", "Lab finals"],
   ["final", "Semester exams"],
 ] as const;
 const compactQuery = "(max-width: 74.99rem)";
@@ -259,6 +261,7 @@ export default function ExamActions({
           entries={byId}
           open={open}
           showMarks={!isAdmin}
+          active={active}
         />
       ) : (
         <ExamTableView
@@ -336,19 +339,68 @@ export default function ExamActions({
   );
 }
 
+function averageNote({ status, counted, ...average }: AverageSummary) {
+  if (status === "final")
+    return "Final · " + (counted === 3 ? "best 3" : counted + " counted");
+  if (status === "provisional")
+    return "Provisional · best 3 of " + average.recordedCount;
+  return (
+    average.recordedCount +
+    " of " +
+    Math.min(average.activeCount, average.neededForProvisional) +
+    " marks added"
+  );
+}
+
+function Averages({ groups }: { groups: ExamViewData["markGroups"] }) {
+  const marked = groups.filter((group) => group.average.recordedCount > 0);
+  if (!marked.length) return null;
+  return (
+    <section>
+      <h2 className="mb-2 text-base font-semibold">My averages</h2>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {marked.map(({ courseId, courseCode, courseTitle, average }) => (
+          <li
+            key={courseId}
+            title={courseTitle}
+            className="bg-card flex flex-col gap-1 rounded-xl border px-4 py-3 text-xs"
+          >
+            <span className="font-semibold">{courseCode}</span>
+            {average.displayAverage && (
+              <span className="text-muted-foreground tabular-nums">
+                <strong className="text-foreground text-base font-semibold">
+                  {average.displayAverage}
+                </strong>{" "}
+                / 20
+              </span>
+            )}
+            <span className="text-muted-foreground">
+              {averageNote(average)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function AssessmentList({
   board,
   view,
   entries,
   open,
   showMarks,
+  active,
 }: {
   board: Kind;
   view: ExamViewData;
   entries: Map<string, Entry>;
   open: (kind: Kind, id: string) => void;
   showMarks: boolean;
+  active: boolean;
 }) {
+  const now = useNow(view.serverNowMs);
+  const times = new Map(view.upcoming.map((item) => [item.id, item]));
   const groups = [
     {
       title: "Upcoming",
@@ -376,6 +428,7 @@ function AssessmentList({
             this semester.
           </p>
         )}
+        {board === "test" && showMarks && <Averages groups={view.markGroups} />}
         {groups.map(({ title, items }) => (
           <section key={title}>
             <h2 className="mb-2 text-base font-semibold">
@@ -389,6 +442,12 @@ function AssessmentList({
                 const entry = entries.get(board + id);
                 if (!entry) return null;
                 const score = showMarks && markText(entry.result, entry.kind);
+                const time = times.get(id);
+                const hint = time
+                  ? startsIn(now, time)
+                  : title === "Past" && showMarks && active && !score
+                    ? "Add marks"
+                    : "";
                 return (
                   <li key={id}>
                     <button
@@ -413,6 +472,11 @@ function AssessmentList({
                           </span>
                         )}
                       </span>
+                      {hint && (
+                        <span className="text-muted-foreground shrink-0 text-xs font-medium">
+                          {hint}
+                        </span>
+                      )}
                       <ChevronRight
                         aria-hidden
                         className="text-muted-foreground size-4 shrink-0"

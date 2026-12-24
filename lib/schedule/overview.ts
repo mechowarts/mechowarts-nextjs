@@ -5,10 +5,35 @@ import {
   semesterClasses,
 } from "./attendance";
 import { groupsOverlap } from "./groups";
-import { calendarFinals } from "./calendar";
+import { calendarFinals, teachingWeekStarts } from "./calendar";
 import { buildWeekEntries } from "./routine";
-import { weekStartFor, periodStartTime } from "./dates";
-import type { SemesterData } from "./types";
+import {
+  addDays,
+  classTestTimeRange,
+  weekStartFor,
+  periodEndTime,
+  periodStartTime,
+} from "./dates";
+import type { RoutineGridEntry, SemesterData } from "./types";
+
+export type AgendaItem = {
+  id: string;
+  code: string;
+  title: string;
+  kind: string;
+  /** 24-hour times. The end is empty when nobody set one. */
+  time: string;
+  end: string;
+  room: string;
+  teacher: string;
+};
+
+type Assessment = AgendaItem & { date: string };
+
+// Long enough to look past a weekend and a one-week vacation.
+const LOOK_AHEAD_DAYS = 14;
+
+const routineKinds = { class: "Class", lab: "Lab", test: "Class test" };
 
 export function overview(
   data: SemesterData | null,
@@ -29,79 +54,96 @@ export function overview(
       ?.filter((a) => !a.present)
       .map((a) => a.courseId + "/" + a.occurrence),
   );
-  const sessions = (visible ? semesterClasses(visible) : [])
-    .filter((e) => groupsOverlap(group, e.labGroup))
-    .map((e) => ({
-      id: occurrenceId(e),
-      finished: finishedBy(e),
-      courseId: e.courseId,
-      date: e.date,
-      present: !absences.has(e.courseId + "/" + occurrenceId(e)),
-    }));
-  const entries = visible
-    ? buildWeekEntries(weekStartFor(today), visible).filter(
-        (e) => e.date === today && groupsOverlap(group, e.labGroup),
-      )
-    : [];
-  const agenda = entries.map((e) => ({
-    id: e.key,
-    code: e.courseCode,
-    title: e.courseTitle,
-    kind: e.labFinal
-      ? "Lab final"
-      : e.kind === "test"
-        ? "Class test"
-        : e.kind === "lab"
-          ? "Lab"
-          : "Class",
-    time: periodStartTime(e.firstPeriod),
-    room: e.room,
-    teacher: e.teacherName,
+  const classes = (visible ? semesterClasses(visible) : []).filter((e) =>
+    groupsOverlap(group, e.labGroup),
+  );
+  const sessions = classes.map((e) => ({
+    id: occurrenceId(e),
+    finished: finishedBy(e),
+    courseId: e.courseId,
+    date: e.date,
+    present: !absences.has(e.courseId + "/" + occurrenceId(e)),
   }));
-  const exams = data ? calendarFinals(data, false) : [];
-  const upcoming = exams.map((e) => ({
+
+  const course = (id: string) => data?.courses.find((c) => c.id === id);
+  const assessments: Assessment[] = (
+    data ? calendarFinals(data, false) : []
+  ).map((e) => ({
     id: e.id,
     date: e.examDate,
     time: e.startTime,
-    code: data?.courses.find((c) => c.id === e.courseId)?.code ?? "",
+    end: e.endTime,
+    code: course(e.courseId)?.code ?? "",
+    title: course(e.courseId)?.title ?? "",
     kind: "Semester exam",
     room: e.room ?? "",
+    teacher: "",
   }));
   const viva = visible?.semester.labFinals?.viva;
   if (viva)
-    upcoming.push({
+    assessments.push({
       id: "viva",
       date: viva.date,
       time: viva[group],
+      end: "",
       code: "All labs",
+      title: "Viva",
       kind: "Viva",
       room: viva.room,
+      teacher: "",
     });
-  for (const e of upcoming)
-    if (e.date === today) agenda.push({ ...e, title: e.kind, teacher: "" });
   for (const t of visible?.classTests ?? [])
-    if (t.state === "confirmed" && t.confirmedDate)
-      upcoming.push({
-        id: t.id,
+    if (t.state === "confirmed" && t.confirmedDate) {
+      const range = classTestTimeRange(t);
+      assessments.push({
+        id: "test:" + t.id,
         date: t.confirmedDate,
-        time: t.customStartTime ?? periodStartTime(t.periodStart ?? 1),
-        code: visible?.courses.find((c) => c.id === t.courseId)?.code ?? "",
+        time: range?.startTime ?? periodStartTime(1),
+        end: range?.endTime ?? "",
+        code: course(t.courseId)?.code ?? "",
+        title: course(t.courseId)?.title ?? "",
         kind: "CT " + t.slotNumber,
         room: t.room ?? "",
+        teacher:
+          course(t.courseId)?.teachers.find(
+            (teacher) => teacher.id === t.teacherAssignmentId,
+          )?.teacherName ?? "",
       });
-  for (const e of visible ? semesterClasses(visible) : [])
-    if (e.labFinal && groupsOverlap(group, e.labGroup))
-      upcoming.push({
-        id: e.key,
-        date: e.date,
-        time: periodStartTime(e.firstPeriod),
-        code: e.courseCode,
-        kind: "Lab final",
-        room: e.room,
-      });
+    }
+  for (const e of classes)
+    if (e.labFinal) assessments.push({ ...routineItem(e), date: e.date });
+
+  const teaching = visible ? teachingWeekStarts(visible) : [];
+  const weeks = new Map<string, RoutineGridEntry[]>();
+  function week(start: string) {
+    let entries = weeks.get(start);
+    if (!entries) {
+      entries = visible ? buildWeekEntries(start, visible, teaching) : [];
+      weeks.set(start, entries);
+    }
+    return entries;
+  }
+  function agendaFor(date: string): AgendaItem[] {
+    const routine = week(weekStartFor(date))
+      .filter((e) => e.date === date && groupsOverlap(group, e.labGroup))
+      .map(routineItem);
+    const listed = new Set(routine.map((e) => e.id));
+    return [
+      ...routine,
+      ...assessments.filter((e) => e.date === date && !listed.has(e.id)),
+    ].sort((a, b) => a.time.localeCompare(b.time));
+  }
+  let next: { date: string; items: AgendaItem[] } | null = null;
+  for (let i = 1; i <= LOOK_AHEAD_DAYS && !next; i++) {
+    const date = addDays(today, i);
+    const items = agendaFor(date);
+    if (items.length) next = { date, items };
+  }
+
   return {
     group,
-    agenda: agenda.sort((a, b) => a.time.localeCompare(b.time)),
+    agenda: agendaFor(today),
+    next,
     attendance: attendanceStats(sessions, today, 75),
     courses: (data?.courses ?? []).map((c) => ({
       ...c,
@@ -111,9 +153,22 @@ export function overview(
         75,
       ),
     })),
-    upcoming: upcoming
+    upcoming: assessments
       .filter((e) => e.date > today)
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
       .slice(0, 4),
+  };
+}
+
+function routineItem(e: RoutineGridEntry): AgendaItem {
+  return {
+    id: e.key,
+    code: e.courseCode,
+    title: e.courseTitle,
+    kind: e.labFinal ? "Lab final" : routineKinds[e.kind],
+    time: periodStartTime(e.firstPeriod),
+    end: periodEndTime(e.firstPeriod, e.periodCount),
+    room: e.room,
+    teacher: e.teacherName,
   };
 }

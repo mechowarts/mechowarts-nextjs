@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState, useEffect } from "react";
-import { LockKeyhole, Users, UserRound } from "lucide-react";
+import { LockKeyhole, Users } from "lucide-react";
+import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ import {
 import { saveStudentProfile } from "@/lib/student-profile-actions";
 import {
   PROFILE_FIELDS,
+  PROFILE_SAVED,
   PROFILE_VISIBILITIES,
   audienceLabels,
   type ProfileDetails,
@@ -54,19 +56,35 @@ function Audience({
 }
 export default function StudentProfileForm({
   name,
+  photo,
   roll,
   initial,
   audience,
 }: {
   name: string;
+  photo?: string;
   roll: string;
   initial: ProfileDetails;
   audience: ProfileVisibility;
 }) {
-  const [message, submit, pending] = useActionState(saveStudentProfile, "");
   const [scope, setScope] = useState(audience);
   const [details, setDetails] = useState(initial);
-  const [dirty, setDirty] = useState(false);
+  const [saved, setSaved] = useState({ scope, details });
+  const [message, submit, pending] = useActionState(
+    async (previous: string, form: FormData) => {
+      const result = await saveStudentProfile(previous, form);
+      if (result === PROFILE_SAVED) setSaved({ scope, details });
+      return result;
+    },
+    "",
+  );
+  const dirty =
+    scope !== saved.scope ||
+    PROFILE_FIELDS.some(
+      ({ key }) =>
+        details[key].visibility !== saved.details[key].visibility ||
+        (details[key].value ?? "") !== (saved.details[key].value ?? ""),
+    );
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -79,14 +97,13 @@ export default function StudentProfileForm({
   return (
     <form
       action={submit}
-      onSubmit={() => setDirty(false)}
       className="mx-auto flex max-w-3xl flex-col gap-4 text-sm"
     >
       <input type="hidden" name="roll" value={roll} />
       <section className="panel">
         <div className="flex items-center gap-3">
-          <span className="bg-secondary text-secondary-foreground grid size-12 place-items-center rounded-full">
-            <UserRound />
+          <span className="[&_[data-slot=avatar]]:size-12">
+            <TeacherAvatar name={name} photo={photo} />
           </span>
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold">{name}</h2>
@@ -115,10 +132,7 @@ export default function StudentProfileForm({
             id="profile"
             label="Profile"
             value={scope}
-            onChange={(v) => {
-              setScope(v);
-              setDirty(true);
-            }}
+            onChange={setScope}
           />
         </div>
       </section>
@@ -151,38 +165,59 @@ export default function StudentProfileForm({
                 }
                 autoComplete={key === "whatsapp" ? "tel" : "off"}
                 value={details[key].value ?? ""}
-                onChange={(e) => {
-                  setDirty(true);
+                onChange={(e) =>
                   setDetails({
                     ...details,
                     [key]: { ...details[key], value: e.target.value },
-                  });
-                }}
+                  })
+                }
               />
             </div>
             <Audience
               id={key}
               label={label}
               value={details[key].visibility}
-              onChange={(visibility) => {
-                setDirty(true);
+              onChange={(visibility) =>
                 setDetails({
                   ...details,
                   [key]: { ...details[key], visibility },
-                });
-              }}
+                })
+              }
             />
           </div>
         ))}
       </section>
-      <div className="safe-bottom bg-card sticky bottom-0 flex items-center justify-between gap-3 rounded-xl border p-3">
-        <p role="status" className="text-muted-foreground text-xs">
-          {dirty ? "Unsaved changes" : !pending && message}
-        </p>
-        <Button disabled={pending}>
-          {pending ? "Saving…" : "Save profile"}
-        </Button>
-      </div>
+      {(dirty || pending || message) && (
+        <div className="safe-bottom bg-card shadow-overlay sticky bottom-0 flex min-h-16 items-center gap-2 rounded-xl border p-3">
+          <p
+            role="status"
+            className="text-muted-foreground min-w-0 flex-1 text-xs"
+          >
+            {pending
+              ? ""
+              : dirty && (!message || message === PROFILE_SAVED)
+                ? "Unsaved changes"
+                : message}
+          </p>
+          {dirty && !pending && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setScope(saved.scope);
+                setDetails(saved.details);
+              }}
+            >
+              Discard
+            </Button>
+          )}
+          {(dirty || pending) && (
+            <Button disabled={pending}>
+              {pending ? "Saving…" : "Save profile"}
+            </Button>
+          )}
+        </div>
+      )}
     </form>
   );
 }

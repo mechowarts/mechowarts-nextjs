@@ -28,11 +28,13 @@ export async function changeTimer(
     !(await tags(access.ownSeries)).some((t) => t.id === action.courseId)
   )
     throw Error("Course unavailable");
-  return getScheduleDb().transaction(async (tx) => {
+  let now = new Date();
+  const session = await getScheduleDb().transaction(async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${"focus:" + expectedRoll}))`,
     );
-    const now = new Date();
+    // Another tab may have held the lock, so read the clock after waiting.
+    now = new Date();
     const [current] = await tx
       .select()
       .from(focusSessions)
@@ -77,4 +79,5 @@ export async function changeTimer(
       .returning();
     return updated;
   });
+  return { session, now: now.getTime() };
 }

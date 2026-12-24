@@ -134,3 +134,67 @@ it("searches by roll, keeps drafts separate and retries a DM without duplicating
   fireEvent.click(screen.getByRole("button", { name: /23 Series/ }));
   expect((field() as HTMLTextAreaElement).value).toBe("Group draft");
 });
+
+it("shows a message at once and marks other conversations as unread", async () => {
+  localStorage.clear();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  const me = "2408001",
+    roll = "2408002";
+  const createdAt = new Date().toISOString();
+  const dm = { id: 5, sender: roll, recipient: me, createdAt, body: "Hello" };
+  const initial = {
+    groups: [],
+    me,
+    messages: [],
+    previews: [dm],
+    more: false,
+    online: [],
+  };
+  vi.mocked(refreshChat).mockResolvedValue({
+    ...initial,
+    previews: [{ ...dm, id: 6, body: "Are you there?" }],
+  });
+  let deliver: (sent: Awaited<ReturnType<typeof sendMessage>>) => void;
+  vi.mocked(sendMessage).mockReset();
+  vi.mocked(sendMessage).mockReturnValue(
+    new Promise((resolve) => (deliver = resolve)),
+  );
+  render(
+    <Chat
+      people={[{ roll, name: "Anika", image: null }]}
+      initial={initial}
+      incomplete={false}
+    />,
+  );
+  // Read on a new device, then unread once something newer arrives.
+  expect(screen.queryByText("Unread")).toBeNull();
+  await screen.findByText("Are you there?");
+  expect(screen.getByText("Unread")).toBeTruthy();
+
+  const field = screen.getByRole("textbox", {
+    name: /Message /,
+  }) as HTMLTextAreaElement;
+  fireEvent.change(field, { target: { value: "See https://ruet.ac.bd." } });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  expect(field.value).toBe("");
+  expect(screen.getByText("Sending…")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "https://ruet.ac.bd" })).toBeTruthy();
+  deliver!({
+    message: {
+      id: 7,
+      sender: me,
+      recipient: null,
+      createdAt,
+      body: "See https://ruet.ac.bd.",
+    },
+  });
+  await waitFor(() => expect(screen.queryByText("Sending…")).toBeNull());
+  expect(screen.getAllByText(/^See/).length).toBeGreaterThan(0);
+});

@@ -6,15 +6,18 @@ import {
   eq,
   gt,
   gte,
+  inArray,
   isNull,
   like,
   lte,
   or,
   sql,
 } from "drizzle-orm";
+import { cache } from "react";
 import { getScheduleDb } from "@/db";
 import { courses, semesters, focusSessions as sessions } from "@/db/schema";
 import { weekStartFor, todayInDhaka } from "@/lib/schedule/dates";
+import type { CourseIds } from "@/lib/schedule/queries";
 
 export function tags(series: string) {
   return getScheduleDb()
@@ -30,26 +33,29 @@ export function running(roll: string, now: Date) {
     or(isNull(sessions.endsAt), gt(sessions.endsAt, now)),
   );
 }
-export async function activeTimer(
-  roll: string,
-): Promise<{ session: typeof sessions.$inferSelect | null; now: number }> {
-  const now = new Date();
-  const [row] = await getScheduleDb()
-    .select()
-    .from(sessions)
-    .where(running(roll, now))
-    .limit(1);
-  return { session: row ?? null, now: now.getTime() };
-}
+// The layout and the timer page read this in the same request.
+export const activeTimer = cache(
+  async (
+    roll: string,
+  ): Promise<{ session: typeof sessions.$inferSelect | null; now: number }> => {
+    const now = new Date();
+    const [row] = await getScheduleDb()
+      .select()
+      .from(sessions)
+      .where(running(roll, now))
+      .limit(1);
+    return { session: row ?? null, now: now.getTime() };
+  },
+);
 const total = sql<number>`sum(${sessions.minutes})`.mapWith(Number);
-export async function courseMinutes(roll: string, courseId: string) {
+export async function courseMinutes(roll: string, courseIds: CourseIds) {
   const [row] = await getScheduleDb()
     .select({ minutes: total })
     .from(sessions)
     .where(
       and(
         eq(sessions.roll, roll),
-        eq(sessions.courseId, courseId),
+        inArray(sessions.courseId, courseIds),
         lte(sessions.endsAt, new Date()),
       ),
     );

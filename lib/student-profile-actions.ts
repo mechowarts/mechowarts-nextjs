@@ -5,7 +5,11 @@ import { getScheduleDb } from "@/db";
 import { studentProfileFields } from "@/db/schema";
 import { getStudentSession } from "@/lib/student-session";
 import { studentRoll } from "@/lib/student-directory";
-import { PROFILE_FIELD_KEYS, isProfileVisibility } from "./student-profile";
+import {
+  PROFILE_FIELD_KEYS,
+  PROFILE_SAVED,
+  isProfileVisibility,
+} from "./student-profile";
 
 export async function saveStudentProfile(_previous: string, form: FormData) {
   const session = await getStudentSession();
@@ -43,5 +47,5 @@ export async function saveStudentProfile(_previous: string, form: FormData) {
   }
   revalidatePath("/dashboard/profile");
   revalidatePath("/dashboard/family/students");
-  return "Profile saved.";
+  return PROFILE_SAVED;
 }

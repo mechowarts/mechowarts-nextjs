@@ -228,7 +228,7 @@ export default function WeeklyTemplate({
                 >
                   {slot.label}
                   <span className="text-muted-foreground block text-[11px] font-normal tabular-nums">
-                    {slot.time}
+                    {formatTime12(slot.time)}
                   </span>
                 </div>
               ))}

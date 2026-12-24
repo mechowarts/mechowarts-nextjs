@@ -137,7 +137,6 @@ export default function ExamTableView({
   const finalsBoard = board === "final";
   const finalLabel = "Semester exam";
   const heading = "Class tests";
-  const days = EXAM_TABLE_DAYS.filter((item) => isSchoolDay(item.day));
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [drag, setDrag] = useState<DragItem | null>(null);
   const [over, setOver] = useState<string>();
@@ -312,6 +311,17 @@ export default function ExamTableView({
     group.push(exam);
     finalsByCell.set(key, group);
   }
+
+  // Exams can fall outside the teaching week. Show those days when they are
+  // used, so nothing scheduled goes missing from the grid.
+  const usedDays = new Set(
+    [...(finalsBoard ? finalsByCell : testsByCell).keys()].map(
+      (key) => key.split("|")[1],
+    ),
+  );
+  const days = EXAM_TABLE_DAYS.filter(
+    (item) => isSchoolDay(item.day) || usedDays.has(item.day),
+  );
 
   function canDrop(item: DragItem, column: ExamWeekColumn, day: ExamTableDay) {
     const key = cellKey(column.week, day);

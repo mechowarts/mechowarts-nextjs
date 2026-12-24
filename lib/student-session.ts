@@ -13,9 +13,18 @@ export interface StudentProfile {
   imageUrl: string | null;
 }
 
-export const getStudentSession = cache(async () => {
-  const { isAuthenticated, sessionId } = await auth();
-  if (!isAuthenticated) return getRollSession();
+// `auth()` verifies the session token locally on every request. The account's
+// name, photo and verified email come from Clerk's API, so an approved account
+// is remembered for as long as a session token lasts. Anything short of an
+// approved account is always looked up again.
+const ACCOUNT_TTL_MS = 60_000;
+const ACCOUNT_LIMIT = 500;
+const accounts = new Map<string, { profile: StudentProfile; until: number }>();
+
+async function clerkAccount(userId: string | null | undefined) {
+  const known = userId ? accounts.get(userId) : undefined;
+  if (known && known.until > Date.now())
+    return { allowed: true, profile: known.profile };
 
   const user = await currentUser();
   const primaryEmail = user?.primaryEmailAddress;
@@ -37,6 +46,22 @@ export const getStudentSession = cache(async () => {
       }
     : null;
 
+  if (userId) {
+    accounts.delete(userId);
+    if (allowed && profile) {
+      if (accounts.size >= ACCOUNT_LIMIT)
+        accounts.delete(accounts.keys().next().value!);
+      accounts.set(userId, { profile, until: Date.now() + ACCOUNT_TTL_MS });
+    }
+  }
+  return { allowed, profile };
+}
+
+export const getStudentSession = cache(async () => {
+  const { isAuthenticated, sessionId, userId } = await auth();
+  if (!isAuthenticated) return getRollSession();
+
+  const { allowed, profile } = await clerkAccount(userId);
   return { sessionId, allowed, pendingApproval: false, profile };
 });
 

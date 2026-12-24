@@ -10,14 +10,16 @@ export default function TeacherAvatar({
   photo?: string;
   compact?: boolean;
 }) {
+  // Skip titles and notes such as "(Math)", which aren't part of the name.
   const words = name
-    .replace(/^(Dr|Prof|Md)\.?\s+/i, "")
-    .trim()
-    .split(/\s+/);
+    .replace(/\(.*?\)/g, "")
+    .replace(/^((Dr|Prof|Md|Engr)\.?\s+)+/i, "")
+    .split(/\s+/)
+    .filter((word) => /^\p{L}/u.test(word));
   const initials =
     words.length > 1
       ? words[0][0] + words[words.length - 1][0]
-      : name.slice(0, 2);
+      : (words[0] ?? name).slice(0, 2);
   return (
     <Avatar className={compact ? "size-5" : "size-8"} aria-hidden="true">
       <AvatarImage

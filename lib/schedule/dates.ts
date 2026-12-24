@@ -1,4 +1,5 @@
 import { PERIOD_SLOTS } from "@/constants";
+import { duration } from "@/lib/focus/format";
 import type { ScheduleDayName } from "./types";
 
 export const DHAKA_TIME_ZONE = "Asia/Dhaka";
@@ -83,6 +84,27 @@ export function daysBetween(start: string, end: string) {
     (parseDateOnly(end).getTime() - parseDateOnly(start).getTime()) /
       86_400_000,
   );
+}
+
+/** "Today", "Tomorrow", "In 3 days", or an empty string for past dates. */
+export function relativeDay(today: string, date: string) {
+  const days = daysBetween(today, date);
+  if (days < 0) return "";
+  if (days === 0) return "Today";
+  return days === 1 ? "Tomorrow" : "In " + days + " days";
+}
+
+/** How far off something is: "Now", "In 45m", "Tomorrow" or "In 3 days". */
+export function startsIn(
+  now: number,
+  { date, startMs, endMs }: { date: string; startMs: number; endMs: number },
+) {
+  if (now >= endMs) return "";
+  if (now >= startMs) return "Now";
+  const today = todayInDhaka(new Date(now));
+  return date === today
+    ? "In " + duration(Math.ceil((startMs - now) / 60_000))
+    : relativeDay(today, date);
 }
 
 export function todayInDhaka(now: Date = new Date()) {

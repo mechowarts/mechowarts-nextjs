@@ -35,6 +35,7 @@ import {
   updateSemesterAction,
   updateTeacherAction,
 } from "@/lib/schedule/actions";
+import { formatDateLabel } from "@/lib/schedule/dates";
 import type { CourseType, SemesterData } from "@/lib/schedule/types";
 
 import ActionError from "./action-error";
@@ -167,7 +168,7 @@ export default function SemesterSetup({
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-muted-foreground flex-1 text-sm">
             {semester.targetTeachingWeeks} weeks from{" "}
-            {semester.firstTeachingDate}
+            {formatDateLabel(semester.firstTeachingDate)}
           </p>
           {saved && (
             <span role="status" className="text-primary text-xs">

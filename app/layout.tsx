@@ -6,10 +6,13 @@ import { Geist_Mono, Playfair_Display, Inter } from "next/font/google";
 import "@/styles/index.css";
 import { cn } from "@/lib/utils";
 import ServiceWorkerManager from "@/components/pwa/service-worker-manager";
+import RenderNudge from "@/components/shared/render-nudge";
 
 const playfairDisplayHeading = Playfair_Display({
   subsets: ["latin"],
   variable: "--font-heading",
+  // Only the landing page uses this face, so don't fetch it on every page.
+  preload: false,
 });
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
@@ -17,6 +20,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -66,6 +70,7 @@ export default function RootLayout({
           <ClerkProvider>
             {children}
             <ServiceWorkerManager />
+            <RenderNudge />
           </ClerkProvider>
         </ThemeProvider>
       </body>

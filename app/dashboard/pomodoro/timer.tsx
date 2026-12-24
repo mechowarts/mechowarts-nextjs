@@ -13,7 +13,14 @@ import {
 } from "@/components/ui/select";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { changeTimer } from "@/lib/focus/actions";
+import { prepareChime } from "@/lib/focus/chime";
 import { countdown } from "@/lib/focus/format";
+import {
+  BREAK_MS,
+  useFocus,
+  useFocusSession,
+  type FocusSession,
+} from "@/lib/focus/store";
 import type { activeTimer, tags } from "@/lib/focus/data";
 
 export default function FocusTimer({
@@ -30,53 +37,81 @@ export default function FocusTimer({
   serverNow: number;
 }) {
   const router = useRouter();
-  const [session, setSession] = useState(initial);
-  const [minutes, setMinutes] = useState<15 | 25 | 50>(
+  const current = useFocusSession({ session: initial, now: serverNow });
+  const { breakEndsAt, finished, setBreak, sync } = useFocus();
+  // Buttons respond at once. The server's answer replaces this guess.
+  const [guess, setGuess] = useState<{ session: FocusSession | null }>();
+  const session = guess ? guess.session : current;
+  const rest = session ? null : breakEndsAt;
+  const [length, setLength] = useState<15 | 25 | 50>(
     (initial?.minutes as 15 | 25 | 50) ?? 25,
   );
-  const [course, setCourse] = useState(initial?.courseId ?? selected ?? "none");
-  const [rest, setRest] = useState<number | null>(null);
+  const [tag, setTag] = useState(initial?.courseId ?? selected ?? "none");
+  const minutes = session?.minutes ?? length;
+  const course = session ? (session.courseId ?? "none") : tag;
   const [now, setNow] = useState(serverNow);
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState("");
+  const pending = !!guess;
+  const [error, setError] = useState("");
+  const notice =
+    error ||
+    (finished === "focus"
+      ? "Focus complete. Your study time has been recorded."
+      : finished === "break"
+        ? "Break over. Ready to focus?"
+        : "");
   const end = session?.endsAt?.getTime() ?? rest;
-  const total = rest ? 300000 : (session?.minutes ?? minutes) * 60000;
-  const left = session?.pausedMs ?? (end ? Math.max(0, end - now) : total);
+  const total = rest ? BREAK_MS : minutes * 60000;
+  const left =
+    session?.pausedMs ??
+    (end ? Math.min(total, Math.max(0, end - now)) : total);
+  useEffect(
+    () => sync({ session: initial, now: serverNow }),
+    [initial, serverNow, sync],
+  );
+  // FocusClock in the layout ends the session. This only redraws the dial.
   useEffect(() => {
     if (!end) return;
-    function tick() {
-      const time = Date.now();
-      setNow(time);
-      if (end && time >= end) {
-        setRest(null);
-        setSession(null);
-        setNotice(
-          rest
-            ? "Break over. Ready to focus?"
-            : "Focus complete. Your study time has been recorded.",
-        );
-        router.refresh();
-      }
-    }
-    const timer = setInterval(tick, 500);
+    const tick = () => setNow(Date.now());
+    const timer = setInterval(tick, 250);
     tick();
     return () => clearInterval(timer);
-  }, [end, rest, router]);
+  }, [end]);
   async function run(action: Parameters<typeof changeTimer>[1]) {
-    setPending(true);
-    setNotice("");
+    if (pending) return;
+    if (action.type !== "cancel") prepareChime();
+    setError("");
+    const time = Date.now();
+    setNow(time);
+    let next: FocusSession | null = null;
+    if (action.type === "start")
+      next = {
+        id: "",
+        courseId: action.courseId,
+        minutes: action.minutes,
+        endsAt: new Date(time + action.minutes * 60000),
+        pausedMs: null,
+      };
+    else if (session && action.type === "pause")
+      next = {
+        ...session,
+        endsAt: null,
+        pausedMs: Math.max(0, (session.endsAt?.getTime() ?? 0) - time),
+      };
+    else if (session && action.type === "resume")
+      next = {
+        ...session,
+        endsAt: new Date(time + (session.pausedMs ?? 0)),
+        pausedMs: null,
+      };
+    setGuess({ session: next });
     try {
       const result = await changeTimer(roll, action);
-      setSession(result);
-      setNow(Date.now());
-      if (result) {
-        setCourse(result.courseId ?? "none");
-        setMinutes(result.minutes as 15 | 25 | 50);
-      } else router.refresh();
+      sync(result);
+      if (!result.session) router.refresh();
     } catch {
-      setNotice("Couldn’t update the timer. Refresh and try again.");
+      setError("Couldn’t update the timer. Refresh and try again.");
     } finally {
-      setPending(false);
+      setGuess(undefined);
     }
   }
   const active = !!session || !!rest;
@@ -91,7 +126,7 @@ export default function FocusTimer({
             size="sm"
             aria-pressed={minutes === m}
             disabled={active || pending}
-            onClick={() => setMinutes(m)}
+            onClick={() => setLength(m)}
           >
             {m} min
           </Button>
@@ -141,7 +176,7 @@ export default function FocusTimer({
         <FieldLabel htmlFor="tag">Course tag</FieldLabel>
         <Select
           value={course}
-          onValueChange={setCourse}
+          onValueChange={setTag}
           disabled={active || pending}
         >
           <SelectTrigger className="w-full" id="tag">
@@ -194,18 +229,19 @@ export default function FocusTimer({
             </ConfirmAction>
           </>
         ) : rest ? (
-          <Button variant="outline" onClick={() => setRest(null)}>
+          <Button variant="outline" onClick={() => setBreak(null)}>
             End break
           </Button>
         ) : (
           <>
             <Button
               disabled={pending}
+              variant={finished === "focus" ? "outline" : "default"}
               onClick={() =>
                 run({
                   type: "start",
-                  minutes,
-                  courseId: course === "none" ? null : course,
+                  minutes: length,
+                  courseId: tag === "none" ? null : tag,
                 })
               }
             >
@@ -213,13 +249,15 @@ export default function FocusTimer({
               Start focus
             </Button>
             <Button
-              variant="outline"
+              variant={finished === "focus" ? "default" : "outline"}
+              className={finished === "focus" ? "order-first" : undefined}
               disabled={pending}
               onClick={() => {
-                const start = Date.now();
-                setNotice("");
-                setNow(start);
-                setRest(start + 300000);
+                prepareChime();
+                setError("");
+                const time = Date.now();
+                setNow(time);
+                setBreak(time + BREAK_MS);
               }}
             >
               <Coffee />5 min break

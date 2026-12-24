@@ -46,7 +46,7 @@ export default async function PomodoroStats() {
         </p>
         {stats.leaders.length ? (
           <ol className="flex flex-col gap-1">
-            {stats.leaders.map((p, i) => (
+            {stats.leaders.map((p) => (
               <li
                 key={p.roll}
                 className={cn(
@@ -54,7 +54,11 @@ export default async function PomodoroStats() {
                   p.roll === roll && "bg-secondary text-secondary-foreground",
                 )}
               >
-                <span className="text-muted-foreground w-6">{i + 1}</span>
+                <span className="text-muted-foreground w-6">
+                  {/* Equal time shares a rank. */}
+                  {stats.leaders.filter((o) => o.minutes > p.minutes).length +
+                    1}
+                </span>
                 <span className="font-medium">
                   {p.roll}
                   {p.roll === roll ? " · You" : ""}

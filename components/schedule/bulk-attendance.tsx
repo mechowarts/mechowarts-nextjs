@@ -202,7 +202,7 @@ export default function BulkAttendance({
             onClick={save}
           >
             {action.pending
-              ? "Saving�"
+              ? "Saving…"
               : chosen.length && !markAbsent
                 ? "Mark present"
                 : "Mark absent"}

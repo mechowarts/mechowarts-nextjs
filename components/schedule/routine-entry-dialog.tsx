@@ -40,6 +40,7 @@ import {
   timeToMinutes,
   minutesToTime,
   validatePeriodSpan,
+  formatDateLabel,
 } from "@/lib/schedule/dates";
 import {
   alternatingLab,
@@ -396,11 +397,13 @@ function EntryFields({
   return (
     <div className="space-y-4">
       {!weeklyOnly && !exam && (
-        <p className="text-muted-foreground text-sm">Only on {targetDate}</p>
+        <p className="text-muted-foreground text-sm">
+          Only on {formatDateLabel(targetDate)}
+        </p>
       )}
       {exam && (
         <div className="space-y-2">
-          <p>{targetDate}</p>
+          <p>{formatDateLabel(targetDate)}</p>
           {!test && plans.length > 0 && (
             <select
               className="bg-card w-full rounded-md border p-2"

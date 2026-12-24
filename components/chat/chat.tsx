@@ -1,10 +1,9 @@
 "use client";
 
 import NewGroup from "./new-group";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
-  LoaderCircle,
   MessageSquareText,
   Search,
   Send,
@@ -39,6 +38,7 @@ import {
   MessageScrollerContent,
   MessageScrollerItem,
   MessageScrollerButton,
+  useMessageScroller,
 } from "@/components/ui/message-scroller";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -52,8 +52,18 @@ import {
   type ChatMessage,
   type Person,
 } from "@/lib/chat/model";
+import { loadRead, markRead, useChatRead } from "@/lib/chat/read";
+import { addDays, todayInDhaka } from "@/lib/schedule/dates";
 
 type Snapshot = Awaited<ReturnType<typeof refreshChat>>;
+type Page = Pick<Snapshot, "messages" | "more">;
+/** A message on its way to the server. */
+type Outgoing = { clientId: string; thread: string; body: string };
+
+const CHAT = "/dashboard/chat";
+// Matches the lg breakpoint, where the list and conversation sit side by side.
+const sideBySide = () =>
+  window.matchMedia?.("(min-width: 64rem)").matches ?? true;
 const day = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dhaka",
   day: "numeric",
@@ -65,6 +75,34 @@ const time = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
 });
+function dayLabel(date: Date) {
+  const today = todayInDhaka();
+  const sent = todayInDhaka(date);
+  if (sent === today) return "Today";
+  return sent === addDays(today, -1) ? "Yesterday" : day.format(date);
+}
+function previewTime(date: Date) {
+  const label = dayLabel(date);
+  if (label === "Today") return time.format(date);
+  return label.replace(" " + todayInDhaka().slice(0, 4), "");
+}
+function linked(body: string) {
+  return body.split(/(https?:\/\/[^\s<>"]+[^\s<>".,!?;:)\]])/).map((part, i) =>
+    i % 2 ? (
+      <a
+        key={i}
+        href={part}
+        target="_blank"
+        rel="noreferrer"
+        className="underline underline-offset-2"
+      >
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
+}
 // The dot is decorative: every place that shows it also says "Online".
 function Face({ person, online }: { person: Person; online?: boolean }) {
   if (isRoom(person.roll))
@@ -114,11 +152,33 @@ export default function Chat({
   );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<ChatMessage[]>([]);
-  const [pending, setPending] = useState<string | null>(null);
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
   const [failed, setFailed] = useState<Record<string, string>>({});
-  const attempts = useRef(
-    new Map<string, { body: string; clientId: string }>(),
-  );
+  // Resending the same text keeps its id, so it can never arrive twice.
+  const retries = useRef(new Map<string, Outgoing>());
+  const [pages, setPages] = useState<Record<string, Page>>({
+    [initialThread]: initial,
+  });
+  const read = useChatRead((state) => state.read);
+  useEffect(() => loadRead(me, initial.previews), [me, initial.previews]);
+
+  const [linkedThread, setLinkedThread] = useState(initialThread);
+  if (initialThread !== linkedThread) {
+    setLinkedThread(initialThread);
+    setThread(initialThread);
+    setMobileOpen(initialThread !== GROUP);
+  }
+  // On a phone an open conversation is its own step, so Back returns to the list.
+  useEffect(() => {
+    function back() {
+      if (window.location.pathname !== CHAT) return;
+      const target = new URLSearchParams(window.location.search).get("thread");
+      setMobileOpen(!!target);
+      if (target) setThread(target);
+    }
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
   const series = me.slice(0, 2);
   const [groups, setGroups] = useState(initial.groups);
   const [online, setOnline] = useState(() => new Set(initial.online));
@@ -127,7 +187,10 @@ export default function Chat({
   for (const roll of previews.keys())
     if (!isRoom(roll) && !directory.has(roll))
       directory.set(roll, { roll, name: roll, image: null });
-  const rooms = groups.map((g) => ({ ...g, image: null }));
+  const latest = (roll: string) => previews.get(roll)?.id ?? 0;
+  const rooms = groups
+    .map((g) => ({ ...g, image: null }))
+    .sort((a, b) => latest(b.roll) - latest(a.roll));
   const active =
     rooms.find((g) => g.roll === thread) ?? directory.get(thread) ?? room;
   const query = search.trim().toLowerCase();
@@ -137,22 +200,37 @@ export default function Chat({
         p.roll !== me &&
         (p.name.toLowerCase().includes(query) || p.roll.includes(query)),
     )
-    .sort(
-      (a, b) =>
-        (previews.get(b.roll)?.id ?? 0) - (previews.get(a.roll)?.id ?? 0),
-    );
+    .sort((a, b) => latest(b.roll) - latest(a.roll));
   const recent = contacts.filter((p) => previews.has(p.roll));
   const others = contacts.filter((p) => !previews.has(p.roll));
   const classmates = [...online].filter(
     (roll) => roll !== me && roll.startsWith(series),
   ).length;
   function open(roll: string) {
+    const url = CHAT + "?thread=" + roll;
+    if (sideBySide() || mobileOpen)
+      window.history.replaceState(
+        { fromList: window.history.state?.fromList },
+        "",
+        url,
+      );
+    else window.history.pushState({ fromList: true }, "", url);
     setThread(roll);
     setMobileOpen(true);
+  }
+  function close() {
+    if (window.history.state?.fromList) return window.history.back();
+    window.history.replaceState(null, "", CHAT);
+    setMobileOpen(false);
   }
   function row(person: Person) {
     const preview = previews.get(person.roll);
     const group = isRoom(person.roll);
+    const unread =
+      !!read &&
+      !!preview &&
+      preview.sender !== me &&
+      preview.id > (read[person.roll] ?? 0);
     const prefix =
       preview?.sender === me
         ? "You · "
@@ -182,12 +260,17 @@ export default function Chat({
                 title={day.format(new Date(preview.createdAt))}
                 className="text-muted-foreground text-[11px]"
               >
-                {time.format(new Date(preview.createdAt))}
+                {previewTime(new Date(preview.createdAt))}
               </time>
             )}
           </span>
-          <span className="text-muted-foreground flex items-baseline gap-2 text-xs">
-            <span className="min-w-0 flex-1 truncate">
+          <span className="text-muted-foreground flex items-center gap-2 text-xs">
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate",
+                unread && "text-foreground font-semibold",
+              )}
+            >
               {preview
                 ? prefix + preview.body
                 : group
@@ -199,6 +282,11 @@ export default function Chat({
             {online.has(person.roll) && (
               <span className="text-[11px]">Online</span>
             )}
+            {unread && (
+              <span className="bg-primary size-2 shrink-0 rounded-full">
+                <span className="sr-only">Unread</span>
+              </span>
+            )}
           </span>
         </span>
       </button>
@@ -207,38 +295,39 @@ export default function Chat({
   const draft = drafts[thread] ?? "";
   async function send() {
     const body = draft.trim();
-    if (!body || pending) return;
-    const previous = attempts.current.get(thread);
+    if (!body) return;
+    const retry = retries.current.get(thread);
     const request =
-      previous?.body === body
-        ? previous
-        : { clientId: crypto.randomUUID(), body };
-    attempts.current.set(thread, request);
-    setPending(thread);
+      retry?.body === body
+        ? retry
+        : { clientId: crypto.randomUUID(), thread, body };
+    retries.current.delete(thread);
+    setOutgoing((current) => [...current, request]);
+    setDrafts((current) => ({ ...current, [thread]: "" }));
     setFailed((current) => ({ ...current, [thread]: "" }));
+    let error = "Message not sent. Check your connection and try again.";
+    let message: ChatMessage | undefined;
     try {
-      const result = await sendMessage({
-        ...request,
-        thread,
-        expectedRoll: me,
-      });
-      if (!result.message) {
-        setFailed((current) => ({ ...current, [thread]: result.error }));
-        return;
-      }
-      const message = result.message;
-      attempts.current.delete(thread);
-      setSent((current) => [...current, message]);
-      setPreviews((prev) => new Map(prev).set(thread, message));
-      setDrafts((current) => ({ ...current, [thread]: "" }));
-    } catch {
-      setFailed((current) => ({
-        ...current,
-        [thread]: "Message not sent. Check your connection and try again.",
-      }));
-    } finally {
-      setPending(null);
+      const result = await sendMessage({ ...request, expectedRoll: me });
+      if (result.message) message = result.message;
+      else error = result.error;
+    } catch {}
+    setOutgoing((current) =>
+      current.filter((m) => m.clientId !== request.clientId),
+    );
+    if (message) {
+      const saved = message;
+      setSent((current) => [...current, saved]);
+      setPreviews((prev) => new Map(prev).set(thread, saved));
+      return;
     }
+    // Put the text back, after anything typed since.
+    retries.current.set(thread, request);
+    setFailed((current) => ({ ...current, [thread]: error }));
+    setDrafts((current) => ({
+      ...current,
+      [thread]: [current[thread], body].filter(Boolean).join("\n"),
+    }));
   }
   return (
     <div className="bg-card flex h-full min-h-0">
@@ -333,11 +422,11 @@ export default function Chat({
       >
         <div className="flex shrink-0 items-center gap-3 border-b px-3 py-3 md:px-5">
           <Button
-            className="xl:hidden"
+            className="lg:hidden"
             variant="ghost"
             size="icon-sm"
             aria-label="Back to conversations"
-            onClick={() => setMobileOpen(false)}
+            onClick={close}
           >
             <ArrowLeft />
           </Button>
@@ -362,9 +451,13 @@ export default function Chat({
         <Transcript
           key={thread}
           thread={thread}
-          initial={initial}
+          me={me}
+          visible={mobileOpen}
+          page={pages[thread] ?? null}
+          setPages={setPages}
           directory={directory}
           sent={sent}
+          outgoing={outgoing}
           setGroups={setGroups}
           setOnline={setOnline}
           setPreviews={setPreviews}
@@ -394,7 +487,7 @@ export default function Chat({
                 placeholder={"Message " + active.name}
                 maxLength={MESSAGE_LIMIT}
                 value={draft}
-                readOnly={pending === thread}
+                enterKeyHint="send"
                 onChange={(e) => {
                   setDrafts({ ...drafts, [thread]: e.target.value });
                   if (failed[thread]) setFailed({ ...failed, [thread]: "" });
@@ -416,13 +509,11 @@ export default function Chat({
               className="size-11 rounded-lg"
               type="submit"
               aria-label="Send message"
-              disabled={!draft.trim() || !!pending}
+              disabled={!draft.trim()}
+              // Keeps the phone keyboard open between messages.
+              onMouseDown={(event) => event.preventDefault()}
             >
-              {pending === thread ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <Send />
-              )}
+              <Send />
             </Button>
           </div>
           {draft.length > MESSAGE_LIMIT - 300 && (
@@ -435,28 +526,77 @@ export default function Chat({
     </div>
   );
 }
+/** Follows your own message, even after reading further up. */
+function ScrollToSent({ sending }: { sending: string | undefined }) {
+  const { scrollToEnd } = useMessageScroller();
+  useEffect(() => {
+    if (sending) scrollToEnd();
+  }, [sending, scrollToEnd]);
+  return null;
+}
+function TextBubble({
+  mine,
+  body,
+  children,
+}: {
+  mine: boolean;
+  body: string;
+  children: React.ReactNode;
+}) {
+  const align = mine ? "end" : "start";
+  return (
+    <Bubble align={align} variant={mine ? "default" : "outline"}>
+      <BubbleContent
+        className={cn(
+          "rounded-2xl px-3 py-2 wrap-anywhere whitespace-pre-wrap",
+          mine ? "rounded-br-sm" : "rounded-bl-sm",
+        )}
+      >
+        {linked(body)}
+      </BubbleContent>
+      <span
+        className={cn("text-muted-foreground text-[11px]", mine && "self-end")}
+      >
+        {children}
+      </span>
+    </Bubble>
+  );
+}
 function Transcript({
   thread,
-  initial,
+  me,
+  visible,
+  page,
+  setPages,
   directory,
   sent,
+  outgoing,
   setGroups,
   setOnline,
   setPreviews,
   open,
 }: {
   thread: string;
-  initial: Snapshot;
+  me: string;
+  /** Whether a phone is showing this conversation instead of the list. */
+  visible: boolean;
+  page: Page | null;
+  setPages: React.Dispatch<React.SetStateAction<Record<string, Page>>>;
   directory: Map<string, Person>;
   sent: ChatMessage[];
+  outgoing: Outgoing[];
   setGroups: React.Dispatch<React.SetStateAction<Snapshot["groups"]>>;
   setOnline: React.Dispatch<React.SetStateAction<Set<string>>>;
   setPreviews: React.Dispatch<React.SetStateAction<Map<string, ChatMessage>>>;
   open: (roll: string) => void;
 }) {
-  const me = initial.me;
-  const [page, setPage] = useState<Pick<Snapshot, "messages" | "more"> | null>(
-    thread === GROUP ? initial : null,
+  const setPage = useCallback(
+    (update: (current: Page | null) => Page | null) =>
+      setPages((current) => {
+        const next = update(current[thread] ?? null);
+        return next ? { ...current, [thread]: next } : current;
+      }),
+    [setPages, thread],
   );
   const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -522,7 +662,7 @@ function Transcript({
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [me, thread, setPreviews, setGroups, setOnline]);
+  }, [me, thread, setPage, setPreviews, setGroups, setOnline]);
   async function earlier() {
     if (!page?.messages.length || loading) return;
     setLoading(true);
@@ -554,6 +694,19 @@ function Transcript({
         threadFor(m, me) === thread && m.id > (page?.messages.at(-1)?.id ?? 0),
     ),
   );
+  const waiting = outgoing.filter((m) => m.thread === thread);
+  const newest = messages.at(-1)?.id ?? 0;
+  const readable = useChatRead((state) => !!state.read);
+  useEffect(() => {
+    if (!newest || !readable) return;
+    const mark = () => {
+      if (!document.hidden && (visible || sideBySide()))
+        markRead(me, thread, newest);
+    };
+    mark();
+    document.addEventListener("visibilitychange", mark);
+    return () => document.removeEventListener("visibilitychange", mark);
+  }, [me, thread, newest, visible, readable]);
   return (
     <>
       {offline && (
@@ -563,7 +716,7 @@ function Transcript({
           </AlertDescription>
         </Alert>
       )}
-      {!messages.length ? (
+      {!messages.length && !waiting.length ? (
         !page ? (
           <div
             className="flex-1 space-y-4 overflow-hidden p-5"
@@ -592,6 +745,7 @@ function Transcript({
         )
       ) : (
         <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+          <ScrollToSent sending={waiting.at(-1)?.clientId} />
           <MessageScroller className="flex-1">
             <MessageScrollerViewport
               preserveScrollOnPrepend
@@ -625,7 +779,6 @@ function Transcript({
                     isRoom(thread) &&
                     !mine &&
                     (newDay || messages[i - 1].sender !== message.sender);
-                  const align = mine ? "end" : "start";
                   return (
                     <MessageScrollerItem
                       messageId={String(message.id)}
@@ -633,10 +786,10 @@ function Transcript({
                     >
                       {newDay && (
                         <Marker variant="separator" className="my-4">
-                          <MarkerContent>{day.format(date)}</MarkerContent>
+                          <MarkerContent>{dayLabel(date)}</MarkerContent>
                         </Marker>
                       )}
-                      <Message align={align}>
+                      <Message align={mine ? "end" : "start"}>
                         <MessageContent className="gap-1">
                           {showSender &&
                             (person ? (
@@ -653,33 +806,30 @@ function Transcript({
                                 {message.sender}
                               </span>
                             ))}
-                          <Bubble
-                            align={align}
-                            variant={mine ? "default" : "outline"}
-                          >
-                            <BubbleContent
-                              className={cn(
-                                "rounded-2xl px-3 py-2 wrap-anywhere whitespace-pre-wrap",
-                                mine ? "rounded-br-sm" : "rounded-bl-sm",
-                              )}
-                            >
-                              {message.body}
-                            </BubbleContent>
-                            <time
-                              className={cn(
-                                "text-muted-foreground text-[11px]",
-                                mine && "self-end",
-                              )}
-                              dateTime={message.createdAt}
-                            >
+                          <TextBubble mine={mine} body={message.body}>
+                            <time dateTime={message.createdAt}>
                               {time.format(date)}
                             </time>
-                          </Bubble>
+                          </TextBubble>
                         </MessageContent>
                       </Message>
                     </MessageScrollerItem>
                   );
                 })}
+                {waiting.map((message) => (
+                  <MessageScrollerItem
+                    messageId={message.clientId}
+                    key={message.clientId}
+                  >
+                    <Message align="end">
+                      <MessageContent className="gap-1">
+                        <TextBubble mine body={message.body}>
+                          Sending…
+                        </TextBubble>
+                      </MessageContent>
+                    </Message>
+                  </MessageScrollerItem>
+                ))}
               </MessageScrollerContent>
             </MessageScrollerViewport>
             <MessageScrollerButton />

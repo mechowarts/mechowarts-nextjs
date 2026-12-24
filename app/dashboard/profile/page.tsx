@@ -41,6 +41,7 @@ export default async function ProfilePage() {
     <StudentProfileForm
       key={roll}
       name={session.profile.fullName}
+      photo={session.profile.imageUrl ?? undefined}
       roll={roll}
       audience={isProfileVisibility(audience) ? audience : "private"}
       initial={initial}

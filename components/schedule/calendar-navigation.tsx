@@ -22,6 +22,7 @@ import {
 } from "@/lib/schedule/calendar";
 import { addDays } from "@/lib/schedule/dates";
 import { labLabels } from "@/lib/schedule/groups";
+import { semesterLabel } from "./schedule-pickers";
 import WeekPicker from "./week-picker";
 
 export default function CalendarNavigation({
@@ -123,8 +124,8 @@ export default function CalendarNavigation({
           onChange={(e) => router.push(base + e.target.value + "&view=" + view)}
         >
           {semesters.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.level} · {s.state} · {s.academicSession}
+            <option key={s.id} value={s.id} title={s.academicSession}>
+              {semesterLabel(s)}
             </option>
           ))}
         </select>
@@ -274,7 +275,7 @@ export default function CalendarNavigation({
                     <option value="final">Semester exams</option>
                   </select>
                 </label>
-                <label className="grid min-w-0 gap-1 text-xs">
+                <label className="grid min-w-0 gap-1 text-sm">
                   Course
                   <select
                     name="course"
@@ -289,7 +290,7 @@ export default function CalendarNavigation({
                     ))}
                   </select>
                 </label>
-                <label className="grid gap-1 text-xs">
+                <label className="grid gap-1 text-sm">
                   Teacher
                   <select
                     name="teacher"
@@ -303,7 +304,7 @@ export default function CalendarNavigation({
                   </select>
                 </label>
                 {showGroups && (
-                  <label className="grid gap-1 text-xs">
+                  <label className="grid gap-1 text-sm">
                     Lab group
                     <select
                       name="group"

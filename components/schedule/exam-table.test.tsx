@@ -410,7 +410,7 @@ it("offers only the routine tables", async () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "Timetable",
       "Class tests",
-      "Lab Finals",
+      "Lab finals",
       "Semester exams",
     ]);
   } finally {
@@ -914,4 +914,84 @@ it("counts all rolls as a complete lab and reserves a second slot only for the o
   const group = screen.getByLabelText("Lab group");
   expect(group.textContent).toContain("2nd 30");
   expect(group.hasAttribute("disabled")).toBe(true);
+});
+
+function student(schedule: SemesterData, now: string) {
+  return (
+    <ExamActions
+      active
+      isAdmin={false}
+      initialBoard="test"
+      routineData={schedule}
+      editorData={null}
+      view={buildExamView(schedule, Date.parse(now))}
+      finalMarks={{}}
+    />
+  );
+}
+
+it("counts down to the next class test and asks for marks afterwards", () => {
+  vi.useFakeTimers({ now: Date.parse("2026-11-20T12:00:00+06:00") });
+  try {
+    const { rerender } = render(student(data, "2026-11-20T12:00:00+06:00"));
+    const row = () => screen.getByRole("button", { name: /MTE 2205/ });
+    expect(row().textContent).toContain("In 2 days");
+    rerender(student(data, "2026-11-23T12:00:00+06:00"));
+    expect(row().textContent).toContain("Add marks");
+    expect(screen.queryByText("My averages")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("shows the best-three average with how it was counted", () => {
+  const scores = [1200, 1800, 1500, 1650];
+  const tests = scores.map((_, i) => ({
+    ...data.classTests[0],
+    id: "test" + i,
+    slotNumber: i + 1,
+  }));
+  const result = (count: number) => ({
+    ...data,
+    classTests: tests,
+    results: scores.slice(0, count).map((scoreCents, i) => ({
+      classTestId: "test" + i,
+      state: "score" as const,
+      scoreCents,
+      version: 1,
+    })),
+  });
+  const now = "2026-11-23T12:00:00+06:00";
+  const { rerender } = render(student(result(2), now));
+  const average = () =>
+    screen.getByText("My averages").closest("section")!.textContent;
+  expect(average()).toContain("2 of 3 marks added");
+  rerender(student(result(3), now));
+  expect(average()).toContain("Provisional · best 3 of 3");
+  expect(average()).toContain("15.00 / 20");
+  rerender(student(result(4), now));
+  expect(average()).toContain("Final · best 3");
+  expect(average()).toContain("16.50 / 20");
+});
+
+it("adds a weekend row only when something is scheduled there", () => {
+  render(<ExamTableView board="test" data={data} />);
+  expect(screen.queryByRole("rowheader", { name: /Thu/ })).toBeNull();
+  cleanup();
+  render(
+    <ExamTableView
+      board="test"
+      data={{
+        ...data,
+        classTests: [
+          {
+            ...data.classTests[0],
+            confirmedDate: "2026-11-26",
+            plannedDay: null,
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByRole("rowheader", { name: /Thu/ })).toBeTruthy();
 });

@@ -51,21 +51,21 @@ function segmentLabel(segment: string) {
 
 type Crumb = { label: string; href?: string };
 
+const SECTION_LINKS: Record<string, string> = {
+  schedule: "/dashboard/schedule",
+  admin: "/dashboard/admin",
+  family: "/dashboard/family",
+  pomodoro: "/dashboard/pomodoro",
+};
+
 function breadcrumbTrail(pathname: string): Crumb[] {
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length === 0) return [];
   const trail: Crumb[] = [{ label: "Dashboard", href: "/dashboard" }];
   for (let i = 1; i < segments.length; i++) {
     const segment = segments[i];
-    if (segment === "schedule") {
-      trail.push({ label: "Schedule", href: "/dashboard/schedule" });
-      continue;
-    }
-    if (segment === "admin") {
-      trail.push({ label: "Administration", href: "/dashboard/admin" });
-      continue;
-    }
     trail.push({
+      href: i === 1 ? SECTION_LINKS[segment] : undefined,
       label:
         segment === "teachers" && segments[i - 1] === "family"
           ? "Teachers"

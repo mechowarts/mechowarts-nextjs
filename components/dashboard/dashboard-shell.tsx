@@ -13,6 +13,7 @@ import {
   useOptimistic,
   useState,
 } from "react";
+import { SIDEBAR_COOKIE } from "./sidebar-cookie";
 import { HeaderActionsTarget, PrimaryActionsTarget } from "./header-actions";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
@@ -24,8 +25,10 @@ export default function DashboardShell({
   isAdmin,
   canManage,
   editToggle,
+  defaultCollapsed = false,
 }: Readonly<{
   editToggle?: React.ReactNode;
+  defaultCollapsed?: boolean;
   children: React.ReactNode;
   profile: StudentProfile | null;
   isAdmin: boolean;
@@ -67,7 +70,8 @@ export default function DashboardShell({
       window.clearTimeout(timer);
     };
   }, [isMobileSidebarOpen, menuReady]);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] =
+    useState(defaultCollapsed);
 
   const [primary, setPrimary] = useState<HTMLDivElement | null>(null);
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
@@ -84,10 +88,14 @@ export default function DashboardShell({
       [setDestination],
     ),
   };
-  const toggleCollapse = useCallback(
-    () => setIsSidebarCollapsed((v) => !v),
-    [],
-  );
+  const toggleCollapse = useCallback(() => {
+    const collapsed = !isSidebarCollapsed;
+    setIsSidebarCollapsed(collapsed);
+    document.cookie =
+      SIDEBAR_COOKIE +
+      (collapsed ? "=1" : "=0") +
+      "; path=/dashboard; max-age=31536000; samesite=lax";
+  }, [isSidebarCollapsed]);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 64rem)");
     const closeOnDesktop = () => {

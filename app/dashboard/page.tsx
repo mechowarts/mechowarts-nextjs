@@ -1,13 +1,9 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  CalendarDays,
-  Timer,
-  ArrowRight,
-  ChevronRight,
-} from "lucide-react";
+import { ArrowUpRight, CalendarDays, Timer, ArrowRight } from "lucide-react";
+import Agenda from "@/components/dashboard/agenda";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
+import { preloadOwnSemesters } from "@/lib/schedule/page-data";
 import { getSemesterOptions, loadSemesterData } from "@/lib/schedule/queries";
 import { overview } from "@/lib/schedule/overview";
 import {
@@ -16,6 +12,7 @@ import {
   formatShortDate,
   formatTime12,
   addDays,
+  relativeDay,
 } from "@/lib/schedule/dates";
 import { focusStats } from "@/lib/focus/data";
 import { duration } from "@/lib/focus/format";
@@ -24,11 +21,13 @@ import { cn } from "@/lib/utils";
 
 export default async function DashboardPage() {
   await requireStudent();
+  await preloadOwnSemesters();
   const access = await getScheduleAccess();
   if (!access) return null;
   const profile = (await getStudentSession())?.profile;
   const roll = access.studentId.slice(8);
-  const today = todayInDhaka();
+  const now = new Date();
+  const today = todayInDhaka(now);
   const [data, focus] = await Promise.all([
     (async () => {
       if (!access.ownSeriesConfigured) return null;
@@ -39,7 +38,7 @@ export default async function DashboardPage() {
     })(),
     focusStats(roll),
   ]);
-  const { group, agenda, attendance, courses, upcoming } = overview(
+  const { group, agenda, next, attendance, courses, upcoming } = overview(
     data,
     roll,
     today,
@@ -75,45 +74,31 @@ export default async function DashboardPage() {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold">
                 Today’s schedule{" "}
-                <span className="text-muted-foreground ml-1 text-sm font-normal">
-                  {agenda.length}
-                </span>
+                {agenda.length > 0 && (
+                  <span className="text-muted-foreground ml-1 text-sm font-normal">
+                    {agenda.length}
+                  </span>
+                )}
               </h2>
               <Link className="section-link" href={calendar + today}>
                 <CalendarDays aria-hidden className="size-4" />
                 Calendar
               </Link>
             </div>
-            {agenda.length ? (
-              agenda.map((e) => (
-                <Link
-                  href={calendar + today + "&view=day"}
-                  key={e.id}
-                  className="hover:bg-secondary/50 flex items-start gap-3 border-t py-4"
-                >
-                  <time className="text-muted-foreground w-20 shrink-0 text-xs tabular-nums">
-                    {formatTime12(e.time)}
-                  </time>
-                  <div className="border-primary min-w-0 flex-1 border-l-2 pl-3">
-                    <p className="text-primary text-xs font-semibold">
-                      {e.code} · {e.kind}
-                    </p>
-                    <p className="mt-1 font-medium">{e.title}</p>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      {[e.teacher, e.room].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                </Link>
-              ))
-            ) : (
-              <p className="text-muted-foreground border-t pt-4">
-                {!data
+            <Agenda
+              today={today}
+              items={agenda}
+              next={next}
+              calendar={calendar}
+              serverNow={now.getTime()}
+              empty={
+                !data
                   ? "Your schedule will appear when your semester starts."
                   : !data.semester.routinePublishedAt
                     ? "Your timetable hasn’t been published yet."
-                    : "No classes or assessments today."}
-              </p>
-            )}
+                    : "No classes or assessments today."
+              }
+            />
           </section>
           <section className="mt-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -130,7 +115,7 @@ export default async function DashboardPage() {
                 <Link
                   key={e.id}
                   href={calendar + e.date + "&view=day"}
-                  className="hover:bg-secondary/50 group flex items-center gap-3 border-t py-3 last:pb-0"
+                  className="hover:bg-secondary/50 flex items-center gap-3 border-t py-3 last:pb-0"
                 >
                   <time
                     dateTime={e.date}
@@ -148,10 +133,9 @@ export default async function DashboardPage() {
                         .join(" · ")}
                     </p>
                   </div>
-                  <ChevronRight
-                    className="text-muted-foreground group-hover:text-primary size-4"
-                    aria-hidden
-                  />
+                  <span className="text-muted-foreground shrink-0 text-xs">
+                    {relativeDay(today, e.date)}
+                  </span>
                 </Link>
               ))
             ) : (

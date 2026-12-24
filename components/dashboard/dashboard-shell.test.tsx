@@ -306,3 +306,22 @@ it("keeps Pomodoro near the top and active on the stats page", () => {
   expect(timer.getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("heading", { name: "Pomodoro stats" })).toBeTruthy();
 });
+
+it("remembers a collapsed sidebar for the next visit", async () => {
+  const user = userEvent.setup();
+  render(shell(false));
+  await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+  await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+  cleanup();
+  render(
+    <DashboardShell
+      defaultCollapsed
+      profile={null}
+      isAdmin={false}
+      canManage={false}
+    >
+      <p>Schedule content</p>
+    </DashboardShell>,
+  );
+  expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+});

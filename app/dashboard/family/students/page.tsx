@@ -1,9 +1,6 @@
-import DirectorySearch, {
-  directoryOptions,
-  type DirectoryProps,
-} from "../directory-search";
+import Directory from "../directory";
 import Link from "next/link";
-import { UserRoundPen, Users } from "lucide-react";
+import { MessageSquareText, UserRoundPen, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { studentDirectory, studentRoll } from "@/lib/student-directory";
@@ -15,8 +12,7 @@ import { visibleDetails } from "@/lib/student-profile";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
 
 export const metadata = { title: "MTE Family · Students | Mechowarts" };
-export default async function FamilyStudentsPage(props: DirectoryProps = {}) {
-  const { q, sorted, matches, order } = await directoryOptions(props);
+export default async function FamilyStudentsPage() {
   await requireStudent();
   const session = await getStudentSession();
   if (!session?.allowed || session.pendingApproval || !session.profile)
@@ -42,11 +38,7 @@ export default async function FamilyStudentsPage(props: DirectoryProps = {}) {
       ? [{ ...person, fields, series: person.roll.slice(0, 2) }]
       : [];
   });
-  const students = order(
-    shared.filter((p) => matches(p.name, p.roll)),
-    (p) => p.name,
-  );
-  const series = [...new Set(students.map((p) => p.series))].sort().reverse();
+  const series = [...new Set(shared.map((p) => p.series))].sort().reverse();
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -65,58 +57,71 @@ export default async function FamilyStudentsPage(props: DirectoryProps = {}) {
           Some profiles could not be loaded. Refresh to try again.
         </p>
       )}
-      <DirectorySearch
-        page="students"
-        q={q}
-        sorted={sorted}
-        count={students.length}
-      />
-      {!q && !series.length && (
+      {!series.length ? (
         <div className="bg-card text-muted-foreground flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center text-sm">
           <Users className="size-6" />
           No shared profiles yet.
         </div>
-      )}
-      {series.map((code) => {
-        const members = students.filter((p) => p.series === code);
-        return (
-          <section key={code}>
-            <h2 className="mb-3 flex items-center gap-2 font-semibold">
-              {code} Series
-              <span className="text-muted-foreground text-sm font-normal">
-                {members.length}
-              </span>
-            </h2>
-            <ul className="bg-card grid divide-y rounded-xl border lg:grid-cols-2 lg:[&>li]:border-b lg:[&>li:last-child]:border-b-0 lg:[&>li:nth-child(odd)]:border-r lg:[&>li:nth-last-child(2):nth-child(odd)]:border-b-0">
-              {members.map((p) => (
-                <li key={p.roll} className="min-w-0 p-4 text-sm sm:p-5">
-                  <div className="flex items-center gap-3">
-                    <TeacherAvatar name={p.name} photo={p.image ?? undefined} />
-                    <div className="min-w-0">
-                      <p className="font-semibold wrap-anywhere">{p.name}</p>
-                      <p className="text-muted-foreground text-xs tabular-nums">
-                        {p.roll}
-                      </p>
+      ) : (
+        <Directory
+          label="students"
+          placeholder="Name, roll or shared detail"
+          orders={["Name A–Z", "Roll number"]}
+          orderBy="id"
+          groups={series.map((code) => ({
+            title: code + " Series",
+            members: shared
+              .filter((p) => p.series === code)
+              .map((p) => ({
+                id: p.roll,
+                name: p.name,
+                keywords: [
+                  p.roll,
+                  p.roll.replace(/^(\d{2})(\d{2})/, "$1-$2-"),
+                  ...p.fields.map((field) => field.value),
+                ],
+                card: (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <TeacherAvatar
+                        name={p.name}
+                        photo={p.image ?? undefined}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold wrap-anywhere">{p.name}</p>
+                        <p className="text-muted-foreground text-xs tabular-nums">
+                          {p.roll}
+                        </p>
+                      </div>
+                      {p.roll !== viewer && (
+                        <Button asChild variant="ghost" size="icon-sm">
+                          <Link
+                            href={"/dashboard/chat?thread=" + p.roll}
+                            aria-label={"Message " + p.name}
+                          >
+                            <MessageSquareText />
+                          </Link>
+                        </Button>
+                      )}
                     </div>
-                  </div>
-                  {!!p.fields.length && (
-                    <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t pt-3">
-                      {p.fields.map((field) => (
-                        <div className="contents" key={field.key}>
-                          <dt className="text-muted-foreground">
-                            {field.label}
-                          </dt>
-                          <dd className="wrap-anywhere">{field.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+                    {!!p.fields.length && (
+                      <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t pt-3">
+                        {p.fields.map((field) => (
+                          <div className="contents" key={field.key}>
+                            <dt className="text-muted-foreground">
+                              {field.label}
+                            </dt>
+                            <dd className="wrap-anywhere">{field.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </>
+                ),
+              })),
+          }))}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/popover";
 import { recordAttendance } from "@/lib/schedule/attendance-action";
 import { occurrenceId } from "@/lib/schedule/attendance";
+import { formatShortDate } from "@/lib/schedule/dates";
 import type { RoutineGridEntry } from "@/lib/schedule/types";
 import type { CourseInfo } from "./course-details";
 
@@ -29,9 +30,16 @@ export default function AttendanceButtons({
   const semesterId = info?.semesterId;
   const occurrence = occurrenceId(entry);
   const session = info?.sessions?.find((item) => item.id === occurrence);
-  const [pending, startTransition] = useTransition();
-  const [present, setPresent] = useOptimistic(session?.present !== false);
+  const saved = session?.present !== false;
+  // Plain state, not a transition: a transition stays pending until the
+  // refreshed page arrives, which could leave the button disabled for good.
+  const [pending, setPending] = useState(false);
+  const [draft, setDraft] = useState<{ id: string; present: boolean }>();
+  const present = draft?.id === occurrence ? draft.present : saved;
   const [error, setError] = useState("");
+  // The choice shows at once and gives way once the refreshed page agrees.
+  if (draft && !pending && (draft.id !== occurrence || draft.present === saved))
+    setDraft(undefined);
   if (
     !today ||
     !semesterId ||
@@ -45,24 +53,29 @@ export default function AttendanceButtons({
   const label = present ? "Present" : "Absent";
   const action = present ? "Mark absent" : "Mark present";
 
-  function toggle() {
-    if (!semesterId) return;
+  async function toggle() {
+    if (!semesterId || pending) return;
     setError("");
-    startTransition(async () => {
-      setPresent(!present);
-      try {
-        const result = await recordAttendance({
-          semesterId,
-          courseId: entry.courseId,
-          occurrence,
-          present: present ? false : null,
-        });
-        if (!result.ok) setError(result.error ?? "Could not save attendance.");
-        else startTransition(() => router.refresh());
-      } catch {
-        setError("Could not save attendance. Try again.");
-      }
-    });
+    setPending(true);
+    setDraft({ id: occurrence, present: !present });
+    const fail = (message: string) => {
+      setDraft({ id: occurrence, present });
+      setError(message);
+    };
+    try {
+      const result = await recordAttendance({
+        semesterId,
+        courseId: entry.courseId,
+        occurrence,
+        present: present ? false : null,
+      });
+      if (result.ok) router.refresh();
+      else fail(result.error ?? "Could not save attendance.");
+    } catch {
+      fail("Could not save attendance. Try again.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -79,20 +92,20 @@ export default function AttendanceButtons({
             "Attendance for " +
             entry.courseCode +
             " " +
-            entry.date +
+            formatShortDate(entry.date) +
             " P" +
             entry.firstPeriod
           }
           aria-busy={pending}
-          className="bg-background/80 relative z-20 inline-flex shrink-0 items-center rounded-lg shadow-xs"
+          className="bg-background/80 relative z-10 inline-flex shrink-0 items-center rounded-lg shadow-xs"
         >
           <Button
             type="button"
-            aria-label={`${label} � ${entry.courseCode} � ${entry.date} P${entry.firstPeriod}. ${action}`}
+            aria-label={`${label} · ${entry.courseCode} · ${formatShortDate(entry.date)} P${entry.firstPeriod}. ${action}`}
             title={action}
             disabled={pending}
             onClick={toggle}
-            variant={present ? "default" : "destructive"}
+            variant={present ? "secondary" : "destructive"}
             size={labeled ? "xs" : "icon-xs"}
           >
             <Icon className="size-4" aria-hidden />

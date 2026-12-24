@@ -2,7 +2,12 @@ import "server-only";
 
 import { canEditSeries, type ScheduleAccess } from "./access";
 import { getDashboardAccess } from "./dashboard-access";
-import { loadSemesterData, getSemesterOptions } from "./queries";
+import {
+  loadSemesterData,
+  getSemesterOptions,
+  preloadSemesters,
+} from "./queries";
+import { getStudentSession } from "@/lib/student-session";
 import { weekStartFor, isDateString, todayInDhaka } from "./dates";
 import type { SemesterData, SemesterOption, SeriesOption } from "./types";
 
@@ -46,6 +51,14 @@ export function pickSemester(
   return options[0];
 }
 
+/** Loads the likely semesters alongside the access check, not after it. */
+export async function preloadOwnSemesters(requested?: string) {
+  const session = await getStudentSession();
+  if (!session?.allowed || !session.profile || session.pendingApproval) return;
+  const { roll, email } = session.profile;
+  preloadSemesters(requested ?? (roll ?? email).slice(0, 2));
+}
+
 export async function getSchedulePageContext(
   input: {
     series?: string;
@@ -55,6 +68,7 @@ export async function getSchedulePageContext(
   },
   adminAccess?: ScheduleAccess,
 ): Promise<SchedulePageContext | null> {
+  if (!adminAccess) await preloadOwnSemesters(input.series);
   const access = adminAccess ?? (await getDashboardAccess());
   if (!access) return null;
 

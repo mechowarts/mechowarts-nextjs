@@ -1,7 +1,8 @@
 import "server-only";
 import { chronologicalTests } from "./class-tests";
 
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQLWrapper } from "drizzle-orm";
+import { cache } from "react";
 
 import { getScheduleDb } from "@/db";
 import {
@@ -63,12 +64,41 @@ function mapSemester(row: typeof semesters.$inferSelect): SemesterOption {
   };
 }
 
-export async function getSemesterRows(seriesCode: string) {
+export const getSemesterRows = cache(async (seriesCode: string) => {
   const db = getScheduleDb();
   return db
     .select()
     .from(semesters)
     .where(eq(semesters.seriesCode, seriesCode));
+});
+
+/**
+ * Starts loading a series' semesters while access is still being checked. The
+ * rows stay on the server until `getSemesterOptions` reads them for a series
+ * the account is allowed to open.
+ */
+export function preloadSemesters(seriesCode: string | null | undefined) {
+  if (seriesCode && /^\d{2}$/.test(seriesCode))
+    void getSemesterRows(seriesCode).catch(() => {});
+}
+
+/** Course ids, or a subquery selecting them so related rows load in parallel. */
+export type CourseIds = string[] | SQLWrapper;
+
+export function semesterCourseIds(
+  semesterId: string,
+  course?: { code: string; type: CourseType },
+) {
+  return getScheduleDb()
+    .select({ id: courses.id })
+    .from(courses)
+    .where(
+      and(
+        eq(courses.semesterId, semesterId),
+        course && eq(courses.code, course.code),
+        course && eq(courses.type, course.type),
+      ),
+    );
 }
 
 export async function getSemesterOptions(
@@ -91,8 +121,8 @@ export async function getSemesterOptions(
     });
 }
 
-export async function getCourseTeachers(courseIds: string[]) {
-  if (!courseIds.length) return [];
+export async function getCourseTeachers(courseIds: CourseIds) {
+  if (Array.isArray(courseIds) && !courseIds.length) return [];
   const rows = await getScheduleDb()
     .select({
       id: teacherAssignments.id,
@@ -109,7 +139,7 @@ export async function getCourseTeachers(courseIds: string[]) {
     photo: photos.get(profile ?? ""),
   }));
 }
-export async function getClassProgress(courseIds: string[]) {
+export async function getClassProgress(courseIds: CourseIds) {
   const db = getScheduleDb();
   const [manual, coverage] = await Promise.all([
     db
@@ -127,7 +157,7 @@ export async function getClassProgress(courseIds: string[]) {
   return mergeClassProgress(manual, coverage);
 }
 
-export async function getTopicStudy(courseId: string, userId: string) {
+export async function getTopicStudy(courseIds: CourseIds, userId: string) {
   const rows = await getScheduleDb()
     .select({
       key: privateTopicProgress.topicKey,
@@ -137,41 +167,43 @@ export async function getTopicStudy(courseId: string, userId: string) {
     .where(
       and(
         eq(privateTopicProgress.userId, userId),
-        eq(privateTopicProgress.courseId, courseId),
+        inArray(privateTopicProgress.courseId, courseIds),
       ),
     );
   return new Map(rows.map((row) => [row.key, row.status]));
 }
 
 export async function getLectureSlides(
-  courseIds: string[],
+  courseIds: CourseIds,
   userId: string | null,
 ): Promise<LectureSlideView[]> {
-  if (!courseIds.length) return [];
+  if (Array.isArray(courseIds) && !courseIds.length) return [];
   const db = getScheduleDb();
-  const rows = await db
-    .select()
-    .from(lectureSlides)
-    .where(inArray(lectureSlides.courseId, courseIds))
-    .orderBy(asc(lectureSlides.courseId), asc(lectureSlides.sortOrder));
-  const personal =
-    userId && rows.length
-      ? await db
+  const [rows, personal] = await Promise.all([
+    db
+      .select()
+      .from(lectureSlides)
+      .where(inArray(lectureSlides.courseId, courseIds))
+      .orderBy(asc(lectureSlides.courseId), asc(lectureSlides.sortOrder)),
+    userId
+      ? db
           .select({
             slideId: privateSlideProgress.slideId,
             status: privateSlideProgress.status,
           })
           .from(privateSlideProgress)
+          .innerJoin(
+            lectureSlides,
+            eq(lectureSlides.id, privateSlideProgress.slideId),
+          )
           .where(
             and(
               eq(privateSlideProgress.userId, userId),
-              inArray(
-                privateSlideProgress.slideId,
-                rows.map((row) => row.id),
-              ),
+              inArray(lectureSlides.courseId, courseIds),
             ),
           )
-      : [];
+      : [],
+  ]);
   const study = new Map(personal.map((row) => [row.slideId, row.status]));
   return rows.map((row) => ({
     id: row.id,
@@ -196,13 +228,11 @@ export async function loadSemesterData(
 ): Promise<SemesterData> {
   const db = getScheduleDb();
   const semesterId = semester.id;
-  const courseRows = await db
-    .select()
-    .from(courses)
-    .where(eq(courses.semesterId, semesterId))
-    .orderBy(asc(courses.code));
-  const courseIds = courseRows.map((row) => row.id);
+  // Every query selects its courses with the same subquery, so the whole
+  // semester loads in one round trip instead of three.
+  const courseIds = semesterCourseIds(semesterId);
   const [
+    courseRows,
     teacherRows,
     meetingRows,
     changeRows,
@@ -210,37 +240,40 @@ export async function loadSemesterData(
     finalRows,
     assignments,
     slides,
+    attendanceRows,
+    finalMarks,
+    resultRows,
   ] = await Promise.all([
+    db
+      .select()
+      .from(courses)
+      .where(eq(courses.semesterId, semesterId))
+      .orderBy(asc(courses.code)),
     getCourseTeachers(courseIds),
-
-    courseIds.length > 0
-      ? db
-          .select()
-          .from(weeklyMeetings)
-          .where(inArray(weeklyMeetings.courseId, courseIds))
-      : [],
+    db
+      .select()
+      .from(weeklyMeetings)
+      .where(inArray(weeklyMeetings.courseId, courseIds)),
     db
       .select()
       .from(calendarChanges)
       .where(eq(calendarChanges.semesterId, semesterId))
       .orderBy(desc(calendarChanges.createdAt)),
 
-    courseIds.length > 0
-      ? db
-          .select()
-          .from(classTests)
-          .where(inArray(classTests.courseId, courseIds))
-          .orderBy(asc(classTests.slotNumber))
-      : [],
+    db
+      .select()
+      .from(classTests)
+      .where(inArray(classTests.courseId, courseIds))
+      .orderBy(asc(classTests.slotNumber)),
 
-    (!routineOnly || includeFinals) && courseIds.length > 0
+    !routineOnly || includeFinals
       ? db
           .select()
           .from(finalExams)
           .where(inArray(finalExams.courseId, courseIds))
           .orderBy(asc(finalExams.examDate))
       : [],
-    includeTestResources && courseIds.length
+    includeTestResources
       ? db
           .select({
             teacherId: topicProgress.teacherId,
@@ -250,10 +283,7 @@ export async function loadSemesterData(
           .where(inArray(topicProgress.courseId, courseIds))
       : [],
     includeTestResources ? getLectureSlides(courseIds, null) : [],
-  ]);
-  const testIds = testRows.map((row) => row.id);
-  const [attendanceRows, finalMarks, resultRows] = await Promise.all([
-    routineOnly && resultsUserId && courseIds.length
+    routineOnly && resultsUserId
       ? db
           .select({
             courseId: attendance.courseId,
@@ -268,7 +298,7 @@ export async function loadSemesterData(
             ),
           )
       : [],
-    !routineOnly && resultsUserId && finalRows.length
+    !routineOnly && resultsUserId
       ? db
           .select()
           .from(privateFinalResults)
@@ -277,19 +307,28 @@ export async function loadSemesterData(
               eq(privateFinalResults.clerkUserId, resultsUserId),
               inArray(
                 privateFinalResults.finalExamId,
-                finalRows.map((r) => r.id),
+                db
+                  .select({ id: finalExams.id })
+                  .from(finalExams)
+                  .where(inArray(finalExams.courseId, courseIds)),
               ),
             ),
           )
       : [],
-    resultsUserId && testIds.length > 0
+    resultsUserId
       ? db
           .select()
           .from(privateResults)
           .where(
             and(
               eq(privateResults.clerkUserId, resultsUserId),
-              inArray(privateResults.classTestId, testIds),
+              inArray(
+                privateResults.classTestId,
+                db
+                  .select({ id: classTests.id })
+                  .from(classTests)
+                  .where(inArray(classTests.courseId, courseIds)),
+              ),
             ),
           )
       : [],

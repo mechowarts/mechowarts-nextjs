@@ -12,14 +12,13 @@ import {
 } from "@/components/ui/select";
 import type { SemesterOption, SeriesOption } from "@/lib/schedule/types";
 
-function semesterLabel(semester: SemesterOption) {
-  const state =
-    semester.state === "active"
-      ? "Active"
-      : semester.state === "draft"
-        ? "Draft"
-        : "Archived";
-  return `${semester.level} · ${semester.academicSession} (${state})`;
+const stateLabels = {
+  active: "Current",
+  draft: "Draft",
+  archived: "Archived",
+} satisfies Record<SemesterOption["state"], string>;
+export function semesterLabel(semester: SemesterOption) {
+  return semester.level + " · " + stateLabels[semester.state];
 }
 
 export default function SchedulePickers({
@@ -38,6 +37,10 @@ export default function SchedulePickers({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  const selectedSemester = semesterOptions.find(
+    (semester) => semester.id === selectedSemesterId,
+  );
 
   const navigate = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -113,7 +116,7 @@ export default function SchedulePickers({
         <div
           className={
             compact
-              ? "flex w-44 flex-col gap-1.5 in-data-[header-menu]:w-full"
+              ? "flex w-36 flex-col gap-1.5 in-data-[header-menu]:w-full"
               : "flex min-w-0 flex-col gap-1.5"
           }
         >
@@ -133,14 +136,24 @@ export default function SchedulePickers({
           >
             <SelectTrigger
               id="semester-picker"
-              className="border-b-input w-full border-b px-2"
+              size={compact ? "sm" : "default"}
+              className={
+                compact
+                  ? "w-full px-2 text-xs"
+                  : "border-b-input w-full border-b px-2"
+              }
             >
-              <SelectValue placeholder="Select semester" />
+              <SelectValue placeholder="Select semester">
+                {selectedSemester && semesterLabel(selectedSemester)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {semesterOptions.map((semester) => (
                 <SelectItem key={semester.id} value={semester.id}>
                   {semesterLabel(semester)}
+                  <span className="text-muted-foreground text-xs">
+                    {semester.academicSession}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>

@@ -279,8 +279,9 @@ export default function LectureSlides({
                       {teacher.teacherName}
                     </span>
                     <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                      {chapterCount}{" "}
-                      {chapterCount === 1 ? "chapter" : "chapters"} ·{" "}
+                      {chapterCount > 0 &&
+                        chapterCount +
+                          (chapterCount === 1 ? " chapter · " : " chapters · ")}
                       {resources.length}{" "}
                       {resources.length === 1 ? "slide" : "slides"}
                     </span>
