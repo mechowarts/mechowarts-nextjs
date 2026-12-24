@@ -1,8 +1,8 @@
 "use server";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray, isNull, isNotNull, lt, sql } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { and, eq, inArray, isNull, isNotNull, lt, or, sql } from "drizzle-orm";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getScheduleDb } from "@/db";
@@ -21,8 +21,9 @@ import {
   rollPattern,
 } from "./roll-credentials";
 import { rollCookie } from "./roll-session";
+import { verifiedClerkStudent } from "./student-directory";
 
-async function allowAttempt(roll: string) {
+async function allowAttempt(roll: string, limit = 8) {
   const db = getScheduleDb();
   const expires = sql`now() + interval '15 minutes'`;
   const [row] = await db
@@ -36,7 +37,7 @@ async function allowAttempt(roll: string) {
       },
     })
     .returning({ attempts: rollAttempts.attempts });
-  return row.attempts <= 8;
+  return row.attempts <= limit;
 }
 
 export async function rollLogin(
@@ -105,10 +106,14 @@ export async function rollLogin(
       await tx
         .insert(rollSessions)
         .values({ accountId: account.id, digest: digest(token), expires });
-      await tx.delete(rollAttempts).where(eq(rollAttempts.roll, roll));
+      await tx
+        .delete(rollAttempts)
+        .where(
+          or(eq(rollAttempts.roll, roll), lt(rollAttempts.until, new Date())),
+        );
     });
-    // Remember only the last successful account on this browser. Never expose
-    // student names through a public lookup by roll alone.
+    // Remember the last successful account so its greeting skips the lookup
+    // limit and shows while approval is pending.
     (await cookies()).set(rollCookie + "-welcome", account.id, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -128,18 +133,47 @@ export async function rollLogin(
   }
   redirect("/dashboard");
 }
-export async function getRollAccountName(roll: string) {
+// Caps greeting lookups per network so the student list is slow to enumerate.
+// The "~" prefix keeps these keys apart from rolls in the 7-character column.
+async function allowGreeting() {
+  const jar = await headers();
+  const address = jar.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  return allowAttempt("~" + digest("greeting:" + address).slice(0, 6), 30);
+}
+
+// Two-part names use the first part. Longer names use the second, since the
+// first is often a prefix such as "Md.".
+function shortName(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 2 ? parts[1] : parts[0];
+}
+
+// Public by design: anyone who enters a roll sees that student's short name and
+// photo. Return nothing else here, and never a name that is still unapproved,
+// except to the browser that registered it.
+export async function getRollGreeting(
+  roll: string,
+): Promise<{ name: string; image: string | null } | null> {
   if (typeof roll !== "string" || !rollPattern.test(roll)) return null;
-  const account = z
-    .uuid()
-    .safeParse((await cookies()).get(rollCookie + "-welcome")?.value);
-  if (!account.success) return null;
-  const db = getScheduleDb();
-  const [row] = await db
-    .select({ fullName: rollAccounts.fullName })
+  const [account] = await getScheduleDb()
+    .select({
+      id: rollAccounts.id,
+      fullName: rollAccounts.fullName,
+      approvedBy: rollAccounts.approvedBy,
+    })
     .from(rollAccounts)
-    .where(and(eq(rollAccounts.id, account.data), eq(rollAccounts.roll, roll)));
-  return row?.fullName ?? null;
+    .where(eq(rollAccounts.roll, roll));
+  const remembered =
+    !!account &&
+    (await cookies()).get(rollCookie + "-welcome")?.value === account.id;
+  if (!remembered && !(await allowGreeting())) return null;
+  const rollName =
+    account && (remembered || account.approvedBy) ? account.fullName : null;
+  const google = await verifiedClerkStudent(roll).catch(() => null);
+  // Clerk students without a name fall back to their roll number.
+  const googleName = google && google.name !== roll ? google.name : null;
+  const name = googleName ?? rollName ?? google?.name;
+  return name ? { name: shortName(name), image: google?.image ?? null } : null;
 }
 export async function rollLogout() {
   const jar = await cookies();

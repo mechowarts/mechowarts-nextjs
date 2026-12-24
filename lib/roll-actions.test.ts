@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { rollAccounts, rollSessions } from "@/db/schema";
 import { hashPassword, matchesPassword, rollPattern } from "./roll-credentials";
 import {
+  getRollGreeting,
   resetRollPassword,
   rollLogin,
   reviewRoll,
@@ -16,7 +17,9 @@ const state = vi.hoisted(() => ({
   admin: false,
   scope: ["23"],
   jar: new Map<string, string>(),
+  clerk: vi.fn(),
 }));
+vi.mock("./student-directory", () => ({ verifiedClerkStudent: state.clerk }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ getScheduleDb: () => state.db }));
 vi.mock("@/lib/schedule/access", () => ({
@@ -27,6 +30,7 @@ vi.mock("@/lib/schedule/access", () => ({
   }),
 }));
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.5" }),
   cookies: async () => ({
     get: (name: string) => ({ value: state.jar.get(name) }),
     set: (k: string, v: string) => state.jar.set(k, v),
@@ -157,4 +161,77 @@ it("requires an admin and a matching confirmation for resets", async () => {
   state.admin = false;
   state.jar.clear();
   state.db = null;
+});
+
+function greetingDb(account?: object, attempts = 1) {
+  const values = vi.fn(() => ({
+    onConflictDoUpdate: () => ({ returning: async () => [{ attempts }] }),
+  }));
+  state.db = {
+    select: () => ({
+      from: () => ({ where: async () => (account ? [account] : []) }),
+    }),
+    insert: () => ({ values }),
+  };
+  return values;
+}
+const pending = { id: "account-1", fullName: "Arif Hasan", approvedBy: null };
+const approved = { ...pending, approvedBy: "admin" };
+const google = {
+  roll: "2408001",
+  name: "Tanim Sayad",
+  image: "photo",
+  id: "u1",
+};
+
+it("greets with the Google photo and name, then the approved roll name", async () => {
+  const values = greetingDb(approved);
+  state.clerk.mockResolvedValueOnce(google);
+  expect(await getRollGreeting("2408001")).toEqual({
+    name: "Tanim",
+    image: "photo",
+  });
+  expect(values).toHaveBeenCalledWith(
+    expect.objectContaining({ roll: expect.stringMatching(/^~[0-9a-f]{6}$/) }),
+  );
+  state.clerk.mockResolvedValueOnce({ ...google, name: "2408001" });
+  expect(await getRollGreeting("2408001")).toEqual({
+    name: "Arif",
+    image: "photo",
+  });
+  state.clerk.mockRejectedValueOnce(new Error("offline"));
+  expect(await getRollGreeting("2408001")).toEqual({
+    name: "Arif",
+    image: null,
+  });
+});
+it.each([
+  ["Arif", "Arif"],
+  ["Arif Hasan", "Arif"],
+  ["Md. Arif Hasan", "Arif"],
+  [" Md.  Sakib Hassan Chowdhury ", "Sakib"],
+])("shortens %j to %s", async (fullName, name) => {
+  state.clerk.mockResolvedValueOnce(undefined);
+  greetingDb({ ...approved, fullName });
+  expect((await getRollGreeting("2408001"))?.name).toBe(name);
+});
+it("shows a pending name only to the browser that registered it", async () => {
+  state.clerk.mockResolvedValue(undefined);
+  greetingDb(pending);
+  expect(await getRollGreeting("2408001")).toBeNull();
+  state.jar.set("mechowarts-roll-welcome", pending.id);
+  const values = greetingDb(pending, 31);
+  expect((await getRollGreeting("2408001"))?.name).toBe("Arif");
+  expect(values).not.toHaveBeenCalled();
+  state.jar.clear();
+});
+it("reveals nothing for invalid, unknown or rate-limited lookups", async () => {
+  state.clerk.mockResolvedValue(undefined);
+  expect(await getRollGreeting("2407001")).toBeNull();
+  greetingDb();
+  expect(await getRollGreeting("2408001")).toBeNull();
+  state.clerk.mockClear();
+  greetingDb(approved, 31);
+  expect(await getRollGreeting("2408001")).toBeNull();
+  expect(state.clerk).not.toHaveBeenCalled();
 });

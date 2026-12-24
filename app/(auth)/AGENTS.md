@@ -35,3 +35,4 @@ _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a 
 
 - The roll form uses server actions in `lib/roll-actions.ts`. Only a verified Clerk administrator or assigned representative may review a request at `/dashboard/admin`. Verify the student ID and the code supplied by the student.
 - The opaque roll cookie identifies a revocable, student-only account. Keep the separate account ID for private marks. Never derive a Clerk user, email, or editor permissions from the roll.
+- `getRollGreeting()` is a public lookup: entering a roll shows that student's short name (first of two, second of three or more) and Google photo before sign-in. Return only those two fields, keep the per-network limit, and hide unapproved names from other browsers.

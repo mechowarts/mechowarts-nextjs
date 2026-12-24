@@ -46,6 +46,12 @@ export default function DashboardShell({
   const chat = pathname === "/dashboard/chat";
   const routine = pathname === "/dashboard/schedule/exam-schedule";
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  // Profile menu links bypass onNavigate, so also close the sheet on arrival.
+  const [lastPath, setLastPath] = useState(currentPath);
+  if (lastPath !== currentPath) {
+    setLastPath(currentPath);
+    setIsMobileSidebarOpen(false);
+  }
   const [menuReady, setMenuReady] = useState(false);
   useEffect(() => {
     if (!isMobileSidebarOpen || menuReady) return;
@@ -143,16 +149,18 @@ export default function DashboardShell({
                 navigating={navigating}
               />
               {navigating && <DashboardLoading />}
+              {/* `relative` contains absolutely positioned descendants, such as
+                  Radix's hidden form selects, so they can't scroll the page. */}
               <main
                 id="main"
                 tabIndex={-1}
                 hidden={navigating}
                 className={
                   calendar || chat
-                    ? "m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
+                    ? "relative m-0 min-h-0 min-w-0 flex-1 overflow-hidden p-0"
                     : routine
-                      ? "min-h-0 min-w-0 flex-1 overflow-auto pb-[env(safe-area-inset-bottom)]"
-                      : "safe-bottom min-h-0 max-w-full min-w-0 flex-1 overflow-x-clip overflow-y-auto px-4 py-5 md:px-6 lg:px-8"
+                      ? "relative min-h-0 min-w-0 flex-1 overflow-auto pb-[env(safe-area-inset-bottom)]"
+                      : "safe-bottom relative min-h-0 max-w-full min-w-0 flex-1 overflow-x-clip overflow-y-auto px-4 py-5 md:px-6 lg:px-8"
                 }
               >
                 {children}

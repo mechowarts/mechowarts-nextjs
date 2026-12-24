@@ -19,12 +19,25 @@ vi.mock("@/lib/notifications/actions", () => ({
   removePushSubscription: vi.fn(),
   sendTestNotification: vi.fn(),
 }));
+const clerkContainer = vi.hoisted(() => vi.fn());
 vi.mock("@clerk/nextjs", () => {
   const UserButton = Object.assign(() => null, {
     MenuItems: ({ children }: { children?: ReactNode }) => <>{children}</>,
     Link: () => null,
   });
-  return { UserButton };
+  const UNSAFE_PortalProvider = ({
+    children,
+    getContainer,
+  }: {
+    children: ReactNode;
+    getContainer: () => HTMLElement | null;
+  }) => (
+    <>
+      <button onClick={() => clerkContainer(getContainer())}>Clerk menu</button>
+      {children}
+    </>
+  );
+  return { UserButton, UNSAFE_PortalProvider };
 });
 const navigate = vi.fn<() => Promise<void>>();
 vi.mock("next/link", () => ({
@@ -132,6 +145,29 @@ it("opens mobile navigation and dismisses it with Escape or a navigation link", 
     name: "Routine",
   });
   await user.click(link);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("portals the Clerk menu into the modal sheet on mobile only", async () => {
+  const user = userEvent.setup();
+  render(shell(false));
+  await user.click(screen.getByRole("button", { name: "Clerk menu" }));
+  expect(clerkContainer).toHaveBeenLastCalledWith(null);
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+  const sheet = screen.getByRole("dialog", { name: "Dashboard menu" });
+  await user.click(
+    await within(sheet).findByRole("button", { name: "Clerk menu" }),
+  );
+  expect(clerkContainer.mock.lastCall?.[0]).toBe(sheet);
+});
+it("closes the mobile sheet when the path changes", async () => {
+  const view = render(shell(false));
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "Open menu" }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  route.path = "/dashboard/profile";
+  view.rerender(shell(false));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 

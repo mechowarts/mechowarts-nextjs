@@ -15,8 +15,9 @@ import { Moon, Sun } from "lucide-react";
 import Brand from "@/components/shared/brand";
 import RollLogout from "@/components/roll-logout";
 import { cn } from "@/lib/utils";
-import { UserButton } from "@clerk/nextjs";
+import { UNSAFE_PortalProvider, UserButton } from "@clerk/nextjs";
 import Link from "next/link";
+import { useCallback, useRef } from "react";
 import {
   BookOpen,
   Calendar,
@@ -307,9 +308,19 @@ export default function DashboardSidebar({
 }: DashboardSidebarProps) {
   const { resolvedTheme, setTheme } = useTheme();
   const isCompact = collapsed && !mobileOpen;
+  const asideRef = useRef<HTMLElement>(null);
+  // The mobile sheet is modal, so anything Clerk portals to <body> ignores
+  // clicks. Portal into the sheet instead; on desktop this is null (<body>).
+  const getMenuContainer = useCallback(
+    () =>
+      asideRef.current?.closest<HTMLElement>('[data-slot="sheet-content"]') ??
+      null,
+    [],
+  );
 
   return (
     <aside
+      ref={asideRef}
       className={cn(
         "bg-sidebar flex-col overflow-hidden",
         mobileOpen
@@ -455,13 +466,14 @@ export default function DashboardSidebar({
                 </>
               )}
             </button>
-            <div className="flex items-center gap-2.5 rounded-lg px-1 py-1">
+            {/* Both triggers stretch an ::after over this row to make it clickable. */}
+            <div className="relative flex items-center gap-2.5 px-1 py-1">
               {profile?.roll ? (
-                <Popover>
+                <Popover key={pathname}>
                   <PopoverTrigger asChild>
                     <button
                       aria-label="Profile"
-                      className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold focus-visible:ring-2 focus-visible:ring-offset-2"
+                      className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold after:absolute after:inset-0 after:rounded-lg focus-visible:ring-2 focus-visible:ring-offset-2"
                     >
                       {profile.fullName.slice(0, 2).toUpperCase()}
                     </button>
@@ -487,30 +499,32 @@ export default function DashboardSidebar({
                   </PopoverContent>
                 </Popover>
               ) : (
-                <UserButton
-                  appearance={{
-                    elements: {
-                      userButtonAvatarBox: "h-8 w-8",
-                      userButtonTrigger:
-                        "focus-visible:ring-2 focus-visible:ring-ring",
-                    },
-                  }}
-                >
-                  <UserButton.MenuItems>
-                    <UserButton.Link
-                      label="My profile"
-                      labelIcon={<User className="size-4" />}
-                      href="/dashboard/profile"
-                    />
-                    {(isAdmin || canManage) && (
+                <UNSAFE_PortalProvider getContainer={getMenuContainer}>
+                  <UserButton
+                    appearance={{
+                      elements: {
+                        userButtonAvatarBox: "h-8 w-8",
+                        userButtonTrigger:
+                          "static! focus-visible:ring-2 focus-visible:ring-ring after:absolute after:inset-0 after:rounded-lg",
+                      },
+                    }}
+                  >
+                    <UserButton.MenuItems>
                       <UserButton.Link
-                        label="Administration"
-                        labelIcon={<ShieldCheck className="size-4" />}
-                        href="/dashboard/admin"
+                        label="My profile"
+                        labelIcon={<User className="size-4" />}
+                        href="/dashboard/profile"
                       />
-                    )}
-                  </UserButton.MenuItems>
-                </UserButton>
+                      {(isAdmin || canManage) && (
+                        <UserButton.Link
+                          label="Administration"
+                          labelIcon={<ShieldCheck className="size-4" />}
+                          href="/dashboard/admin"
+                        />
+                      )}
+                    </UserButton.MenuItems>
+                  </UserButton>
+                </UNSAFE_PortalProvider>
               )}
               {!isCompact ? (
                 <div className="min-w-0 flex-1">

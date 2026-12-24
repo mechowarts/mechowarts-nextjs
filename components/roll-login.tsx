@@ -3,8 +3,9 @@ import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSignIn } from "@clerk/nextjs";
 import Brand from "@/components/shared/brand";
-import { ArrowLeft } from "lucide-react";
-import { rollLogin, getRollAccountName } from "@/lib/roll-actions";
+import { ArrowLeft, UserRound } from "lucide-react";
+import { rollLogin, getRollGreeting } from "@/lib/roll-actions";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,15 +75,14 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
   const [step, setStep] = useState<"roll" | "login" | "register">("roll");
   const [error, setError] = useState("");
   const [active, setActive] = useState(-1);
-  const [greeting, setGreeting] = useState<string | null | undefined>(
-    undefined,
-  );
+  const [greeting, setGreeting] =
+    useState<Awaited<ReturnType<typeof getRollGreeting>>>(null);
   useEffect(() => {
     if (step !== "login" || !roll) return;
     let activeRequest = true;
-    getRollAccountName(roll)
-      .then((name) => {
-        if (activeRequest) setGreeting(name);
+    getRollGreeting(roll)
+      .then((student) => {
+        if (activeRequest) setGreeting(student);
       })
       .catch(() => {
         if (activeRequest) setGreeting(null);
@@ -99,11 +99,23 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
       >
         <Brand />
       </Link>
+      {step === "login" && (
+        <Avatar className="mx-auto mt-6 size-20">
+          {greeting?.image && <AvatarImage src={greeting.image} alt="" />}
+          <AvatarFallback className="text-2xl font-medium" aria-hidden="true">
+            {greeting ? (
+              greeting.name.charAt(0).toUpperCase()
+            ) : (
+              <UserRound className="size-8" />
+            )}
+          </AvatarFallback>
+        </Avatar>
+      )}
       <h1 className="mt-6 text-center text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
         {step === "register"
           ? "Request roll access"
           : step === "login" && greeting
-            ? "Welcome back, " + greeting
+            ? "Welcome back, " + greeting.name
             : "Welcome to Mechowarts"}
       </h1>
       <p className="text-muted-foreground mt-2 text-center text-sm">
@@ -129,7 +141,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
               return;
             }
             setError("");
-            setGreeting(undefined);
+            setGreeting(null);
             const trigger = (e.nativeEvent as SubmitEvent).submitter;
             setStep(
               trigger instanceof HTMLButtonElement &&
