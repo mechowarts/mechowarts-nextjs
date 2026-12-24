@@ -3,7 +3,6 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import CourseBooks from "./course-books";
-import AdminPanel from "@/components/admin/admin-panel";
 import CurriculumEditor from "@/components/admin/curriculum-editor";
 import {
   changeCourseBookAction,
@@ -417,19 +416,6 @@ it("validates the first slide inside its dialog and saves the selected topic", a
     }),
   );
   expect(screen.queryByRole("dialog")).toBeNull();
-});
-it("shows unrepresented series only when assigning a representative", async () => {
-  const user = userEvent.setup();
-  render(
-    <AdminPanel
-      rows={[{ code: "24", label: "24 Series", representatives: [] }]}
-    />,
-  );
-  expect(screen.queryByText("24 Series")).toBeNull();
-  await user.click(
-    screen.getByRole("button", { name: "Assign representative" }),
-  );
-  expect(screen.getByRole("option", { name: "24 Series" })).toBeTruthy();
 });
 it("provides book links to readers and a modal for editors", async () => {
   const user = userEvent.setup();

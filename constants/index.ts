@@ -28,6 +28,12 @@ export const SERIES_LIST = [
 
 export const seriesToRollPrefix = (k: string) => `${k}08`;
 
+// ─── Student roles ────────────────────────────────────────────────────────────
+export const ROLE_LABELS = {
+  cr: "Class representative",
+  cm: "Content manager",
+} as const;
+
 // ─── Schedule constants ───────────────────────────────────────────────────────
 export const DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed"];
 export const PERIOD_SLOTS = [

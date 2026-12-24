@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import DashboardShell from "@/components/dashboard/dashboard-shell";
 import PendingApproval from "@/components/dashboard/pending-approval";
+import Presence from "@/components/dashboard/presence";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import {
@@ -48,6 +49,7 @@ export default async function DashboardLayout({
         )
       }
     >
+      <Presence />
       {children}
     </DashboardShell>
   );

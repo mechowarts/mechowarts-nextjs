@@ -24,16 +24,27 @@ The curriculum uses ME 2256 for Manufacturing Processes Sessional, following its
 
 Run `pnpm db:migrate` before enabling the updated app. Google sign-in remains available. For a separate student account, enter your seven-digit roll, choose **Continue**, then **First time? Request roll access**. Enter your name and a password of 4–128 characters. Roll accounts can open the dashboard right away, but stay locked until an administrator or class representative approves them.
 
-In **Administration → Roll access**, an administrator or assigned class representative verifies the student's ID and enters the code supplied by the student. Rejecting a request allows a fresh application. Revoking access ends all sessions and removes the login. A new registration starts with a new private marks record. Roll accounts never confer administrator or representative privileges.
+In **Administration → Users & roles**, an administrator or assigned class representative verifies the student's ID and approves the request. Rejecting a request allows a fresh application. Revoking access ends all sessions and removes the login. A new registration starts with a new private marks record. Roll accounts never confer administrator access.
+
+## Users, roles and online status
+
+**Users & roles** lists every registered student, whether they use Google, a roll login or both. Class representatives see only their own series. The administrator assigns roles by roll number, and a role applies to both of that student's logins.
+
+- **Class representative (CR)** manages one series: semester setup, routine, tests, course content and roll approvals.
+- **Content manager (CM)** manages lecture slides, books and topic progress for one series, and nothing else.
+
+Revoking a roll login does not remove its role. Remove the role separately.
+
+Chat shows a student as online while they have a portal tab on screen. The status clears within two minutes of closing or hiding it.
 
 Passwords use salted scrypt. The server limits each roll to eight attempts per 15 minutes. Sessions expire in seven days and use HTTP-only cookies with secure transport in production.
 
 ## Navigation and hosting
 
-Administration combines Semester setup, Roll access, Teacher directory, and Series & roles. Shared teacher profiles use the public [RUET directory](https://www.ruet.ac.bd/teacher_list) with photos served by RUET. Administrators can link or unlink individual profiles.
+Administration combines Semester setup, Users & roles, and Teacher directory. Shared teacher profiles use the public [RUET directory](https://www.ruet.ac.bd/teacher_list) with photos served by RUET. Administrators can link or unlink individual profiles.
 
 Courses provides course cards, quick actions and topic management. Calendar settings control Thursday and Friday visibility, event type, teacher, course, and lab group. Add entry → Vacation pauses recurring classes on inclusive dates and preserves explicitly scheduled events.
 
 Vercel uses the Next.js framework preset and the standard `.next` build directory. The application requires server rendering. Configure the environment variables in the target project and apply migrations before deploying.
 
-For [Clerk production](https://clerk.com/docs/deployments/overview), connect a domain you control, verify Clerk's DNS records and configure Google OAuth credentials for that instance. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the same live instance in Vercel's Production environment, then redeploy. Keep the development keys in local development. Clerk user IDs are instance-specific, so check representative assignments and account-linked data before switching instances.
+For [Clerk production](https://clerk.com/docs/deployments/overview), connect a domain you control, verify Clerk's DNS records and configure Google OAuth credentials for that instance. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the same live instance in Vercel's Production environment, then redeploy. Keep the development keys in local development. Clerk user IDs are instance-specific, so check account-linked data before switching instances.

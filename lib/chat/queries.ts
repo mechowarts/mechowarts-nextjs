@@ -1,7 +1,12 @@
 import "server-only";
 import { and, inArray, desc, eq, isNotNull, lt, or, sql } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import { chatGroups, chatMembers, chatMessages as messages } from "@/db/schema";
+import {
+  chatGroups,
+  chatMembers,
+  chatMessages as messages,
+  studentPresence,
+} from "@/db/schema";
 import { getStudentSession } from "@/lib/student-session";
 import { studentRoll } from "@/lib/student-directory";
 import { GROUP, type ChatMessage } from "./model";
@@ -46,6 +51,14 @@ export function myGroups(roll: string) {
     .from(chatGroups)
     .where(inArray(chatGroups.id, memberships(roll)))
     .orderBy(chatGroups.name);
+}
+// Portal tabs report in every minute, so two minutes allows one missed report.
+export async function onlineRolls() {
+  const rows = await getScheduleDb()
+    .select({ roll: studentPresence.roll })
+    .from(studentPresence)
+    .where(sql`${studentPresence.seenAt} > now() - interval '2 minutes'`);
+  return rows.map((row) => row.roll);
 }
 export function conversation(me: string, thread: string) {
   if (thread === GROUP) return eq(messages.seriesCode, me.slice(0, 2));

@@ -207,10 +207,12 @@ export interface ScheduleAccessView {
   ownSeriesConfigured: boolean;
 }
 
-export interface AdminSeriesRow {
-  code: string;
-  label: string;
-  representatives: Array<{ clerkUserId: string; email: string | null }>;
+export type StudentRole = "cr" | "cm";
+
+export interface RoleAssignment {
+  roll: string;
+  seriesCode: string;
+  role: StudentRole;
 }
 
 export interface ActionResult<T = undefined> {

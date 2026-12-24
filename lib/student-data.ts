@@ -9,8 +9,8 @@ import {
   verifiedClerkStudent,
 } from "./student-directory";
 
-// The authenticated account ID remains the authority for roles. Only personal
-// records use this shared identifier, after the session has passed approval.
+// Personal records use this shared identifier, after the session has passed
+// approval. Class roles use the same roll; administrator access never does.
 export async function studentDataId(profile: StudentProfile) {
   const roll = studentRoll(profile);
   const key = "student:" + roll;

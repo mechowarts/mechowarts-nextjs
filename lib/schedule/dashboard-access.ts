@@ -13,6 +13,7 @@ export async function getDashboardAccess() {
     ...access,
     isAdmin: false,
     editableSeries: [],
+    contentSeries: [],
     series: access.ownSeriesConfigured
       ? access.series.filter((option) => option.code === access.ownSeries)
       : access.series,

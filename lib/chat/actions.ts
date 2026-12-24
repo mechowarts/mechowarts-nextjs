@@ -10,7 +10,14 @@ import {
   verifiedClerkStudent,
 } from "@/lib/student-directory";
 import { notifyNewChatMessage } from "@/lib/notifications/events";
-import { myGroups, history, inbox, serialize, viewer } from "./queries";
+import {
+  myGroups,
+  history,
+  inbox,
+  onlineRolls,
+  serialize,
+  viewer,
+} from "./queries";
 import { GROUP, MESSAGE_LIMIT } from "./model";
 
 const threadSchema = z.union([
@@ -32,12 +39,13 @@ const sendSchema = z.object({
 
 export async function refreshChat(thread: string) {
   const me = await viewer();
-  const [page, previews, groups] = await Promise.all([
+  const [page, previews, groups, online] = await Promise.all([
     history(me, threadSchema.parse(thread)),
     inbox(me),
     myGroups(me),
+    onlineRolls(),
   ]);
-  return { ...page, previews, me, groups };
+  return { ...page, previews, me, groups, online };
 }
 export async function olderMessages(thread: string, before: number) {
   const me = await viewer();

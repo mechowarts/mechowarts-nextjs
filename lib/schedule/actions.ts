@@ -4,7 +4,6 @@ import { labFinalIssue, labFinalOptions } from "./lab-finals";
 import { classTestIssue, hasTestSlot, TESTS_PER_TEACHER } from "./class-tests";
 import { splitSyllabus } from "./syllabus";
 import { statuses, type TopicStudyStatus, type TopicStatus } from "./topics";
-import { clerkClient } from "@clerk/nextjs/server";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 
 import { getScheduleDb } from "@/db";
@@ -20,7 +19,7 @@ import {
   privateFinalResults,
   semesters,
   series,
-  seriesRepresentatives,
+  studentRoles,
   teacherAssignments,
   weeklyMeetings,
   courseBooks,
@@ -28,10 +27,15 @@ import {
   privateSlideProgress,
   privateTopicProgress,
 } from "@/db/schema";
-import { STUDENT_EMAIL_REGEX } from "@/lib/student-session";
+import { rollPattern } from "@/lib/roll-credentials";
+import { approvedRoll, verifiedClerkStudent } from "@/lib/student-directory";
 import { notifySchedulePublished } from "@/lib/notifications/events";
 
-import { getScheduleAccess, type ScheduleAccess } from "./access";
+import {
+  canEditContent,
+  getScheduleAccess,
+  type ScheduleAccess,
+} from "./access";
 import { parseScoreToCents, roundedScoreCentsToNumeric } from "./average";
 import { seriesLabel } from "./config";
 import {
@@ -67,6 +71,7 @@ import type {
   CourseType,
   LabGroup,
   LabFinals,
+  RoleAssignment,
   ScheduleDayName,
   SemesterData,
   SemesterState,
@@ -133,6 +138,15 @@ function requireEditor(access: ScheduleAccess, seriesCode: string) {
   if (!access.isAdmin && !access.editableSeries.includes(seriesCode)) {
     throw new ActionError(
       "You can only change schedules for your assigned series.",
+    );
+  }
+}
+
+// Content managers can change slides, books and topic progress, nothing else.
+function requireContentEditor(access: ScheduleAccess, seriesCode: string) {
+  if (!canEditContent(access, seriesCode)) {
+    throw new ActionError(
+      "You can only change course content for your assigned series.",
     );
   }
 }
@@ -522,82 +536,64 @@ export async function createSeriesAction(input: {
   });
 }
 
-export async function assignRepresentativeAction(input: {
-  seriesCode: string;
-  email: string;
-}): Promise<ActionResult<{ email: string; clerkUserId: string }>> {
+function requireRoleInput(input: RoleAssignment): RoleAssignment {
+  const roll = String(input.roll ?? "").trim();
+  if (!rollPattern.test(roll))
+    throw new ActionError("Enter a seven-digit Mechatronics roll number.");
+  const seriesCode = String(input.seriesCode ?? "").trim();
+  if (!/^\d{2}$/.test(seriesCode))
+    throw new ActionError("Choose a valid series.");
+  if (input.role !== "cr" && input.role !== "cm")
+    throw new ActionError("Choose a role.");
+  return { roll, seriesCode, role: input.role };
+}
+
+export async function assignRoleAction(
+  input: RoleAssignment,
+): Promise<ActionResult> {
   return runAction(async (access) => {
     requireAdmin(access);
-    const seriesCode = String(input.seriesCode ?? "").trim();
-    if (!/^\d{2}$/.test(seriesCode)) {
-      throw new ActionError("Choose a valid series.");
-    }
-    const email = String(input.email ?? "")
-      .trim()
-      .toLowerCase();
-    if (!STUDENT_EMAIL_REGEX.test(email)) {
-      throw new ActionError(
-        "Enter a verified RUET Mechatronics student email, like 2208001@student.ruet.ac.bd.",
-      );
-    }
+    const assignment = requireRoleInput(input);
+    const { roll, seriesCode } = assignment;
     const db = getScheduleDb();
     const [seriesRow] = await db
-      .select()
+      .select({ code: series.code })
       .from(series)
       .where(eq(series.code, seriesCode))
       .limit(1);
     if (!seriesRow) throw new ActionError("That series does not exist.");
-
-    let clerkUserId: string;
-    try {
-      const client = await clerkClient();
-      const { data } = await client.users.getUserList({
-        emailAddress: [email],
-      });
-      const match = data.find((user) => {
-        const primary =
-          user.emailAddresses.find(
-            (entry) => entry.id === user.primaryEmailAddressId,
-          ) ?? user.emailAddresses[0];
-        return (
-          primary?.emailAddress.toLowerCase() === email &&
-          primary?.verification?.status === "verified"
-        );
-      });
-      if (!match) {
+    if (!(await approvedRoll(roll))) {
+      const google = await verifiedClerkStudent(roll).catch(() => {
         throw new ActionError(
-          "No verified Clerk student account was found for that email.",
+          "Could not check that roll with Google sign-in right now. Please try again.",
         );
-      }
-      clerkUserId = match.id;
-    } catch (error) {
-      if (error instanceof ActionError) throw error;
-      throw new ActionError(
-        "Could not verify that account with Clerk right now. Please try again.",
-      );
+      });
+      if (!google)
+        throw new ActionError(
+          "No approved student uses this roll. Ask them to register, then approve their account.",
+        );
     }
-
     await db
-      .insert(seriesRepresentatives)
-      .values({ seriesCode, clerkUserId })
+      .insert(studentRoles)
+      .values({ ...assignment, assignedBy: access.userId })
       .onConflictDoNothing();
-    return { email, clerkUserId };
+    return undefined;
   });
 }
 
-export async function removeRepresentativeAction(input: {
-  seriesCode: string;
-  clerkUserId: string;
-}): Promise<ActionResult> {
+export async function removeRoleAction(
+  input: RoleAssignment,
+): Promise<ActionResult> {
   return runAction(async (access) => {
     requireAdmin(access);
-    const db = getScheduleDb();
-    await db
-      .delete(seriesRepresentatives)
+    const { roll, seriesCode, role } = requireRoleInput(input);
+    await getScheduleDb()
+      .delete(studentRoles)
       .where(
         and(
-          eq(seriesRepresentatives.seriesCode, String(input.seriesCode)),
-          eq(seriesRepresentatives.clerkUserId, String(input.clerkUserId)),
+          eq(studentRoles.roll, roll),
+          eq(studentRoles.seriesCode, seriesCode),
+          eq(studentRoles.role, role),
         ),
       );
     return undefined;
@@ -2347,7 +2343,7 @@ export async function changeCourseBookAction(
   ),
 ): Promise<ActionResult<void>> {
   return runAction(async (access) => {
-    requireEditor(access, input.seriesCode);
+    requireContentEditor(access, input.seriesCode);
     await getScheduleDb().transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
       await getSemesterForEdit(
@@ -2401,7 +2397,7 @@ export async function saveLectureSlideAction(input: {
   expectedVersion: number;
 }): Promise<ActionResult<{ id: string }>> {
   return runAction(async (access) => {
-    requireEditor(access, input.seriesCode);
+    requireContentEditor(access, input.seriesCode);
     const title = requireText(input.title, "Slide title", 160);
     const parsedLink = parseDriveLink(input.driveUrl);
     if (!parsedLink) {
@@ -2536,7 +2532,7 @@ export async function setSlideCoverageAction(input: {
   taughtWithoutTopics: boolean;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
-    requireEditor(access, input.seriesCode);
+    requireContentEditor(access, input.seriesCode);
     await getScheduleDb().transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
       await getSemesterForEdit(
@@ -2727,7 +2723,7 @@ export async function deleteLectureSlideAction(input: {
   expectedVersion: number;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
-    requireEditor(access, input.seriesCode);
+    requireContentEditor(access, input.seriesCode);
     const db = getScheduleDb();
     await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
@@ -3085,7 +3081,7 @@ export async function updateTopicsAction(input: {
   status?: TopicStatus;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
-    requireEditor(access, input.seriesCode);
+    requireContentEditor(access, input.seriesCode);
     const { courseId, teacherId, status, keys } = input;
     if (
       (status === undefined && teacherId === undefined) ||

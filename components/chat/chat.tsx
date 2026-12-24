@@ -11,7 +11,12 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Avatar,
+  AvatarBadge,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -60,7 +65,8 @@ const time = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
 });
-function Face({ person }: { person: Person }) {
+// The dot is decorative: every place that shows it also says "Online".
+function Face({ person, online }: { person: Person; online?: boolean }) {
   if (isRoom(person.roll))
     return (
       <span className="bg-primary text-primary-foreground grid size-10 shrink-0 place-items-center rounded-xl">
@@ -80,6 +86,7 @@ function Face({ person }: { person: Person }) {
               .join("")
               .toUpperCase()}
       </AvatarFallback>
+      {online && <AvatarBadge aria-hidden className="bg-online ring-card" />}
     </Avatar>
   );
 }
@@ -114,6 +121,7 @@ export default function Chat({
   );
   const series = me.slice(0, 2);
   const [groups, setGroups] = useState(initial.groups);
+  const [online, setOnline] = useState(() => new Set(initial.online));
   const room: Person = { roll: GROUP, name: series + " Series", image: null };
   const directory = new Map(people.map((p) => [p.roll, p]));
   for (const roll of previews.keys())
@@ -135,6 +143,9 @@ export default function Chat({
     );
   const recent = contacts.filter((p) => previews.has(p.roll));
   const others = contacts.filter((p) => !previews.has(p.roll));
+  const classmates = [...online].filter(
+    (roll) => roll !== me && roll.startsWith(series),
+  ).length;
   function open(roll: string) {
     setThread(roll);
     setMobileOpen(true);
@@ -159,7 +170,7 @@ export default function Chat({
           thread === person.roll && "bg-secondary text-secondary-foreground",
         )}
       >
-        <Face person={person} />
+        <Face person={person} online={online.has(person.roll)} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-baseline gap-2">
             <span className="min-w-0 flex-1 truncate text-sm font-semibold">
@@ -175,14 +186,19 @@ export default function Chat({
               </time>
             )}
           </span>
-          <span className="text-muted-foreground truncate text-xs">
-            {preview
-              ? prefix + preview.body
-              : group
-                ? person.roll === GROUP
-                  ? "Class group"
-                  : "Private group"
-                : person.roll}
+          <span className="text-muted-foreground flex items-baseline gap-2 text-xs">
+            <span className="min-w-0 flex-1 truncate">
+              {preview
+                ? prefix + preview.body
+                : group
+                  ? person.roll === GROUP
+                    ? "Class group"
+                    : "Private group"
+                  : person.roll}
+            </span>
+            {online.has(person.roll) && (
+              <span className="text-[11px]">Online</span>
+            )}
           </span>
         </span>
       </button>
@@ -325,15 +341,21 @@ export default function Chat({
           >
             <ArrowLeft />
           </Button>
-          <Face person={active} />
+          <Face person={active} online={online.has(active.roll)} />
           <div className="min-w-0">
             <h2 className="truncate font-semibold">{active.name}</h2>
             <p className="text-muted-foreground text-xs">
               {thread === GROUP
-                ? "Class group · Mechatronics Engineering"
+                ? "Class group · " +
+                  (classmates
+                    ? classmates +
+                      (classmates === 1 ? " classmate" : " classmates") +
+                      " online"
+                    : "Mechatronics Engineering")
                 : isRoom(thread)
                   ? "Private group"
-                  : active.roll + " · Direct message"}
+                  : active.roll +
+                    (online.has(active.roll) ? " · Online" : " · Offline")}
             </p>
           </div>
         </div>
@@ -344,6 +366,7 @@ export default function Chat({
           directory={directory}
           sent={sent}
           setGroups={setGroups}
+          setOnline={setOnline}
           setPreviews={setPreviews}
           open={open}
         />
@@ -418,6 +441,7 @@ function Transcript({
   directory,
   sent,
   setGroups,
+  setOnline,
   setPreviews,
   open,
 }: {
@@ -426,6 +450,7 @@ function Transcript({
   directory: Map<string, Person>;
   sent: ChatMessage[];
   setGroups: React.Dispatch<React.SetStateAction<Snapshot["groups"]>>;
+  setOnline: React.Dispatch<React.SetStateAction<Set<string>>>;
   setPreviews: React.Dispatch<React.SetStateAction<Map<string, ChatMessage>>>;
   open: (roll: string) => void;
 }) {
@@ -450,6 +475,7 @@ function Transcript({
           return;
         }
         setOffline(false);
+        setOnline(new Set(result.online));
         setPage((current) => {
           if (
             !current?.messages.length ||
@@ -478,7 +504,10 @@ function Transcript({
           return next;
         });
       } catch {
-        if (!stopped) setOffline(true);
+        if (stopped) return;
+        setOffline(true);
+        // Without a refresh these statuses would only go stale.
+        setOnline(new Set());
       } finally {
         busy = false;
       }
@@ -493,7 +522,7 @@ function Transcript({
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [me, thread, setPreviews, setGroups]);
+  }, [me, thread, setPreviews, setGroups, setOnline]);
   async function earlier() {
     if (!page?.messages.length || loading) return;
     setLoading(true);

@@ -18,7 +18,7 @@ import { getScheduleDb } from "@/db";
 import CourseBooks from "./course-books";
 import { ResourceSection } from "./resource-section";
 import { curriculum, courses, courseBooks } from "@/db/schema";
-import { canEditSeries } from "@/lib/schedule/access";
+import { canEditContent, canEditSeries } from "@/lib/schedule/access";
 import { getDashboardAccess } from "@/lib/schedule/dashboard-access";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import {
@@ -57,6 +57,8 @@ export default async function CourseResourceView({
   const seriesOptions = access.series;
   const selectedSeries = pickSeries(access, series);
   const canEdit = !!selectedSeries && canEditSeries(access, selectedSeries);
+  const canManageContent =
+    !!selectedSeries && canEditContent(access, selectedSeries);
   const options = selectedSeries
     ? await getSemesterOptions(selectedSeries, canEdit)
     : [];
@@ -98,7 +100,10 @@ export default async function CourseResourceView({
     : catalog;
   const rows = availableCourses.filter((row) => row.type === type);
   const editable =
-    here && here.id === semester?.id && canEdit && here.state !== "archived";
+    here &&
+    here.id === semester?.id &&
+    canManageContent &&
+    here.state !== "archived";
   const basePath =
     type === "theory" ? "/dashboard/theories" : "/dashboard/sessionals";
   const base =
@@ -401,7 +406,7 @@ export default async function CourseResourceView({
                   </Link>
                 </Button>
               )}
-              {editor && "id" in c && (
+              {canEdit && editor && "id" in c && (
                 <CurriculumEditor
                   course={{ ...c, version: editor.expectedVersion }}
                   semester={{ ...editor, type: c.type }}

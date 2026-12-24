@@ -45,6 +45,7 @@ export const classTestState = pgEnum("class_test_state", [
   "cancelled",
 ]);
 export const resultState = pgEnum("result_state", ["score", "absent"]);
+export const studentRole = pgEnum("student_role", ["cr", "cm"]);
 export const profileVisibility = pgEnum("profile_visibility", [
   "private",
   "series",
@@ -73,6 +74,8 @@ export const series = pgTable(
   ],
 );
 
+// Superseded by studentRoles. Kept so a release from before that table still
+// runs while this one is being deployed; drop it in a later migration.
 export const seriesRepresentatives = pgTable(
   "series_representatives",
   {
@@ -85,6 +88,26 @@ export const seriesRepresentatives = pgTable(
   (table) => [
     primaryKey({ columns: [table.seriesCode, table.clerkUserId] }),
     index("series_representatives_clerk_user_id_idx").on(table.clerkUserId),
+  ],
+);
+
+// Roles belong to a roll number, so they apply to both of a student's logins.
+export const studentRoles = pgTable(
+  "student_roles",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    seriesCode: varchar("series_code", { length: 2 })
+      .notNull()
+      .references(() => series.code),
+    role: studentRole("role").notNull(),
+    assignedBy: text("assigned_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roll, t.seriesCode, t.role] }),
+    check("student_roles_roll_format", sql`${t.roll} ~ '^[0-9]{2}08[0-9]{3}$'`),
   ],
 );
 
@@ -599,6 +622,11 @@ export const studentDataLinks = pgTable("student_data_links", {
   linkedAt: timestamp("linked_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
+});
+
+export const studentPresence = pgTable("student_presence", {
+  roll: varchar("roll", { length: 7 }).primaryKey(),
+  seenAt: timestamp("seen_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const chatGroups = pgTable("chat_groups", {

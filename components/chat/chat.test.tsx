@@ -6,7 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Chat from "./chat";
 import { refreshChat, sendMessage, olderMessages } from "@/lib/chat/actions";
 
@@ -19,7 +19,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-it("searches by roll, keeps drafts separate and retries a DM without duplicating it", async () => {
+beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -28,9 +28,52 @@ it("searches by roll, keeps drafts separate and retries a DM without duplicating
       unobserve() {}
     },
   );
+});
+it("shows who is online and drops the status when refreshing fails", async () => {
+  const initial = {
+    groups: [],
+    me: "2408001",
+    messages: [],
+    previews: [],
+    more: false,
+    online: ["2408001", "2408002", "2308003"],
+  };
+  vi.mocked(refreshChat).mockResolvedValue(initial);
+  render(
+    <Chat
+      people={[
+        { roll: "2408002", name: "Anika", image: null },
+        { roll: "2408004", name: "Rafi", image: null },
+      ]}
+      initial={initial}
+      incomplete={false}
+    />,
+  );
+  expect(screen.getByText("Class group · 1 classmate online")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Rafi/ }).textContent).not.toMatch(
+    /Online/,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Anika.*Online/ }));
+  expect(screen.getByText("2408002 · Online")).toBeTruthy();
+
+  vi.mocked(refreshChat).mockRejectedValue(new Error("offline"));
+  // Refreshes are skipped while one is running, so keep asking.
+  await waitFor(() => {
+    fireEvent.focus(window);
+    expect(screen.getByText("2408002 · Offline")).toBeTruthy();
+  });
+});
+it("searches by roll, keeps drafts separate and retries a DM without duplicating it", async () => {
   const me = "2308001",
     roll = "2408002";
-  const initial = { groups: [], me, messages: [], previews: [], more: false };
+  const initial = {
+    groups: [],
+    me,
+    messages: [],
+    previews: [],
+    more: false,
+    online: [],
+  };
   const message = {
     id: 3,
     sender: me,

@@ -5,10 +5,12 @@ import {
   privateResults,
   privateTopicProgress,
   rollAccounts,
+  studentPresence,
 } from "@/db/schema";
 import { studentDataId } from "@/lib/student-data";
 import { studentDirectory } from "@/lib/student-directory";
 import { createGroup, refreshChat, sendMessage } from "./actions";
+import { markOnline } from "@/lib/presence/actions";
 import { history, viewer } from "./queries";
 import { GROUP } from "./model";
 
@@ -74,6 +76,7 @@ it.runIf(process.env.CHAT_DB_TEST)(
           "chat_members",
           "chat_messages",
           "student_data_links",
+          "student_presence",
           "push_subscriptions",
           "roll_accounts",
           "private_attendance",
@@ -175,7 +178,14 @@ it.runIf(process.env.CHAT_DB_TEST)(
           clientId: crypto.randomUUID(),
         });
         state.session.mockResolvedValue({ allowed: true, profile: local });
-        expect((await refreshChat(GROUP)).previews).toHaveLength(2);
+        await tx.insert(studentPresence).values([
+          { roll, seenAt: new Date(0) },
+          { roll: peer, seenAt: new Date(0) },
+        ]);
+        await markOnline();
+        const refreshed = await refreshChat(GROUP);
+        expect(refreshed.previews).toHaveLength(2);
+        expect(refreshed.online).toEqual([roll]);
         expect((await history(peer, GROUP)).messages).toHaveLength(0);
         expect((await history(peer, roll)).messages).toMatchObject([
           { body: "private" },

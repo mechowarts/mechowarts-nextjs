@@ -32,6 +32,7 @@
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.5rem;
+  --online: #16a34a;
   --warning: #935113;
   --warning-surface: #fff1d8;
   --bar-height: calc(3.5rem + env(safe-area-inset-top, 0px));
@@ -68,6 +69,7 @@
   --accent-foreground: #c1f4ed;
   --destructive: #ff98a8;
   --destructive-foreground: #39151a;
+  --online: #4ade80;
   --warning: #ffcc89;
   --warning-surface: #48331e;
   --border: #324345;
@@ -86,6 +88,7 @@
 }
 
 @theme inline {
+  --color-online: var(--online);
   --color-warning: var(--warning);
   --color-warning-surface: var(--warning-surface);
   --color-destructive-foreground: var(--destructive-foreground);

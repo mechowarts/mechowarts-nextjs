@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 export default function RollReview({
   id,
   approved,
+  hasRole,
 }: {
   id: string;
   approved: boolean;
+  hasRole: boolean;
 }) {
   const [error, submit, busy] = useActionState(reviewRoll, "");
   const submitButton = useRef<HTMLButtonElement>(null);
@@ -34,7 +36,10 @@ export default function RollReview({
         title={approved ? "Revoke this login?" : "Reject this request?"}
         description={
           approved
-            ? "This ends all sessions. Registering again creates a new account without the previous marks."
+            ? "This ends all sessions. Registering again creates a new account without the previous marks." +
+              (hasRole
+                ? " Their role stays with the roll number until an administrator removes it."
+                : "")
             : "The student will need to request access again."
         }
         confirm={label}

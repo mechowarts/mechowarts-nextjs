@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { series, seriesRepresentatives } from "@/db/schema";
+import { series, studentRoles } from "@/db/schema";
 
 const state = vi.hoisted(() => ({
   series: [] as Array<{ code: string }>,
-  representatives: [] as Array<{ seriesCode: string; clerkUserId: string }>,
+  roles: [] as Array<{ seriesCode: string; role: "cr" | "cm" }>,
   user: null as null | {
     id: string;
     primaryEmailAddress: {
@@ -36,14 +36,13 @@ vi.mock("@/db", () => ({
     select: () => ({
       from: (table: unknown) => ({
         orderBy: async () => (table === series ? state.series : []),
-        where: async () =>
-          table === seriesRepresentatives ? state.representatives : [],
+        where: async () => (table === studentRoles ? state.roles : []),
       }),
     }),
   }),
 }));
 
-const { canEditSeries, canReadSeries, getScheduleAccess } =
+const { canEditContent, canEditSeries, canReadSeries, getScheduleAccess } =
   await import("./access");
 
 function signedIn(email: string, status = "verified", id = "user_1") {
@@ -60,7 +59,7 @@ beforeEach(() => {
     { code: "23" },
     { code: "24" },
   ];
-  state.representatives = [];
+  state.roles = [];
   state.user = null;
   process.env.SCHEDULE_ADMIN_EMAIL = "2408020@student.ruet.ac.bd";
 });
@@ -129,9 +128,9 @@ describe("getScheduleAccess series visibility (AC-7)", () => {
 
   it("gives a representative their own series plus every assigned series", async () => {
     signedIn("2408011@student.ruet.ac.bd");
-    state.representatives = [
-      { seriesCode: "21", clerkUserId: "user_1" },
-      { seriesCode: "23", clerkUserId: "user_1" },
+    state.roles = [
+      { seriesCode: "21", role: "cr" },
+      { seriesCode: "23", role: "cr" },
     ];
     const access = await getScheduleAccess();
 
@@ -146,7 +145,7 @@ describe("getScheduleAccess series visibility (AC-7)", () => {
 
   it("ignores an assignment to a series that no longer exists", async () => {
     signedIn("2408011@student.ruet.ac.bd");
-    state.representatives = [{ seriesCode: "99", clerkUserId: "user_1" }];
+    state.roles = [{ seriesCode: "99", role: "cr" }];
     const access = await getScheduleAccess();
 
     expect(access?.repSeries).toEqual([]);
@@ -170,12 +169,41 @@ describe("canEditSeries and canReadSeries (AC-8)", () => {
     expect(admin && canReadSeries(admin, "20")).toBe(true);
 
     signedIn("2308015@student.ruet.ac.bd");
-    state.representatives = [{ seriesCode: "21", clerkUserId: "user_1" }];
+    state.roles = [{ seriesCode: "21", role: "cr" }];
     const representative = await getScheduleAccess();
     expect(representative && canEditSeries(representative, "21")).toBe(true);
     expect(representative && canEditSeries(representative, "23")).toBe(false);
     expect(representative && canReadSeries(representative, "21")).toBe(true);
     expect(representative && canReadSeries(representative, "24")).toBe(false);
+  });
+});
+
+describe("content managers", () => {
+  it("lets them change course content but nothing else in the series", async () => {
+    signedIn("2408011@student.ruet.ac.bd");
+    state.roles = [{ seriesCode: "23", role: "cm" }];
+    const access = (await getScheduleAccess())!;
+
+    expect(access.repSeries).toEqual([]);
+    expect(access.editableSeries).toEqual([]);
+    expect(access.contentSeries).toEqual(["23"]);
+    expect(canEditContent(access, "23")).toBe(true);
+    expect(canEditSeries(access, "23")).toBe(false);
+    expect(canReadSeries(access, "23")).toBe(true);
+    expect(canEditContent(access, "24")).toBe(false);
+  });
+
+  it("gives representatives and the administrator the same content access", async () => {
+    signedIn("2408011@student.ruet.ac.bd");
+    state.roles = [
+      { seriesCode: "24", role: "cr" },
+      { seriesCode: "24", role: "cm" },
+    ];
+    expect((await getScheduleAccess())?.contentSeries).toEqual(["24"]);
+
+    state.roles = [];
+    signedIn("2408020@student.ruet.ac.bd");
+    expect((await getScheduleAccess())?.contentSeries).toHaveLength(4);
   });
 });
 
@@ -197,17 +225,17 @@ describe("administrator setting (AC-7)", () => {
   });
 });
 
-it("does not grant Clerk roles or identity to a matching roll login", async () => {
+it("gives a roll login its assigned roles but never administrator access", async () => {
   localSession.mockResolvedValueOnce({
     allowed: true,
     pendingApproval: false,
     profile: { id: "roll:example", roll: "2408020", email: "" },
   });
-  state.representatives = [{ seriesCode: "21", clerkUserId: "roll:example" }];
+  state.roles = [{ seriesCode: "21", role: "cr" }];
   const access = await getScheduleAccess();
   expect(access?.isAdmin).toBe(false);
-  expect(access?.editableSeries).toEqual([]);
-  expect(access?.series.map((s) => s.code)).toEqual(["24"]);
+  expect(access?.editableSeries).toEqual(["21"]);
+  expect(access?.series.map((s) => s.code)).toEqual(["21", "24"]);
   expect(access?.userId).toBe("roll:example");
   expect(access?.studentId).toBe("student:2408020");
 });
