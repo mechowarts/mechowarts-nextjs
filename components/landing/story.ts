@@ -11,6 +11,7 @@ function course(code: string): Course {
 export const courses = {
   lab: course("MTE 1102"),
   sensors: course("MTE 2205"),
+  motors: course("EEE 2287"),
   micro: course("MTE 3103"),
   training: course("MTE 3100"),
   vision: course("MTE 4103"),

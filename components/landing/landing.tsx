@@ -66,7 +66,7 @@ export default function Landing() {
         </p>
       </Opening>
       <YearOne lab={courses.lab} arduino={courses.micro} />
-      <YearTwo sensors={courses.sensors} />
+      <YearTwo sensors={courses.sensors} motors={courses.motors} />
       <YearThree micro={courses.micro} />
       <YearFour
         vision={courses.vision}

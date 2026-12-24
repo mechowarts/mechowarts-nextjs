@@ -1,5 +1,11 @@
+/* A dark hall for the demo. The curtain lifts on graduation day. */
 .finale {
+  --arm: min(52rem, 160vw, 92svh);
   background: linear-gradient(#bfe6ee, #eef8ef 60%);
+}
+/* The curtain clears the copy last, so its color waits for it. */
+.finale[data-day] [class*="copy"] {
+  transition-delay: 0.75s;
 }
 .sun {
   position: absolute;
@@ -13,50 +19,139 @@
 }
 .campus {
   position: absolute;
-  bottom: 0;
+  bottom: 6%;
   width: 100%;
   height: 56%;
+}
+.curtain {
+  position: absolute;
+  inset: 0;
+  border-bottom: 0.75rem solid #f2bd58;
+  background:
+    linear-gradient(rgb(11 24 27 / 55%), transparent 45%),
+    repeating-linear-gradient(
+      90deg,
+      #0c3f43 0,
+      #14565a 1.75rem,
+      #0a3438 3.25rem,
+      #0c3f43 4rem
+    );
+  transition: transform 1.3s cubic-bezier(0.6, 0, 0.3, 1);
+}
+.finale[data-day] .curtain {
+  transform: translateY(-102%);
+}
+.spot {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 42% 62% at 40% 66%,
+    rgb(255 226 150 / 42%),
+    rgb(255 214 120 / 10%) 60%,
+    transparent
+  );
+  transition: opacity 0.6s;
+}
+.finale[data-day] .spot {
+  opacity: 0;
+}
+.boards {
+  position: absolute;
+  inset: auto 0 0;
+  height: 15%;
+  border-top: 8px solid #a8703f;
+  background: repeating-linear-gradient(
+    90deg,
+    #8a5a31 0,
+    #8a5a31 7rem,
+    #7a4e29 7rem,
+    #7a4e29 7.25rem
+  );
 }
 .action {
   position: relative;
   z-index: 3;
   max-width: 80rem;
   margin-inline: auto;
-  padding: 1.25rem 1.25rem 0;
+  padding: 1rem 1.25rem 0;
+  pointer-events: none;
+}
+.action button {
+  pointer-events: auto;
 }
 .arm {
   position: absolute;
-  left: max(1.5rem, calc(50% - 38rem));
-  bottom: 5%;
-  height: 42%;
+  z-index: 1;
+  /* End the table just short of the friends, clear of the copy. */
+  left: calc(54% - var(--arm) * 0.82);
+  bottom: 9%;
+  width: var(--arm);
+  aspect-ratio: 900 / 520;
+  pointer-events: none;
+}
+.seen {
+  paint-order: stroke;
+}
+.handle {
+  position: absolute;
+  width: 12%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.handle[data-idle] {
+  border: 3px dashed rgb(255 240 200 / 80%);
+}
+.handle:active {
+  cursor: grabbing;
+}
+.handle:has(:focus-visible) {
+  outline: 3px solid var(--lamp);
+  outline-offset: 2px;
 }
 .crew {
   position: absolute;
-  z-index: 1;
-  right: 7%;
-  bottom: 5%;
+  right: 5%;
+  bottom: 9%;
   display: flex;
-  height: 48%;
+  height: 46%;
 }
 .crew svg {
   height: 100%;
   overflow: visible;
 }
 .crew svg + svg {
-  margin-left: -1.25rem;
+  margin-left: -2.5rem;
 }
 .crew [data-cap] {
   transform-box: fill-box;
   transform-origin: center;
 }
-.confetti {
+.card {
+  position: absolute;
+  z-index: 1;
+  top: 9%;
+  right: 24%;
+}
+.crowd {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  width: 100%;
+  height: 13%;
+  pointer-events: none;
+}
+.sky {
   position: absolute;
   inset: 0;
   z-index: 2;
   overflow: hidden;
   pointer-events: none;
 }
-.confetti i {
+.sky i {
   position: absolute;
   top: 34%;
   width: 0.5rem;
@@ -64,14 +159,20 @@
   border-radius: 2px;
   background: #e29834;
 }
-.confetti i:nth-child(3n) {
+.sky i:nth-of-type(3n) {
   background: #17948a;
 }
-.confetti i:nth-child(3n + 1) {
+.sky i:nth-of-type(3n + 1) {
   background: #ed875c;
 }
-.confetti i:nth-child(even) {
+.sky i:nth-of-type(even) {
   top: 22%;
+}
+.flyer {
+  position: absolute;
+  top: 100%;
+  width: var(--size);
+  overflow: visible;
 }
 
 @media (min-width: 640px) {
@@ -81,25 +182,69 @@
 }
 @media (max-width: 899px) {
   .arm {
+    left: 50%;
+    bottom: 11%;
+    transform: translateX(-50%);
+    transition: opacity 0.4s;
+  }
+  .spot {
+    background: radial-gradient(
+      ellipse 80% 45% at 50% 70%,
+      rgb(255 226 150 / 38%),
+      transparent
+    );
+  }
+  .card {
     display: none;
+  }
+  .flyer {
+    width: calc(var(--size) * 0.6);
   }
   .sun {
     top: 2%;
     right: -4%;
     opacity: 0.6;
   }
+  /* There is only room for the arm or the friends, so they swap. */
   .crew {
     right: 50%;
     height: 38%;
     transform: translateX(50%);
+    opacity: 0;
+    transition: opacity 0.4s;
   }
-  .crew svg + svg {
-    margin-left: -2.5rem;
+  .finale[data-day] .crew {
+    opacity: 1;
+  }
+  .finale[data-day] .arm {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .confetti i {
+  .sky i {
     animation: fall 2.4s cubic-bezier(0.3, 0.1, 0.6, 1) both;
+  }
+  .flyer {
+    animation: toss 2.3s both;
+  }
+}
+@keyframes toss {
+  from {
+    transform: translateY(0) rotate(0);
+    animation-timing-function: cubic-bezier(0.15, 0.6, 0.4, 1);
+  }
+  48% {
+    transform: translateY(var(--peak)) rotate(calc(var(--spin) * 0.5));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.4);
+  }
+  to {
+    transform: translateY(12rem) rotate(var(--spin));
   }
 }
 @keyframes fall {
@@ -112,10 +257,5 @@
   to {
     transform: translateY(60svh) rotate(240deg);
     opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: no-preference) and (min-height: 37rem) and (scripting: enabled) {
-  .finale {
-    height: 200svh;
   }
 }

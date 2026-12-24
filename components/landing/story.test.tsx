@@ -1,28 +1,17 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import curriculum from "@/data/curriculum.json";
 import { elbowFor, withinReach } from "./arm";
 import Roads from "./roads";
 import { courses, credits, roads } from "./story";
 import YearThree, { poseAt, reach } from "./year-three";
-import YearTwo, { lightAt } from "./year-two";
+import { OPENING, restAt, step } from "./year-four";
+import { drive, sense } from "./year-two";
 
-const scroll = vi.hoisted(() => ({
-  to: (() => {}) as (progress: number) => void,
-}));
 vi.mock("./scene", async (original) => ({
   ...(await original<typeof import("./scene")>()),
-  trackScroll: (_: HTMLElement, report: (progress: number) => void) => {
-    scroll.to = report;
-    return () => {};
-  },
+  trackScroll: () => () => {},
 }));
 beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true })));
 afterEach(() => {
@@ -36,25 +25,40 @@ it("names courses from the syllabus, in the year each scene is set", () => {
   expect(courses.lab.title).toBe("Mechatronic Systems Sessional");
   expect(year(courses.lab.code)).toBe("1");
   expect(year(courses.sensors.code)).toBe("2");
+  expect(year(courses.motors.code)).toBe("2");
   expect(year(courses.micro.code)).toBe("3");
   expect(year(courses.vision.code)).toBe("4");
   expect(year(courses.project.code)).toBe("4");
   expect(credits).toBe(160);
 });
 
-it("follows the scroll until the visitor takes hold of the sun", () => {
-  render(<YearTwo sensors={courses.sensors} />);
-  const status = () => screen.getByRole("status").textContent;
-  expect(lightAt(0)).toBe(980);
-  act(() => scroll.to(0.7));
-  expect(status()).toContain("by itself");
-  act(() => scroll.to(0));
-  expect(status()).toContain("Drag the sun");
-  const time = screen.getByRole<HTMLInputElement>("slider");
-  fireEvent.change(time, { target: { value: "80" } });
-  expect(status()).toContain("by itself");
-  act(() => scroll.to(0.3));
-  expect(time.value).toBe("80");
+it("drives the robot to the light and reads the nearer side brighter", () => {
+  let robot = { x: 0, y: 0, heading: 0 };
+  const light = { x: 200, y: -300 };
+  const { left, right } = sense(robot, light);
+  expect(left).toBeGreaterThan(right);
+  for (let i = 0; i < 240; i++) robot = drive(robot, light, 1 / 60, 400);
+  expect(Math.hypot(robot.x - light.x, robot.y - light.y)).toBeLessThan(16);
+});
+
+it.each([350, 480, 600, 680])(
+  "finds and lifts a block dropped at %i",
+  (blockX) => {
+    let demo = { ...OPENING, blockX, blockY: 160, started: true };
+    for (let i = 0; i < 40; i++) demo = step(demo, 1 / 60);
+    expect(demo.blockY).toBe(restAt(blockX));
+    expect(demo.held).toBe(false);
+    for (let i = 0; i < 240; i++) demo = step(demo, 1 / 60);
+    expect(demo.held).toBe(true);
+    expect(demo.blockY).toBeLessThan(220);
+  },
+);
+
+it("only watches while the visitor holds the block", () => {
+  let demo = { ...OPENING, dragged: true, started: true, blockX: 640 };
+  for (let i = 0; i < 300; i++) demo = step(demo, 1 / 60);
+  expect(demo.held).toBe(false);
+  expect(demo.x).toBeCloseTo(640, 0);
 });
 
 it("picks up the block and releases it only on the pad", () => {

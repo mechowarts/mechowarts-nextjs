@@ -48,10 +48,12 @@ export default function Arm({
   x,
   y,
   closed,
+  camera = false,
 }: {
   x: number;
   y: number;
   closed: boolean;
+  camera?: boolean;
 }) {
   const elbow = elbowFor(x, y);
   const wrist = y - CLAW;
@@ -95,6 +97,12 @@ export default function Arm({
           strokeWidth="5"
         />
       ))}
+      {camera && (
+        <g transform={`translate(${x + 24} ${wrist - 6})`} strokeWidth="4">
+          <rect x="0" y="-16" width="38" height="32" rx="6" fill="#26505a" />
+          <circle cx="19" cy="0" r="9" fill="#7de3d4" />
+        </g>
+      )}
     </g>
   );
 }
