@@ -4,7 +4,7 @@ import { refreshChat } from "@/lib/chat/actions";
 import { GROUP, isThreadId } from "@/lib/chat/model";
 import Chat from "@/components/chat/chat";
 
-export const metadata = { title: "Chat | Mechowarts" };
+export const metadata = { title: "Chat" };
 
 export default async function ChatPage({
   searchParams,

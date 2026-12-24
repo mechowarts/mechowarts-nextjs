@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { UserRound } from "lucide-react";
 
 export default function TeacherAvatar({
   name,
@@ -29,13 +29,15 @@ export default function TeacherAvatar({
         referrerPolicy="no-referrer"
         className="object-top"
       />
-      <AvatarFallback
-        className={cn(
-          "bg-secondary text-secondary-foreground font-semibold",
-          compact ? "text-[9px]" : "text-xs",
+      <AvatarFallback className="bg-secondary text-secondary-foreground text-sm font-semibold">
+        {/* Letters this small can't be read, and the name sits beside it. */}
+        {compact ? (
+          <UserRound className="size-3" />
+        ) : name === "Teacher not set" ? (
+          "?"
+        ) : (
+          initials.toUpperCase()
         )}
-      >
-        {name === "Teacher not set" ? "?" : initials.toUpperCase()}
       </AvatarFallback>
     </Avatar>
   );

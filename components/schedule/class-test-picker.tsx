@@ -49,7 +49,7 @@ export default function ClassTestPicker({
                   <span className="truncate">
                     {entry.courseCode} · {teacher.teacherName}
                   </span>
-                  <span className="text-muted-foreground truncate text-xs">
+                  <span className="text-muted-foreground truncate text-sm">
                     P{entry.firstPeriod}
                     {entry.periodCount > 1 &&
                       "–P" + (entry.firstPeriod + entry.periodCount - 1)}{" "}

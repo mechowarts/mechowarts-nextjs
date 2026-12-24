@@ -1,21 +1,22 @@
 "use client";
 import ConfirmAction from "@/components/shared/confirm-action";
 import { useActionState, useRef } from "react";
+import { Ban } from "lucide-react";
 import { reviewRoll } from "@/lib/roll-actions";
 import { Button } from "@/components/ui/button";
 
 export default function RollReview({
   id,
   approved,
-  hasRole,
+  hasRole = false,
 }: {
   id: string;
   approved: boolean;
-  hasRole: boolean;
+  hasRole?: boolean;
 }) {
   const [error, submit, busy] = useActionState(reviewRoll, "");
   const submitButton = useRef<HTMLButtonElement>(null);
-  const label = approved ? "Revoke" : "Reject";
+  const label = approved ? "Revoke login" : "Reject";
   return (
     <form action={submit} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
@@ -45,7 +46,14 @@ export default function RollReview({
         confirm={label}
         onConfirm={() => submitButton.current?.click()}
       >
-        <Button type="button" size="sm" variant="destructive" disabled={busy}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="text-danger"
+          disabled={busy}
+        >
+          {approved && <Ban aria-hidden />}
           {label}
         </Button>
       </ConfirmAction>

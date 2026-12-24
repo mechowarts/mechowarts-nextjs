@@ -16,6 +16,7 @@ vi.mock("@/lib/focus/actions", () => ({ changeTimer: vi.fn() }));
 vi.mock("@/lib/focus/data", () => ({
   activeTimer: async () => ({ session: null, now: 0 }),
   tags: async () => [{ id: "one", code: "MTE 3101", title: "Control Systems" }],
+  focusDays: async () => [],
   focusStats: vi.fn(async () => ({
     today: 25,
     minutes: 75,
@@ -28,20 +29,21 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
-it("shows a code-only tag and links to stats without querying the leaderboard", async () => {
+it("shows the course code and leaves the leaderboard to the stats page", async () => {
   render(await Pomodoro({ searchParams: Promise.resolve({ course: "one" }) }));
   expect(screen.getByRole("combobox").textContent).toBe("MTE 3101");
-  expect(screen.getByRole("link", { name: /Stats/ }).getAttribute("href")).toBe(
-    "/dashboard/pomodoro/stats",
-  );
   expect(focusStats).not.toHaveBeenCalled();
 });
 it("shows personal totals and series rankings on the stats route", async () => {
   render(await Stats());
   expect(focusStats).toHaveBeenCalledWith("2308001");
-  expect(screen.getByText("25m")).toBeTruthy();
-  expect(screen.getByText(/2308001/)).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    "1 h 15 min of focus this week",
+  );
   expect(
-    screen.getByRole("link", { name: /Back to timer/ }).getAttribute("href"),
-  ).toBe("/dashboard/pomodoro");
+    screen.getByText("25 min of it today. 3 sessions finished this week."),
+  ).toBeTruthy();
+  expect(screen.getByText("You").parentElement?.textContent).toContain(
+    "1 h 15 min",
+  );
 });

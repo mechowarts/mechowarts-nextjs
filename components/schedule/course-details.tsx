@@ -65,7 +65,7 @@ export function CalendarMarks({
         <Button
           size="xs"
           variant="secondary"
-          className="text-primary relative z-10 px-2 text-xs"
+          className="relative z-10 px-2"
           aria-label={(score ? "Edit" : "Add") + " marks for CT " + test.slot}
         >
           {score ?? "Add marks"}
@@ -121,7 +121,7 @@ export default function CourseDetails({
         {[...new Set(info.periods)].map((period) => (
           <span
             key={period}
-            className="bg-muted rounded-md px-2 py-1 text-xs font-medium"
+            className="bg-muted rounded-md px-2 py-1 text-sm font-medium"
           >
             {period}
           </span>
@@ -138,9 +138,9 @@ export default function CourseDetails({
         )}
       </div>
       {current && (
-        <section className="bg-primary/5 space-y-2 rounded-xl border p-3 text-sm">
+        <section className="border-line space-y-2 border-y py-4 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <h3 className="font-semibold">My attendance</h3>
+            <h3 className="text-section">My attendance</h3>
             <AttendanceButtons
               entry={entry}
               info={info}
@@ -166,22 +166,22 @@ export default function CourseDetails({
               ],
             ].map(([label, value]) => (
               <div key={label} className="flex flex-col-reverse">
-                <dt className="text-muted-foreground text-xs">{label}</dt>
+                <dt className="text-muted-foreground text-sm">{label}</dt>
                 <dd className="text-base font-semibold tracking-tight sm:text-lg">
                   {value}
                 </dd>
               </div>
             ))}
           </dl>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             {stats.recorded - stats.attended} absent · {stats.recorded}{" "}
             completed
           </p>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-            <label className="flex items-center gap-1.5 text-xs">
+            <label className="flex items-center gap-1.5 text-sm">
               Target
               <Input
-                className="bg-background h-7 w-16 px-2 text-sm"
+                className="w-20"
                 type="number"
                 min={1}
                 max={100}
@@ -190,7 +190,7 @@ export default function CourseDetails({
               />
               %
             </label>
-            <p className="text-primary text-xs font-semibold">
+            <p className="text-sm font-semibold">
               {!Number.isInteger(target) || target < 1 || target > 100
                 ? "Enter 1–100%."
                 : stats.rate === null
@@ -201,7 +201,7 @@ export default function CourseDetails({
                       " percentage points below target"}
             </p>
           </div>
-          <details className="text-muted-foreground text-xs">
+          <details className="text-muted-foreground text-sm">
             <summary className="cursor-pointer">
               Estimate only · How it works
             </summary>
@@ -214,10 +214,10 @@ export default function CourseDetails({
         </section>
       )}
       {!!tests.length && (
-        <details open={!current} className="group rounded-xl border text-sm">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 font-semibold">
+        <details open={!current} className="group border-line border-b text-sm">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-base font-semibold">
             Class tests{" "}
-            <span className="text-muted-foreground text-xs">
+            <span className="text-muted-foreground text-sm">
               {tests.length}
             </span>
             <ChevronDown
@@ -225,11 +225,11 @@ export default function CourseDetails({
               aria-hidden
             />
           </summary>
-          <div className="divide-y border-t">
+          <div className="divide-line border-line divide-y border-t">
             {tests.map((test) => {
               const past = test.date && test.date < today;
               return (
-                <div className="px-3 py-2 text-xs" key={test.id}>
+                <div className="py-3 text-sm" key={test.id}>
                   <div className="flex flex-wrap justify-between gap-1 font-medium">
                     <span>
                       CT {test.slot} ·{" "}

@@ -7,7 +7,7 @@ it("declares an installable standalone app with maskable icons", () => {
   expect(data.start_url).toBe("/dashboard");
   expect(data.scope).toBe("/");
   expect(data.display).toBe("standalone");
-  expect(data.theme_color).toBe("#0f766e");
+  expect(data.theme_color).toBe("#0b6e66");
   const icons = data.icons ?? [];
   expect(icons).toEqual(
     expect.arrayContaining([

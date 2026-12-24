@@ -1,4 +1,3 @@
-import { ShieldCheck } from "lucide-react";
 import { cookies } from "next/headers";
 import DashboardShell from "@/components/dashboard/dashboard-shell";
 import { SIDEBAR_COOKIE } from "@/components/dashboard/sidebar-cookie";
@@ -13,9 +12,11 @@ import {
   getDashboardAccess,
   toggleDashboardEdit,
 } from "@/lib/schedule/dashboard-access";
-import { Button } from "@/components/ui/button";
 
-export const metadata = { robots: { index: false, follow: false } };
+export const metadata = {
+  title: { template: "%s | Mechowarts", default: "Mechowarts" },
+  robots: { index: false, follow: false },
+};
 export default async function DashboardLayout({
   children,
 }: Readonly<{
@@ -36,29 +37,10 @@ export default async function DashboardLayout({
   return (
     <DashboardShell
       profile={profile}
-      isAdmin={!!access?.isAdmin}
       canManage={!!access?.editableSeries.length}
       defaultCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "1"}
-      editToggle={
-        access?.isAdmin && (
-          <form action={toggleDashboardEdit}>
-            <Button
-              size="icon-sm"
-              aria-label="Admin editing"
-              title={
-                dashboard?.isAdmin
-                  ? "Turn off admin editing"
-                  : "Turn on admin editing"
-              }
-              type="submit"
-              variant={dashboard?.isAdmin ? "default" : "outline"}
-              aria-pressed={dashboard?.isAdmin}
-            >
-              <ShieldCheck aria-hidden />
-            </Button>
-          </form>
-        )
-      }
+      editing={access?.isAdmin ? !!dashboard?.isAdmin : undefined}
+      toggleEditing={access?.isAdmin ? toggleDashboardEdit : undefined}
     >
       <Presence />
       {children}

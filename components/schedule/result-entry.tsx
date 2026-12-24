@@ -58,7 +58,7 @@ export default function ResultEntry({
     <div className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-[108px] space-y-1">
-          <Label htmlFor={`result-state-${assessmentId}`} className="text-xs">
+          <Label htmlFor={`result-state-${assessmentId}`} className="text-sm">
             Result
           </Label>
           <Select
@@ -67,7 +67,7 @@ export default function ResultEntry({
           >
             <SelectTrigger
               id={`result-state-${assessmentId}`}
-              className="border-b-input w-full border-b px-2"
+              className="w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -79,7 +79,7 @@ export default function ResultEntry({
         </div>
         {state === "score" ? (
           <div className="w-[92px] space-y-1">
-            <Label htmlFor={`result-score-${assessmentId}`} className="text-xs">
+            <Label htmlFor={`result-score-${assessmentId}`} className="text-sm">
               {kind === "test" ? "Out of 20" : "Marks"}
             </Label>
             <Input
@@ -103,11 +103,11 @@ export default function ResultEntry({
           {action.pending ? "Saving…" : "Save marks"}
         </Button>
         {result ? (
-          <span className="text-muted-foreground pb-2 text-xs">
+          <span className="text-muted-foreground pb-2 text-sm">
             Saved {result.state === "absent" ? "as absent" : "score"}
           </span>
         ) : (
-          <span className="text-muted-foreground pb-2 text-xs">
+          <span className="text-muted-foreground pb-2 text-sm">
             Not saved yet
           </span>
         )}

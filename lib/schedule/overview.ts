@@ -1,9 +1,4 @@
-import {
-  attendanceStats,
-  finishedBy,
-  occurrenceId,
-  semesterClasses,
-} from "./attendance";
+import { semesterClasses } from "./attendance";
 import { groupsOverlap } from "./groups";
 import { calendarFinals, teachingWeekStarts } from "./calendar";
 import { buildWeekEntries } from "./routine";
@@ -35,6 +30,14 @@ const LOOK_AHEAD_DAYS = 14;
 
 const routineKinds = { class: "Class", lab: "Lab", test: "Class test" };
 
+/** The class tests a student may see. */
+export function visibleTests(data: SemesterData) {
+  if (!data.semester.routinePublishedAt) return [];
+  return data.classTests.filter(
+    (test) => data.semester.testsPublishedAt || test.published,
+  );
+}
+
 export function overview(
   data: SemesterData | null,
   roll: string,
@@ -42,28 +45,11 @@ export function overview(
 ) {
   const group = Number(roll.slice(-3)) <= 30 ? "first" : "second";
   const visible = data?.semester.routinePublishedAt
-    ? {
-        ...data,
-        classTests: data.classTests.filter(
-          (t) => data.semester.testsPublishedAt || t.published,
-        ),
-      }
+    ? { ...data, classTests: visibleTests(data) }
     : null;
-  const absences = new Set(
-    data?.attendance
-      ?.filter((a) => !a.present)
-      .map((a) => a.courseId + "/" + a.occurrence),
-  );
   const classes = (visible ? semesterClasses(visible) : []).filter((e) =>
     groupsOverlap(group, e.labGroup),
   );
-  const sessions = classes.map((e) => ({
-    id: occurrenceId(e),
-    finished: finishedBy(e),
-    courseId: e.courseId,
-    date: e.date,
-    present: !absences.has(e.courseId + "/" + occurrenceId(e)),
-  }));
 
   const course = (id: string) => data?.courses.find((c) => c.id === id);
   const assessments: Assessment[] = (
@@ -102,7 +88,7 @@ export function overview(
         end: range?.endTime ?? "",
         code: course(t.courseId)?.code ?? "",
         title: course(t.courseId)?.title ?? "",
-        kind: "CT " + t.slotNumber,
+        kind: routineKinds.test,
         room: t.room ?? "",
         teacher:
           course(t.courseId)?.teachers.find(
@@ -140,24 +126,7 @@ export function overview(
     if (items.length) next = { date, items };
   }
 
-  return {
-    group,
-    agenda: agendaFor(today),
-    next,
-    attendance: attendanceStats(sessions, today, 75),
-    courses: (data?.courses ?? []).map((c) => ({
-      ...c,
-      stats: attendanceStats(
-        sessions.filter((s) => s.courseId === c.id),
-        today,
-        75,
-      ),
-    })),
-    upcoming: assessments
-      .filter((e) => e.date > today)
-      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-      .slice(0, 4),
-  };
+  return { group, agenda: agendaFor(today), next };
 }
 
 function routineItem(e: RoutineGridEntry): AgendaItem {

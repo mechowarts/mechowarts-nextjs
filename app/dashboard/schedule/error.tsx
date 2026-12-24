@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { RefreshCcw } from "lucide-react";
-
+import EmptyNote from "@/components/shared/empty-note";
 import { Button } from "@/components/ui/button";
 
 export default function ScheduleError({
@@ -17,19 +16,13 @@ export default function ScheduleError({
   }, [error]);
 
   return (
-    <div className="border-destructive/30 bg-card rounded-xl border p-8 text-center">
-      <h2 className="text-foreground text-lg font-semibold">
-        We could not load the schedule
-      </h2>
-      <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
-        The database may be temporarily unavailable. Your saved data is safe.
-        Try again, and if the problem continues, contact the schedule
-        administrator.
-      </p>
-      <Button type="button" className="mt-4" onClick={reset}>
-        <RefreshCcw className="h-4 w-4" aria-hidden="true" />
-        Try again
-      </Button>
+    <div role="alert" className="px-4.5 lg:px-7.5">
+      <EmptyNote
+        title="The schedule did not load"
+        action={<Button onClick={reset}>Try again</Button>}
+      >
+        Your saved data is safe. Try again in a moment.
+      </EmptyNote>
     </div>
   );
 }

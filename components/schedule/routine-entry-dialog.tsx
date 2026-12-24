@@ -1,9 +1,11 @@
 "use client";
 
+import ConfirmAction from "@/components/shared/confirm-action";
 import CalendarEntryLink from "./calendar-entry-link";
 
 import { useState } from "react";
 
+import Choice from "@/components/shared/choice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -107,9 +109,9 @@ export default function RoutineEntryDialog(props: Props) {
         if (!open) props.close();
       }}
     >
-      <DialogContent className="overflow-y-auto sm:max-h-[90dvh] sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader className="pr-9">
-          <DialogTitle className="text-sm">
+          <DialogTitle>
             {props.weeklyOnly && entry
               ? entry.courseCode + " settings"
               : props.initial.vacation
@@ -365,14 +367,6 @@ function EntryFields({
     );
   };
   const remove = () => {
-    if (
-      !window.confirm(
-        weeklyOnly && meeting
-          ? "Delete this weekly entry for the whole semester?"
-          : "Delete this entry?",
-      )
-    )
-      return;
     if (!weeklyOnly && meeting && entry) {
       return action.run(
         () =>
@@ -405,13 +399,28 @@ function EntryFields({
         <div className="space-y-2">
           <p>{formatDateLabel(targetDate)}</p>
           {!test && plans.length > 0 && (
-            <select
-              className="bg-card w-full rounded-md border p-2"
-              aria-label="Class test"
+            <Choice
+              className="w-full"
+              label="Class test"
               value={plan}
-              onChange={(e) => {
-                const t = plans.find((t) => t.id === e.target.value);
-                setPlan(e.target.value);
+              options={[
+                ["", "New class test"],
+                ...plans.map(
+                  (t) =>
+                    [
+                      t.id,
+                      "CT " +
+                        t.slotNumber +
+                        " · " +
+                        teacherLabel(t.teacherAssignmentId) +
+                        " · Week " +
+                        (t.plannedWeek ?? "not set"),
+                    ] as const,
+                ),
+              ]}
+              onChange={(id) => {
+                const t = plans.find((t) => t.id === id);
+                setPlan(id);
                 setSelection({
                   topicKeys: t?.topicKeys ?? [],
                   slideIds: t?.slideIds ?? [],
@@ -421,15 +430,7 @@ function EntryFields({
                   setRoom(t.room ?? "");
                 }
               }}
-            >
-              <option value="">New class test</option>
-              {plans.map((t) => (
-                <option key={t.id} value={t.id}>
-                  CT {t.slotNumber} · {teacherLabel(t.teacherAssignmentId)} ·
-                  Week {t.plannedWeek ?? "TBD"}
-                </option>
-              ))}
-            </select>
+            />
           )}
         </div>
       )}
@@ -454,10 +455,7 @@ function EntryFields({
             }}
             disabled={!!test || courses.length === 0}
           >
-            <SelectTrigger
-              id="meeting-course"
-              className="border-b-input w-full border-b px-2"
-            >
+            <SelectTrigger id="meeting-course" className="w-full">
               <SelectValue placeholder="Choose course" />
             </SelectTrigger>
             <SelectContent>
@@ -514,7 +512,7 @@ function EntryFields({
               alternatingLab(selectedCourse) &&
               labGroup &&
               labGroup !== "pending" && (
-                <p className="text-muted-foreground text-xs">
+                <p className="text-muted-foreground text-sm">
                   {labLabels[groupForWeek(labGroup, 1)!]} on odd teaching weeks.
                 </p>
               )}
@@ -534,7 +532,7 @@ function EntryFields({
                 value={labSwitch}
                 onChange={(event) => setLabSwitch(event.target.value)}
               />
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-sm">
                 Applies to both groups for this course.
               </p>
             </div>
@@ -551,7 +549,7 @@ function EntryFields({
               value={switchWeek}
               onChange={(e) => setSwitchWeek(e.target.value)}
             />
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground text-sm">
               {switchWeek
                 ? teacherLabel(second) +
                   " takes over from week " +
@@ -567,10 +565,7 @@ function EntryFields({
             value={day}
             onValueChange={(value) => setDay(value as ScheduleDayName)}
           >
-            <SelectTrigger
-              id="meeting-day"
-              className="border-b-input w-full border-b px-2"
-            >
+            <SelectTrigger id="meeting-day" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -612,10 +607,7 @@ function EntryFields({
                   }
                 }}
               >
-                <SelectTrigger
-                  id="meeting-first-period"
-                  className="border-b-input w-full border-b px-2"
-                >
+                <SelectTrigger id="meeting-first-period" className="w-full">
                   <SelectValue placeholder="Choose period" />
                 </SelectTrigger>
                 <SelectContent>
@@ -634,10 +626,7 @@ function EntryFields({
                 value={periodCount}
                 onValueChange={setPeriodCount}
               >
-                <SelectTrigger
-                  id="meeting-period-count"
-                  className="border-b-input w-full border-b px-2"
-                >
+                <SelectTrigger id="meeting-period-count" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -706,11 +695,26 @@ function EntryFields({
           );
         })}
       <ActionError error={action.error} />
-      <div className="bg-popover sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t py-3">
+      <div className="bg-popover sticky -bottom-6 z-10 -mb-6 flex flex-wrap justify-end gap-2 border-t pt-3 pb-6">
         {entry && (
-          <Button variant="ghost" disabled={action.pending} onClick={remove}>
-            Delete
-          </Button>
+          <ConfirmAction
+            title="Delete this entry?"
+            description={
+              weeklyOnly && meeting
+                ? "It is removed from every week of the semester."
+                : "It disappears from everyone’s calendar."
+            }
+            confirm="Delete"
+            onConfirm={remove}
+          >
+            <Button
+              variant="ghost"
+              className="text-danger"
+              disabled={action.pending}
+            >
+              Delete
+            </Button>
+          </ConfirmAction>
         )}
         <Button
           disabled={action.pending || !courseId || !teacherId || !firstPeriod}
@@ -825,21 +829,26 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
             >
               Edit
             </Button>
-            <Button
-              size="sm"
-              type="button"
-              variant="outline"
-              disabled={action.pending}
-              onClick={() => {
-                if (confirm("Remove this vacation and resume classes?"))
-                  void action.run(
-                    () => changeVacationAction({ ...base, ...v, remove: true }),
-                    close,
-                  );
-              }}
+            <ConfirmAction
+              title={"Remove " + v.name + "?"}
+              description="Classes on these days show on the calendar again."
+              confirm="Remove"
+              onConfirm={() =>
+                void action.run(
+                  () => changeVacationAction({ ...base, ...v, remove: true }),
+                  close,
+                )
+              }
             >
-              Remove
-            </Button>
+              <Button
+                size="sm"
+                type="button"
+                variant="outline"
+                disabled={action.pending}
+              >
+                Remove
+              </Button>
+            </ConfirmAction>
           </div>
         ))}
       <ActionError error={action.error} />

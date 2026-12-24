@@ -4,7 +4,12 @@ import { getStudentSession } from "@/lib/student-session";
 import { redirect } from "next/navigation";
 import { siteUrl } from "@/lib/site";
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import { cn } from "@/lib/utils";
 import styles from "./home.module.css";
+
+// The landing page keeps its own type. The rest of the app uses Anek.
+const inter = Inter({ subsets: ["latin"] });
 
 const title = "Mechowarts | RUET Mechatronics Student Portal";
 const description =
@@ -39,7 +44,7 @@ export default async function Home() {
   const session = await getStudentSession();
   if (session?.allowed) redirect("/dashboard");
   return (
-    <div className={styles.home}>
+    <div className={cn(styles.home, inter.className)}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

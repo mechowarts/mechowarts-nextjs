@@ -43,7 +43,7 @@ export default function NewGroup({
           New group
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="overflow-y-auto">
         <DialogHeader>
           <DialogTitle>New group</DialogTitle>
           <DialogDescription>

@@ -6,8 +6,8 @@ import { countdown } from "@/lib/focus/format";
 import { useFocus } from "@/lib/focus/store";
 import { cn } from "@/lib/utils";
 
-/** The running countdown beside the Pomodoro link. */
-export default function FocusBadge({ compact }: { compact: boolean }) {
+/** The running countdown beside the Practice link. */
+export default function FocusBadge() {
   const { session, breakEndsAt } = useFocus();
   const [now, setNow] = useState(0);
   const end = session ? session.endsAt?.getTime() : breakEndsAt;
@@ -29,10 +29,9 @@ export default function FocusBadge({ compact }: { compact: boolean }) {
       className={cn(
         "flex items-center gap-1 text-xs font-semibold tabular-nums",
         session && end ? "text-primary" : "text-muted-foreground",
-        compact && "text-[10px]",
       )}
     >
-      {!end && !compact && <Pause className="size-3" />}
+      {!end && <Pause className="size-3" />}
       {countdown(end ? end - now : (session?.pausedMs ?? 0))}
     </span>
   );

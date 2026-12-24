@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import Choice from "@/components/shared/choice";
 
 export type DirectoryGroup = {
   title: string;
@@ -22,7 +23,7 @@ export type DirectoryGroup = {
 export default function Directory({
   label,
   placeholder,
-  orders = ["Default order", "Name A–Z"],
+  orders = ["Default order", "Name, A to Z"],
   orderBy = "name",
   groups,
 }: {
@@ -82,18 +83,18 @@ export default function Directory({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={placeholder}
             aria-label={"Search " + label}
-            className="min-w-0 basis-full sm:min-w-48 sm:flex-1"
+            className="min-w-0 basis-full sm:max-w-md sm:flex-1"
           />
-          <select
-            className="border-input h-10 min-w-0 flex-1 rounded-md border px-2 text-sm sm:flex-none"
-            aria-label="Sort within groups"
-            name="sort"
+          <Choice
+            label="Sort within groups"
+            className="max-sm:flex-1"
             value={sorted ? orderBy : "default"}
-            onChange={(event) => setSorted(event.target.value === orderBy)}
-          >
-            <option value="default">{orders[0]}</option>
-            <option value={orderBy}>{orders[1]}</option>
-          </select>
+            options={[
+              ["default", orders[0]],
+              [orderBy, orders[1]],
+            ]}
+            onChange={(order) => setSorted(order === orderBy)}
+          />
           {(query || sorted) && (
             <Button
               type="button"
@@ -121,7 +122,7 @@ export default function Directory({
       {shown.map(({ title, intro, members }) =>
         members.length || (intro && !words.length) ? (
           <section key={title} aria-label={title}>
-            <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+            <h2 className="text-section mb-2 flex items-baseline gap-2">
               {title}
               {members.length > 0 && (
                 <span className="text-muted-foreground text-sm font-normal">
@@ -131,9 +132,12 @@ export default function Directory({
             </h2>
             {intro && <div className="mb-3">{intro}</div>}
             {members.length > 0 && (
-              <ul className="bg-card grid divide-y rounded-xl border lg:grid-cols-2 lg:[&>li]:border-b lg:[&>li:last-child]:border-b-0 lg:[&>li:nth-child(odd):not(:last-child)]:border-r lg:[&>li:nth-last-child(2):nth-child(odd)]:border-b-0">
+              <ul className="border-line grid border-b lg:grid-cols-2 lg:gap-x-12">
                 {members.map((member) => (
-                  <li key={member.id} className="min-w-0 p-4 text-sm sm:p-5">
+                  <li
+                    key={member.id}
+                    className="border-line min-w-0 border-t py-4 text-base"
+                  >
                     {member.card}
                   </li>
                 ))}

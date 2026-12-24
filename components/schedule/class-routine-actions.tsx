@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Plus, Send } from "lucide-react";
-import HeaderActions from "@/components/dashboard/header-actions";
+import { ToolbarActions } from "@/components/shared/toolbar";
 import { Button } from "@/components/ui/button";
 import { publishSectionAction } from "@/lib/schedule/actions";
 import type {
@@ -10,7 +10,6 @@ import type {
   RoutineGridEntry,
   ScheduleDayName,
 } from "@/lib/schedule/types";
-import HeaderTool from "@/components/dashboard/header-tool";
 import {
   weekStartFor,
   dayNameForDate,
@@ -40,42 +39,39 @@ export default function ClassRoutineActions({
   const action = useScheduleAction();
   return (
     <>
-      <HeaderActions>
-        <HeaderTool label="Add entry">
-          <Button
-            size="icon-sm"
-            aria-label="Add entry"
-            onClick={() => {
-              const day = dayNameForDate(grid.date ?? grid.weekStart);
-              setEditor({ day: isSchoolDay(day) ? day : undefined });
-            }}
-          >
-            <Plus />
-          </Button>
-        </HeaderTool>
+      <ToolbarActions>
         {!data.semester.routinePublishedAt && (
-          <HeaderTool label="Publish routine">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Publish routine"
-              disabled={action.pending}
-              onClick={() =>
-                action.run(() =>
-                  publishSectionAction({
-                    semesterId: data.semester.id,
-                    seriesCode,
-                    section: "routine",
-                    expectedVersion: data.semester.version,
-                  }),
-                )
-              }
-            >
-              <Send />
-            </Button>
-          </HeaderTool>
+          <Button
+            variant="outline"
+            disabled={action.pending}
+            onClick={() =>
+              action.run(() =>
+                publishSectionAction({
+                  semesterId: data.semester.id,
+                  seriesCode,
+                  section: "routine",
+                  expectedVersion: data.semester.version,
+                }),
+              )
+            }
+          >
+            <Send aria-hidden />
+            Publish routine
+          </Button>
         )}
-      </HeaderActions>
+        <Button
+          aria-label="Add entry"
+          onClick={() => {
+            const day = dayNameForDate(grid.date ?? grid.weekStart);
+            setEditor({ day: isSchoolDay(day) ? day : undefined });
+          }}
+        >
+          <Plus aria-hidden />
+          <span>
+            Add<span className="max-sm:hidden"> entry</span>
+          </span>
+        </Button>
+      </ToolbarActions>
       <ActionError error={action.error} />
       <RoutineGrid
         {...grid}

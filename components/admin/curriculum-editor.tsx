@@ -10,6 +10,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -57,17 +58,17 @@ export default function CurriculumEditor({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost">
+        <Button variant="outline">
           <Icon aria-hidden />
           {label}
         </Button>
       </DialogTrigger>
       {saved && (
-        <span className="text-primary text-xs" role="status">
+        <span className="text-primary text-sm" role="status">
           Saved
         </span>
       )}
-      <DialogContent className="max-h-[88dvh] gap-4 overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="gap-4 overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="pr-8">
           <DialogTitle>
             {label} · {course.code}
@@ -105,7 +106,7 @@ export default function CurriculumEditor({
         >
           <CourseFields course={course} required={!semester} />
           <ActionError error={action.error} />
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button
               size="sm"
               type="button"
@@ -122,7 +123,7 @@ export default function CurriculumEditor({
                   ? "Save course"
                   : "Save curriculum"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

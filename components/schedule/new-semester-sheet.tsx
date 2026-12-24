@@ -142,10 +142,7 @@ export default function NewSemesterSheet({
             <div className="space-y-1.5">
               <Label htmlFor="new-semester-weeks">Target teaching weeks</Label>
               <Select value={targetWeeks} onValueChange={setTargetWeeks}>
-                <SelectTrigger
-                  id="new-semester-weeks"
-                  className="border-b-input w-full border-b px-2"
-                >
+                <SelectTrigger id="new-semester-weeks" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

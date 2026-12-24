@@ -8,7 +8,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
-import { UserPlus, Plus, Users } from "lucide-react";
+import { UserPlus, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -43,9 +43,9 @@ export default function AdminPanel({
     }))
     .filter((group) => group.members.length);
   return (
-    <section className="mx-auto max-w-5xl space-y-4">
+    <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Roles</h2>
+        <h2 className="text-section">Representatives and content managers</h2>
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -61,7 +61,7 @@ export default function AdminPanel({
           </Button>
           {!!series.length && (
             <AssignRole users={users} series={series} onAssigned={setNotice}>
-              <Button size="sm">
+              <Button size="sm" variant="outline">
                 <UserPlus />
                 Assign role
               </Button>
@@ -76,26 +76,22 @@ export default function AdminPanel({
         </p>
       )}
       {!assigned.length ? (
-        <div className="bg-card flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-12 text-center text-sm">
-          <Users className="text-primary size-7" />
-          <p className="font-medium">No roles assigned</p>
-          <p className="text-muted-foreground">
-            {series.length
-              ? "Assign a class representative or content manager by roll number."
-              : "Add a series to get started."}
-          </p>
-        </div>
+        <p className="text-muted-foreground border-line border-y py-6 text-base">
+          {series.length
+            ? "Nobody has a role yet. Assign a class representative by roll number."
+            : "Add a series to get started."}
+        </p>
       ) : (
-        <div className="bg-card divide-y rounded-xl border">
+        <div className="border-line divide-line divide-y border-y">
           {assigned.map(({ code, members }) => (
             <section
               key={code}
-              className="grid gap-2 px-4 py-3 sm:grid-cols-[9rem_1fr]"
+              className="grid gap-x-4 py-3 sm:grid-cols-[9rem_1fr]"
             >
-              <h3 className="text-primary py-1 text-sm font-semibold">
+              <h3 className="text-ink py-2 text-base font-semibold">
                 {code} Series
               </h3>
-              <ul className="divide-y">
+              <ul className="divide-line divide-y">
                 {members.map(({ roll, role }) => {
                   const label = ROLE_LABELS[role];
                   const name = names.get(roll) ?? roll;
@@ -106,7 +102,7 @@ export default function AdminPanel({
                     >
                       <span className="min-w-0 wrap-anywhere">
                         <span className="font-medium">{name}</span>
-                        <span className="text-muted-foreground block text-xs tabular-nums">
+                        <span className="text-muted-foreground block text-sm tabular-nums">
                           {name === roll ? label : roll + " · " + label}
                         </span>
                       </span>
@@ -142,7 +138,8 @@ export default function AdminPanel({
                       >
                         <Button
                           size="sm"
-                          variant="destructive"
+                          variant="ghost"
+                          className="text-danger"
                           disabled={action.pending}
                           aria-label={
                             "Remove " + name + " as " + label.toLowerCase()

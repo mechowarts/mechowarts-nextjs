@@ -10,7 +10,7 @@ import {
 } from "@/lib/student-profile";
 import StudentProfileForm from "@/components/student-profile-form";
 
-export const metadata = { title: "My profile | Mechowarts" };
+export const metadata = { title: "My profile" };
 
 export default async function ProfilePage() {
   await requireStudent();

@@ -1,7 +1,9 @@
-import HeaderActions from "@/components/dashboard/header-actions";
+import PageHeader from "@/components/shared/page-header";
+import EmptyNote from "@/components/shared/empty-note";
+import { Button } from "@/components/ui/button";
 import { asc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import NoAccess from "@/components/dashboard/no-access";
 import { getScheduleDb } from "@/db";
 import { teachers, curriculum } from "@/db/schema";
 import { requireStudent } from "@/lib/student-session";
@@ -11,6 +13,8 @@ import SchedulePickers from "@/components/schedule/schedule-pickers";
 import NewSemesterButton from "@/components/schedule/new-semester-button";
 import SemesterSetup from "@/components/schedule/semester-setup";
 
+export const metadata = { title: "Semesters" };
+
 export default async function SemesterPage({
   searchParams,
 }: {
@@ -19,7 +23,17 @@ export default async function SemesterPage({
   await requireStudent();
   const access = await getScheduleAccess();
   if (!access?.editableSeries.length)
-    redirect(access?.isAdmin ? "/dashboard/admin" : "/dashboard");
+    return access?.isAdmin ? (
+      <NoAccess
+        title="Add a series first"
+        href="/dashboard/admin/roll-access"
+        link="Go to Users"
+      >
+        Semesters belong to a series, and there is none yet.
+      </NoAccess>
+    ) : (
+      <NoAccess />
+    );
   const { series, semester } = await searchParams;
   const selectedSeries =
     series && access.editableSeries.includes(series)
@@ -48,65 +62,60 @@ export default async function SemesterPage({
       .where(eq(curriculum.elective, true))
       .orderBy(asc(curriculum.code)),
   ]);
-  if (!context?.canEdit) redirect("/dashboard");
+  if (!context?.canEdit) return <NoAccess />;
   const { data, semesterOptions, seriesOptions } = context;
   const query = new URLSearchParams({
     series: selectedSeries,
     semester: data?.semester.id ?? "",
   });
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
-      <HeaderActions>
-        <NewSemesterButton
-          key={selectedSeries}
-          seriesCode={selectedSeries}
-          electives={electives}
-        />
-      </HeaderActions>
-
-      <SchedulePickers
-        seriesOptions={seriesOptions.filter((s) =>
-          access.editableSeries.includes(s.code),
-        )}
-        selectedSeries={selectedSeries}
-        semesterOptions={semesterOptions}
-        selectedSemesterId={data?.semester.id ?? null}
+    <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
+      <PageHeader
+        title={
+          selectedSeries +
+          " Series" +
+          (data ? ", semester " + data.semester.level : "")
+        }
+        detail={
+          data
+            ? undefined
+            : "Create a semester to load its courses and syllabuses."
+        }
+        actions={
+          <>
+            <SchedulePickers
+              seriesOptions={seriesOptions.filter((s) =>
+                access.editableSeries.includes(s.code),
+              )}
+              selectedSeries={selectedSeries}
+              semesterOptions={semesterOptions}
+              selectedSemesterId={data?.semester.id ?? null}
+            />
+            <NewSemesterButton
+              key={selectedSeries}
+              seriesCode={selectedSeries}
+              electives={electives}
+            />
+          </>
+        }
       />
       {data ? (
-        <>
-          <div className="text-primary flex flex-wrap gap-4 text-xs font-medium [&_a:hover]:underline">
-            <Link href={"/dashboard/schedule/class-routine?" + query}>
-              Calendar · {data.weeklyMeetings.length} entries
-            </Link>
+        <SemesterSetup
+          key={data.semester.id}
+          data={data}
+          seriesCode={selectedSeries}
+          directory={directory}
+        >
+          <Button asChild variant="outline">
             <Link href={"/dashboard/schedule/exam-schedule?" + query}>
-              Routine · {data.classTests.length} tests
+              Open timetable
             </Link>
-            <Link
-              href={
-                "/dashboard/theories?series=" +
-                selectedSeries +
-                "&level=" +
-                data.semester.level
-              }
-            >
-              View theories
-            </Link>
-          </div>
-          <SemesterSetup
-            key={data.semester.id}
-            data={data}
-            seriesCode={selectedSeries}
-            directory={directory}
-          />
-        </>
+          </Button>
+        </SemesterSetup>
       ) : (
-        <div className="bg-card rounded-xl border p-6">
-          <h2 className="font-semibold">Start with the curriculum</h2>
-          <p className="text-muted-foreground text-sm">
-            Choose New semester to load the courses and syllabuses for this
-            series.
-          </p>
-        </div>
+        <EmptyNote title="No semester yet">
+          Choose New semester to start from the curriculum.
+        </EmptyNote>
       )}
     </div>
   );

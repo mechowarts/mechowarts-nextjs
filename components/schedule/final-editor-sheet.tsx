@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmAction from "@/components/shared/confirm-action";
 import CalendarEntryLink from "./calendar-entry-link";
 
 import { useState } from "react";
@@ -88,7 +89,6 @@ export default function FinalEditorSheet({
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this " + label.toLowerCase() + "?")) return;
     const ok = await action.run(() =>
       deleteFinalExamAction({
         id,
@@ -109,7 +109,7 @@ export default function FinalEditorSheet({
     >
       <SheetContent side="right" className="w-full sm:max-w-xl">
         <SheetHeader className="shrink-0 px-5 py-4 pr-14">
-          <SheetTitle className="text-sm">{label}</SheetTitle>
+          <SheetTitle>{label}</SheetTitle>
           <SheetDescription className="sr-only">
             Edit {label.toLowerCase()}
           </SheetDescription>
@@ -194,13 +194,20 @@ export default function FinalEditorSheet({
               {action.pending ? "Saving…" : "Save " + label.toLowerCase()}
             </Button>
             {editing && (
-              <Button
-                variant="destructive"
-                disabled={action.pending}
-                onClick={() => remove(editing.id)}
+              <ConfirmAction
+                title={"Delete this " + label.toLowerCase() + "?"}
+                description="It disappears from everyone’s schedule."
+                confirm="Delete"
+                onConfirm={() => remove(editing.id)}
               >
-                Delete exam
-              </Button>
+                <Button
+                  variant="ghost"
+                  className="text-danger"
+                  disabled={action.pending}
+                >
+                  Delete exam
+                </Button>
+              </ConfirmAction>
             )}
           </div>
         )}

@@ -2,20 +2,13 @@
 
 import CalendarEntryLink from "./calendar-entry-link";
 
+import { useSearchParams } from "next/navigation";
 import { useState, useRef, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ChevronRight, List, Table2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import HeaderActions from "@/components/dashboard/header-actions";
-import {
-  Select,
-  SelectGroup,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { ToolbarActions } from "@/components/shared/toolbar";
 import {
   Dialog,
   DialogContent,
@@ -39,12 +32,7 @@ import TeacherAvatar from "./teacher-avatar";
 import ResultEntry from "./result-entry";
 import { testDetails } from "@/lib/schedule/exam";
 
-const boards = [
-  ["classes", "Timetable"],
-  ["test", "Class tests"],
-  ["lab-finals", "Lab finals"],
-  ["final", "Semester exams"],
-] as const;
+const boards = ["classes", "test", "lab-finals", "final"] as const;
 const compactQuery = "(max-width: 74.99rem)";
 function subscribeLayout(notify: () => void) {
   const media = window.matchMedia?.(compactQuery);
@@ -80,7 +68,9 @@ function testEntry(test: TestItemView): Entry {
     title: test.courseTitle,
     teacher: { name: test.teacherName, photo: test.teacherPhoto },
     description: [
-      "CT" + test.slotNumber + " · " + test.teacherName,
+      test.courseCode,
+      "CT " + test.slotNumber,
+      test.teacherName,
       test.dateLabel ?? (test.plannedWeek ? "Week " + test.plannedWeek : null),
       test.state === "planned" && test.plannedDay,
       test.timeLabel,
@@ -94,27 +84,32 @@ function testEntry(test: TestItemView): Entry {
   };
 }
 
-export default function ExamActions({
-  initialBoard,
-  routineData,
-  view,
-  editorData,
-  finalMarks,
-  isAdmin,
-  active,
-}: {
-  initialBoard?: string;
+type Props = {
   routineData: SemesterData;
   view: ExamViewData;
   editorData: SemesterData | null;
   finalMarks: Record<string, PrivateMark | null>;
   isAdmin: boolean;
   active: boolean;
-}) {
+};
+
+/** The tab in the top bar picks the board, so it switches without a request. */
+export default function ExamActions(props: Props) {
+  const board = useSearchParams()?.get("board");
+  const viewMode = boards.find((key) => key === board) ?? boards[0];
+  return <Board key={viewMode} {...props} viewMode={viewMode} />;
+}
+
+function Board({
+  viewMode,
+  routineData,
+  view,
+  editorData,
+  finalMarks,
+  isAdmin,
+  active,
+}: Props & { viewMode: (typeof boards)[number] }) {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [viewMode, setViewMode] = useState(
-    boards.find(([key]) => key === initialBoard)?.[0] ?? "classes",
-  );
   const compact = useSyncExternalStore(
     subscribeLayout,
     () => window.matchMedia?.(compactQuery).matches ?? false,
@@ -130,14 +125,6 @@ export default function ExamActions({
         : null;
     setSelection({ kind, id });
   }
-  function changeBoard(board: string) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("board", board);
-    window.history.replaceState(null, "", url);
-    setViewMode(boards.find(([key]) => key === board)?.[0] ?? "classes");
-    setUseList(null);
-    setSelection(null);
-  }
   const close = () => setSelection(null);
   const scheduled = [...view.upcoming, ...view.past];
   const tests = view.markGroups.flatMap((group) =>
@@ -150,7 +137,7 @@ export default function ExamActions({
       kind: "final",
       code: item.courseCode,
       title: item.courseTitle,
-      description: ["Semester exam", item.dateLabel, item.timeLabel, item.room]
+      description: [item.courseCode, item.dateLabel, item.timeLabel, item.room]
         .filter(Boolean)
         .join(" · "),
       details: item.details,
@@ -176,52 +163,9 @@ export default function ExamActions({
       : [];
   return (
     <>
-      <HeaderActions primary>
-        <div className="min-w-0 xl:hidden">
-          <Select value={viewMode} onValueChange={changeBoard}>
-            <SelectTrigger
-              aria-label="Routine table"
-              className="w-44 max-w-full"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {boards.map(([key, label]) => (
-                  <SelectItem key={key} value={key}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-        <nav
-          className="hidden items-center gap-1 xl:flex"
-          aria-label="Routine views"
-        >
-          {boards.map(([key, label]) => (
-            <Button
-              key={key}
-              variant={key === viewMode ? "secondary" : "ghost"}
-              size="sm"
-              aria-current={key === viewMode ? "page" : undefined}
-              onClick={() => {
-                if (key !== viewMode) changeBoard(key);
-              }}
-            >
-              {label}
-            </Button>
-          ))}
-        </nav>
-      </HeaderActions>
       {!editorData && viewMode !== "lab-finals" && (
-        <div className="bg-card flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-5">
-          <p className="text-muted-foreground text-xs">
-            {routineData.semester.seriesCode} Series · Semester{" "}
-            {routineData.semester.level}
-          </p>
-          <Button variant="ghost" size="sm" onClick={() => setUseList(!list)}>
+        <ToolbarActions>
+          <Button variant="outline" onClick={() => setUseList(!list)}>
             {list ? (
               <>
                 <Table2 data-icon="inline-start" />
@@ -234,7 +178,7 @@ export default function ExamActions({
               </>
             )}
           </Button>
-        </div>
+        </ToolbarActions>
       )}
       {viewMode === "classes" &&
       !routineData.semester.routinePublishedAt &&
@@ -279,7 +223,7 @@ export default function ExamActions({
           }}
         >
           <DialogContent
-            className="max-h-[90dvh] overflow-auto"
+            className="overflow-auto"
             onCloseAutoFocus={(event) => {
               if (trigger.current?.isConnected) {
                 event.preventDefault();
@@ -288,9 +232,7 @@ export default function ExamActions({
             }}
           >
             <DialogHeader className="pr-8">
-              <DialogTitle className="text-base">
-                {selected.code} · {selected.title}
-              </DialogTitle>
+              <DialogTitle>{selected.title}</DialogTitle>
               <DialogDescription className="flex items-center gap-2">
                 {selected.teacher && <TeacherAvatar {...selected.teacher} />}
                 {selected.description}
@@ -314,7 +256,7 @@ export default function ExamActions({
               </a>
             ))}
             {!isAdmin && (
-              <div className="bg-popover sticky bottom-0 flex flex-col gap-3 border-t py-3">
+              <div className="bg-popover sticky -bottom-6 -mb-6 flex flex-col gap-3 border-t pt-3 pb-6">
                 <h3 className="font-semibold">
                   My marks{" "}
                   {selected.result &&
@@ -328,7 +270,7 @@ export default function ExamActions({
                     close={close}
                   />
                 ) : (
-                  <p>Marks are read only.</p>
+                  <p className="text-muted-foreground">Marks are read only.</p>
                 )}
               </div>
             )}
@@ -357,13 +299,13 @@ function Averages({ groups }: { groups: ExamViewData["markGroups"] }) {
   if (!marked.length) return null;
   return (
     <section>
-      <h2 className="mb-2 text-base font-semibold">My averages</h2>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <h2 className="text-section mb-2">My averages</h2>
+      <ul className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         {marked.map(({ courseId, courseCode, courseTitle, average }) => (
           <li
             key={courseId}
             title={courseTitle}
-            className="bg-card flex flex-col gap-1 rounded-xl border px-4 py-3 text-xs"
+            className="border-line flex flex-col gap-1 border-t pt-3 text-sm"
           >
             <span className="font-semibold">{courseCode}</span>
             {average.displayAverage && (
@@ -420,8 +362,8 @@ function AssessmentList({
       : []),
   ].filter((group) => group.items.length);
   return (
-    <div className="p-gutter min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
+    <div className="min-h-0 flex-1 overflow-y-auto px-4.5 py-6 lg:px-7.5">
+      <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
         {!groups.length && (
           <p role="status" className="text-muted-foreground py-8 text-center">
             No {board === "test" ? "class tests" : "semester exams"} to show for
@@ -431,13 +373,13 @@ function AssessmentList({
         {board === "test" && showMarks && <Averages groups={view.markGroups} />}
         {groups.map(({ title, items }) => (
           <section key={title}>
-            <h2 className="mb-2 text-base font-semibold">
+            <h2 className="text-section mb-2">
               {title}{" "}
               <span className="text-muted-foreground ml-1 text-sm font-normal">
                 {items.length}
               </span>
             </h2>
-            <ul className="bg-card divide-y rounded-xl border">
+            <ul className="border-line divide-line divide-y border-y">
               {items.map(({ id }) => {
                 const entry = entries.get(board + id);
                 if (!entry) return null;
@@ -452,28 +394,28 @@ function AssessmentList({
                   <li key={id}>
                     <button
                       onClick={() => open(board, id)}
-                      className="hover:bg-secondary/60 focus-visible:ring-primary flex min-h-16 w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm focus-visible:ring-2"
+                      className="group flex min-h-16 w-full items-center gap-3 py-3 text-left text-base"
                     >
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
                         <span
                           className={cn(
-                            "font-semibold",
+                            "font-semibold group-hover:underline",
                             entry.cancelled && "line-through",
                           )}
                         >
-                          {entry.code} · {entry.title}
+                          {entry.title}
                         </span>
-                        <span className="text-muted-foreground text-xs leading-relaxed tabular-nums">
+                        <span className="text-muted-foreground text-sm leading-relaxed tabular-nums">
                           {entry.description}
                         </span>
                         {score && (
-                          <span className="text-primary text-xs font-medium">
+                          <span className="text-primary text-sm font-medium">
                             My marks · {score}
                           </span>
                         )}
                       </span>
                       {hint && (
-                        <span className="text-muted-foreground shrink-0 text-xs font-medium">
+                        <span className="text-muted-foreground shrink-0 text-sm font-medium">
                           {hint}
                         </span>
                       )}

@@ -4,6 +4,7 @@ import { useState, type ReactElement } from "react";
 
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
+import Choice from "@/components/shared/choice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -169,25 +170,18 @@ function AssignRoleForm({
       </fieldset>
       <div className="grid gap-2">
         <Label htmlFor="role-series">Series</Label>
-        <select
+        <Choice
           id="role-series"
-          required
-          className="bg-card border-input rounded-md border p-2 text-sm"
+          label="Series"
+          placeholder="Choose a series"
+          className="w-full"
           value={seriesCode}
-          onChange={(event) => setPicked(event.target.value)}
-        >
-          <option value="" disabled>
-            Choose a series
-          </option>
-          {series.map((code) => (
-            <option key={code} value={code}>
-              {code} Series
-            </option>
-          ))}
-        </select>
+          options={series.map((code) => [code, code + " Series"])}
+          onChange={setPicked}
+        />
       </div>
       <ActionError error={action.error} />
-      <Button disabled={action.pending}>
+      <Button disabled={action.pending || !seriesCode}>
         {action.pending ? "Saving…" : "Assign role"}
       </Button>
     </form>

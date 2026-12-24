@@ -1,4 +1,6 @@
 import Directory from "../directory";
+import PageHeader from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import ContactDetails from "../contact-details";
 import { ArrowUpRight } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
@@ -8,7 +10,7 @@ import StaffAddForm from "@/components/staff-add-form";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import directory from "@/data/ruet-staff.json";
 
-export const metadata = { title: "MTE Family · Staff | Mechowarts" };
+export const metadata = { title: "Staff" };
 
 function normalized(value: string) {
   return value.toLowerCase().replace(/[.\s-]+/g, "");
@@ -33,20 +35,18 @@ export default async function FamilyStaffPage() {
       ),
   );
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground">
-          Officers and staff of Mechatronics Engineering
-        </p>
-        <a
-          href={directory.source}
-          target="_blank"
-          rel="noreferrer"
-          className="text-primary inline-flex items-center gap-1 font-medium hover:underline"
-        >
-          RUET directory <ArrowUpRight className="size-4" aria-hidden />
-        </a>
-      </div>
+    <div className="mx-auto flex max-w-[70rem] flex-col gap-6">
+      <PageHeader
+        title="Staff"
+        detail="Officers and staff of Mechatronics Engineering"
+        actions={
+          <Button asChild variant="outline">
+            <a href={directory.source} target="_blank" rel="noreferrer">
+              RUET directory <ArrowUpRight aria-hidden />
+            </a>
+          </Button>
+        }
+      />
       <Directory
         label="staff"
         placeholder="Name, role, office or phone"
@@ -70,8 +70,8 @@ export default async function FamilyStaffPage() {
                       photo={member.photo ?? undefined}
                     />
                     <div>
-                      <h3 className="font-semibold">{member.name}</h3>
-                      <p className="text-muted-foreground mt-1 text-xs">
+                      <h3 className="text-base font-semibold">{member.name}</h3>
+                      <p className="text-muted-foreground text-sm">
                         {member.role}
                       </p>
                     </div>
@@ -90,8 +90,8 @@ export default async function FamilyStaffPage() {
               keywords: [row.role, row.contact],
               card: (
                 <div className="wrap-anywhere">
-                  <h3 className="font-semibold">{row.name}</h3>
-                  <p className="text-muted-foreground mt-1 text-xs">
+                  <h3 className="text-base font-semibold">{row.name}</h3>
+                  <p className="text-muted-foreground text-sm">
                     {[row.role, row.contact].filter(Boolean).join(" · ")}
                   </p>
                 </div>

@@ -258,13 +258,13 @@ export default function Chat({
               <time
                 dateTime={preview.createdAt}
                 title={day.format(new Date(preview.createdAt))}
-                className="text-muted-foreground text-[11px]"
+                className="text-muted-foreground text-sm"
               >
                 {previewTime(new Date(preview.createdAt))}
               </time>
             )}
           </span>
-          <span className="text-muted-foreground flex items-center gap-2 text-xs">
+          <span className="text-muted-foreground flex items-center gap-2 text-sm">
             <span
               className={cn(
                 "min-w-0 flex-1 truncate",
@@ -279,9 +279,7 @@ export default function Chat({
                     : "Private group"
                   : person.roll}
             </span>
-            {online.has(person.roll) && (
-              <span className="text-[11px]">Online</span>
-            )}
+            {online.has(person.roll) && <span className="text-sm">Online</span>}
             {unread && (
               <span className="bg-primary size-2 shrink-0 rounded-full">
                 <span className="sr-only">Unread</span>
@@ -383,14 +381,14 @@ export default function Chat({
           {incomplete && (
             <p
               role="status"
-              className="text-muted-foreground px-3 py-2 text-xs"
+              className="text-muted-foreground px-3 py-2 text-sm"
             >
               Some students could not be loaded. Refresh to try again.
             </p>
           )}
           {recent.length > 0 && (
             <>
-              <h2 className="text-muted-foreground px-3 pt-5 pb-1 text-xs font-semibold">
+              <h2 className="text-muted-foreground px-3 pt-5 pb-1 text-sm font-semibold">
                 Direct messages
               </h2>
               {recent.map(row)}
@@ -398,7 +396,7 @@ export default function Chat({
           )}
           {others.length > 0 && (
             <>
-              <h2 className="text-muted-foreground px-3 pt-5 pb-1 text-xs font-semibold">
+              <h2 className="text-muted-foreground px-3 pt-5 pb-1 text-sm font-semibold">
                 Students
               </h2>
               {others.map(row)}
@@ -433,7 +431,7 @@ export default function Chat({
           <Face person={active} online={online.has(active.roll)} />
           <div className="min-w-0">
             <h2 className="truncate font-semibold">{active.name}</h2>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground text-sm">
               {thread === GROUP
                 ? "Class group · " +
                   (classmates
@@ -464,7 +462,7 @@ export default function Chat({
           open={open}
         />
         <form
-          className="safe-bottom flex flex-col gap-2 border-t p-3 md:p-4"
+          className="flex flex-col gap-2 border-t p-3 md:p-4"
           onSubmit={(event) => {
             event.preventDefault();
             void send();
@@ -517,7 +515,7 @@ export default function Chat({
             </Button>
           </div>
           {draft.length > MESSAGE_LIMIT - 300 && (
-            <span className="text-muted-foreground text-right text-xs">
+            <span className="text-muted-foreground text-right text-sm">
               {draft.length} / {MESSAGE_LIMIT}
             </span>
           )}
@@ -554,9 +552,7 @@ function TextBubble({
       >
         {linked(body)}
       </BubbleContent>
-      <span
-        className={cn("text-muted-foreground text-[11px]", mine && "self-end")}
-      >
+      <span className={cn("text-muted-foreground text-sm", mine && "self-end")}>
         {children}
       </span>
     </Bubble>
@@ -795,14 +791,14 @@ function Transcript({
                             (person ? (
                               <button
                                 type="button"
-                                className="hover:text-primary flex items-center gap-2 self-start text-xs font-semibold"
+                                className="hover:text-primary flex items-center gap-2 self-start text-sm font-semibold"
                                 onClick={() => open(person.roll)}
                               >
                                 <Face person={person} />
                                 {person.name}
                               </button>
                             ) : (
-                              <span className="text-xs font-semibold">
+                              <span className="text-sm font-semibold">
                                 {message.sender}
                               </span>
                             ))}

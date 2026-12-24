@@ -115,7 +115,7 @@ export default function AttendanceButtons({
       </PopoverAnchor>
       <PopoverContent
         role="alert"
-        className="text-destructive w-56 p-3 text-xs"
+        className="text-destructive w-56 p-3 text-sm"
       >
         {error}
       </PopoverContent>

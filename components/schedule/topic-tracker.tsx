@@ -5,6 +5,7 @@ import {
   type Chapter,
   type TopicStatus,
 } from "@/lib/schedule/topics";
+import Choice from "@/components/shared/choice";
 import { updateTopicsAction } from "@/lib/schedule/actions";
 import ActionError from "./action-error";
 import { useScheduleAction } from "./use-schedule-action";
@@ -67,8 +68,6 @@ export default function TopicTracker({
   const keys = selected.filter((key) => all.includes(key));
   const chosen = new Set(keys);
   const target = keys.length ? keys : all;
-  const style =
-    "bg-card rounded-md border px-2 py-1.5 text-xs font-medium min-w-0 max-w-40";
   function toggle(group: string[]) {
     const remove = group.every((k) => chosen.has(k));
     const next = new Set(keys);
@@ -90,33 +89,24 @@ export default function TopicTracker({
   function teacherPicker(group: string[], label: string) {
     const owners = new Set(group.map((k) => byKey.get(k)?.teacherId ?? ""));
     return (
-      <select
-        className={style}
-        aria-label={"Teacher for " + label}
+      <Choice
+        label={"Teacher for " + label}
+        className="w-40"
+        placeholder="Mixed teachers"
         disabled={pending || !teachers.length}
         value={owners.size === 1 ? [...owners][0] : "mixed"}
-        onChange={(e) => save(group, { teacherId: e.target.value || null })}
-      >
-        {owners.size > 1 && (
-          <option disabled value="mixed">
-            Mixed teachers
-          </option>
-        )}
-        <option value="">
-          {teachers.length ? "Unassigned" : "No teachers"}
-        </option>
-        {teachers.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.teacherName}
-          </option>
-        ))}
-      </select>
+        options={[
+          ["", teachers.length ? "Unassigned" : "No teachers"],
+          ...teachers.map((t) => [t.id, t.teacherName] as const),
+        ]}
+        onChange={(id) => save(group, { teacherId: id || null })}
+      />
     );
   }
   return (
     <div className="text-sm">
       {editor && (
-        <div className="bg-popover sticky top-0 z-10 flex flex-wrap items-center gap-2 border-y py-1.5 text-xs">
+        <div className="bg-popover sticky top-0 z-10 flex flex-wrap items-center gap-2 border-y py-1.5 text-sm">
           <button
             className="font-semibold hover:underline"
             disabled={pending}
@@ -125,22 +115,17 @@ export default function TopicTracker({
             {keys.length ? keys.length + " selected · Clear" : "Entire course"}
           </button>
           {teacherPicker(target, keys.length ? "selection" : "entire course")}
-          <select
-            aria-label="Set progress"
-            className={style}
-            value=""
+          <Choice
+            label="Set progress"
+            placeholder="Set progress"
+            className="w-36"
+            value="choose"
             disabled={pending}
-            onChange={(e) =>
-              save(target, { status: e.target.value as TopicStatus })
+            options={statuses.map((status) => [status, status])}
+            onChange={(status) =>
+              save(target, { status: status as TopicStatus })
             }
-          >
-            <option value="" disabled>
-              Set progress
-            </option>
-            {statuses.map((status) => (
-              <option key={status}>{status}</option>
-            ))}
-          </select>
+          />
           {(pending || saved) && (
             <span role="status">{pending ? "Saving…" : "Saved"}</span>
           )}
@@ -175,7 +160,7 @@ export default function TopicTracker({
                 ? teacherPicker(group, c.title)
                 : tracked &&
                   owners.size === 1 && (
-                    <span className="text-xs">{name(group[0])}</span>
+                    <span className="text-sm">{name(group[0])}</span>
                   )}
             </div>
             <ul className="divide-y">
@@ -206,12 +191,12 @@ export default function TopicTracker({
                     {editor
                       ? teacherPicker([t.key], t.text)
                       : owners.size > 1 && (
-                          <span className="text-xs font-medium">
+                          <span className="text-sm font-medium">
                             {name(t.key)}
                           </span>
                         )}
                     {status && (
-                      <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-0.5 text-xs font-medium">
+                      <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-0.5 text-sm font-medium">
                         {status}
                       </span>
                     )}

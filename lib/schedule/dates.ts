@@ -94,7 +94,7 @@ export function relativeDay(today: string, date: string) {
   return days === 1 ? "Tomorrow" : "In " + days + " days";
 }
 
-/** How far off something is: "Now", "In 45m", "Tomorrow" or "In 3 days". */
+/** How far off something is: "Now", "In 45 min", "Tomorrow" or "In 3 days". */
 export function startsIn(
   now: number,
   { date, startMs, endMs }: { date: string; startMs: number; endMs: number },
@@ -136,6 +136,23 @@ export function formatShortDate(dateString: string) {
     day: "numeric",
     month: "short",
   }).format(parseDateOnly(dateString));
+}
+
+/** "today", "tomorrow", "on Monday" within a week, then "on 12 January". */
+export function formatDayPhrase(today: string, date: string) {
+  const days = daysBetween(today, date);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  const parts: Intl.DateTimeFormatOptions =
+    days > 1 && days < 7
+      ? { weekday: "long" }
+      : { day: "numeric", month: "long" };
+  return (
+    "on " +
+    new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...parts }).format(
+      parseDateOnly(date),
+    )
+  );
 }
 
 export function formatWeekRange(weekStart: string) {

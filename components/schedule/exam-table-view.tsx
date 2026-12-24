@@ -2,16 +2,8 @@
 
 import { useState, useSyncExternalStore, type DragEvent } from "react";
 import { CalendarPlus, ClipboardList, GraduationCap, Send } from "lucide-react";
-import HeaderActions from "@/components/dashboard/header-actions";
-import HeaderTool from "@/components/dashboard/header-tool";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-} from "@/components/ui/select";
+import Choice from "@/components/shared/choice";
+import { ToolbarActions } from "@/components/shared/toolbar";
 import { classTestIssue, chronologicalTests } from "@/lib/schedule/class-tests";
 import { routineEntryStyle } from "./routine-entry-style";
 import { CourseSlot, EmptySlot } from "./empty-slot";
@@ -477,12 +469,11 @@ export default function ExamTableView({
       >
         <span className="flex w-full items-center gap-1">
           <span className="min-w-0 flex-1 truncate font-semibold">{code}</span>
-          <span className="shrink-0 text-[10px] font-semibold">
-            CT
-            {test.slotNumber}
+          <span className="shrink-0 text-sm font-semibold">
+            CT {test.slotNumber}
           </span>
         </span>
-        <span className="text-muted-foreground flex max-w-full items-center gap-1 text-[11px]">
+        <span className="text-muted-foreground flex max-w-full items-center gap-1 text-sm">
           <TeacherAvatar
             compact
             name={teacher}
@@ -536,9 +527,9 @@ export default function ExamTableView({
       >
         <span className="flex w-full items-center gap-1">
           <span className="min-w-0 flex-1 truncate font-semibold">{code}</span>
-          <span className="shrink-0 text-[10px] font-semibold">Final</span>
+          <span className="shrink-0 text-sm font-semibold">Final</span>
         </span>
-        <span className="text-muted-foreground block max-w-full truncate text-[11px]">
+        <span className="text-muted-foreground block max-w-full truncate text-sm">
           {finalShortTime(exam)}
           {exam.room ? " · " + exam.room : ""}
         </span>
@@ -555,29 +546,18 @@ export default function ExamTableView({
       )}
     >
       {finalsBoard && firstExamWeek && (
-        <HeaderActions>
-          <span className="hidden text-xs font-medium in-data-[header-menu]:block">
-            Starting week
-          </span>
-          <Select
+        <ToolbarActions>
+          <Choice
+            label="Starting week"
             value={firstExamWeek.week}
-            onValueChange={(value) => savePreference(examStartKey, value)}
-          >
-            <SelectTrigger aria-label="Starting week" className="w-auto">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {afterClasses.map((column) => (
-                  <SelectItem key={column.week} value={column.week}>
-                    From {column.label} · {column.range}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+            options={afterClasses.map((column) => [
+              column.week,
+              "From " + column.label + " · " + column.range,
+            ])}
+            className="max-sm:max-w-50"
+            onChange={(value) => savePreference(examStartKey, value)}
+          />
           <Button
-            size="sm"
             variant="outline"
             onClick={() => {
               const lastVisible = examWeeks.at(-1);
@@ -587,51 +567,36 @@ export default function ExamTableView({
               setAddedWeeks((previous) => [...previous, next]);
             }}
           >
-            <CalendarPlus className="hidden in-data-[header-menu]:block" />
-            Show another week
+            <CalendarPlus aria-hidden />
+            Show next week
           </Button>
-        </HeaderActions>
+        </ToolbarActions>
       )}
       {testBoard && (
-        <HeaderActions>
-          <span className="hidden text-xs font-medium in-data-[header-menu]:block">
-            Starting week
-          </span>
-          <Select
+        <ToolbarActions>
+          <Choice
+            label="Starting week"
             value={String(firstWeek?.number ?? 1)}
-            onValueChange={(value) => savePreference(startWeekKey, value)}
-          >
-            <SelectTrigger aria-label="Starting week" className="w-auto">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {teachingWeeks.map((column) => (
-                  <SelectItem key={column.week} value={String(column.number)}>
-                    From {column.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+            options={teachingWeeks.map((column) => [
+              String(column.number),
+              "From " + column.label,
+            ])}
+            onChange={(value) => savePreference(startWeekKey, value)}
+          />
           {!onView && !data.semester.testsPublishedAt && (
-            <HeaderTool label="Publish class tests">
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="outline"
-                aria-label="Publish class tests"
-                disabled={action.pending}
-                onClick={publishTests}
-              >
-                <Send />
-              </Button>
-            </HeaderTool>
+            <Button
+              type="button"
+              disabled={action.pending}
+              onClick={publishTests}
+            >
+              <Send aria-hidden />
+              Publish class tests
+            </Button>
           )}
-        </HeaderActions>
+        </ToolbarActions>
       )}
       {!board && (
-        <p className="text-muted-foreground text-xs sm:text-sm">
+        <p className="text-muted-foreground text-sm">
           Select a cell to add an assessment, or drag a chip to another cell to
           reschedule it.
         </p>
@@ -650,14 +615,14 @@ export default function ExamTableView({
                 aria-hidden="true"
               />
               {heading}
-              <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-xs tabular-nums">
+              <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 text-sm tabular-nums">
                 {tests.length}
               </span>
             </h2>
           )}
           {unscheduledTests.length > 0 && (
             <div className="rounded-xl border border-dashed p-3">
-              <p className="text-muted-foreground mb-2 text-xs font-semibold">
+              <p className="text-muted-foreground mb-2 text-sm font-semibold">
                 Unscheduled{!onView && " · drag onto a week and day"}
               </p>
               <div className="flex max-w-md flex-col gap-1 sm:max-w-sm">
@@ -673,7 +638,7 @@ export default function ExamTableView({
           >
             <table
               className={cn(
-                "w-full min-w-max border-separate border-spacing-0 text-left text-xs",
+                "w-full min-w-max border-separate border-spacing-0 text-left text-sm",
                 board && "h-full",
               )}
             >
@@ -684,7 +649,7 @@ export default function ExamTableView({
                 <tr>
                   <th
                     scope="col"
-                    className="bg-card border-border text-muted-foreground sticky left-0 z-20 w-16 min-w-16 border-r border-b px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
+                    className="bg-card border-border text-muted-foreground sticky left-0 z-20 w-16 min-w-16 border-r border-b px-2 py-2 text-sm font-semibold"
                   >
                     Day
                   </th>
@@ -695,7 +660,7 @@ export default function ExamTableView({
                       className="bg-card border-border min-w-36 border-r border-b px-2 py-2 align-top font-semibold last:border-r-0"
                     >
                       <span className="block truncate">{column.label}</span>
-                      <span className="text-muted-foreground block text-[11px] font-normal">
+                      <span className="text-muted-foreground block text-sm font-normal">
                         {column.range}
                       </span>
                     </th>
@@ -716,7 +681,7 @@ export default function ExamTableView({
                       >
                         <span title={label}>{day}</span>
                         {!schoolDay && (
-                          <span className="block text-[10px] font-normal">
+                          <span className="block text-sm font-normal">
                             No classes
                           </span>
                         )}
@@ -795,7 +760,7 @@ export default function ExamTableView({
           >
             <table
               className={cn(
-                "w-full min-w-max border-separate border-spacing-0 text-left text-xs",
+                "w-full min-w-max border-separate border-spacing-0 text-left text-sm",
                 board && "h-full",
               )}
             >
@@ -806,7 +771,7 @@ export default function ExamTableView({
                 <tr>
                   <th
                     scope="col"
-                    className="bg-card border-border text-muted-foreground sticky left-0 z-20 w-16 min-w-16 border-r border-b px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
+                    className="bg-card border-border text-muted-foreground sticky left-0 z-20 w-16 min-w-16 border-r border-b px-2 py-2 text-sm font-semibold"
                   >
                     Day
                   </th>
@@ -822,7 +787,7 @@ export default function ExamTableView({
                       className="bg-card border-border min-w-36 border-r border-b px-2 py-2 align-top font-semibold last:border-r-0"
                     >
                       <span className="block truncate">{column.label}</span>
-                      <span className="text-muted-foreground block text-[11px] font-normal">
+                      <span className="text-muted-foreground block text-sm font-normal">
                         {column.range}
                       </span>
                     </th>

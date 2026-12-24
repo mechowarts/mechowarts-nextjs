@@ -89,7 +89,7 @@ export default function LabFinalsBoard({
       }}
     >
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="bg-card sticky top-0 z-10 grid grid-cols-2 border-b text-xs font-semibold sm:grid-cols-3">
+        <div className="bg-card sticky top-0 z-10 grid grid-cols-2 border-b text-sm font-semibold sm:grid-cols-3">
           <span className="hidden border-r p-3 sm:block">Lab</span>
           {labGroups.map((group) => (
             <span className="border-r p-3 last:border-0" key={group}>
@@ -106,7 +106,7 @@ export default function LabFinalsBoard({
             >
               <div className="bg-muted/30 col-span-2 p-3 sm:col-span-1 sm:border-r">
                 <strong>{course.code}</strong>
-                <span className="text-muted-foreground ml-2 text-xs sm:mt-1 sm:ml-0 sm:block">
+                <span className="text-muted-foreground ml-2 text-sm sm:mt-1 sm:ml-0 sm:block">
                   {course.title}
                 </span>
               </div>
@@ -178,7 +178,7 @@ export default function LabFinalsBoard({
                       )}
                       {slot ? (
                         <>
-                          <span className="text-muted-foreground text-xs">
+                          <span className="text-muted-foreground text-sm">
                             {formatDateLabel(slot.date)} ·{" "}
                             {periodLabel(slot.firstPeriod, slot.periodCount)} ·{" "}
                             {slot.room}
@@ -209,7 +209,7 @@ export default function LabFinalsBoard({
           <h2 className="font-semibold">Viva for all labs</h2>
           {editable ? (
             <>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-sm">
                 {ready
                   ? "Earliest date · " + formatDateLabel(earliestViva)
                   : "Schedule all lab finals for both groups to choose a viva date."}

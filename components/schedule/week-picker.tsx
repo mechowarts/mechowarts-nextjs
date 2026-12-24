@@ -35,9 +35,12 @@ export function WeekOptions({
 export default function WeekPicker({
   week,
   label,
+  detail,
 }: {
   week: string;
   label: string;
+  /** A second line under the label, such as "Week 6". */
+  detail?: string;
 }) {
   const options = useContext(WeekContext);
   const [open, setOpen] = useState(false);
@@ -48,11 +51,17 @@ export default function WeekPicker({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          className="text-primary max-w-36 min-w-0 px-1 text-xs font-semibold sm:text-sm"
-          aria-label={label + ", jump to week"}
+          className="text-action h-auto min-h-10 min-w-0 flex-1 flex-col gap-0 px-2 py-0.5 font-semibold"
+          aria-label={[label, detail, "jump to week"]
+            .filter(Boolean)
+            .join(", ")}
         >
-          <span className="truncate">{label}</span>
+          <span className="max-w-full truncate">{label}</span>
+          {detail && (
+            <span className="text-muted-foreground max-w-full truncate font-normal">
+              {detail}
+            </span>
+          )}
         </Button>
       </DialogTrigger>
       {open && (
@@ -85,7 +94,7 @@ function WeekChoices({
   }
   return (
     <DialogContent
-      className="gap-4 overflow-y-auto max-sm:grid-rows-[auto_minmax(6rem,1fr)_auto] sm:max-h-[85dvh]"
+      className="gap-4 max-sm:grid-rows-[auto_minmax(6rem,1fr)_auto]"
       onOpenAutoFocus={(event) => {
         const active =
           event.currentTarget instanceof HTMLElement
@@ -119,7 +128,7 @@ function WeekChoices({
               {label}
               {week === selected && <Check aria-hidden="true" />}
             </span>
-            <span className="text-xs font-normal">{formatWeekRange(week)}</span>
+            <span className="text-sm font-normal">{formatWeekRange(week)}</span>
           </Button>
         ))}
       </div>

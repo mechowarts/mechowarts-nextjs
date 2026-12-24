@@ -1,17 +1,11 @@
 "use client";
 import { useActionState, useState, useEffect } from "react";
-import { LockKeyhole, Users } from "lucide-react";
+import PageHeader from "@/components/shared/page-header";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectTrigger,
-  SelectItem,
-  SelectValue,
-} from "@/components/ui/select";
+import Choice from "@/components/shared/choice";
 import { saveStudentProfile } from "@/lib/student-profile-actions";
 import {
   PROFILE_FIELDS,
@@ -34,24 +28,16 @@ function Audience({
   onChange: (value: ProfileVisibility) => void;
 }) {
   return (
-    <div>
-      <input type="hidden" name={"audience-" + id} value={value} />
-      <Select
-        value={value}
-        onValueChange={(next) => onChange(next as ProfileVisibility)}
-      >
-        <SelectTrigger aria-label={label + " visibility"} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {PROFILE_VISIBILITIES.map((option) => (
-            <SelectItem key={option} value={option}>
-              {audienceLabels[option]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <Choice
+      label={label + " visibility"}
+      name={"audience-" + id}
+      value={value}
+      options={PROFILE_VISIBILITIES.map(
+        (option) => [option, audienceLabels[option]] as const,
+      )}
+      onChange={(next) => onChange(next as ProfileVisibility)}
+      className="w-full"
+    />
   );
 }
 export default function StudentProfileForm({
@@ -95,53 +81,38 @@ export default function StudentProfileForm({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   return (
-    <form
-      action={submit}
-      className="mx-auto flex max-w-3xl flex-col gap-4 text-sm"
-    >
+    <form action={submit} className="mx-auto flex max-w-3xl flex-col gap-8">
       <input type="hidden" name="roll" value={roll} />
-      <section className="panel">
-        <div className="flex items-center gap-3">
-          <span className="[&_[data-slot=avatar]]:size-12">
-            <TeacherAvatar name={name} photo={photo} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{name}</h2>
-            <p className="text-muted-foreground text-xs">
-              {roll} · {roll.slice(0, 2)} Series
-            </p>
-          </div>
-        </div>
-        <div className="mt-5 grid items-center gap-3 border-t pt-4 sm:grid-cols-[1fr_14rem]">
-          <div>
-            <h3 className="flex items-center gap-2 font-semibold">
-              {scope === "private" ? (
-                <LockKeyhole className="size-4" />
-              ) : (
-                <Users className="size-4" />
-              )}
-              Profile visibility
-            </h3>
-            <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-              {scope === "private"
-                ? "Your profile is hidden from MTE Family."
-                : "Only this audience can see your name, roll and shared details in MTE Family."}
-            </p>
-          </div>
-          <Audience
-            id="profile"
-            label="Profile"
-            value={scope}
-            onChange={setScope}
+      <div className="flex items-center gap-4 [&_[data-slot=avatar]]:size-16">
+        <TeacherAvatar name={name} photo={photo} />
+        <div className="min-w-0 flex-1">
+          <PageHeader
+            title={name}
+            detail={roll + " · " + roll.slice(0, 2) + " Series"}
           />
         </div>
+      </div>
+      <section className="border-line grid items-center gap-3 border-y py-4 sm:grid-cols-[1fr_14rem]">
+        <div>
+          <h2 className="text-section">Who can see your profile</h2>
+          <p className="text-muted-foreground mt-1 text-base">
+            {scope === "private"
+              ? "Nobody can find you on the Students page."
+              : "They see your name, your roll and the details you share below."}
+          </p>
+        </div>
+        <Audience
+          id="profile"
+          label="Profile"
+          value={scope}
+          onChange={setScope}
+        />
       </section>
-      <section className="bg-card divide-y rounded-xl border px-5">
-        <div className="py-4">
-          <h2 className="font-semibold">Personal details</h2>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Each detail can have a smaller audience. Your profile visibility
-            always sets the limit.
+      <section className="divide-line divide-y">
+        <div className="pb-2">
+          <h2 className="text-section">Personal details</h2>
+          <p className="text-muted-foreground mt-1 text-base">
+            You can share each detail with fewer people than your profile.
           </p>
         </div>
         {PROFILE_FIELDS.map(({ key, label, placeholder }) => (
@@ -188,10 +159,10 @@ export default function StudentProfileForm({
         ))}
       </section>
       {(dirty || pending || message) && (
-        <div className="safe-bottom bg-card shadow-overlay sticky bottom-0 flex min-h-16 items-center gap-2 rounded-xl border p-3">
+        <div className="bg-sheet shadow-overlay sticky bottom-0 flex min-h-16 items-center gap-2 rounded-xl p-3">
           <p
             role="status"
-            className="text-muted-foreground min-w-0 flex-1 text-xs"
+            className="text-muted-foreground min-w-0 flex-1 text-sm"
           >
             {pending
               ? ""

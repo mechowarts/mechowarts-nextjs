@@ -10,8 +10,7 @@ import {
   DialogHeader,
   DialogDescription,
 } from "@/components/ui/dialog";
-import HeaderActions from "@/components/dashboard/header-actions";
-import HeaderTool from "@/components/dashboard/header-tool";
+import { ToolbarActions } from "@/components/shared/toolbar";
 import { Button } from "@/components/ui/button";
 import { CourseSlot } from "./empty-slot";
 import { routineEntryStyle } from "./routine-entry-style";
@@ -127,41 +126,32 @@ export default function WeeklyTemplate({
   return (
     <>
       {editable && !data.semester.routinePublishedAt && (
-        <HeaderActions>
-          <HeaderTool label="Publish timetable">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Publish timetable"
-              disabled={action.pending}
-              onClick={publish}
-            >
-              <Send />
-            </Button>
-          </HeaderTool>
-        </HeaderActions>
+        <ToolbarActions>
+          <Button disabled={action.pending} onClick={publish}>
+            <Send aria-hidden />
+            Publish timetable
+          </Button>
+        </ToolbarActions>
       )}
       <ActionError error={action.error} />
       {list ? (
-        <div className="p-gutter min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex max-w-3xl flex-col gap-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4.5 py-6 lg:px-7.5">
+          <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
             {SCHOOL_DAYS.map((day) => {
               const classes = entries
                 .filter((entry) => entry.day === day)
                 .sort((a, b) => a.firstPeriod - b.firstPeriod);
               return (
                 <section key={day}>
-                  <h2 className="mb-2 text-sm font-semibold">{day}</h2>
+                  <h2 className="text-section mb-2">{day}</h2>
                   {!classes.length ? (
-                    <p className="text-muted-foreground text-sm">
-                      No regular classes.
-                    </p>
+                    <p className="text-muted-foreground text-sm">No classes.</p>
                   ) : (
-                    <ul className="bg-card divide-y rounded-xl border">
+                    <ul className="border-line divide-line divide-y border-y">
                       {classes.map((entry) => (
                         <li key={entry.key}>
                           <button
-                            className="hover:bg-secondary/60 flex w-full items-start gap-3 rounded-lg p-3 text-left text-sm"
+                            className="group flex w-full items-start gap-4 py-3 text-left text-base"
                             onClick={(event) => {
                               trigger.current = event.currentTarget;
                               setEditor({
@@ -171,15 +161,16 @@ export default function WeeklyTemplate({
                               });
                             }}
                           >
-                            <span className="text-primary w-16 shrink-0 text-xs leading-5 font-semibold tabular-nums">
+                            <span className="text-muted-foreground w-17 shrink-0 text-sm leading-6 font-normal tabular-nums">
                               {formatTime12(periodStartTime(entry.firstPeriod))}
                             </span>
                             <span className="flex min-w-0 flex-1 flex-col gap-1">
-                              <span className="font-semibold">
-                                {entry.courseCode} · {entry.courseTitle}
+                              <span className="font-semibold group-hover:underline">
+                                {entry.courseTitle}
                               </span>
-                              <span className="text-muted-foreground text-xs leading-relaxed">
+                              <span className="text-muted-foreground text-sm leading-relaxed">
                                 {[
+                                  entry.courseCode,
                                   entry.room,
                                   entry.teacherName,
                                   entry.labGroup && labLabels[entry.labGroup],
@@ -204,7 +195,7 @@ export default function WeeklyTemplate({
         <div
           role="table"
           aria-label="Timetable"
-          className="bg-card min-h-0 flex-1 overflow-auto text-xs"
+          className="bg-card min-h-0 flex-1 overflow-auto text-sm"
         >
           <div className="flex min-h-full min-w-[67rem] flex-col">
             <div
@@ -216,7 +207,7 @@ export default function WeeklyTemplate({
             >
               <div
                 role="columnheader"
-                className="bg-card text-muted-foreground sticky left-0 content-center border-r px-2 text-[11px] uppercase"
+                className="bg-card text-muted-foreground sticky left-0 content-center border-r px-2 text-sm"
               >
                 Day
               </div>
@@ -227,7 +218,7 @@ export default function WeeklyTemplate({
                   className="border-r p-2 last:border-0"
                 >
                   {slot.label}
-                  <span className="text-muted-foreground block text-[11px] font-normal tabular-nums">
+                  <span className="text-muted-foreground block text-sm font-normal tabular-nums">
                     {formatTime12(slot.time)}
                   </span>
                 </div>
@@ -326,12 +317,12 @@ export default function WeeklyTemplate({
                                 {entry.courseCode}
                               </span>
                               {course?.credits && (
-                                <span className="shrink-0 text-[10px] font-semibold">
+                                <span className="shrink-0 text-sm font-semibold">
                                   {Number(course.credits)} cr
                                 </span>
                               )}
                             </span>
-                            <span className="text-muted-foreground flex max-w-full flex-wrap gap-x-2 gap-y-1 text-[11px]">
+                            <span className="text-muted-foreground flex max-w-full flex-wrap gap-x-2 gap-y-1 text-sm">
                               {assigned.map((id) => {
                                 const teacher = course?.teachers.find(
                                   (t) => t.id === id,
@@ -354,7 +345,7 @@ export default function WeeklyTemplate({
                                 );
                               })}
                             </span>
-                            <span className="text-muted-foreground max-w-full truncate text-[11px]">
+                            <span className="text-muted-foreground max-w-full truncate text-sm">
                               {[
                                 entry.room,
                                 group,
@@ -536,10 +527,8 @@ export default function WeeklyTemplate({
             }}
           >
             <DialogHeader>
-              <DialogTitle className="text-sm">
-                {selected.courseCode} settings
-              </DialogTitle>
-              <DialogDescription>{selected.courseTitle}</DialogDescription>
+              <DialogTitle>{selected.courseTitle}</DialogTitle>
+              <DialogDescription>{selected.courseCode}</DialogDescription>
             </DialogHeader>
             <dl className="grid grid-cols-[auto_1fr] gap-3">
               <dt>Schedule</dt>

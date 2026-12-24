@@ -173,6 +173,29 @@ export async function getTopicStudy(courseIds: CourseIds, userId: string) {
   return new Map(rows.map((row) => [row.key, row.status]));
 }
 
+/** Learned topics by course. The same topic key can appear in two courses. */
+export async function getLearnedTopics(courseIds: CourseIds, userId: string) {
+  const rows = await getScheduleDb()
+    .select({
+      courseId: privateTopicProgress.courseId,
+      key: privateTopicProgress.topicKey,
+    })
+    .from(privateTopicProgress)
+    .where(
+      and(
+        eq(privateTopicProgress.userId, userId),
+        eq(privateTopicProgress.status, "Learned"),
+        inArray(privateTopicProgress.courseId, courseIds),
+      ),
+    );
+  const learned = new Map<string, Set<string>>();
+  for (const { courseId, key } of rows) {
+    const keys = learned.get(courseId) ?? new Set<string>();
+    learned.set(courseId, keys.add(key));
+  }
+  return learned;
+}
+
 export async function getLectureSlides(
   courseIds: CourseIds,
   userId: string | null,

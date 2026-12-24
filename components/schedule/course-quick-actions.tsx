@@ -6,6 +6,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import Choice from "@/components/shared/choice";
 import { Button } from "@/components/ui/button";
 import { updateTopicsAction } from "@/lib/schedule/actions";
 import { statuses, type TopicStatus } from "@/lib/schedule/topics";
@@ -35,8 +36,9 @@ export default function CourseQuickActions({
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="icon-sm"
-          aria-label={"Quick actions for " + code}
+          size="icon"
+          aria-label={"More for " + code}
+          title="More"
         >
           <Ellipsis />
         </Button>
@@ -70,27 +72,25 @@ export default function CourseQuickActions({
           <strong>
             {code} · All {keys.length} topics
           </strong>
-          <label className="grid gap-1 text-sm">
-            Teacher
-            <select name="teacher" className="bg-card rounded-md border p-2">
-              <option value="">Keep assignments</option>
-              {teachers.map((t) => (
-                <option value={t.id} key={t.id}>
-                  {t.teacherName}
-                </option>
-              ))}
-              <option value="none">Unassign</option>
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">
-            Progress
-            <select name="status" className="bg-card rounded-md border p-2">
-              <option value="">Keep progress</option>
-              {statuses.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
+          <Choice
+            label="Teacher"
+            name="teacher"
+            className="w-full"
+            options={[
+              ["", "Keep teachers"],
+              ...teachers.map((t) => [t.id, t.teacherName] as const),
+              ["none", "Unassign"],
+            ]}
+          />
+          <Choice
+            label="Progress"
+            name="status"
+            className="w-full"
+            options={[
+              ["", "Keep progress"],
+              ...statuses.map((s) => [s, s] as const),
+            ]}
+          />
           <ActionError error={action.error} />
           <Button size="sm" disabled={action.pending}>
             Apply to course

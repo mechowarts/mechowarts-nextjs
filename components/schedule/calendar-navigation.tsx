@@ -9,10 +9,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ListFilter } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import HeaderActions from "@/components/dashboard/header-actions";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Choice from "@/components/shared/choice";
+import Toolbar from "@/components/shared/toolbar";
 import { Button } from "@/components/ui/button";
-import HeaderTool from "@/components/dashboard/header-tool";
 import type { SemesterOption, SeriesOption } from "@/lib/schedule/types";
 import {
   calendarDate,
@@ -22,7 +22,7 @@ import {
 } from "@/lib/schedule/calendar";
 import { addDays } from "@/lib/schedule/dates";
 import { labLabels } from "@/lib/schedule/groups";
-import { semesterLabel } from "./schedule-pickers";
+import SchedulePickers from "./schedule-pickers";
 import WeekPicker from "./week-picker";
 
 export default function CalendarNavigation({
@@ -59,8 +59,6 @@ export default function CalendarNavigation({
   group: string | null;
 }) {
   const router = useRouter();
-  const path = "/dashboard/schedule/class-routine?series=";
-  const base = path + series + "&semester=";
   const [open, setOpen] = useState(false);
   const href = (target: string, g = group, mode = view, f = filters) => {
     const query = new URLSearchParams({
@@ -81,268 +79,177 @@ export default function CalendarNavigation({
       : view === "day"
         ? calendarDate(date, offset, filters.weekends)
         : addDays(date, offset * 7);
-  const style =
-    "bg-card h-10 rounded-md border border-input text-sm font-medium shrink-0 px-1";
-  const viewSelect = (
-    <select
-      aria-label="Calendar view"
-      className={style + " w-full min-w-0"}
-      value={view}
-      onChange={(e) =>
-        router.push(href(date, group, e.target.value as CalendarView))
-      }
-    >
-      {["Day", "Week", "Month", "Semester"].map((v) => (
-        <option value={v.toLowerCase()} key={v}>
-          {v}
-        </option>
-      ))}
-    </select>
+  const pickers = (className?: string) => (
+    <SchedulePickers
+      seriesOptions={options}
+      selectedSeries={series}
+      semesterOptions={semesters}
+      selectedSemesterId={semester?.id}
+      className={className}
+    />
   );
-  const selectors = (
-    <>
-      {options.length > 1 && (
-        <select
-          aria-label="Series"
-          title="Series"
-          value={series}
-          className={style + " w-full min-w-0"}
-          onChange={(e) => router.push(path + e.target.value + "&view=" + view)}
+  const several = options.length > 1 || semesters.length > 1;
+  if (!week) return <Toolbar>{pickers()}</Toolbar>;
+  const shownView = view === "semester" ? "week" : view;
+  const arrow = (name: string, offset: number) => {
+    const Icon = offset < 0 ? ChevronLeft : ChevronRight;
+    return (
+      <Button size="icon" variant="ghost" asChild>
+        <Link
+          aria-label={name + " " + view}
+          title={name + " " + view}
+          href={href(step(offset))}
         >
-          {options.map((o) => (
-            <option key={o.code} value={o.code}>
-              {o.code} Series
-            </option>
-          ))}
-        </select>
-      )}
-      {semesters.length > 1 && (
-        <select
-          aria-label="Semester"
-          value={semester?.id}
-          className={style + " w-full min-w-0"}
-          onChange={(e) => router.push(base + e.target.value + "&view=" + view)}
-        >
-          {semesters.map((s) => (
-            <option key={s.id} value={s.id} title={s.academicSession}>
-              {semesterLabel(s)}
-            </option>
-          ))}
-        </select>
-      )}
-    </>
-  );
+          <Icon className="size-5" aria-hidden />
+        </Link>
+      </Button>
+    );
+  };
+  const active = [
+    filters.kind,
+    filters.course,
+    filters.teacher,
+    group,
+    filters.weekends,
+  ].filter(Boolean).length;
   return (
-    <>
-      {week && (
-        <div className="bg-card flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1 sm:hidden">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-medium">{label}</p>
-            <p className="text-muted-foreground text-xs">
-              {series} Series{semester && " · " + semester.level}
-            </p>
-          </div>
-          <Button asChild variant="ghost" size="sm">
-            <Link
-              href={href(today, group, view === "semester" ? "week" : view)}
-            >
-              Today
-            </Link>
+    <Toolbar>
+      <div className="flex min-w-0 items-center gap-1 max-sm:w-full">
+        {view !== "semester" && arrow("Previous", -1)}
+        <WeekPicker
+          week={week}
+          label={label}
+          detail={view === "week" || view === "day" ? weekTitle : undefined}
+        />
+        {view !== "semester" && arrow("Next", 1)}
+        <Button asChild variant="outline" className="ml-1">
+          <Link href={href(today, group, shownView)}>Today</Link>
+        </Button>
+      </div>
+      <Choice
+        label="Calendar view"
+        className="max-sm:min-w-24 max-sm:flex-1"
+        value={view}
+        options={[
+          ["day", "Day"],
+          ["week", "Week"],
+          ["month", "Month"],
+          ["semester", "Semester"],
+        ]}
+        onChange={(mode) =>
+          router.push(href(date, group, mode as CalendarView))
+        }
+      />
+      {several && <div className="hidden gap-2 lg:flex">{pickers()}</div>}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="outline">
+            <ListFilter aria-hidden />
+            {active ? "Filters · " + active : "Filters"}
           </Button>
-          <div className="w-25">{viewSelect}</div>
-        </div>
-      )}
-      <HeaderActions primary>
-        {week && (
-          <>
-            <WeekPicker
-              week={week}
-              label={
-                view === "month" || view === "semester" ? label : weekTitle
-              }
-            />
-            <div className="hidden w-28 sm:block">{viewSelect}</div>
-            {(
-              [
-                ["Previous " + view, step(-1), ChevronLeft],
-                ["Today", today, CalendarDays],
-                ["Next " + view, step(1), ChevronRight],
-              ] as const
-            ).map(([name, target, Icon]) =>
-              view === "semester" && name !== "Today" ? null : (
-                <HeaderTool key={name} label={name}>
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    className={name === "Today" ? "max-sm:hidden" : undefined}
-                    asChild
-                  >
-                    <Link
-                      aria-label={name}
-                      href={href(
-                        target,
-                        group,
-                        view === "semester" ? "week" : view,
-                      )}
-                    >
-                      <Icon />
-                    </Link>
-                  </Button>
-                </HeaderTool>
-              ),
-            )}
-            {(view === "week" || view === "day") && (
-              <span className="hidden min-w-0 shrink! truncate px-2 text-sm font-medium xl:block">
-                {label}
-              </span>
-            )}
-          </>
-        )}
-      </HeaderActions>
-      <HeaderActions>
-        <div
-          className={
-            week
-              ? "hidden items-center gap-1 xl:flex [&>select]:w-32"
-              : "flex min-w-0 gap-1 [&>select]:max-w-32"
-          }
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          className="flex max-h-[min(88dvh,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1rem)] flex-col p-0"
         >
-          {selectors}
-        </div>
-        {week && (
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
+          <form
+            className="flex min-h-0 flex-col"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const values = new FormData(e.currentTarget);
+              const get = (key: string) => String(values.get(key) ?? "");
+              router.push(
+                href(date, get("group"), view, {
+                  weekends: values.has("weekends"),
+                  course: get("course"),
+                  kind: get("kind"),
+                  teacher: get("teacher"),
+                }),
+              );
+              setOpen(false);
+            }}
+          >
+            <div className="grid gap-4 overflow-y-auto p-4">
+              <h2 className="text-section">Filters</h2>
+              {several && (
+                <div className="grid gap-1 lg:hidden">
+                  <span className="text-sm">
+                    {options.length > 1 ? "Series and semester" : "Semester"}
+                  </span>
+                  {pickers("w-full")}
+                </div>
+              )}
+              {field("Event type", "kind", filters.kind, [
+                ["", "All events"],
+                ["class", "Classes"],
+                ["lab", "Labs"],
+                ["test", "Class tests"],
+                ["final", "Semester exams"],
+              ])}
+              {field("Course", "course", filters.course, [
+                ["", "All courses"],
+                ...courses.map(
+                  (c) => [c.id, c.code + " · " + c.title] as const,
+                ),
+              ])}
+              {field("Teacher", "teacher", filters.teacher, [
+                ["", "All teachers"],
+                ...teachers.map((t) => [t, t] as const),
+              ])}
+              {showGroups &&
+                field("Lab group", "group", group ?? "", [
+                  ["", "All rolls"],
+                  ["first", labLabels.first],
+                  ["second", labLabels.second],
+                ])}
+              <label className="flex min-h-11 items-center gap-3 text-base">
+                <Checkbox name="weekends" defaultChecked={filters.weekends} />
+                Show weekends
+              </label>
+            </div>
+            <div className="border-line flex justify-between gap-2 border-t p-4">
               <Button
-                size="icon-sm"
-                variant={
-                  filters.kind ||
-                  filters.course ||
-                  filters.teacher ||
-                  group ||
-                  filters.weekends
-                    ? "secondary"
-                    : "ghost"
-                }
-                aria-label="Calendar settings"
-                title="Calendar settings"
-              >
-                <ListFilter />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="end"
-              className="max-h-[85dvh] max-w-[calc(100vw-1rem)] overflow-y-auto"
-            >
-              <form
-                className="grid gap-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const values = new FormData(e.currentTarget);
-                  const get = (key: string) => String(values.get(key) ?? "");
+                type="button"
+                variant="ghost"
+                onClick={() => {
                   router.push(
-                    href(date, get("group"), view, {
-                      weekends: values.has("weekends"),
-                      course: get("course"),
-                      kind: get("kind"),
-                      teacher: get("teacher"),
+                    href(date, null, view, {
+                      weekends: false,
+                      course: "",
+                      teacher: "",
+                      kind: "",
                     }),
                   );
                   setOpen(false);
                 }}
               >
-                <h2 className="text-sm font-semibold">Calendar settings</h2>
-
-                {(options.length > 1 || semesters.length > 1) && (
-                  <div className="grid min-w-0 gap-2 xl:hidden">
-                    {selectors}
-                  </div>
-                )}
-                <label className="flex items-center gap-2 text-sm">
-                  <Checkbox name="weekends" defaultChecked={filters.weekends} />{" "}
-                  Show weekends
-                </label>
-                <label className="grid gap-1 text-sm">
-                  Event type
-                  <select
-                    name="kind"
-                    defaultValue={filters.kind}
-                    className={style}
-                  >
-                    <option value="">All events</option>
-                    <option value="class">Classes</option>
-                    <option value="lab">Labs</option>
-                    <option value="test">Class tests</option>
-                    <option value="final">Semester exams</option>
-                  </select>
-                </label>
-                <label className="grid min-w-0 gap-1 text-sm">
-                  Course
-                  <select
-                    name="course"
-                    defaultValue={filters.course}
-                    className={style + " w-full min-w-0"}
-                  >
-                    <option value="">All courses</option>
-                    {courses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} · {c.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-sm">
-                  Teacher
-                  <select
-                    name="teacher"
-                    defaultValue={filters.teacher}
-                    className={style}
-                  >
-                    <option value="">All teachers</option>
-                    {teachers.map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                </label>
-                {showGroups && (
-                  <label className="grid gap-1 text-sm">
-                    Lab group
-                    <select
-                      name="group"
-                      defaultValue={group ?? ""}
-                      className={style}
-                    >
-                      <option value="">All rolls</option>
-                      <option value="first">{labLabels.first}</option>
-                      <option value="second">{labLabels.second}</option>
-                    </select>
-                  </label>
-                )}
-                <div className="flex justify-between">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      router.push(
-                        href(date, null, view, {
-                          weekends: false,
-                          course: "",
-                          teacher: "",
-                          kind: "",
-                        }),
-                      );
-                      setOpen(false);
-                    }}
-                  >
-                    Reset
-                  </Button>
-                  <Button size="sm">Apply</Button>
-                </div>
-              </form>
-            </PopoverContent>
-          </Popover>
-        )}
-      </HeaderActions>
-    </>
+                Clear all
+              </Button>
+              <Button>Show results</Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
+    </Toolbar>
   );
+
+  function field(
+    label: string,
+    name: string,
+    value: string,
+    options: (readonly [string, string])[],
+  ) {
+    return (
+      <div className="grid min-w-0 gap-1">
+        <span className="text-sm">{label}</span>
+        <Choice
+          label={label}
+          name={name}
+          defaultValue={value}
+          options={options}
+          className="w-full"
+        />
+      </div>
+    );
+  }
 }

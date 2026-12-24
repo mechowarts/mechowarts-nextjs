@@ -133,7 +133,7 @@ export async function rollLogin(
   }
   redirect("/dashboard");
 }
-// Caps greeting lookups per network so the student list is slow to enumerate.
+// Caps name lookups per network so the student list is slow to enumerate.
 // The "~" prefix keeps these keys apart from rolls in the 7-character column.
 async function allowGreeting() {
   const jar = await headers();
@@ -148,32 +148,63 @@ function shortName(name: string) {
   return parts.length > 2 ? parts[1] : parts[0];
 }
 
-// Public by design: anyone who enters a roll sees that student's short name and
-// photo. Return nothing else here, and never a name that is still unapproved,
-// except to the browser that registered it.
-export async function getRollGreeting(
-  roll: string,
-): Promise<{ name: string; image: string | null } | null> {
+export interface RollLookup {
+  /**
+   * What to show next: a password box, the Google button, the form for a new
+   * account, or a note that this series is not set up yet.
+   */
+  next: "password" | "google" | "register" | "closed";
+  name: string | null;
+  image: string | null;
+}
+
+// Public by design: anyone who enters a roll learns how that student signs in,
+// and sees their short name and photo. Return nothing else here, and never a
+// name that is still unapproved, except to the browser that registered it.
+export async function lookupRoll(roll: string): Promise<RollLookup | null> {
   if (typeof roll !== "string" || !rollPattern.test(roll)) return null;
-  const [account] = await getScheduleDb()
-    .select({
-      id: rollAccounts.id,
-      fullName: rollAccounts.fullName,
-      approvedBy: rollAccounts.approvedBy,
-    })
-    .from(rollAccounts)
-    .where(eq(rollAccounts.roll, roll));
+  const db = getScheduleDb();
+  const [[account], [configured]] = await Promise.all([
+    db
+      .select({
+        id: rollAccounts.id,
+        fullName: rollAccounts.fullName,
+        approvedBy: rollAccounts.approvedBy,
+      })
+      .from(rollAccounts)
+      .where(eq(rollAccounts.roll, roll)),
+    db
+      .select({ code: series.code })
+      .from(series)
+      .where(eq(series.code, roll.slice(0, 2))),
+  ]);
   const remembered =
     !!account &&
     (await cookies()).get(rollCookie + "-welcome")?.value === account.id;
-  if (!remembered && !(await allowGreeting())) return null;
+  // Past the limit we still say how to sign in, so a busy campus network never
+  // locks anyone out. Only the name and photo go missing.
+  const named = remembered || (await allowGreeting());
+  const google = named
+    ? await verifiedClerkStudent(roll).catch(() => null)
+    : null;
   const rollName =
-    account && (remembered || account.approvedBy) ? account.fullName : null;
-  const google = await verifiedClerkStudent(roll).catch(() => null);
+    named && account && (remembered || account.approvedBy)
+      ? account.fullName
+      : null;
   // Clerk students without a name fall back to their roll number.
-  const googleName = google && google.name !== roll ? google.name : null;
-  const name = googleName ?? rollName ?? google?.name;
-  return name ? { name: shortName(name), image: google?.image ?? null } : null;
+  const name =
+    (google && google.name !== roll ? google.name : null) ?? rollName;
+  return {
+    next: account
+      ? "password"
+      : google
+        ? "google"
+        : configured
+          ? "register"
+          : "closed",
+    name: name && shortName(name),
+    image: google?.image ?? null,
+  };
 }
 export async function rollLogout() {
   const jar = await cookies();

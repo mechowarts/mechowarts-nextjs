@@ -21,7 +21,11 @@ import {
 } from "@/lib/schedule/actions";
 import type { SemesterData } from "@/lib/schedule/types";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const route = vi.hoisted(() => ({ board: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(route),
+}));
 vi.mock("@/lib/schedule/actions", () => ({
   publishSectionAction: vi.fn().mockResolvedValue({ ok: true }),
   saveWeeklyMeetingAction: vi.fn(),
@@ -134,7 +138,7 @@ it("renders class tests and semester exams by day and week", () => {
   expect(within(testRows[0]).getAllByRole("columnheader")).toHaveLength(14);
   const weekTwo = cell(tests, "2026-11-21", "Sun");
   expect(within(weekTwo).getByText("MTE 2205")).toBeTruthy();
-  expect(within(weekTwo).getByText("CT1")).toBeTruthy();
+  expect(within(weekTwo).getByText("CT 1")).toBeTruthy();
   expect(
     within(cell(tests, "2026-11-14", "Sun")).queryByText("MTE 2205"),
   ).toBeNull();
@@ -210,10 +214,10 @@ it("hides earlier weeks without moving their tests into Unscheduled or resetting
     );
     const table = screen.getByRole("region", { name: "Class tests table" });
     expect(
-      within(cell(table, "2026-11-14", "Mon")).getByText("CT1"),
+      within(cell(table, "2026-11-14", "Mon")).getByText("CT 1"),
     ).toBeTruthy();
     expect(
-      within(cell(table, "2026-11-21", "Sun")).getByText("CT2"),
+      within(cell(table, "2026-11-21", "Sun")).getByText("CT 2"),
     ).toBeTruthy();
     screen.getByRole("combobox", { name: "Starting week" }).focus();
     await user.keyboard("{Enter}{ArrowDown}{ArrowDown}{Enter}");
@@ -267,21 +271,18 @@ it("blocks publication until each theory teacher has two scheduled tests", async
 });
 
 it("removes a class test from its settings", async () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  try {
-    const user = userEvent.setup();
-    render(<ExamTableView board="test" data={withClasses} />);
-    await user.click(screen.getByTitle(/Class test 1/));
-    await user.click(screen.getByRole("button", { name: "Remove from slot" }));
-    expect(deleteClassTestAction).toHaveBeenCalledWith({
-      id: "test",
-      semesterId: "semester",
-      seriesCode: "24",
-      expectedVersion: 2,
-    });
-  } finally {
-    confirm.mockRestore();
-  }
+  const user = userEvent.setup();
+  render(<ExamTableView board="test" data={withClasses} />);
+  await user.click(screen.getByTitle(/Class test 1/));
+  await user.click(screen.getByRole("button", { name: "Remove from slot" }));
+  expect(deleteClassTestAction).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  expect(deleteClassTestAction).toHaveBeenCalledWith({
+    id: "test",
+    semesterId: "semester",
+    seriesCode: "24",
+    expectedVersion: 2,
+  });
 });
 
 it("opens a semester exam form prefilled with the clicked cell date", async () => {
@@ -390,34 +391,6 @@ it("moves a semester exam to another date", async () => {
   );
 });
 
-it("offers only the routine tables", async () => {
-  const user = userEvent.setup();
-  const scroll = HTMLElement.prototype.scrollIntoView;
-  HTMLElement.prototype.scrollIntoView = vi.fn();
-  try {
-    render(
-      <ExamActions
-        active
-        isAdmin
-        routineData={data}
-        editorData={data}
-        view={buildExamView(data, Date.parse("2026-12-10"))}
-        finalMarks={{}}
-      />,
-    );
-    screen.getByRole("combobox", { name: "Routine table" }).focus();
-    await user.keyboard("{Enter}");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "Timetable",
-      "Class tests",
-      "Lab finals",
-      "Semester exams",
-    ]);
-  } finally {
-    HTMLElement.prototype.scrollIntoView = scroll;
-  }
-});
-
 it("starts semester exams after teaching and hides earlier exam weeks", async () => {
   const user = userEvent.setup();
   const scroll = HTMLElement.prototype.scrollIntoView;
@@ -517,12 +490,12 @@ it("opens settings in place, searches teachers, and moves a weekly entry without
   );
   const card = within(screen.getByRole("button", { name: /MTE 2205/ }));
   expect(card.getByText("3 cr")).toBeTruthy();
-  expect(card.getByText("FR")).toBeTruthy();
+  expect(
+    card.getByText(course.teachers[0].teacherName, { selector: "span" }),
+  ).toBeTruthy();
   expect(card.queryByText("Guest")).toBeNull();
   await user.click(screen.getByRole("button", { name: /MTE 2205/ }));
-  expect(
-    screen.getByRole("dialog", { name: "MTE 2205 settings" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: course.title })).toBeTruthy();
   expect(screen.queryByText("Delete")).toBeNull();
   expect(
     screen.getByRole("link", { name: "View in Calendar" }).getAttribute("href"),
@@ -833,7 +806,7 @@ it("adds an exam beyond the last scheduled week even when it is past the default
       }}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Show another week" }));
+  await user.click(screen.getByRole("button", { name: "Show next week" }));
   await user.click(
     screen.getByRole("button", { name: "Add semester exam Tuesday Week 20" }),
   );
@@ -856,7 +829,7 @@ it("keeps a manually added week available for moving a fully scheduled exam", as
       }}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Show another week" }));
+  await user.click(screen.getByRole("button", { name: "Show next week" }));
   await user.click(
     screen.getByRole("button", {
       name: "Move semester exam to Tuesday Week 16",
@@ -917,11 +890,11 @@ it("counts all rolls as a complete lab and reserves a second slot only for the o
 });
 
 function student(schedule: SemesterData, now: string) {
+  route.board = "test";
   return (
     <ExamActions
       active
       isAdmin={false}
-      initialBoard="test"
       routineData={schedule}
       editorData={null}
       view={buildExamView(schedule, Date.parse(now))}

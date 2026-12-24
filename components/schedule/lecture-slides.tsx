@@ -2,7 +2,8 @@
 
 import { ResourceSection, ResourceRow } from "./resource-section";
 import { useId, useState } from "react";
-import { ChevronDown, Folder } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import Choice from "@/components/shared/choice";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -13,6 +14,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -69,13 +71,13 @@ function SlideTopics({
       <ul
         id={id}
         aria-label={"Topics for " + slide.title}
-        className="flex min-w-0 flex-wrap gap-1"
+        className="flex min-w-0 flex-wrap gap-x-1"
       >
         {(expanded ? slide.topicKeys : slide.topicKeys.slice(0, 2)).map(
           (key) => (
             <li
               key={key}
-              className="bg-secondary text-secondary-foreground max-w-full rounded-md px-2 py-0.5 text-xs wrap-anywhere"
+              className="text-muted-foreground max-w-full text-sm wrap-anywhere not-last:after:content-[',_']"
             >
               {labels.get(key) ?? "Topic removed from syllabus"}
             </li>
@@ -86,7 +88,7 @@ function SlideTopics({
         <Button
           variant="ghost"
           size="xs"
-          className="text-primary h-6 px-1.5 text-xs"
+          className="text-action h-auto min-h-6 px-1.5"
           aria-expanded={expanded}
           aria-controls={id}
           aria-label={
@@ -249,7 +251,7 @@ export default function LectureSlides({
             : "No lecture slides yet."}
         </p>
       )}
-      <div className="space-y-3">
+      <div className="flex flex-col gap-8">
         {teachers.map((teacher) => {
           const resources = slides.filter(
             (slide) => slide.teacherAssignmentId === teacher.id,
@@ -260,57 +262,36 @@ export default function LectureSlides({
             assignments,
             resources,
           );
-          const chapterCount = groups.filter(
-            (group) => group.key !== "other",
-          ).length;
           return (
-            <Collapsible
-              key={teacher.id}
-              className="bg-card min-w-0 rounded-xl border"
-            >
-              <h4>
-                <CollapsibleTrigger className="group/teacher hover:bg-muted/50 focus-visible:ring-ring flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left focus-visible:ring-2">
-                  <TeacherAvatar
-                    name={teacher.teacherName}
-                    photo={teacher.photo}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                    <span className="text-sm font-semibold wrap-anywhere">
-                      {teacher.teacherName}
-                    </span>
-                    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                      {chapterCount > 0 &&
-                        chapterCount +
-                          (chapterCount === 1 ? " chapter · " : " chapters · ")}
-                      {resources.length}{" "}
-                      {resources.length === 1 ? "slide" : "slides"}
-                    </span>
-                  </span>
-                  <ChevronDown
-                    aria-hidden
-                    className="text-muted-foreground size-4 shrink-0 transition-transform group-data-[state=open]/teacher:rotate-180"
-                  />
-                </CollapsibleTrigger>
-              </h4>
-              <CollapsibleContent className="divide-y border-t">
+            <section key={teacher.id} className="min-w-0">
+              <h3 className="flex items-center gap-3 pb-3">
+                <TeacherAvatar
+                  name={teacher.teacherName}
+                  photo={teacher.photo}
+                />
+                <span className="min-w-0 flex-1 text-base font-semibold wrap-anywhere">
+                  {teacher.teacherName}
+                </span>
+                <span className="text-muted-foreground shrink-0 text-sm font-normal tabular-nums">
+                  {resources.length}{" "}
+                  {resources.length === 1 ? "slide" : "slides"}
+                </span>
+              </h3>
+              <div className="border-line divide-line divide-y border-y">
                 {!groups.length && (
-                  <p className="text-muted-foreground px-4 py-4 text-sm">
+                  <p className="text-muted-foreground py-3 text-sm">
                     No chapters or slides assigned yet.
                   </p>
                 )}
                 {groups.map((group) => (
                   <Collapsible key={group.key}>
-                    <h5>
-                      <CollapsibleTrigger className="group/chapter bg-muted/30 hover:bg-muted/60 focus-visible:ring-ring flex w-full items-center gap-2 px-4 py-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-inset sm:pl-10">
-                        <Folder
-                          aria-hidden
-                          className="text-primary size-4 shrink-0"
-                        />
-                        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-                          <span className="font-medium wrap-anywhere">
+                    <h4>
+                      <CollapsibleTrigger className="group/chapter flex min-h-12 w-full items-center gap-3 py-3 text-left text-base">
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="font-semibold wrap-anywhere group-hover/chapter:underline">
                             {group.title}
                           </span>
-                          <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs tabular-nums">
+                          <span className="text-muted-foreground flex flex-wrap gap-x-3 text-sm font-normal tabular-nums">
                             {group.topicKeys.length > 0 ? (
                               <span>
                                 {
@@ -332,7 +313,7 @@ export default function LectureSlides({
                             )}
                             {study && group.topicKeys.length > 0 && (
                               <span className="text-primary">
-                                You ·{" "}
+                                You:{" "}
                                 {
                                   topicStudySummary(group.topicKeys, study)
                                     .learned
@@ -342,7 +323,7 @@ export default function LectureSlides({
                             )}
                           </span>
                         </span>
-                        <span className="text-muted-foreground text-xs tabular-nums">
+                        <span className="text-muted-foreground shrink-0 text-sm font-normal tabular-nums">
                           {group.resources.length}{" "}
                           {group.resources.length === 1 ? "slide" : "slides"}
                         </span>
@@ -351,22 +332,22 @@ export default function LectureSlides({
                           className="text-muted-foreground size-4 shrink-0 transition-transform group-data-[state=open]/chapter:rotate-180"
                         />
                       </CollapsibleTrigger>
-                    </h5>
-                    <CollapsibleContent className="sm:pl-12">
+                    </h4>
+                    <CollapsibleContent className="border-line mb-3 border-l-2 pl-4">
                       {group.resources.length ? (
-                        <ul className="divide-y">
+                        <ul className="divide-line divide-y">
                           {group.resources.map(renderSlide)}
                         </ul>
                       ) : (
-                        <p className="text-muted-foreground px-4 py-4 text-sm">
+                        <p className="text-muted-foreground py-3 text-sm">
                           No resources for this chapter yet.
                         </p>
                       )}
                     </CollapsibleContent>
                   </Collapsible>
                 ))}
-              </CollapsibleContent>
-            </Collapsible>
+              </div>
+            </section>
           );
         })}
       </div>
@@ -444,7 +425,7 @@ function SlideEditor({
         if (!open && !action.pending) close();
       }}
     >
-      <DialogContent className="max-h-[88dvh] gap-4 overflow-y-auto sm:max-w-xl">
+      <DialogContent className="gap-4 overflow-y-auto sm:max-w-xl">
         <DialogHeader className="pr-8">
           <DialogTitle>
             {slide ? "Edit lecture slide" : "Add lecture slide"}
@@ -473,14 +454,14 @@ function SlideEditor({
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="slide-teacher">Teacher</Label>
-              <select
+              <Choice
                 name="teacher"
                 id="slide-teacher"
-                required
-                className="bg-card min-w-0 rounded-lg border p-2 text-sm"
+                label="Teacher"
+                className="w-full"
                 value={teacherId}
-                onChange={(event) => {
-                  const next = event.target.value;
+                options={teachers.map((t) => [t.id, t.teacherName])}
+                onChange={(next) => {
                   setTeacherId(next);
                   setSelected((current) =>
                     current.filter(
@@ -488,13 +469,7 @@ function SlideEditor({
                     ),
                   );
                 }}
-              >
-                {teachers.map((teacher) => (
-                  <option key={teacher.id} value={teacher.id}>
-                    {teacher.teacherName}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
           <div className="grid gap-1.5">
@@ -507,7 +482,7 @@ function SlideEditor({
               placeholder="https://drive.google.com/file/d/…/view"
             />
           </div>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             Only this teacher’s topics and unassigned topics are shown. Saving
             assigns selected topics to this teacher.
           </p>
@@ -518,7 +493,7 @@ function SlideEditor({
             onChange={setSelected}
           />
           <ActionError error={action.error} />
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"
@@ -531,7 +506,7 @@ function SlideEditor({
             <Button type="submit" size="sm" disabled={action.pending}>
               {action.pending ? "Saving…" : "Save slide"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

@@ -4,7 +4,7 @@ export default function RootFooter() {
     <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm sm:px-10">
       <div>
         <strong>Mechowarts</strong>
-        <p className="text-muted-foreground mt-1 text-xs">
+        <p className="text-muted-foreground mt-1 text-sm">
           Mechatronics Engineering · Rajshahi University of Engineering &amp;
           Technology
         </p>

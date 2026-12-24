@@ -51,7 +51,7 @@ export default function CourseBooks({
       {!books.length ? (
         <p className="text-muted-foreground text-sm">No books added yet.</p>
       ) : (
-        <ul className="bg-card divide-y rounded-xl border">
+        <ul className="border-line divide-line divide-y border-y">
           {books.map((row) => (
             <ResourceRow
               key={row.id}
@@ -60,7 +60,7 @@ export default function CourseBooks({
               url={row.url}
               details={
                 row.author && (
-                  <span className="text-muted-foreground text-xs wrap-anywhere">
+                  <span className="text-muted-foreground text-sm wrap-anywhere">
                     {row.author}
                   </span>
                 )

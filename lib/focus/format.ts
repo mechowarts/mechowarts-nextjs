@@ -1,9 +1,9 @@
 export function duration(minutes: number) {
-  return minutes < 60
-    ? minutes + "m"
-    : Math.floor(minutes / 60) +
-        "h" +
-        (minutes % 60 ? " " + (minutes % 60) + "m" : "");
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && hours + " h", (rest || !hours) && rest + " min"]
+    .filter(Boolean)
+    .join(" ");
 }
 export function countdown(ms: number) {
   const seconds = Math.ceil(Math.max(ms, 0) / 1000);

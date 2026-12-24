@@ -21,6 +21,7 @@ import {
   saveFinalExamAction,
   updateTopicsAction,
 } from "@/lib/schedule/actions";
+import { choose } from "@/test/choose";
 import RoutineGrid from "./routine-grid";
 import SemesterSetup from "./semester-setup";
 import ClassRoutineActions from "./class-routine-actions";
@@ -30,7 +31,11 @@ import { updateCourseAction, addTeacherAction } from "@/lib/schedule/actions";
 vi.mock("@/lib/schedule/attendance-action", () => ({
   recordAttendance: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const route = vi.hoisted(() => ({ board: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(route),
+}));
 vi.mock("@/lib/schedule/actions", () => ({
   savePrivateResultAction: vi.fn().mockResolvedValue({ ok: true }),
   saveFinalExamAction: vi.fn().mockResolvedValue({ ok: true }),
@@ -84,8 +89,10 @@ it("keeps setup and semester creation off the routine toolbar", () => {
     />,
   );
   expect(
-    screen.getAllByRole("button").map((b) => b.getAttribute("aria-label")),
-  ).toEqual(["Add entry", "Publish routine"]);
+    screen
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+  ).toEqual(["Publish routine", "Add entry"]);
 });
 it("saves semester-specific details and reuses a teacher from the directory", async () => {
   const user = userEvent.setup();
@@ -96,7 +103,7 @@ it("saves semester-specific details and reuses a teacher from the directory", as
       directory={[{ name: "FRB", fullName: "Faisal Rahman Badal", version: 1 }]}
     />,
   );
-  await user.click(screen.getByText("MTE 2205"));
+  await user.click(screen.getByRole("button", { name: /MTE 2205/ }));
   await user.click(
     screen.getByRole("button", { name: "Edit course & syllabus" }),
   );
@@ -205,7 +212,7 @@ it("switches templates and confirms an exam at the selected period", async () =>
     }),
   );
 });
-it("assigns just one topic in a chapter shared by two teachers", () => {
+it("assigns just one topic in a chapter shared by two teachers", async () => {
   const editor = {
     seriesCode: "24",
     semesterId: "s",
@@ -234,15 +241,12 @@ it("assigns just one topic in a chapter shared by two teachers", () => {
       editor={editor}
     />,
   );
-  expect(
-    (screen.getByLabelText("Teacher for Sensors") as HTMLSelectElement).value,
-  ).toBe("mixed");
-  const picker = screen.getByLabelText(
-    "Teacher for Light",
-  ) as HTMLSelectElement;
-  expect(picker.multiple).toBe(false);
-  expect(picker.value).toBe("second");
-  fireEvent.change(picker, { target: { value: "first" } });
+  expect(screen.getByLabelText("Teacher for Sensors").textContent).toBe(
+    "Mixed teachers",
+  );
+  const picker = screen.getByLabelText("Teacher for Light");
+  expect(picker.textContent).toBe("FRB");
+  await choose(picker, "MMA");
   expect(updateTopicsAction).toHaveBeenLastCalledWith({
     ...editor,
     keys: ["light"],
@@ -250,7 +254,7 @@ it("assigns just one topic in a chapter shared by two teachers", () => {
   });
 });
 
-it("assigns an entire chapter without overwriting statuses", () => {
+it("assigns an entire chapter without overwriting statuses", async () => {
   render(
     <TopicTracker
       chapters={[
@@ -272,9 +276,7 @@ it("assigns an entire chapter without overwriting statuses", () => {
       }}
     />,
   );
-  fireEvent.change(screen.getByLabelText("Teacher for Sensors"), {
-    target: { value: "t" },
-  });
+  await choose(screen.getByLabelText("Teacher for Sensors"), "MMA");
   expect(updateTopicsAction).toHaveBeenCalledWith({
     seriesCode: "24",
     semesterId: "s",
@@ -313,7 +315,7 @@ it("shows both weekend days consistently and keeps them read-only", () => {
   );
   expect(screen.queryByText("Fri")).toBeNull();
 });
-it("lets editors assign selected topics across chapters together", () => {
+it("lets editors assign selected topics across chapters together", async () => {
   render(
     <TopicTracker
       chapters={[
@@ -338,9 +340,7 @@ it("lets editors assign selected topics across chapters together", () => {
   );
   fireEvent.click(screen.getByLabelText("Light"));
   fireEvent.click(screen.getByLabelText("Motion"));
-  fireEvent.change(screen.getByLabelText("Teacher for selection"), {
-    target: { value: "t" },
-  });
+  await choose(screen.getByLabelText("Teacher for selection"), "MMA");
   expect(updateTopicsAction).toHaveBeenLastCalledWith(
     expect.objectContaining({ keys: ["1", "3"], teacherId: "t" }),
   );
@@ -476,24 +476,17 @@ function exams(admin: boolean, schedule = examData) {
 async function openBoard(
   user: ReturnType<typeof userEvent.setup>,
   final: boolean,
+  admin = false,
 ) {
-  const scroll = HTMLElement.prototype.scrollIntoView;
-  HTMLElement.prototype.scrollIntoView = vi.fn();
-  try {
-    screen.getByRole("combobox", { name: "Routine table" }).focus();
-    await user.keyboard(
-      final ? "{Enter}{End}{Enter}" : "{Enter}{ArrowDown}{Enter}",
-    );
-    const grid = screen.queryByRole("button", { name: "Show grid" });
-    if (grid) await user.click(grid);
-  } finally {
-    HTMLElement.prototype.scrollIntoView = scroll;
-  }
+  route.board = final ? "final" : "test";
+  render(exams(admin));
+  const grid = screen.queryByRole("button", { name: "Show grid" });
+  if (grid) await user.click(grid);
 }
 it("opens a shared class-test list and returns focus to the selected assessment", async () => {
   const user = userEvent.setup();
-  const view = exams(false);
-  render(<ExamActions {...view.props} initialBoard="test" />);
+  route.board = "test";
+  render(exams(false));
   const test = screen.getByRole("button", { name: /MTE 2205/ });
   await user.click(test);
   expect(screen.getByLabelText("Score out of 20")).toBeTruthy();
@@ -502,8 +495,7 @@ it("opens a shared class-test list and returns focus to the selected assessment"
 });
 it("edits the selected semester exam in place", async () => {
   const user = userEvent.setup();
-  render(exams(true));
-  await openBoard(user, true);
+  await openBoard(user, true, true);
   await user.click(screen.getByTitle(/Semester exam/));
   expect(screen.getByDisplayValue("Hall 1")).toBeTruthy();
   expect((screen.getByLabelText("Start") as HTMLInputElement).value).toBe(
@@ -534,7 +526,6 @@ it.each([
   "keeps %s private and hides management buttons",
   async (section, kind, assessmentId, label, score, expectedVersion) => {
     const user = userEvent.setup();
-    render(exams(false));
     await openBoard(user, kind === "final");
     expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
     await user.click(
@@ -571,7 +562,6 @@ it("keeps credits next to the course code and shows both teacher avatars", () =>
 
 it("shows the assigned teacher on the test card and in the student dialog", async () => {
   const user = userEvent.setup();
-  render(exams(false));
   await openBoard(user, false);
   const card = within(
     screen.getByRole("region", { name: "Class tests table" }),
@@ -584,25 +574,22 @@ it("shows the assigned teacher on the test card and in the student dialog", asyn
 });
 
 it("deletes a calendar occurrence without deleting its weekly meeting", async () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  try {
-    render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
-    const user = userEvent.setup();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Edit class MTE 2205 Sun P6" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(addCalendarChangeAction).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        action: "remove",
-        weeklyMeetingId: "meeting",
-        scope: "week",
-        weekStartDate: weekStart,
-      }),
-    );
-  } finally {
-    confirm.mockRestore();
-  }
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  const user = userEvent.setup();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Edit class MTE 2205 Sun P6" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Delete" }));
+  const question = within(screen.getByRole("alertdialog"));
+  await user.click(question.getByRole("button", { name: "Delete" }));
+  expect(addCalendarChangeAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      action: "remove",
+      weeklyMeetingId: "meeting",
+      scope: "week",
+      weekStartDate: weekStart,
+    }),
+  );
 });
 
 it("only adds dated classes from Calendar", async () => {

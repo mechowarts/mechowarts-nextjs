@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { rollAccounts, rollSessions } from "@/db/schema";
 import { hashPassword, matchesPassword, rollPattern } from "./roll-credentials";
 import {
-  getRollGreeting,
+  lookupRoll,
   resetRollPassword,
   rollLogin,
   reviewRoll,
@@ -163,13 +163,22 @@ it("requires an admin and a matching confirmation for resets", async () => {
   state.db = null;
 });
 
-function greetingDb(account?: object, attempts = 1) {
+function greetingDb(account?: object, attempts = 1, configured = true) {
   const values = vi.fn(() => ({
     onConflictDoUpdate: () => ({ returning: async () => [{ attempts }] }),
   }));
   state.db = {
     select: () => ({
-      from: () => ({ where: async () => (account ? [account] : []) }),
+      from: (table: unknown) => ({
+        where: async () =>
+          table === rollAccounts
+            ? account
+              ? [account]
+              : []
+            : configured
+              ? [{ code: "24" }]
+              : [],
+      }),
     }),
     insert: () => ({ values }),
   };
@@ -187,7 +196,8 @@ const google = {
 it("greets with the Google photo and name, then the approved roll name", async () => {
   const values = greetingDb(approved);
   state.clerk.mockResolvedValueOnce(google);
-  expect(await getRollGreeting("2408001")).toEqual({
+  expect(await lookupRoll("2408001")).toEqual({
+    next: "password",
     name: "Tanim",
     image: "photo",
   });
@@ -195,12 +205,10 @@ it("greets with the Google photo and name, then the approved roll name", async (
     expect.objectContaining({ roll: expect.stringMatching(/^~[0-9a-f]{6}$/) }),
   );
   state.clerk.mockResolvedValueOnce({ ...google, name: "2408001" });
-  expect(await getRollGreeting("2408001")).toEqual({
-    name: "Arif",
-    image: "photo",
-  });
+  expect((await lookupRoll("2408001"))?.name).toBe("Arif");
   state.clerk.mockRejectedValueOnce(new Error("offline"));
-  expect(await getRollGreeting("2408001")).toEqual({
+  expect(await lookupRoll("2408001")).toEqual({
+    next: "password",
     name: "Arif",
     image: null,
   });
@@ -213,25 +221,44 @@ it.each([
 ])("shortens %j to %s", async (fullName, name) => {
   state.clerk.mockResolvedValueOnce(undefined);
   greetingDb({ ...approved, fullName });
-  expect((await getRollGreeting("2408001"))?.name).toBe(name);
+  expect((await lookupRoll("2408001"))?.name).toBe(name);
+});
+it("knows who is new, who uses Google and whose series is missing", async () => {
+  state.clerk.mockResolvedValue(undefined);
+  greetingDb();
+  expect((await lookupRoll("2408001"))?.next).toBe("register");
+  greetingDb(undefined, 1, false);
+  expect((await lookupRoll("2408001"))?.next).toBe("closed");
+  state.clerk.mockResolvedValueOnce(google);
+  greetingDb();
+  expect(await lookupRoll("2408001")).toEqual({
+    next: "google",
+    name: "Tanim",
+    image: "photo",
+  });
 });
 it("shows a pending name only to the browser that registered it", async () => {
   state.clerk.mockResolvedValue(undefined);
   greetingDb(pending);
-  expect(await getRollGreeting("2408001")).toBeNull();
+  expect(await lookupRoll("2408001")).toEqual({
+    next: "password",
+    name: null,
+    image: null,
+  });
   state.jar.set("mechowarts-roll-welcome", pending.id);
   const values = greetingDb(pending, 31);
-  expect((await getRollGreeting("2408001"))?.name).toBe("Arif");
+  expect((await lookupRoll("2408001"))?.name).toBe("Arif");
   expect(values).not.toHaveBeenCalled();
   state.jar.clear();
 });
-it("reveals nothing for invalid, unknown or rate-limited lookups", async () => {
-  state.clerk.mockResolvedValue(undefined);
-  expect(await getRollGreeting("2407001")).toBeNull();
-  greetingDb();
-  expect(await getRollGreeting("2408001")).toBeNull();
+it("still says how to sign in past the limit, without names or photos", async () => {
+  expect(await lookupRoll("2407001")).toBeNull();
   state.clerk.mockClear();
   greetingDb(approved, 31);
-  expect(await getRollGreeting("2408001")).toBeNull();
+  expect(await lookupRoll("2408001")).toEqual({
+    next: "password",
+    name: null,
+    image: null,
+  });
   expect(state.clerk).not.toHaveBeenCalled();
 });

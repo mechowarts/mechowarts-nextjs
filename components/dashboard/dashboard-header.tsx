@@ -1,275 +1,120 @@
 "use client";
 
 import Link from "next/link";
-import { cn } from "@/lib/utils";
-import { SheetTrigger } from "@/components/ui/sheet";
-
-import { useLayoutEffect, useRef, useState } from "react";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
-import { Menu, Ellipsis } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { MessageSquare } from "lucide-react";
 import NotificationMenu from "@/components/notifications/notification-menu";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { tabHref, type Place, type Tab } from "./places";
 
-function pageTitle(pathname: string) {
-  if (pathname === "/dashboard") return "Home";
-  if (pathname === "/dashboard/family/teachers") return "Teachers";
-  return segmentLabel(pathname.split("/").at(-1) || "Dashboard");
-}
-const SEGMENT_LABELS: Record<string, string> = {
-  profile: "My profile",
-  stats: "Pomodoro stats",
-  schedule: "Schedule",
-  "class-routine": "Calendar",
-  "exam-schedule": "Routine",
-  theories: "Theories",
-  sessionals: "Sessionals",
-  admin: "Administration",
-  semesters: "Semester setup",
-  "roll-access": "Users & roles",
-  teachers: "Teacher directory",
-  family: "MTE Family",
-  students: "Students",
-  staff: "Staff",
-  notes: "Notes",
-  chat: "Chat",
-  "grade-calculator": "Grade Calculator",
-  "report-cover": "Report Cover Generator",
-  pomodoro: "Pomodoro Timer",
-};
-
-function segmentLabel(segment: string) {
-  if (SEGMENT_LABELS[segment]) return SEGMENT_LABELS[segment];
-  return segment
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-type Crumb = { label: string; href?: string };
-
-const SECTION_LINKS: Record<string, string> = {
-  schedule: "/dashboard/schedule",
-  admin: "/dashboard/admin",
-  family: "/dashboard/family",
-  pomodoro: "/dashboard/pomodoro",
-};
-
-function breadcrumbTrail(pathname: string): Crumb[] {
-  const segments = pathname.split("/").filter(Boolean);
-  if (segments.length === 0) return [];
-  const trail: Crumb[] = [{ label: "Dashboard", href: "/dashboard" }];
-  for (let i = 1; i < segments.length; i++) {
-    const segment = segments[i];
-    trail.push({
-      href: i === 1 ? SECTION_LINKS[segment] : undefined,
-      label:
-        segment === "teachers" && segments[i - 1] === "family"
-          ? "Teachers"
-          : segmentLabel(segment),
-    });
-  }
-  return trail;
-}
-
+/**
+ * The same bar on every page: the pages of this place on the left, then chat,
+ * notifications and the account. Tools for one page belong in that page.
+ */
 export default function DashboardHeader({
-  course,
-  editToggle,
-  actionsRef,
-  primaryRef,
-  pathname,
-  navigating,
+  place,
+  tab,
+  params,
+  onNavigate,
+  account,
 }: {
-  course: { code: string; href: string } | null;
-  editToggle?: React.ReactNode;
-  primaryRef: (node: HTMLDivElement | null) => void;
-  actionsRef: (node: HTMLDivElement | null) => void;
-  pathname: string;
-  navigating: boolean;
+  place: Place | undefined;
+  tab: Tab | undefined;
+  params: URLSearchParams;
+  onNavigate: (href: string) => void;
+  account: ReactNode;
 }) {
-  const calendar = pathname.startsWith("/dashboard/schedule/class-routine");
-  const title = pageTitle(pathname);
-  const crumbs = breadcrumbTrail(pathname);
-  if (course) {
-    crumbs[crumbs.length - 1].href = course.href;
-    crumbs.push({ label: course.code });
-  }
-  return (
-    <header className="bg-card workspace-bar sticky top-0 z-40 flex shrink-0 items-center gap-1 border-b px-1.5 sm:gap-3 sm:px-4">
-      <SheetTrigger asChild>
-        <button
-          type="button"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors lg:hidden"
-          aria-label="Open menu"
-        >
-          <Menu className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </SheetTrigger>
+  const tabs = useRef<HTMLElement>(null);
+  const chat = place?.href === "/dashboard/chat";
+  // Phones scroll the tabs sideways, so bring the open one into view.
+  useEffect(() => {
+    const row = tabs.current;
+    const open = row?.querySelector<HTMLElement>("[aria-current]");
+    if (row && open)
+      row.scrollLeft =
+        open.offsetLeft - (row.clientWidth - open.offsetWidth) / 2;
+  }, [tab]);
 
-      <div className="flex min-w-0 flex-col justify-center">
-        <h1
+  return (
+    <header className="border-line bg-sheet z-40 shrink-0 border-b">
+      <div className="workspace-bar flex items-center gap-4 px-4.5 lg:px-7.5">
+        <p
           className={cn(
-            "min-w-0 shrink-0 truncate text-sm font-semibold tracking-tight max-sm:max-w-[36vw] sm:text-base",
-            calendar && "max-lg:sr-only",
+            "text-section text-ink min-w-0 flex-1 truncate",
+            place?.tabs.length && "lg:hidden",
           )}
         >
-          {title}
-        </h1>
-        {crumbs.length > 1 && (
-          <nav
-            aria-label="Breadcrumb"
-            className="text-muted-foreground hidden min-w-0 overflow-hidden text-xs leading-tight sm:block"
-          >
-            <ol className="flex items-center gap-1 whitespace-nowrap">
-              {crumbs.map((crumb, index) => {
-                const isLast = index === crumbs.length - 1;
-                return (
-                  <li
-                    key={index + crumb.label}
-                    className="flex min-w-0 items-center gap-1"
-                  >
-                    {index > 0 && <span aria-hidden="true">/</span>}
-                    {crumb.href && !isLast ? (
-                      <Link
-                        href={crumb.href}
-                        className="hover:text-foreground truncate underline underline-offset-4"
-                      >
-                        {crumb.label}
-                      </Link>
-                    ) : (
-                      <span
-                        aria-current={isLast ? "page" : undefined}
-                        className="truncate"
-                      >
-                        {crumb.label}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
+          {place?.label ?? "Mechowarts"}
+        </p>
+        {!!place?.tabs.length && (
+          <div className="hidden min-w-0 flex-1 self-stretch lg:block">
+            {renderTabs(place)}
+          </div>
         )}
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon-lg"
+            className={
+              chat ? "bg-selected text-action" : "text-muted-foreground"
+            }
+          >
+            <Link
+              href="/dashboard/chat"
+              onNavigate={() => onNavigate("/dashboard/chat")}
+              aria-label="Chat"
+              aria-current={chat ? "page" : undefined}
+              title="Chat"
+            >
+              <MessageSquare className="size-5" aria-hidden />
+            </Link>
+          </Button>
+          <NotificationMenu />
+          {account}
+        </div>
       </div>
-      <PageTools
-        key={pathname}
-        primaryRef={primaryRef}
-        actionsRef={actionsRef}
-        calendar={calendar}
-        navigating={navigating}
-      />
-      {editToggle}
-      <NotificationMenu />
+      {!!place?.tabs.length && (
+        <div className="lg:hidden">{renderTabs(place, tabs)}</div>
+      )}
     </header>
   );
-}
 
-type TargetRef = (node: HTMLDivElement | null) => void;
-
-function PageTools({
-  actionsRef,
-  primaryRef,
-  calendar,
-  navigating,
-}: {
-  actionsRef: TargetRef;
-  primaryRef: TargetRef;
-  calendar: boolean;
-  navigating: boolean;
-}) {
-  const area = useRef<HTMLDivElement>(null);
-  const row = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = useState(false);
-  const [open, setOpen] = useState(false);
-
-  useLayoutEffect(() => {
-    const container = area.current;
-    const tools = row.current;
-    if (!container || !tools || open || typeof ResizeObserver === "undefined")
-      return;
-    const observer = new ResizeObserver(() => {
-      setOverflow(tools.offsetWidth > container.clientWidth);
-    });
-    observer.observe(container);
-    observer.observe(tools);
-    return () => observer.disconnect();
-  }, [open]);
-
-  return (
-    <div
-      hidden={navigating}
-      className="flex min-w-0 flex-1 items-center justify-end gap-1 [&_[data-size=icon-sm]]:max-sm:size-9 [&_svg]:size-4"
-    >
-      <div
-        ref={primaryRef}
-        className={cn(
-          "flex min-w-0 items-center gap-1 empty:hidden",
-          calendar ? "max-sm:gap-0" : "max-w-[calc(100%-2.5rem)] shrink-0",
-        )}
-      />
-      <div
-        className={cn(
-          "relative flex min-w-9 justify-end overflow-hidden",
-          calendar ? "flex-1" : "max-w-max flex-auto",
-          overflow && "max-w-none flex-1",
-        )}
-        ref={area}
+  function renderTabs(place: Place, ref?: React.RefObject<HTMLElement | null>) {
+    return (
+      <nav
+        ref={ref}
+        aria-label={place.label + " pages"}
+        className="no-scrollbar flex h-full gap-6 overflow-x-auto max-lg:h-11 max-lg:px-4.5"
       >
-        <div
-          ref={row}
-          className={cn(
-            "flex w-max shrink-0 items-center gap-1 py-1 whitespace-nowrap [&>*]:shrink-0",
-            overflow && "invisible absolute",
-          )}
-        >
-          <div
-            id="page-actions"
-            className="contents"
-            ref={open ? undefined : actionsRef}
-          />
-        </div>
-        {overflow && (
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="More page actions"
-              >
-                <Ellipsis />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="end"
-              aria-label="Page actions"
-              ref={panel}
-              onInteractOutside={(event) => {
-                // Header actions are React portals. Radix treats their events as outside the panel.
-                const target = event.target;
-                if (
-                  target instanceof Element &&
-                  (panel.current?.contains(target) ||
-                    target.closest(
-                      '[data-slot="select-content"], [data-slot="popover-content"]',
-                    ))
-                )
+        {place.tabs.map((item) => {
+          const active = item === tab;
+          const href = tabHref(place, item, params);
+          return (
+            <Link
+              key={item.label}
+              href={href}
+              onNavigate={(event) => {
+                // Boards share one page that is already loaded.
+                if (tab?.board && item.board) {
                   event.preventDefault();
+                  window.history.pushState(null, "", href);
+                } else onNavigate(href);
               }}
-              className="max-h-[80dvh] max-w-[calc(100vw-1rem)] overflow-y-auto p-3"
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex shrink-0 items-center border-b-2 pt-0.5 text-base whitespace-nowrap -outline-offset-2",
+                active
+                  ? "border-action text-ink font-semibold"
+                  : "text-muted-foreground hover:text-ink border-transparent",
+              )}
             >
-              <div
-                ref={open ? actionsRef : undefined}
-                data-header-menu=""
-                className="grid min-w-0 gap-3 [&_[data-size=icon-sm]]:after:content-[attr(aria-label)] [&_[data-slot=button]]:h-10 [&_[data-slot=button]]:w-full [&_[data-slot=button]]:justify-start [&_[data-slot=button]]:gap-2 [&_[data-slot=button]]:px-3 [&_[role=combobox]]:h-10 [&_[role=combobox]]:w-full [&_[role=combobox]]:px-3 [&_[role=combobox]]:text-sm"
-              />
-            </PopoverContent>
-          </Popover>
-        )}
-      </div>
-    </div>
-  );
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+    );
+  }
 }

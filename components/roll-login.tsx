@@ -1,16 +1,16 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useSignIn } from "@clerk/nextjs";
 import Brand from "@/components/shared/brand";
-import { ArrowLeft, UserRound } from "lucide-react";
-import { rollLogin, getRollGreeting } from "@/lib/roll-actions";
+import { UserRound } from "lucide-react";
+import { lookupRoll, rollLogin, type RollLookup } from "@/lib/roll-actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-function GoogleButton() {
+function GoogleButton({ main = false }: { main?: boolean }) {
   const { signIn } = useSignIn();
   const [failed, setFailed] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -34,12 +34,16 @@ function GoogleButton() {
     <>
       <Button
         type="button"
-        variant="outline"
+        variant={main ? "default" : "outline"}
         className="w-full"
         onClick={start}
         disabled={starting}
       >
-        <svg className="size-4" viewBox="0 0 24 24" aria-hidden="true">
+        <svg
+          className={"size-4 " + (main ? "rounded-full bg-white p-px" : "")}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
           <path
             fill="#4285F4"
             d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"
@@ -61,94 +65,109 @@ function GoogleButton() {
       </Button>
       {failed && (
         <p role="alert" className="text-destructive text-sm">
-          Google sign-in couldn’t start.{" "}
+          Google sign in couldn’t start.{" "}
           <Link href="/sign-in/google" className="underline">
-            Try the Clerk sign-in page
+            Try the other sign in page
           </Link>
         </p>
       )}
     </>
   );
 }
+// What each kind of student reads once we know their roll number.
+const steps = {
+  password: { title: "Welcome back", note: "Enter your password to sign in." },
+  google: {
+    title: "Welcome back",
+    note: "You use Google to sign in here.",
+  },
+  register: {
+    title: "Create your account",
+    note: "This roll number is new here. Your class representative or an administrator will check it is you before the dashboard opens.",
+  },
+  closed: {
+    title: "Your series is not here yet",
+    note: "An administrator has to add it first. You can still try your RUET Google account.",
+  },
+};
+
 export default function LoginForm({ rejected }: { rejected: boolean }) {
   const [roll, setRoll] = useState("");
-  const [step, setStep] = useState<"roll" | "login" | "register">("roll");
+  const [student, setStudent] = useState<RollLookup | null>(null);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const [active, setActive] = useState(-1);
-  const [greeting, setGreeting] =
-    useState<Awaited<ReturnType<typeof getRollGreeting>>>(null);
-  useEffect(() => {
-    if (step !== "login" || !roll) return;
-    let activeRequest = true;
-    getRollGreeting(roll)
-      .then((student) => {
-        if (activeRequest) setGreeting(student);
-      })
-      .catch(() => {
-        if (activeRequest) setGreeting(null);
-      });
-    return () => {
-      activeRequest = false;
-    };
-  }, [step, roll]);
+
+  async function check(form: HTMLFormElement) {
+    if (!/^[0-9]{2}08[0-9]{3}$/.test(roll)) {
+      form.querySelector("input")?.focus();
+      setError("Enter a seven digit Mechatronics roll number, like 2408001.");
+      return;
+    }
+    setError("");
+    setChecking(true);
+    const found = await lookupRoll(roll).catch(() => null);
+    setChecking(false);
+    if (found) setStudent(found);
+    else setError("We couldn’t check your roll number. Please try again.");
+  }
+
+  const next = student?.next;
+  const known = next === "password" || next === "google";
   return (
-    <section className="w-full max-w-sm text-sm">
+    <section className="w-full max-w-sm">
       <Link
         href="/"
-        className="mx-auto flex w-fit items-center gap-2 text-base font-semibold tracking-tight"
+        className="flex min-h-11 w-fit items-center gap-2 text-base font-semibold"
       >
         <Brand />
       </Link>
-      {step === "login" && (
-        <Avatar className="mx-auto mt-6 size-20">
-          {greeting?.image && <AvatarImage src={greeting.image} alt="" />}
-          <AvatarFallback className="text-2xl font-medium" aria-hidden="true">
-            {greeting ? (
-              greeting.name.charAt(0).toUpperCase()
+      {known && (
+        <Avatar className="mt-8 size-16">
+          {student?.image && <AvatarImage src={student.image} alt="" />}
+          <AvatarFallback className="text-title" aria-hidden="true">
+            {student?.name ? (
+              student.name.charAt(0).toUpperCase()
             ) : (
-              <UserRound className="size-8" />
+              <UserRound className="size-7" />
             )}
           </AvatarFallback>
         </Avatar>
       )}
-      <h1 className="mt-6 text-center text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
-        {step === "register"
-          ? "Request roll access"
-          : step === "login" && greeting
-            ? "Welcome back, " + greeting.name
-            : "Welcome to Mechowarts"}
+      <h1 className={"text-title " + (known ? "mt-4" : "mt-8")}>
+        {next ? steps[next].title : "Sign in"}
+        {known && student?.name && ", " + student.name}
       </h1>
-      <p className="text-muted-foreground mt-2 text-center text-sm">
-        {step === "roll"
-          ? "Use your RUET student Google account or an approved Mechatronics roll number."
-          : "Roll number " + roll}
+      <p className="text-muted-foreground mt-2">
+        {next
+          ? steps[next].note
+          : "Enter your roll number and we’ll take it from there."}
       </p>
-      {rejected && (
-        <p className="text-destructive mt-3 text-sm" role="alert">
-          Use a verified RUET Mechatronics Google account.
+      {next && (
+        <p className="mt-4 flex items-center justify-between gap-3">
+          <span className="tabular-nums">Roll {roll}</span>
+          <Button
+            variant="link"
+            className="px-0"
+            onClick={() => setStudent(null)}
+          >
+            Change
+          </Button>
         </p>
       )}
-      {step === "roll" ? (
+      {rejected && !next && (
+        <p className="text-destructive mt-4" role="alert">
+          That Google account is not a RUET Mechatronics one. Choose your
+          student account.
+        </p>
+      )}
+      {!next && (
         <form
           className="mt-6"
+          aria-busy={checking}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!/^[0-9]{2}08[0-9]{3}$/.test(roll)) {
-              e.currentTarget.querySelector("input")?.focus();
-              setError(
-                "Enter a seven-digit Mechatronics roll number, such as 2408001.",
-              );
-              return;
-            }
-            setError("");
-            setGreeting(null);
-            const trigger = (e.nativeEvent as SubmitEvent).submitter;
-            setStep(
-              trigger instanceof HTMLButtonElement &&
-                trigger.value === "request"
-                ? "register"
-                : "login",
-            );
+            void check(e.currentTarget);
           }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -157,7 +176,7 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
             </Label>
             <span
               id="roll-hint"
-              className="text-muted-foreground text-xs tabular-nums"
+              className="text-muted-foreground text-sm tabular-nums"
             >
               Example 24-08-001
             </span>
@@ -234,60 +253,43 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
               {error}
             </p>
           )}
-          <Button className="mt-6 w-full" type="submit">
-            Continue
-          </Button>
-          <Button
-            className="mt-1 w-full"
-            type="submit"
-            value="request"
-            variant="link"
-          >
-            First time? Request roll access
+          <Button className="mt-6 w-full" type="submit" disabled={checking}>
+            {checking ? "Checking…" : "Continue"}
           </Button>
         </form>
-      ) : (
-        <Credentials
-          key={step}
-          roll={roll}
-          register={step === "register"}
-          toggle={() => setStep(step === "login" ? "register" : "login")}
-        />
       )}
-      <div className="text-muted-foreground before:bg-input after:bg-input my-4 flex items-center gap-3 before:h-px before:flex-1 after:h-px after:flex-1">
-        or
-      </div>
-      <div className="grid gap-2.5">
-        <GoogleButton />
-        {step === "roll" ? (
-          <Button asChild variant="ghost">
-            <Link href="/">
-              <ArrowLeft className="size-4" />
-              Go back
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="ghost" onClick={() => setStep("roll")}>
-            <ArrowLeft className="size-4" />
-            Go back
-          </Button>
-        )}
-      </div>
+      {(next === "password" || next === "register") && (
+        <Credentials roll={roll} register={next === "register"} />
+      )}
+      {next === "google" || next === "closed" ? (
+        <div className="mt-4 grid gap-2">
+          <GoogleButton main />
+          {next === "google" && (
+            <Button
+              variant="link"
+              onClick={() =>
+                setStudent({ next: "register", name: null, image: null })
+              }
+            >
+              Use a password instead
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="text-muted-foreground before:bg-line after:bg-line my-5 flex items-center gap-3 text-sm before:h-px before:flex-1 after:h-px after:flex-1">
+            or
+          </div>
+          <GoogleButton />
+        </>
+      )}
     </section>
   );
 }
-function Credentials({
-  roll,
-  register,
-  toggle,
-}: {
-  roll: string;
-  register: boolean;
-  toggle: () => void;
-}) {
+function Credentials({ roll, register }: { roll: string; register: boolean }) {
   const [message, submit, pending] = useActionState(rollLogin, "");
   return (
-    <form action={submit} className="mt-5 grid gap-2" aria-busy={pending}>
+    <form action={submit} className="mt-4 grid gap-2" aria-busy={pending}>
       <input
         type="hidden"
         name="mode"
@@ -296,11 +298,6 @@ function Credentials({
       <input type="hidden" name="roll" value={roll} autoComplete="username" />
       {register && (
         <>
-          <p className="text-muted-foreground text-sm">
-            An administrator or your class representative must verify your
-            identity before you can use the dashboard. Roll accounts have
-            separate marks from Google accounts.
-          </p>
           <Label htmlFor="fullName">Full name</Label>
           <Input
             autoFocus
@@ -310,10 +307,13 @@ function Credentials({
             required
             minLength={2}
             maxLength={100}
+            className="mb-2"
           />
         </>
       )}
-      <Label htmlFor="password">Password</Label>
+      <Label htmlFor="password">
+        {register ? "Choose a password" : "Password"}
+      </Label>
       <Input
         type="password"
         autoFocus={!register}
@@ -323,26 +323,20 @@ function Credentials({
         required
         minLength={4}
         maxLength={128}
-        placeholder="Password"
       />
       {message && (
-        <p role="status" className="bg-muted rounded-md p-3 text-sm">
+        <p role="alert" className="text-destructive text-sm">
           {message}
         </p>
       )}
-      <Button className="mt-2" disabled={pending}>
-        {pending ? "Please wait…" : register ? "Request approval" : "Sign in"}
+      <Button className="mt-4" disabled={pending}>
+        {pending ? "Please wait…" : register ? "Ask for approval" : "Sign in"}
       </Button>
-      <button
-        className="text-primary min-h-11 py-1 text-sm hover:underline"
-        type="button"
-        disabled={pending}
-        onClick={toggle}
-      >
+      <p className="text-muted-foreground text-sm">
         {register
-          ? "Already approved? Sign in"
-          : "First time? Request roll access"}
-      </button>
+          ? "Marks you save here stay apart from a Google account’s marks."
+          : "Forgot it? Ask an administrator for a new one."}
+      </p>
     </form>
   );
 }

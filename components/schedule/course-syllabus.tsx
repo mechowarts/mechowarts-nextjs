@@ -20,14 +20,14 @@ import TopicTracker from "./topic-tracker";
 
 const classColors: Record<string, string> = {
   Planned: "bg-muted",
-  "In progress": "bg-chart-5/25",
-  Taught: "bg-chart-2/25",
+  "In progress": "bg-selected",
+  Taught: "bg-earned/25",
   "Needs review": "bg-chart-1/20",
   Skipped: "bg-muted line-through",
 };
-const learned = "underline decoration-2 decoration-chart-2 underline-offset-4";
+const learned = "underline decoration-2 decoration-earned underline-offset-4";
 const studying =
-  "underline decoration-dotted decoration-2 decoration-chart-5 underline-offset-4";
+  "underline decoration-dotted decoration-2 decoration-dash underline-offset-4";
 
 export default function CourseSyllabus({
   code,
@@ -47,12 +47,12 @@ export default function CourseSyllabus({
     <>
       <Dialog>
         <DialogTrigger asChild>
-          <Button size="sm" disabled={!syllabus?.trim()}>
+          <Button variant="outline" disabled={!syllabus?.trim()}>
             <BookOpen aria-hidden />
-            {syllabus?.trim() ? "View syllabus" : "No syllabus yet"}
+            {syllabus?.trim() ? "Syllabus" : "No syllabus yet"}
           </Button>
         </DialogTrigger>
-        <DialogContent className="flex max-h-[88dvh] flex-col gap-4 sm:max-w-3xl">
+        <DialogContent className="flex flex-col gap-4 sm:max-w-3xl">
           <DialogHeader className="pr-8">
             <DialogTitle>{code} · Syllabus</DialogTitle>
             <DialogDescription>
@@ -60,7 +60,7 @@ export default function CourseSyllabus({
             </DialogDescription>
           </DialogHeader>
           {tracker.tracked && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-muted-foreground">Class</span>
               {Object.entries(classColors).map(([name, color]) =>
                 (name === "Skipped" || name === "Needs review") &&
@@ -79,9 +79,9 @@ export default function CourseSyllabus({
               )}
             </div>
           )}
-          <div className="min-h-0 divide-y overflow-y-auto overscroll-contain rounded-xl border">
+          <div className="border-line divide-line min-h-0 divide-y overflow-y-auto overscroll-contain border-y">
             {!tracker.chapters.length && (
-              <p className="p-4 leading-7 whitespace-pre-line">{syllabus}</p>
+              <p className="py-4 leading-7 whitespace-pre-line">{syllabus}</p>
             )}
             {tracker.chapters.map((chapter) => {
               const taught = chapter.topics.filter(
@@ -89,12 +89,12 @@ export default function CourseSyllabus({
               ).length;
               return (
                 <Collapsible key={chapter.topics[0]?.key ?? chapter.title}>
-                  <CollapsibleTrigger className="group hover:bg-muted/60 flex w-full items-center gap-3 px-4 py-3 text-left font-semibold">
+                  <CollapsibleTrigger className="group flex min-h-12 w-full items-center gap-3 py-3 text-left text-base font-semibold hover:underline">
                     <span className="min-w-0 flex-1 wrap-anywhere">
                       {chapter.title}
                     </span>
                     {tracker.tracked && (
-                      <span className="text-muted-foreground text-xs font-normal tabular-nums">
+                      <span className="text-muted-foreground text-sm font-normal tabular-nums">
                         {taught}/{chapter.topics.length} taught
                       </span>
                     )}
@@ -104,7 +104,7 @@ export default function CourseSyllabus({
                     />
                   </CollapsibleTrigger>
                   <CollapsibleContent>
-                    <p className="px-4 pb-4 leading-8 wrap-anywhere whitespace-pre-wrap">
+                    <p className="pb-4 leading-8 wrap-anywhere whitespace-pre-wrap">
                       {chapter.topics.map((topic, index) => {
                         const status = tracker.tracked
                           ? (statuses.get(topic.key) ?? "Planned")
@@ -150,12 +150,12 @@ export default function CourseSyllabus({
       {tracker.editor && tracker.chapters.length > 0 && (
         <Dialog>
           <DialogTrigger asChild>
-            <Button size="sm" variant="ghost">
+            <Button variant="outline">
               <ListChecks aria-hidden />
               Manage topics
             </Button>
           </DialogTrigger>
-          <DialogContent className="flex max-h-[88dvh] flex-col gap-4 sm:max-w-3xl">
+          <DialogContent className="flex flex-col gap-4 sm:max-w-3xl">
             <DialogHeader className="pr-8">
               <DialogTitle>{code} · Manage topics</DialogTitle>
               <DialogDescription>

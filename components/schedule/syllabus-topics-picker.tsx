@@ -43,7 +43,7 @@ export default function SyllabusTopicsPicker({
     <fieldset className="min-w-0 space-y-2">
       <legend className="text-sm font-medium">
         Syllabus topics{" "}
-        <span className="text-muted-foreground ml-2 text-xs" aria-live="polite">
+        <span className="text-muted-foreground ml-2 text-sm" aria-live="polite">
           {selected.size} selected
         </span>
       </legend>
@@ -57,7 +57,7 @@ export default function SyllabusTopicsPicker({
           if (event.key === "Enter") event.preventDefault();
         }}
       />
-      <div className="max-h-52 divide-y overflow-y-auto overscroll-contain rounded-lg border">
+      <div className="border-line divide-line max-h-52 divide-y overflow-y-auto overscroll-contain border-y">
         {!matches.length && (
           <p role="status" className="text-muted-foreground p-3 text-sm">
             No matching topics or chapters.
@@ -68,7 +68,7 @@ export default function SyllabusTopicsPicker({
           const count = keys.filter((key) => selected.has(key)).length;
           return (
             <div key={keys[0]}>
-              <label className="bg-muted flex cursor-pointer items-center gap-2 px-3 py-2 text-xs font-semibold">
+              <label className="bg-muted flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold">
                 <input
                   type="checkbox"
                   className="accent-primary size-4"

@@ -4,13 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Coffee, Pause, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectTrigger,
-  SelectContent,
-  SelectItem,
-  SelectValue,
-} from "@/components/ui/select";
+import Choice from "@/components/shared/choice";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { changeTimer } from "@/lib/focus/actions";
 import { prepareChime } from "@/lib/focus/chime";
@@ -116,23 +110,27 @@ export default function FocusTimer({
   }
   const active = !!session || !!rest;
   return (
-    <section className="bg-card mx-auto flex min-h-[calc(100dvh-var(--bar-height)-2.5rem)] max-w-3xl flex-col items-center justify-center gap-5 rounded-xl border p-4 sm:p-6">
-      <div className="bg-muted flex max-w-full gap-1 rounded-lg p-1 [&_button]:min-w-0 [&_button]:shrink [&_button]:px-2 sm:[&_button]:px-4">
+    <section className="mx-auto flex min-h-full max-w-md flex-col items-center justify-center gap-6">
+      <h1 className="sr-only">Focus timer</h1>
+      <div
+        role="group"
+        aria-label="Session length"
+        className="border-line grid w-full max-w-sm grid-cols-3 border-b"
+      >
         {([15, 25, 50] as const).map((m) => (
-          <Button
+          <button
             type="button"
             key={m}
-            variant={minutes === m ? "default" : "ghost"}
-            size="sm"
             aria-pressed={minutes === m}
             disabled={active || pending}
             onClick={() => setLength(m)}
+            className="text-muted-foreground aria-pressed:border-action aria-pressed:text-ink -mb-px min-h-11 border-b-2 border-transparent text-base aria-pressed:font-semibold"
           >
             {m} min
-          </Button>
+          </button>
         ))}
       </div>
-      <div className="relative grid aspect-square w-full max-w-[clamp(13rem,calc(100dvh-26rem),27rem)] place-items-center">
+      <div className="relative grid aspect-square w-full max-w-[clamp(13rem,calc(100dvh-32rem),22rem)] place-items-center">
         <svg
           viewBox="0 0 200 200"
           className="absolute inset-0 size-full -rotate-90"
@@ -144,53 +142,47 @@ export default function FocusTimer({
             cy="100"
             r="94"
             stroke="currentColor"
-            className="text-secondary"
-            strokeWidth="7"
+            className="text-steel"
+            strokeWidth="6"
           />
           <circle
             cx="100"
             cy="100"
             r="94"
             stroke="currentColor"
-            className="text-primary"
-            strokeWidth="7"
-            strokeLinecap="round"
+            className="text-action"
+            strokeWidth="6"
             pathLength="100"
             strokeDasharray="100"
             strokeDashoffset={100 - 100 * Math.min(1, left / total)}
           />
         </svg>
         <div className="text-center">
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-base">
             {rest ? "Short break" : session?.pausedMs ? "Paused" : "Focus"}
           </p>
           <div
             role="timer"
-            className="text-[clamp(2.5rem,min(13vw,8dvh),7rem)] font-semibold tracking-tight tabular-nums"
+            className="text-[clamp(2.75rem,min(14vw,9dvh),4.5rem)] font-semibold tracking-tight tabular-nums"
           >
             {countdown(left)}
           </div>
         </div>
       </div>
       <Field className="max-w-sm">
-        <FieldLabel htmlFor="tag">Course tag</FieldLabel>
-        <Select
+        <FieldLabel htmlFor="tag">Studying for</FieldLabel>
+        <Choice
+          id="tag"
+          label="Studying for"
+          className="w-full"
           value={course}
-          onValueChange={setTag}
+          onChange={setTag}
           disabled={active || pending}
-        >
-          <SelectTrigger className="w-full" id="tag">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">General study</SelectItem>
-            {courses.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.code}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={[
+            ["none", "General study"],
+            ...courses.map((c) => [c.id, c.code] as const),
+          ]}
+        />
       </Field>
       <div className="flex flex-wrap justify-center gap-2">
         {session ? (
@@ -265,8 +257,8 @@ export default function FocusTimer({
           </>
         )}
       </div>
-      <p role="status" className="text-muted-foreground text-center text-xs">
-        {notice || "Only completed focus sessions count toward your totals."}
+      <p role="status" className="text-muted-foreground text-center text-base">
+        {notice || "Only finished sessions count toward your totals."}
       </p>
     </section>
   );

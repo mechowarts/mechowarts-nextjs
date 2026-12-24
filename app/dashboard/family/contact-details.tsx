@@ -1,4 +1,9 @@
 import { Mail, MapPin, Phone } from "lucide-react";
+
+const link =
+  "text-action flex min-h-11 w-fit max-w-full items-center gap-3 hover:underline lg:min-h-8";
+
+/** Phone, email and office, lined up under the person's name. */
 export default function ContactDetails({
   phone,
   email,
@@ -9,10 +14,10 @@ export default function ContactDetails({
   office: string;
 }) {
   return (
-    <div className="mt-2 flex flex-col gap-1 wrap-anywhere [&_a]:min-h-8 [&_a]:max-w-full [&_svg]:size-4 [&_svg]:shrink-0">
+    <div className="mt-1 flex flex-col text-sm wrap-anywhere sm:pl-15 [&_svg]:size-4 [&_svg]:shrink-0">
       {phone && (
         <a
-          className="text-primary flex w-fit items-center gap-3 hover:underline"
+          className={link}
           href={"tel:" + phone.replace(/^880/, "+880").replace(/[^+0-9]/g, "")}
         >
           <Phone aria-hidden />
@@ -20,17 +25,13 @@ export default function ContactDetails({
         </a>
       )}
       {email && (
-        <a
-          className="text-primary flex w-fit items-center gap-3 hover:underline"
-          href={"mailto:" + email}
-        >
+        <a className={link} href={"mailto:" + email}>
           <Mail aria-hidden />
           {email}
         </a>
       )}
-
-      <p className="text-muted-foreground flex min-h-8 items-start gap-3 pt-1.5">
-        <MapPin className="mt-0.5" aria-label="Office" />
+      <p className="text-muted-foreground flex min-h-8 items-center gap-3">
+        <MapPin aria-label="Office" />
         {office || "Office not listed"}
       </p>
     </div>

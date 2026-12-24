@@ -107,15 +107,15 @@ export default function BulkAttendance({
     >
       <DialogTrigger asChild>
         <Button
-          variant="secondary"
+          variant="ghost"
           size="xs"
-          className="text-primary w-full px-1 text-xs tracking-normal normal-case"
+          className="text-action w-full px-1 text-sm"
           aria-label="Mark attendance in bulk"
         >
           Attendance
         </Button>
       </DialogTrigger>
-      <DialogContent className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-lg">
+      <DialogContent className="flex flex-col gap-3 sm:max-w-lg">
         <div className="space-y-1 pr-7">
           <DialogTitle>Mark attendance</DialogTitle>
           <DialogDescription>
@@ -141,20 +141,20 @@ export default function BulkAttendance({
             Clear selection
           </Button>
           <span
-            className="text-muted-foreground ml-auto text-xs"
+            className="text-muted-foreground ml-auto text-sm"
             aria-live="polite"
           >
             {chosen.length} selected
           </span>
         </div>
-        <div className="min-h-0 overflow-y-auto rounded-xl border">
+        <div className="border-line divide-line min-h-0 overflow-y-auto border-y">
           {[...days].map(([date, items]) => {
             const count = items.filter((row) =>
               selected.has(row.occurrence),
             ).length;
             return (
               <section key={date}>
-                <label className="bg-muted flex cursor-pointer items-center gap-3 px-3 py-2 text-xs font-semibold">
+                <label className="bg-muted flex cursor-pointer items-center gap-3 px-3 py-2 text-sm font-semibold">
                   <Checkbox
                     disabled={action.pending}
                     checked={
@@ -177,14 +177,14 @@ export default function BulkAttendance({
                         checked={selected.has(occurrence)}
                         onCheckedChange={() => toggle([row])}
                       />
-                      <span className="text-muted-foreground text-xs">
+                      <span className="text-muted-foreground text-sm">
                         P{entry.firstPeriod}
                       </span>
                       <span className="font-medium">
                         {entry.courseCode}
                         {entry.labGroup && " · " + labLabels[entry.labGroup]}
                       </span>
-                      <span className="text-muted-foreground ml-auto text-xs">
+                      <span className="text-muted-foreground ml-auto text-sm">
                         {present === false ? "Absent" : "Present"}
                       </span>
                     </label>

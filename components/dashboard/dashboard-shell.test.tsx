@@ -1,17 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
-import { startTransition, type ComponentProps, type ReactNode } from "react";
+import { startTransition, type ComponentProps } from "react";
 import { userEvent } from "@testing-library/user-event";
+import Toolbar, { ToolbarActions } from "@/components/shared/toolbar";
 import DashboardShell from "./dashboard-shell";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
-import HeaderActions from "./header-actions";
 
 vi.mock("@/lib/roll-actions", () => ({ rollLogout: vi.fn() }));
 vi.mock("@/lib/notifications/actions", () => ({
@@ -19,53 +12,41 @@ vi.mock("@/lib/notifications/actions", () => ({
   removePushSubscription: vi.fn(),
   sendTestNotification: vi.fn(),
 }));
-const clerkContainer = vi.hoisted(() => vi.fn());
-vi.mock("@clerk/nextjs", () => {
-  const UserButton = Object.assign(() => null, {
-    MenuItems: ({ children }: { children?: ReactNode }) => <>{children}</>,
-    Link: () => null,
-  });
-  const UNSAFE_PortalProvider = ({
-    children,
-    getContainer,
-  }: {
-    children: ReactNode;
-    getContainer: () => HTMLElement | null;
-  }) => (
-    <>
-      <button onClick={() => clerkContainer(getContainer())}>Clerk menu</button>
-      {children}
-    </>
-  );
-  return { UserButton, UNSAFE_PortalProvider };
-});
+const clerk = vi.hoisted(() => ({
+  signOut: vi.fn(),
+  openUserProfile: vi.fn(),
+}));
+vi.mock("@clerk/nextjs", () => ({ useClerk: () => clerk }));
 const navigate = vi.fn<() => Promise<void>>();
 vi.mock("next/link", () => ({
   default: ({
     onNavigate,
     ...props
-  }: ComponentProps<"a"> & { onNavigate?: () => void }) => (
+  }: Omit<ComponentProps<"a">, "onNavigate"> & {
+    onNavigate?: (event: { preventDefault: () => void }) => void;
+  }) => (
     <a
       {...props}
       onClick={(event) => {
+        props.onClick?.(event);
         event.preventDefault();
-        onNavigate?.();
-        startTransition(() => navigate());
+        let stopped = false;
+        onNavigate?.({ preventDefault: () => (stopped = true) });
+        if (!stopped) startTransition(() => navigate());
       }}
     />
   ),
 }));
-const route = vi.hoisted(() => ({
-  path: "/dashboard/schedule/class-routine",
-  query: "",
-}));
+const route = vi.hoisted(() => ({ path: "", query: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.path,
   useSearchParams: () => new URLSearchParams(route.query),
 }));
+
 beforeEach(() => {
   route.path = "/dashboard/schedule/class-routine";
   route.query = "";
+  vi.clearAllMocks();
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -76,252 +57,204 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-function shell(actions: boolean) {
-  return (
-    <DashboardShell profile={null} isAdmin={false} canManage={false}>
-      {actions && (
-        <HeaderActions>
-          <button>Edit routine</button>
-        </HeaderActions>
-      )}
-      <p>Schedule content</p>
-    </DashboardShell>
-  );
-}
-it.each([
-  ["theories", "Theories"],
-  ["sessionals", "Sessionals"],
-])("links back to the same semester from %s course details", (path, label) => {
-  route.path = "/dashboard/" + path;
-  route.query = "series=24&level=2-2&course=MTE+2205";
-  render(shell(false));
-  const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
-  expect(trail.getByRole("link", { name: label }).getAttribute("href")).toBe(
-    route.path + "?series=24&level=2-2",
-  );
-  expect(trail.getByText("MTE 2205").getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("main").className).toContain(
-    "px-4 py-5 md:px-6 lg:px-8",
-  );
+
+type Props = Partial<ComponentProps<typeof DashboardShell>>;
+const shell = (props: Props = {}) => (
+  <DashboardShell profile={null} canManage={false} {...props}>
+    {props.children ?? <p>Schedule content</p>}
+  </DashboardShell>
+);
+const rollStudent = {
+  id: "roll:1",
+  fullName: "Md. Arif Hasan",
+  email: "",
+  imageUrl: "",
+  roll: "2408001",
+};
+// jsdom has no screen size, so the side menu, the bottom bar and both rows of
+// tabs are all in the page. The first of each is the desktop one.
+const menus = () => screen.getAllByRole("navigation", { name: "Main menu" });
+const tabs = () =>
+  within(screen.getAllByRole("navigation", { name: "Calendar pages" })[0]);
+
+it("offers the same five places on large and small screens", () => {
+  render(shell());
+  expect(menus()).toHaveLength(2);
+  for (const menu of menus()) {
+    expect(
+      within(menu)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Today", "Courses", "Practice", "Calendar", "People"]);
+    expect(
+      within(menu)
+        .getByRole("link", { name: "Calendar" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+  }
 });
 
-it("renders page actions once in the header and removes them on navigation", () => {
-  const view = render(shell(true));
-  const header = screen.getByRole("banner");
-  expect(within(header).getByRole("heading").textContent).toBe("Calendar");
-  expect(within(header).getByText("Edit routine")).toBeTruthy();
-  expect(
-    within(screen.getByRole("main")).queryByText("Edit routine"),
-  ).toBeNull();
-  view.rerender(shell(false));
-  expect(screen.queryByText("Edit routine")).toBeNull();
+it("puts chat, notifications and the account in the bar of every page", () => {
+  for (const path of ["/dashboard", "/dashboard/theories", "/dashboard/chat"]) {
+    route.path = path;
+    render(shell());
+    const bar = within(screen.getByRole("banner"));
+    expect(bar.getByRole("link", { name: "Chat" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Notifications" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Your account" })).toBeTruthy();
+    cleanup();
+  }
 });
-it("opens the mobile sheet before rendering its links", async () => {
-  vi.stubGlobal(
-    "requestAnimationFrame",
-    vi.fn(() => 1),
-  );
-  render(shell(false));
+
+it("lists every page of the open place as a tab", () => {
+  route.path = "/dashboard/schedule/exam-schedule";
+  route.query = "series=24&board=test";
+  render(shell());
+  expect(
+    tabs()
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual([
+    "Calendar",
+    "Timetable",
+    "Class tests",
+    "Lab finals",
+    "Semester exams",
+  ]);
+  const open = tabs().getByRole("link", { name: "Class tests" });
+  expect(open.getAttribute("aria-current")).toBe("page");
+});
+
+it("switches between routine boards without loading a page", async () => {
+  route.path = "/dashboard/schedule/exam-schedule";
+  route.query = "series=24";
+  const push = vi.spyOn(window.history, "pushState");
+  render(shell());
   await userEvent
     .setup()
-    .click(screen.getByRole("button", { name: "Open menu" }));
-  const menu = within(screen.getByRole("dialog"));
-  expect(menu.getByRole("status", { name: "Loading menu" })).toBeTruthy();
-  expect(menu.queryByRole("link")).toBeNull();
-  expect(menu.getByRole("button", { name: "Close menu" })).toBeTruthy();
-});
-it("opens mobile navigation and dismisses it with Escape or a navigation link", async () => {
-  const user = userEvent.setup();
-  render(shell(false));
-  await user.click(screen.getByRole("button", { name: "Open menu" }));
-  const menu = await screen.findByRole("dialog", { name: "Dashboard menu" });
-  expect(
-    await within(menu).findByRole("link", { name: "Calendar" }),
-  ).toBeTruthy();
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Open menu" }));
-  const link = within(screen.getByRole("dialog")).getByRole("link", {
-    name: "Routine",
-  });
-  await user.click(link);
-  expect(screen.queryByRole("dialog")).toBeNull();
-});
-
-it("portals the Clerk menu into the modal sheet on mobile only", async () => {
-  const user = userEvent.setup();
-  render(shell(false));
-  await user.click(screen.getByRole("button", { name: "Clerk menu" }));
-  expect(clerkContainer).toHaveBeenLastCalledWith(null);
-  await user.click(screen.getByRole("button", { name: "Open menu" }));
-  const sheet = screen.getByRole("dialog", { name: "Dashboard menu" });
-  await user.click(
-    await within(sheet).findByRole("button", { name: "Clerk menu" }),
+    .click(tabs().getByRole("link", { name: "Lab finals" }));
+  expect(push).toHaveBeenCalledWith(
+    null,
+    "",
+    "/dashboard/schedule/exam-schedule?series=24&board=lab-finals",
   );
-  expect(clerkContainer.mock.lastCall?.[0]).toBe(sheet);
-});
-it("closes the mobile sheet when the path changes", async () => {
-  const view = render(shell(false));
-  await userEvent
-    .setup()
-    .click(screen.getByRole("button", { name: "Open menu" }));
-  expect(screen.getByRole("dialog")).toBeTruthy();
-  route.path = "/dashboard/profile";
-  view.rerender(shell(false));
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(navigate).not.toHaveBeenCalled();
 });
 
-it.each(["Theories", "Sessionals", "Routine"])(
-  "highlights %s while navigation is pending",
+it.each(["Courses", "Practice", "People"])(
+  "opens %s in the menu while its page is loading",
   async (name) => {
-    const user = userEvent.setup();
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {
       finish = resolve;
     });
     navigate.mockReturnValueOnce(pending);
-    render(shell(false));
-    const previous = screen.getByRole("link", { name: "Calendar" });
-    const target = screen.getByRole("link", { name });
-    await user.click(target);
+    render(shell());
+    const side = within(menus()[0]);
+    const target = side.getByRole("link", { name });
+    await userEvent.setup().click(target);
     try {
       expect(target.getAttribute("aria-current")).toBe("page");
-      expect(previous.hasAttribute("aria-current")).toBe(false);
       expect(screen.getByRole("status", { name: "Loading page" })).toBeTruthy();
-      expect(screen.getByRole("heading").textContent).toBe(name);
     } finally {
       await act(async () => {
         finish();
         await pending;
       });
     }
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(previous.getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("status", { name: "Loading page" })).toBeNull();
   },
 );
 
-it("keeps the calendar flush and shows actions inline when they fit", () => {
-  render(shell(true));
-  const banner = screen.getByRole("banner");
-  expect(
-    within(banner).getByRole("button", { name: "Edit routine" }),
-  ).toBeTruthy();
-  expect(within(banner).getByLabelText("Notifications").parentElement).toBe(
-    banner,
+it("collects a page's own tools in that page, never in the top bar", () => {
+  const { container } = render(
+    shell({
+      children: (
+        <>
+          <Toolbar>
+            <button>Pick a week</button>
+          </Toolbar>
+          <ToolbarActions>
+            <button>Add entry</button>
+          </ToolbarActions>
+        </>
+      ),
+    }),
   );
+  const toolbar = container.querySelector<HTMLElement>("main .page-toolbar")!;
+  expect(within(toolbar).getByText("Pick a week")).toBeTruthy();
+  expect(within(toolbar).getByText("Add entry")).toBeTruthy();
   expect(
-    within(banner).queryByRole("button", { name: "More page actions" }),
+    within(screen.getByRole("banner")).queryByText("Add entry"),
   ).toBeNull();
-  expect(banner.classList.contains("flex-wrap")).toBe(false);
-  expect(screen.getByRole("main").classList.contains("p-0")).toBe(true);
-});
-it("shows admin navigation within admin pages and limits roles to admins", async () => {
-  const user = userEvent.setup();
-  route.path = "/dashboard/admin/semesters";
-  const view = render(
-    <DashboardShell profile={null} isAdmin={false} canManage>
-      <p>Page</p>
-    </DashboardShell>,
-  );
-  const toggle = screen.getByRole("button", { name: "Administration" });
-  expect(
-    screen.getByRole("link", { name: "Users & roles" }).getAttribute("href"),
-  ).toBe("/dashboard/admin/roll-access");
-  expect(screen.queryByText("Series & roles")).toBeNull();
-  await user.click(toggle);
-  expect(screen.queryByRole("link", { name: "Users & roles" })).toBeNull();
-  view.rerender(
-    <DashboardShell profile={null} isAdmin canManage>
-      <p>Page</p>
-    </DashboardShell>,
-  );
-  expect(screen.queryByText("Series & roles")).toBeNull();
-});
-it("moves overflowing tools into a menu while keeping the table selector visible", async () => {
-  const user = userEvent.setup();
-  let measure = () => {};
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      constructor(callback: () => void) {
-        measure = callback;
-      }
-      observe() {}
-      disconnect() {}
-      unobserve() {}
-    },
-  );
-  render(
-    <DashboardShell profile={null} isAdmin={false} canManage={false}>
-      <HeaderActions primary>
-        <button>Routine table</button>
-      </HeaderActions>
-      <HeaderActions>
-        <button>Week settings</button>
-        <Select defaultValue="1">
-          <SelectTrigger aria-label="Starting week">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="1">Week 1</SelectItem>
-            <SelectItem value="2">Week 2</SelectItem>
-          </SelectContent>
-        </Select>
-      </HeaderActions>
-    </DashboardShell>,
-  );
-  const row = document.getElementById("page-actions")!.parentElement!;
-  Object.defineProperty(row, "offsetWidth", { value: 400 });
-  act(() => measure());
-  expect(screen.getByRole("button", { name: "Routine table" })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "More page actions" }));
-  const menu = screen.getByRole("dialog", { name: "Page actions" });
-  expect(
-    within(menu).getByRole("button", { name: "Week settings" }),
-  ).toBeTruthy();
-  const trigger = within(menu).getByRole("combobox");
-  const scroll = HTMLElement.prototype.scrollIntoView;
-  HTMLElement.prototype.scrollIntoView = vi.fn();
-  try {
-    await user.click(trigger);
-    await user.click(await screen.findByRole("option", { name: "Week 2" }));
-    expect(within(menu).getByRole("combobox").textContent).toContain("Week 2");
-  } finally {
-    HTMLElement.prototype.scrollIntoView = scroll;
-  }
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(row.textContent).toContain("Week settings");
 });
 
-it("keeps Pomodoro near the top and active on the stats page", () => {
-  route.path = "/dashboard/pomodoro/stats";
-  render(shell(false));
-  const nav = screen.getByRole("navigation", { name: "Dashboard navigation" });
-  const timer = within(nav).getByRole("link", { name: "Pomodoro Timer" });
-  const family = within(nav).getByRole("button", { name: "MTE Family" });
+it("shows administration only to people who can manage something", async () => {
+  const user = userEvent.setup();
+  render(shell({ profile: rollStudent }));
+  await user.click(screen.getByRole("button", { name: "Your account" }));
+  expect(screen.getByText("2408001")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "My profile" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
+  expect(screen.queryByText("Admin editing")).toBeNull();
+  cleanup();
+  render(
+    shell({
+      profile: rollStudent,
+      canManage: true,
+      editing: true,
+      toggleEditing: vi.fn(),
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Your account" }));
+  expect(screen.getByRole("link", { name: "Administration" })).toBeTruthy();
   expect(
-    timer.compareDocumentPosition(family) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(timer.getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("heading", { name: "Pomodoro stats" })).toBeTruthy();
+    screen
+      .getByRole("button", { name: /Admin editing/ })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+});
+
+it("signs a Google student out through Clerk", async () => {
+  const user = userEvent.setup();
+  render(
+    shell({
+      profile: {
+        id: "user_1",
+        fullName: "Arif Hasan",
+        email: "2408001@student.ruet.ac.bd",
+        imageUrl: "",
+      },
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Your account" }));
+  await user.click(screen.getByRole("button", { name: "Google account" }));
+  expect(clerk.openUserProfile).toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Your account" }));
+  await user.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(clerk.signOut).toHaveBeenCalledWith({ redirectUrl: "/sign-in" });
+});
+
+it("fills the screen on the calendar and pads ordinary pages", () => {
+  render(shell());
+  expect(screen.getByRole("main").className).toContain("overflow-hidden");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    "Calendar",
+  );
+  cleanup();
+  route.path = "/dashboard/theories";
+  render(shell());
+  expect(screen.getByRole("main").className).toContain("px-4.5 py-6 lg:px-7.5");
 });
 
 it("remembers a collapsed sidebar for the next visit", async () => {
   const user = userEvent.setup();
-  render(shell(false));
+  render(shell());
   await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+  // The names stay available to screen readers when only icons are left.
+  expect(within(menus()[0]).getByRole("link", { name: "People" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
   cleanup();
-  render(
-    <DashboardShell
-      defaultCollapsed
-      profile={null}
-      isAdmin={false}
-      canManage={false}
-    >
-      <p>Schedule content</p>
-    </DashboardShell>,
-  );
+  render(shell({ defaultCollapsed: true }));
   expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
 });

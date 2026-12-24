@@ -1,6 +1,5 @@
 "use client";
 
-import HeaderTool from "@/components/dashboard/header-tool";
 import { CalendarPlus } from "lucide-react";
 import { useState } from "react";
 
@@ -18,16 +17,10 @@ export default function NewSemesterButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <HeaderTool label="New semester">
-        <Button
-          size="icon-sm"
-          aria-label="New semester"
-          type="button"
-          onClick={() => setOpen(true)}
-        >
-          <CalendarPlus />
-        </Button>
-      </HeaderTool>
+      <Button type="button" onClick={() => setOpen(true)}>
+        <CalendarPlus aria-hidden />
+        New semester
+      </Button>
       <NewSemesterSheet
         open={open}
         onOpenChange={setOpen}

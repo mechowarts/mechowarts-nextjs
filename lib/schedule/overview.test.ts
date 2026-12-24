@@ -80,7 +80,7 @@ describe("overview agenda", () => {
   it("lists a class test held outside the teaching week, once", () => {
     const thursday = overview(data([test]), "2408020", "2026-12-17");
     expect(thursday.agenda).toMatchObject([
-      { kind: "CT 1", time: "10:00", end: "10:45", title: "Sensors" },
+      { kind: "Class test", time: "10:00", end: "10:45", title: "Sensors" },
     ]);
     const saturday = overview(
       data([

@@ -8,9 +8,11 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import faculty from "@/data/ruet-faculty.json";
-import Image from "next/image";
 import { ExternalLink, Pencil } from "lucide-react";
 import { useState } from "react";
+import Choice from "@/components/shared/choice";
+import PageHeader from "@/components/shared/page-header";
+import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { updateTeacherProfileAction } from "@/lib/schedule/actions";
@@ -35,7 +37,6 @@ export default function TeacherDirectory({
   const [editing, setEditing] = useState("");
   const action = useScheduleAction();
   const [search, setSearch] = useState("");
-  const [failed, setFailed] = useState<string[]>([]);
 
   const rows = directory.filter((t) =>
     [t.name, t.fullName, profiles.get(t.ruetProfile ?? "")?.department]
@@ -44,73 +45,70 @@ export default function TeacherDirectory({
       .includes(search.trim().toLowerCase()),
   );
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="flex flex-col gap-6">
+      <PageHeader
+        title="Teachers"
+        detail="Names and RUET profiles used on every course and class."
+        actions={
+          <Button asChild variant="outline">
+            <a
+              href="https://www.ruet.ac.bd/teacher_list"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              RUET faculty list <ExternalLink aria-hidden />
+            </a>
+          </Button>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Input
           type="search"
           aria-label="Search teachers"
           placeholder="Name, initials or department"
-          className="bg-card max-w-xs"
+          className="sm:max-w-md"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <a
-          className="text-primary inline-flex items-center gap-1 text-xs hover:underline"
-          href="https://www.ruet.ac.bd/teacher_list"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          RUET faculty directory <ExternalLink size={14} />
-        </a>
+        <p className="text-muted-foreground text-sm" role="status">
+          {rows.length
+            ? rows.length + " of " + directory.length + " teachers"
+            : "No matching teachers. Try a name or department."}
+        </p>
       </div>
-
-      <p className="text-muted-foreground text-sm" role="status">
-        {rows.length
-          ? rows.length + " of " + directory.length + " teachers"
-          : "No matching teachers. Try a name or department."}
-      </p>
-      <ul className="bg-card grid overflow-hidden rounded-xl border lg:grid-cols-2">
+      <ul className="border-line grid border-b lg:grid-cols-2 lg:gap-x-12">
         {rows.map((t) => {
           const profile = profiles.get(t.ruetProfile ?? "");
           return (
             <li
-              className="bg-card flex items-start gap-3 border-b p-4 lg:odd:border-r"
+              className="border-line flex items-center gap-3 border-t py-3 [&_[data-slot=avatar]]:size-12"
               key={t.name}
             >
-              {profile && !failed.includes(profile.photo) ? (
-                <Image
-                  src={profile.photo}
-                  alt=""
-                  width={68}
-                  height={80}
-                  unoptimized
-                  referrerPolicy="no-referrer"
-                  onError={() => setFailed((f) => [...f, profile.photo])}
-                  className="h-14 w-12 rounded-lg object-cover object-top"
-                />
-              ) : (
-                <span className="bg-secondary text-secondary-foreground flex h-14 w-12 shrink-0 items-center justify-center rounded-lg text-center text-xs font-semibold">
-                  {t.name}
-                </span>
-              )}
-              <div className="min-w-0 flex-1 space-y-1 text-sm">
-                <p className="font-semibold">{t.fullName || t.name}</p>
-                <p className="text-muted-foreground text-xs">
-                  {t.name} ·{" "}
-                  {profile
-                    ? profile.designation + " · " + profile.department
-                    : "Profile unconfirmed"}
+              <TeacherAvatar
+                name={t.fullName || t.name}
+                photo={profile?.photo}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-semibold">
+                  {profile ? (
+                    <a
+                      className="hover:underline"
+                      href={profile.profile}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t.fullName || t.name}
+                    </a>
+                  ) : (
+                    t.fullName || t.name
+                  )}
                 </p>
-                {profile && (
-                  <a
-                    className="text-primary text-xs font-medium hover:underline"
-                    href={profile.profile}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    RUET profile ↗
-                  </a>
-                )}
+                <p className="text-muted-foreground text-sm">
+                  {t.fullName && t.fullName !== t.name && t.name + " · "}
+                  {profile
+                    ? profile.designation + ", " + profile.department
+                    : "No RUET profile chosen"}
+                </p>
                 {editing === t.name && (
                   <Dialog
                     open
@@ -154,20 +152,23 @@ export default function TeacherDirectory({
                           maxLength={160}
                         />
                         <label htmlFor="teacher-profile">RUET profile</label>
-                        <select
+                        <Choice
                           id="teacher-profile"
-                          aria-label="RUET profile"
-                          className="bg-card w-full min-w-0 rounded-md border p-2"
                           name="profile"
+                          label="RUET profile"
+                          className="w-full"
                           defaultValue={t.ruetProfile ?? ""}
-                        >
-                          <option value="">Unconfirmed</option>
-                          {faculty.map((p) => (
-                            <option key={p.profile} value={p.profile}>
-                              {p.fullName} · {p.department}
-                            </option>
-                          ))}
-                        </select>
+                          options={[
+                            ["", "Not chosen"],
+                            ...faculty.map(
+                              (p) =>
+                                [
+                                  p.profile,
+                                  p.fullName + " · " + p.department,
+                                ] as const,
+                            ),
+                          ]}
+                        />
                         <div className="flex gap-1">
                           <Button size="sm" disabled={action.pending}>
                             Save
@@ -188,7 +189,7 @@ export default function TeacherDirectory({
               </div>
               {canEdit && editing !== t.name && (
                 <Button
-                  size="icon-sm"
+                  size="icon"
                   variant="ghost"
                   onClick={() => {
                     action.setError(null);

@@ -1,0 +1,78 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+
+// Radix keeps "" for "nothing chosen", so an "All" option needs its own value.
+const EMPTY = "__empty";
+
+/** Pick one option from a list. Give it a `name` to use it inside a form. */
+export default function Choice({
+  label,
+  options,
+  value,
+  defaultValue = "",
+  onChange,
+  name,
+  id,
+  placeholder,
+  disabled,
+  className,
+}: {
+  label: string;
+  options: (readonly [value: string, label: string])[];
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  name?: string;
+  id?: string;
+  /** Shown while no option matches the value. */
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const [own, setOwn] = useState(defaultValue);
+  const chosen = value ?? own;
+  const known = options.some(([option]) => option === chosen);
+  return (
+    <>
+      {name && <input type="hidden" name={name} value={chosen} />}
+      <Select
+        value={known ? chosen || EMPTY : ""}
+        disabled={disabled}
+        onValueChange={(next) => {
+          if (!next) return;
+          const picked = next === EMPTY ? "" : next;
+          setOwn(picked);
+          onChange?.(picked);
+        }}
+      >
+        <SelectTrigger
+          id={id}
+          aria-label={label}
+          className={cn("min-w-0", className)}
+        >
+          {/* Radix only knows the text once the page has started, so without
+              this the box is empty while the page loads. */}
+          <SelectValue placeholder={placeholder ?? label}>
+            {options.find(([option]) => option === chosen)?.[1]}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(([option, text]) => (
+            <SelectItem key={option} value={option || EMPTY}>
+              {text}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  );
+}

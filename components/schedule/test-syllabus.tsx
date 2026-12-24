@@ -41,7 +41,7 @@ export default function TestSyllabus({
       {slides.length > 0 && (
         <fieldset className="flex min-w-0 flex-col gap-1">
           <legend className="mb-1 text-sm font-medium">Lecture slides</legend>
-          <div className="max-h-40 divide-y overflow-y-auto rounded-lg border">
+          <div className="border-line divide-line max-h-40 divide-y overflow-y-auto border-y">
             {slides.map((slide) => (
               <label
                 key={slide.id}
@@ -73,7 +73,7 @@ export default function TestSyllabus({
               </label>
             ))}
           </div>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             Selecting slides adds linked topics. Uncheck any topics outside the
             test.
           </p>

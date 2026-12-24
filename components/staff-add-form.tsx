@@ -10,7 +10,7 @@ export default function StaffAddForm() {
   return (
     <form
       action={submit}
-      className="bg-card grid items-end gap-3 rounded-xl border p-4 lg:grid-cols-[1fr_1fr_1fr_auto]"
+      className="border-line grid items-end gap-4 border-t py-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]"
     >
       <div className="grid gap-1">
         <label className="text-sm font-medium" htmlFor="staff-name">

@@ -1,23 +1,19 @@
 "use client";
 
-import { RefreshCcw } from "lucide-react";
-
+import EmptyNote from "@/components/shared/empty-note";
 import { Button } from "@/components/ui/button";
 
 export default function AdminError({ reset }: { reset: () => void }) {
   return (
-    <div className="border-destructive/30 bg-card rounded-xl border p-8 text-center">
-      <h2 className="text-foreground text-lg font-semibold">
-        Administration could not load
-      </h2>
-      <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
-        Series, user and role data could not be read right now. Try again in a
+    <div role="alert" className="mx-auto max-w-[70rem]">
+      <EmptyNote
+        level="h1"
+        title="Administration did not load"
+        action={<Button onClick={reset}>Try again</Button>}
+      >
+        Series, users and roles could not be read just now. Try again in a
         moment.
-      </p>
-      <Button type="button" className="mt-4" onClick={reset}>
-        <RefreshCcw className="h-4 w-4" aria-hidden="true" />
-        Try again
-      </Button>
+      </EmptyNote>
     </div>
   );
 }

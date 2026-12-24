@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmAction from "@/components/shared/confirm-action";
 import CalendarEntryLink from "./calendar-entry-link";
 
 import { useState, useMemo } from "react";
@@ -214,14 +215,6 @@ export default function ClassTestEditorSheet({
   };
 
   const removeTest = async (id: string) => {
-    if (
-      !confirm(
-        isQuiz
-          ? "Delete this lab quiz?"
-          : "Remove this class test from the schedule? The original class will return.",
-      )
-    )
-      return;
     const ok = await editAction.run(() =>
       deleteClassTestAction({
         id,
@@ -242,7 +235,7 @@ export default function ClassTestEditorSheet({
     >
       <SheetContent side="right" className="w-full sm:max-w-2xl">
         <SheetHeader className="shrink-0 px-5 py-4 pr-14">
-          <SheetTitle className="text-sm">
+          <SheetTitle>
             {selectedCourse?.code} · {isQuiz ? "Lab quiz" : "Class test"}
           </SheetTitle>
           <SheetDescription className="sr-only">
@@ -266,10 +259,7 @@ export default function ClassTestEditorSheet({
                   setTeacherId(course?.teachers[0]?.id ?? "");
                 }}
               >
-                <SelectTrigger
-                  id="test-course"
-                  className="border-b-input w-full border-b px-2"
-                >
+                <SelectTrigger id="test-course" className="w-full">
                   <SelectValue
                     placeholder={
                       isQuiz ? "Choose lab course" : "Choose theory course"
@@ -295,10 +285,7 @@ export default function ClassTestEditorSheet({
                 }}
                 disabled={!!editing || teachers.length === 0}
               >
-                <SelectTrigger
-                  id="test-teacher"
-                  className="border-b-input w-full border-b px-2"
-                >
+                <SelectTrigger id="test-teacher" className="w-full">
                   <SelectValue placeholder="Choose teacher" />
                 </SelectTrigger>
                 <SelectContent>
@@ -343,7 +330,7 @@ export default function ClassTestEditorSheet({
                   ? "No teaching date matches this week and day."
                   : "Enter a teaching week to see the date."}
               {meeting && (
-                <span className="block text-xs">
+                <span className="block text-sm">
                   Routine ·{" "}
                   {periodLabel(meeting.firstPeriod, meeting.periodCount)} ·{" "}
                   {meeting.room}
@@ -358,10 +345,7 @@ export default function ClassTestEditorSheet({
                   setTimeMode(value as "period" | "custom" | "unset")
                 }
               >
-                <SelectTrigger
-                  id="test-time-mode"
-                  className="border-b-input w-full border-b px-2"
-                >
+                <SelectTrigger id="test-time-mode" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -386,10 +370,7 @@ export default function ClassTestEditorSheet({
                       }
                     }}
                   >
-                    <SelectTrigger
-                      id="test-period-start"
-                      className="border-b-input w-full border-b px-2"
-                    >
+                    <SelectTrigger id="test-period-start" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -404,10 +385,7 @@ export default function ClassTestEditorSheet({
                 <div className="space-y-1.5">
                   <Label htmlFor="test-period-count">Periods</Label>
                   <Select value={periodCount} onValueChange={setPeriodCount}>
-                    <SelectTrigger
-                      id="test-period-count"
-                      className="border-b-input w-full border-b px-2"
-                    >
+                    <SelectTrigger id="test-period-count" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -459,7 +437,7 @@ export default function ClassTestEditorSheet({
               onChange={setSelection}
             />
           </div>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             {timeMode === "unset"
               ? "Set a time to confirm this test."
               : timeMode === "period"
@@ -481,13 +459,26 @@ export default function ClassTestEditorSheet({
             {editAction.pending ? "Saving…" : "Save test"}
           </Button>
           {editing && (
-            <Button
-              variant="destructive"
-              disabled={editAction.pending}
-              onClick={() => removeTest(editing.id)}
+            <ConfirmAction
+              title={
+                isQuiz ? "Delete this lab quiz?" : "Remove this class test?"
+              }
+              description={
+                isQuiz
+                  ? "It disappears from everyone’s schedule."
+                  : "It leaves the schedule and the original class returns."
+              }
+              confirm={isQuiz ? "Delete" : "Remove"}
+              onConfirm={() => removeTest(editing.id)}
             >
-              {isQuiz ? "Delete quiz" : "Remove from slot"}
-            </Button>
+              <Button
+                variant="ghost"
+                className="text-danger"
+                disabled={editAction.pending}
+              >
+                {isQuiz ? "Delete quiz" : "Remove from slot"}
+              </Button>
+            </ConfirmAction>
           )}
         </div>
       </SheetContent>

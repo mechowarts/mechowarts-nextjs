@@ -32,17 +32,17 @@ export default function Countdown({
   }, [serverNowMs]);
 
   if (now >= endMs) {
-    return <span className="text-muted-foreground text-xs">Ended</span>;
+    return <span className="text-muted-foreground text-sm">Ended</span>;
   }
   if (now >= startMs) {
     return (
-      <span className="text-primary text-xs font-semibold">
+      <span className="text-primary text-sm font-semibold">
         In progress · ends in {formatRemaining(endMs - now)}
       </span>
     );
   }
   return (
-    <span className="text-foreground text-xs font-semibold">
+    <span className="text-foreground text-sm font-semibold">
       Starts in {formatRemaining(startMs - now)}
     </span>
   );

@@ -2,7 +2,12 @@ import { ThemeProvider } from "next-themes";
 import { siteUrl } from "@/lib/site";
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Playfair_Display, Inter } from "next/font/google";
+import {
+  Anek_Bangla,
+  Anek_Latin,
+  Geist_Mono,
+  Playfair_Display,
+} from "next/font/google";
 import "@/styles/index.css";
 import { cn } from "@/lib/utils";
 import ServiceWorkerManager from "@/components/pwa/service-worker-manager";
@@ -15,7 +20,17 @@ const playfairDisplayHeading = Playfair_Display({
   preload: false,
 });
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+const anekLatin = Anek_Latin({
+  subsets: ["latin"],
+  variable: "--font-anek-latin",
+});
+
+const anekBangla = Anek_Bangla({
+  subsets: ["bengali"],
+  variable: "--font-anek-bangla",
+  // Only names and chat messages can hold Bangla, so fetch it when needed.
+  preload: false,
+});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -36,7 +51,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f766e",
+  themeColor: "#0b6e66",
   colorScheme: "light dark",
   width: "device-width",
   initialScale: 1,
@@ -55,7 +70,8 @@ export default function RootLayout({
       className={cn(
         "h-full",
         "antialiased",
-        inter.variable,
+        anekLatin.variable,
+        anekBangla.variable,
         geistMono.variable,
         "font-sans",
         playfairDisplayHeading.variable,

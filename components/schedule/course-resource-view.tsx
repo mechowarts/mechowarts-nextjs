@@ -1,25 +1,20 @@
-import { courseMinutes } from "@/lib/focus/data";
-import { duration } from "@/lib/focus/format";
-import { Timer, ArrowLeft } from "lucide-react";
-import SchedulePickers from "@/components/schedule/schedule-pickers";
-import HeaderTool from "@/components/dashboard/header-tool";
-import CourseQuickActions from "@/components/schedule/course-quick-actions";
-import {
-  CalendarDays,
-  BookOpen,
-  FlaskConical,
-  CheckCircle2,
-} from "lucide-react";
+import { ArrowLeft, CalendarDays, Timer } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import EmptyNote from "@/components/shared/empty-note";
+import PageHeader from "@/components/shared/page-header";
+import ProgressTrack from "@/components/shared/progress-track";
+import { courseMinutes } from "@/lib/focus/data";
+import { duration } from "@/lib/focus/format";
+import CourseQuickActions from "./course-quick-actions";
+import SchedulePickers from "./schedule-pickers";
+import LevelPicker from "./level-picker";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import CourseBooks from "./course-books";
-import { ResourceSection } from "./resource-section";
 import { curriculum, courses, courseBooks } from "@/db/schema";
 import { canEditContent, canEditSeries } from "@/lib/schedule/access";
 import { getDashboardAccess } from "@/lib/schedule/dashboard-access";
-import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import {
   getCourseTeachers,
   getSemesterOptions,
@@ -37,8 +32,6 @@ import { levels, visibleLevel, topicStudySummary } from "@/lib/schedule/topics";
 import { splitSyllabus } from "@/lib/schedule/syllabus";
 import CourseSyllabus from "./course-syllabus";
 import CurriculumEditor from "@/components/admin/curriculum-editor";
-import HeaderActions from "@/components/dashboard/header-actions";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LectureSlides from "./lecture-slides";
 
@@ -135,203 +128,137 @@ export default async function CourseResourceView({
     "?" +
     new URLSearchParams({ series: selectedSeries, level: selected });
   const dashboard = rows.some((c) => c.code === course) ? course : undefined;
-  const index = levels.indexOf(selected);
   const localIds = local
     .filter((row) => row.code === dashboard && row.type === type)
     .map((row) => row.id);
   const study = localIds.length ? openedStudy : undefined;
-  function arrow(offset: number) {
-    const target = levels[index + offset];
-    if (!target || visibleLevel(current, target) !== target) return null;
-    const Icon = offset < 0 ? ChevronLeft : ChevronRight;
-    return (
-      <HeaderTool label={offset < 0 ? "Previous semester" : "Next semester"}>
-        <Button variant="ghost" size="icon-sm" asChild>
-          <Link
-            aria-label={offset < 0 ? "Previous semester" : "Next semester"}
-            href={basePath + "?series=" + selectedSeries + "&level=" + target}
-          >
-            <Icon />
-          </Link>
-        </Button>
-      </HeaderTool>
-    );
-  }
+  const plural = type === "lab" ? "sessionals" : "theories";
+  const pickers = (
+    <>
+      <SchedulePickers
+        seriesOptions={seriesOptions}
+        selectedSeries={selectedSeries}
+      />
+      <LevelPicker
+        base={basePath + "?series=" + selectedSeries + "&level="}
+        level={selected}
+        current={current}
+        levels={levels.filter((l) => visibleLevel(current, l) === l)}
+      />
+    </>
+  );
+  const openCourse = rows.find((row) => row.code === dashboard);
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-3">
-      <HeaderActions>
-        {seriesOptions.length > 1 && (
-          <SchedulePickers
-            compact
-            seriesOptions={seriesOptions}
-            selectedSeries={selectedSeries}
-          />
-        )}
-        {arrow(-1)}
-        <span className="text-sm font-semibold">{selected}</span>
-        {arrow(1)}
-        {selected !== current && (
-          <Button variant="ghost" size="sm" asChild>
-            <Link href={basePath + "?series=" + selectedSeries}>
-              Current semester
-            </Link>
-          </Button>
-        )}
-      </HeaderActions>
-      {dashboard && (
-        <Link href={base} className="section-link w-fit sm:hidden">
-          <ArrowLeft aria-hidden className="size-4" />
-          All {type === "lab" ? "sessionals" : "theories"} · {selected}
-        </Link>
-      )}
-      {!rows.length && (
-        <p role="status" className="panel text-muted-foreground">
-          No courses have been added for semester {selected}.{" "}
-          {selected === current ? (
-            "Use the arrows above to browse other semesters."
-          ) : (
-            <Link
-              className="text-primary font-medium hover:underline"
-              href={basePath + "?series=" + selectedSeries}
-            >
-              Go to semester {current}
-            </Link>
-          )}
-        </p>
-      )}
-      {renderCourses()}
+    <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
+      {openCourse ? renderCourse(openCourse) : renderList()}
     </div>
   );
 
-  function renderCourses() {
-    if (dashboard)
-      return rows.filter((row) => row.code === dashboard).map(renderCourse);
-    if (!rows.length) return null;
-    return (
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {rows.map(renderCourse)}
-      </div>
-    );
-  }
-
-  function renderCourse(c: (typeof rows)[number]) {
-    if (dashboard && c.code !== dashboard) return null;
-    const chapters = splitSyllabus(c.syllabus ?? null, !!dashboard);
+  function counts(c: (typeof rows)[number], opened: boolean) {
+    const chapters = splitSyllabus(c.syllabus ?? null, opened);
     const topics = chapters.flatMap((ch) => ch.topics);
     const saved = "id" in c ? progress.filter((p) => p.courseId === c.id) : [];
-    const taught = new Set(
+    const done = new Set(
       saved.filter((p) => p.status === "Taught").map((p) => p.topicKey),
     );
-    const count = topics.filter((t) => taught.has(t.key)).length;
-    const master = catalog.find((row) => row.code === c.code);
-    const editor =
-      editable && semester && "id" in c
-        ? {
-            courseId: c.id,
-            semesterId: semester.id,
-            seriesCode: selectedSeries,
-            expectedVersion: semester.version,
-          }
-        : undefined;
-    const assigned = "teachers" in c ? c.teachers : [];
-    const courseSlides =
-      "id" in c ? slides.filter((s) => s.courseId === c.id) : [];
-    const { learned, studying } = topicStudySummary(
-      topics.map((topic) => topic.key),
-      study ?? new Map(),
-    );
-    const showStudy = !!study && topics.length > 0;
-    const studyPercent = showStudy
-      ? Math.floor((learned * 100) / topics.length)
-      : 0;
-    const routine =
-      here && "id" in c
-        ? "/dashboard/schedule/class-routine?" +
-          new URLSearchParams({
-            series: selectedSeries,
-            semester: here.id,
-            course: c.id,
-          })
-        : null;
+    return {
+      chapters,
+      topics,
+      saved,
+      taught: topics.filter((t) => done.has(t.key)).length,
+    };
+  }
+  function editorFor(c: (typeof rows)[number]) {
+    return editable && semester && "id" in c
+      ? {
+          courseId: c.id,
+          semesterId: semester.id,
+          seriesCode: selectedSeries,
+          expectedVersion: semester.version,
+        }
+      : undefined;
+  }
 
-    const CourseIcon = c.type === "lab" ? FlaskConical : BookOpen;
-    const percent = topics.length
-      ? Math.floor((count * 100) / topics.length)
-      : 0;
-    const info = (
+  function renderList() {
+    const all = rows.map((row) => counts(row, false));
+    const total = all.reduce((sum, c) => sum + c.topics.length, 0);
+    const taught = all.reduce((sum, c) => sum + c.taught, 0);
+    return (
       <>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-primary text-sm font-semibold tracking-wide">
-            {c.code}
-          </span>
-          {"elective" in c && c.elective && (
-            <span className="text-muted-foreground text-xs">Elective</span>
-          )}
-        </div>
-        <h2 className="mt-1 text-base leading-snug font-semibold tracking-tight">
-          {c.title}
-        </h2>
-
-        <p className="text-muted-foreground mt-1 text-xs">
-          {[
-            c.credits &&
-              Number(c.credits) +
-                (Number(c.credits) === 1 ? " credit" : " credits"),
-            c.contact,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        {assigned.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-            {assigned.map((t) => (
-              <span
-                key={t.id}
-                className="inline-flex min-w-0 items-center gap-2 text-sm font-medium"
-              >
-                <TeacherAvatar name={t.teacherName} photo={t.photo} />
-                <span className="truncate">{t.teacherName}</span>
-              </span>
-            ))}
-          </div>
-        )}
-        {here && topics.length > 0 && (
-          <div className="mt-auto flex flex-col gap-2 pt-4">
-            <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-              <span className="text-muted-foreground">
-                <strong className="text-foreground font-semibold">
-                  {count} of {topics.length}
-                </strong>{" "}
-                topics taught
-              </span>
-              <span className="text-primary inline-flex items-center gap-1 text-sm font-semibold">
-                {count === topics.length && (
-                  <CheckCircle2 aria-hidden="true" className="size-4" />
-                )}
-                {percent}%
-              </span>
-            </div>
-            <progress
-              className="course-progress"
-              aria-label={"Topics taught in " + c.code}
-              value={count}
-              max={topics.length}
-            />
-          </div>
+        <PageHeader
+          title={
+            rows.length
+              ? rows.length +
+                " " +
+                (rows.length === 1
+                  ? type === "lab"
+                    ? "sessional"
+                    : "theory"
+                  : plural) +
+                " in " +
+                selected
+              : "No " + plural + " in " + selected + " yet"
+          }
+          detail={
+            !rows.length
+              ? "Choose another semester to see its courses."
+              : here && total
+                ? taught + " of " + total + " topics taught so far."
+                : undefined
+          }
+          actions={pickers}
+        />
+        {!!rows.length && (
+          <ul className="border-line divide-line divide-y border-y">
+            {rows.map((c, i) => renderRow(c, all[i]))}
+          </ul>
         )}
       </>
     );
-    const actions = (
-      <div className="flex items-center justify-end gap-1">
-        {routine && (
-          <HeaderTool label="View on calendar">
-            <Button variant="ghost" size="icon-sm" asChild>
-              <Link href={routine} aria-label={"Calendar for " + c.code}>
-                <CalendarDays />
-              </Link>
-            </Button>
-          </HeaderTool>
-        )}
+  }
+
+  function renderRow(
+    c: (typeof rows)[number],
+    { topics, taught }: ReturnType<typeof counts>,
+  ) {
+    const assigned = "teachers" in c ? c.teachers : [];
+    const editor = editorFor(c);
+    return (
+      <li key={c.code} className="flex items-center gap-2">
+        <Link
+          href={base + "&course=" + encodeURIComponent(c.code)}
+          className="group grid min-w-0 flex-1 gap-x-8 gap-y-2 py-4 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-center"
+        >
+          <span className="min-w-0">
+            <span className="block text-base font-semibold group-hover:underline group-hover:underline-offset-4">
+              {c.title}
+            </span>
+            <span className="text-muted-foreground block text-sm">
+              {[
+                c.code,
+                credits(c.credits),
+                "elective" in c && c.elective && "Elective",
+                assigned.map((t) => t.teacherName).join(", "),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </span>
+          {here && topics.length > 0 ? (
+            <span className="flex flex-col gap-1.5">
+              <span className="text-muted-foreground text-sm tabular-nums">
+                {taught === topics.length
+                  ? "All " + topics.length + " topics taught"
+                  : taught + " of " + topics.length + " topics taught"}
+              </span>
+              <ProgressTrack plain done={taught} total={topics.length} />
+            </span>
+          ) : (
+            <span className="text-muted-foreground text-sm">
+              {topics.length ? topics.length + " topics" : "No syllabus yet"}
+            </span>
+          )}
+        </Link>
         {editor && topics.length > 0 && (
           <CourseQuickActions
             code={c.code}
@@ -340,157 +267,132 @@ export default async function CourseResourceView({
             keys={topics.map((t) => t.key)}
           />
         )}
-      </div>
+      </li>
     );
-    if (!dashboard)
-      return (
-        <article
-          key={c.code}
-          className="bg-card hover:border-primary/50 focus-within:border-primary flex min-w-0 flex-col rounded-xl border transition-colors"
-        >
-          <Link
-            href={base + "&course=" + encodeURIComponent(c.code)}
-            className="flex min-w-0 flex-1 flex-col rounded-t-xl p-4 sm:p-5"
-          >
-            {info}
-          </Link>
-          <div className="flex items-center justify-between gap-2 border-t px-4 py-1">
-            <span className="text-muted-foreground text-xs">
-              {chapters.length
-                ? chapters.length +
-                  (chapters.length === 1 ? " chapter" : " chapters")
-                : "No syllabus yet"}
-              {!here && topics.length > 0 && " · " + topics.length + " topics"}
-            </span>
-            {actions}
-          </div>
-        </article>
-      );
+  }
+
+  function renderCourse(c: (typeof rows)[number]) {
+    const { chapters, topics, saved, taught } = counts(c, true);
+    const master = catalog.find((row) => row.code === c.code);
+    const editor = editorFor(c);
+    const assigned = "teachers" in c ? c.teachers : [];
+    const courseSlides =
+      "id" in c ? slides.filter((s) => s.courseId === c.id) : [];
+    const { learned } = topicStudySummary(
+      topics.map((topic) => topic.key),
+      study ?? new Map(),
+    );
+    const active = personal && here.state === "active";
     return (
-      <article key={c.code} className="flex min-w-0 flex-col gap-6">
-        <header className="panel grid items-center gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="min-w-0 space-y-3">
-            <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
-              <span className="text-primary bg-primary/10 inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold">
-                <CourseIcon aria-hidden className="size-4" />
-                {c.code}
-              </span>
-              <span>{c.type === "lab" ? "Sessional" : "Theory"}</span>
-              {c.credits && (
-                <span>
-                  {Number(c.credits)}{" "}
-                  {Number(c.credits) === 1 ? "credit" : "credits"}
-                </span>
-              )}
-              {c.contact && <span>{c.contact}</span>}
-            </div>
-            <h2 className="text-xl leading-tight font-semibold tracking-tight text-balance sm:text-2xl">
-              {c.title}
-            </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              {dashboard && personal && (
-                <Link
-                  className="text-primary inline-flex min-h-10 items-center gap-1.5 text-sm font-medium hover:underline"
-                  href={"/dashboard/pomodoro?course=" + localIds[0]}
-                >
-                  <Timer className="size-4" />
-                  {duration(minutes)} studied
-                  {here.state === "active" ? " · Start focus" : ""}
+      <>
+        <div className="flex flex-col gap-4">
+          <Link href={base} className="section-link w-fit">
+            <ArrowLeft aria-hidden className="size-4" />
+            All {plural} in {selected}
+          </Link>
+          <PageHeader
+            eyebrow={[
+              c.code,
+              type === "lab" ? "Sessional" : "Theory",
+              credits(c.credits),
+              c.contact,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            title={c.title}
+            detail={
+              personal && minutes > 0
+                ? "You studied this for " + duration(minutes) + "."
+                : undefined
+            }
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            {active && (
+              <Button asChild>
+                <Link href={"/dashboard/pomodoro?course=" + localIds[0]}>
+                  <Timer aria-hidden /> Start focus
                 </Link>
-              )}
-              <CourseSyllabus
-                code={c.code}
-                syllabus={c.syllabus}
-                tracked={!!here}
-                chapters={chapters}
-                teachers={assigned}
-                progress={saved}
-                editor={editor}
-                study={study}
+              </Button>
+            )}
+            <CourseSyllabus
+              code={c.code}
+              syllabus={c.syllabus}
+              tracked={!!here}
+              chapters={chapters}
+              teachers={assigned}
+              progress={saved}
+              editor={editor}
+              study={study}
+            />
+            {here && "id" in c && (
+              <Button variant="outline" asChild>
+                <Link
+                  href={
+                    "/dashboard/schedule/class-routine?" +
+                    new URLSearchParams({
+                      series: selectedSeries,
+                      semester: here.id,
+                      course: c.id,
+                    })
+                  }
+                >
+                  <CalendarDays aria-hidden /> Its classes
+                </Link>
+              </Button>
+            )}
+            {canEdit && editor && "id" in c && (
+              <CurriculumEditor
+                course={{ ...c, version: editor.expectedVersion }}
+                semester={{ ...editor, type: c.type }}
               />
-              {routine && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={routine}>
-                    <CalendarDays aria-hidden /> Calendar
-                  </Link>
-                </Button>
-              )}
-              {canEdit && editor && "id" in c && (
-                <CurriculumEditor
-                  course={{ ...c, version: editor.expectedVersion }}
-                  semester={{ ...editor, type: c.type }}
-                />
-              )}
-              {editable && isAdmin && master && (
-                <CurriculumEditor course={master} />
-              )}
-            </div>
+            )}
+            {editable && isAdmin && master && (
+              <CurriculumEditor course={master} />
+            )}
           </div>
-          {here && (topics.length > 0 || showStudy) && (
-            <div className="grid gap-3 xl:border-l xl:pl-6">
-              <div className="grid gap-2 text-xs font-medium tabular-nums">
-                <div className="flex justify-between">
-                  Class progress <strong>{percent}%</strong>
-                </div>
-                <progress
-                  className="course-progress"
-                  aria-label="Class progress"
-                  value={count}
-                  max={topics.length}
-                />
-                {showStudy && (
-                  <>
-                    <div className="flex justify-between">
-                      My progress <strong>{studyPercent}%</strong>
-                    </div>
-                    <progress
-                      className="course-progress"
-                      aria-label="My progress"
-                      value={learned}
-                      max={topics.length}
-                    />
-                  </>
-                )}
-              </div>
-              <div className="text-muted-foreground space-y-0.5 text-xs">
-                {topics.length > 0 && (
-                  <p>
-                    {count} of {topics.length} topics taught
-                    {chapters.length > 0 &&
-                      " · " +
-                        chapters.length +
-                        (chapters.length === 1 ? " chapter" : " chapters")}
-                  </p>
-                )}
-                {showStudy && (
-                  <p>
-                    {learned} of {topics.length} topics learned · {studying}{" "}
-                    studying
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-        </header>
+        </div>
+        {here && topics.length > 0 && (
+          <div className="grid gap-x-12 gap-y-4 sm:grid-cols-2">
+            {meter("Taught in class", taught, topics.length)}
+            {study && meter("Learned by you", learned, topics.length)}
+          </div>
+        )}
         {"id" in c ? (
           <LectureSlides
             slides={courseSlides}
             study={study}
             assignments={saved}
-            canStudy={!!personal && here?.state === "active"}
+            canStudy={!!active}
             teachers={assigned}
             topics={chapters}
             editor={editor}
           />
         ) : (
-          <ResourceSection kind="slide" count={0}>
-            <p className="text-muted-foreground text-sm">
-              Lecture slides will appear when this course is offered.
-            </p>
-          </ResourceSection>
+          <EmptyNote title="Lecture slides">
+            Slides appear when this course is offered.
+          </EmptyNote>
         )}
         <CourseBooks books={books} editor={editor} />
-      </article>
+      </>
     );
   }
+}
+
+function credits(value: string | number | null | undefined) {
+  if (!value) return null;
+  return Number(value) + (Number(value) === 1 ? " credit" : " credits");
+}
+
+function meter(label: string, done: number, total: number) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="flex justify-between gap-2 text-base">
+        <span>{label}</span>
+        <span className="text-muted-foreground tabular-nums">
+          {done} of {total} topics
+        </span>
+      </p>
+      <ProgressTrack plain done={done} total={total} />
+    </div>
+  );
 }

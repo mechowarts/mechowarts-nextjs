@@ -16,7 +16,7 @@ import {
 import { cache } from "react";
 import { getScheduleDb } from "@/db";
 import { courses, semesters, focusSessions as sessions } from "@/db/schema";
-import { weekStartFor, todayInDhaka } from "@/lib/schedule/dates";
+import { addDays, weekStartFor, todayInDhaka } from "@/lib/schedule/dates";
 import type { CourseIds } from "@/lib/schedule/queries";
 
 export function tags(series: string) {
@@ -60,6 +60,26 @@ export async function courseMinutes(roll: string, courseIds: CourseIds) {
       ),
     );
   return row?.minutes ?? 0;
+}
+/** The last seven days, oldest first, and whether each had a finished session. */
+export async function focusDays(roll: string, now = new Date()) {
+  const today = todayInDhaka(now);
+  const first = addDays(today, -6);
+  const rows = await getScheduleDb()
+    .select({ end: sessions.endsAt })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.roll, roll),
+        gte(sessions.endsAt, new Date(first + "T00:00:00+06:00")),
+        lte(sessions.endsAt, now),
+      ),
+    );
+  const focused = new Set(rows.map((row) => row.end && todayInDhaka(row.end)));
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(first, i);
+    return { date, done: focused.has(date) };
+  });
 }
 export async function focusStats(roll: string, now = new Date()) {
   const today = todayInDhaka(now);

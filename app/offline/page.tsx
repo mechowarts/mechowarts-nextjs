@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { WifiOff } from "lucide-react";
 import Brand from "@/components/shared/brand";
+import EmptyNote from "@/components/shared/empty-note";
 import { Button } from "@/components/ui/button";
 
 export const metadata = {
@@ -10,22 +10,20 @@ export const metadata = {
 
 export default function OfflinePage() {
   return (
-    <main className="bg-background flex min-h-dvh flex-col items-center justify-center gap-6 px-5 text-center">
-      <Brand />
-      <div className="bg-card flex max-w-md flex-col items-center gap-3 rounded-2xl border p-7">
-        <span className="bg-secondary text-secondary-foreground grid size-12 place-items-center rounded-xl">
-          <WifiOff className="size-5" aria-hidden />
-        </span>
-        <h1 className="text-xl font-semibold tracking-tight">
-          You&apos;re offline
-        </h1>
-        <p className="text-muted-foreground text-sm leading-relaxed">
-          Mechowarts needs a connection to load schedules, messages and
-          attendance. Check your network and try again.
-        </p>
-        <Button asChild className="mt-2">
-          <Link href="/dashboard">Try again</Link>
-        </Button>
+    <main className="bg-page flex min-h-dvh flex-col items-start justify-center gap-6 px-5 sm:items-center">
+      <div className="w-full max-w-md">
+        <Brand />
+        <EmptyNote
+          level="h1"
+          title="You are offline"
+          action={
+            <Button asChild>
+              <Link href="/dashboard">Try again</Link>
+            </Button>
+          }
+        >
+          Mechowarts needs a connection to load your schedule and messages.
+        </EmptyNote>
       </div>
     </main>
   );

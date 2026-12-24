@@ -1,15 +1,6 @@
 import ConfirmAction from "@/components/shared/confirm-action";
 import type { ReactNode } from "react";
-import {
-  BookOpen,
-  FileText,
-  Presentation,
-  Download,
-  ExternalLink,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { driveDownloadUrl, drivePreviewUrl } from "@/lib/schedule/drive";
 type Kind = "book" | "slide";
@@ -24,20 +15,18 @@ export function ResourceSection({
   onAdd?: () => void;
   children: ReactNode;
 }) {
-  const Icon = kind === "book" ? BookOpen : Presentation;
   const heading = kind === "book" ? "Books" : "Lecture slides";
   return (
-    <section className="space-y-4" aria-label={heading}>
+    <section className="flex flex-col gap-3" aria-label={heading}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <Icon className="text-primary size-5" aria-hidden />
+        <h2 className="text-section flex items-baseline gap-2">
           {heading}
           <span className="text-muted-foreground text-sm font-normal tabular-nums">
             {count}
           </span>
-        </h3>
+        </h2>
         {onAdd && (
-          <Button size="sm" variant="outline" onClick={onAdd}>
+          <Button variant="outline" onClick={onAdd}>
             <Plus aria-hidden />
             Add {kind}
           </Button>
@@ -62,39 +51,30 @@ export function ResourceRow({
   children?: ReactNode;
   controls?: { edit: () => void; remove: () => void; pending: boolean };
 }) {
-  const Icon = kind === "book" ? BookOpen : FileText;
   const preview = drivePreviewUrl(url);
   const download = driveDownloadUrl(url);
-  const label = preview ? "Preview" : "Open";
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-3 sm:px-4">
-      <div className="contents sm:flex sm:min-w-0 sm:items-start sm:gap-3">
-        <span className="bg-primary/10 text-primary hidden size-9 shrink-0 place-items-center rounded-lg sm:grid">
-          <Icon aria-hidden className="size-4" />
-        </span>
-        <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-start sm:gap-x-2 sm:gap-y-1 sm:pt-1.5">
-          <p className="pt-1.5 text-sm font-medium wrap-anywhere sm:pt-0">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+      <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1 py-1">
+        {url ? (
+          <a
+            href={preview ?? url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={(preview ? "Preview " : "Open ") + title}
+            className="text-action text-base font-semibold wrap-anywhere hover:underline"
+          >
             {title}
-          </p>
-          {details && <div className="col-span-full min-w-0">{details}</div>}
-        </div>
-      </div>
-      <div className="col-start-2 row-start-1 flex items-center gap-1 self-start">
-        {url && (
-          <Button size="xs" variant="secondary" asChild>
-            <a
-              href={preview ?? url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={label + " " + title}
-            >
-              <ExternalLink aria-hidden />
-              <span className="max-sm:sr-only">{label}</span>
-            </a>
-          </Button>
+          </a>
+        ) : (
+          <p className="text-base font-semibold wrap-anywhere">{title}</p>
         )}
+        {details}
+        {children}
+      </div>
+      <div className="text-muted-foreground flex items-center max-sm:-ml-3">
         {download && (
-          <Button variant="ghost" size="icon-sm" asChild>
+          <Button variant="ghost" size="icon" asChild>
             <a
               href={download}
               title="Download"
@@ -108,7 +88,7 @@ export function ResourceRow({
           <>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               title={"Edit " + kind}
               aria-label={"Edit " + title}
               onClick={controls.edit}
@@ -125,7 +105,7 @@ export function ResourceRow({
             >
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 title={"Delete " + kind}
                 aria-label={"Delete " + title}
                 className="hover:text-destructive"
@@ -137,7 +117,6 @@ export function ResourceRow({
           </>
         )}
       </div>
-      {children}
     </li>
   );
 }

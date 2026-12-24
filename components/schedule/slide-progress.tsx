@@ -66,11 +66,11 @@ export default function SlideProgress({
   const badge = (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium",
         status === "Taught"
-          ? "bg-chart-2/20"
+          ? "bg-earned/20"
           : status === "In progress"
-            ? "bg-chart-5/20"
+            ? "bg-selected"
             : "bg-muted text-muted-foreground",
       )}
     >
@@ -95,7 +95,7 @@ export default function SlideProgress({
     );
   }
   return (
-    <div className="col-span-full flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:pl-12">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       <div className="flex items-center gap-2">
         <span className="text-muted-foreground">Class</span>
         {!editor ? (
@@ -120,7 +120,7 @@ export default function SlideProgress({
                 {badge}
               </Button>
             </DialogTrigger>
-            <DialogContent className="flex max-h-[85dvh] flex-col gap-4 sm:max-w-lg">
+            <DialogContent className="flex flex-col gap-4 sm:max-w-lg">
               <DialogHeader className="pr-8">
                 <DialogTitle>Class progress · {slide.title}</DialogTitle>
                 <DialogDescription>
@@ -131,7 +131,7 @@ export default function SlideProgress({
               </DialogHeader>
               {keys.length > 0 && (
                 <>
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-sm">
                     <span aria-live="polite">
                       {classStatus(selected.length, keys.length, false)} ·{" "}
                       {selected.length} of {keys.length} taught
@@ -149,7 +149,7 @@ export default function SlideProgress({
                         : "Select all"}
                     </Button>
                   </div>
-                  <div className="min-h-0 divide-y overflow-y-auto rounded-lg border">
+                  <div className="border-line divide-line min-h-0 divide-y overflow-y-auto border-y">
                     {keys.map((key) => (
                       <label
                         key={key}
@@ -215,7 +215,7 @@ export default function SlideProgress({
               }
             >
               <SelectTrigger
-                className="h-7 gap-1 rounded-md border px-2 text-xs"
+                className="gap-1 px-2"
                 aria-label={"My progress for " + slide.title}
               >
                 <SelectValue placeholder="Set progress" />

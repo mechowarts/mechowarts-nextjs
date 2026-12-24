@@ -286,13 +286,13 @@ export default function NotificationMenu() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex size-11 shrink-0 items-center justify-center rounded-md transition-colors"
           title={showDot ? "Notifications enabled" : "Notifications"}
           aria-label="Notifications"
         >
-          <Bell className="h-4 w-4" aria-hidden="true" />
+          <Bell className="size-5" aria-hidden="true" />
           {showDot ? (
-            <span className="bg-primary absolute top-2 right-2 h-1.5 w-1.5 rounded-full" />
+            <span className="bg-primary absolute top-2.5 right-2.5 size-2 rounded-full" />
           ) : null}
         </button>
       </PopoverTrigger>
@@ -302,27 +302,25 @@ export default function NotificationMenu() {
         className="max-h-[min(80dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-1rem))] gap-0 overflow-y-auto p-0"
       >
         <PopoverHeader className="border-b px-4 py-3">
-          <PopoverTitle className="text-sm font-semibold tracking-normal normal-case">
-            Notifications &amp; app
-          </PopoverTitle>
-          <PopoverDescription className="text-xs">
+          <PopoverTitle className="text-section">Notifications</PopoverTitle>
+          <PopoverDescription className="text-sm">
             Alerts for chats, tests and schedules, plus install options.
           </PopoverDescription>
         </PopoverHeader>
         <div className="grid gap-4 p-4">
           <section className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <h3 className="flex items-center gap-2 text-base font-semibold">
                 <Bell className="text-primary size-4" aria-hidden />
                 Push notifications
               </h3>
               {ready && supported ? (
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    "text-sm",
                     subscribed
-                      ? "bg-secondary text-secondary-foreground"
-                      : "bg-muted text-muted-foreground",
+                      ? "text-ink font-semibold"
+                      : "text-muted-foreground",
                   )}
                 >
                   {subscribed
@@ -333,31 +331,30 @@ export default function NotificationMenu() {
                 </span>
               ) : null}
             </div>
-            <p className="text-muted-foreground text-xs leading-relaxed">
+            <p className="text-muted-foreground text-sm leading-relaxed">
               New chat messages, class tests and published routines.
             </p>
             {!ready ? (
-              <p role="status" className="text-muted-foreground text-xs">
+              <p role="status" className="text-muted-foreground text-sm">
                 Checking this browser…
               </p>
             ) : !supported ? (
-              <p className="text-muted-foreground text-xs leading-relaxed">
+              <p className="text-muted-foreground text-sm leading-relaxed">
                 This browser doesn&apos;t support push notifications.
               </p>
             ) : permission === "denied" ? (
-              <p className="text-muted-foreground text-xs leading-relaxed">
+              <p className="text-muted-foreground text-sm leading-relaxed">
                 Notifications are blocked for Mechowarts in your browser
                 settings.
               </p>
             ) : needsIosInstall ? (
-              <p className="text-muted-foreground text-xs leading-relaxed">
+              <p className="text-muted-foreground text-sm leading-relaxed">
                 On iPhone and iPad, add Mechowarts to your Home Screen first,
                 then enable notifications inside the installed app.
               </p>
             ) : !pushPublicKey ? (
-              <p className="text-muted-foreground text-xs leading-relaxed">
-                Push notifications aren&apos;t configured yet. Add the VAPID
-                keys to enable them.
+              <p className="text-muted-foreground text-sm leading-relaxed">
+                Push notifications are not available yet.
               </p>
             ) : subscribed ? (
               <div className="flex flex-wrap gap-2">
@@ -402,24 +399,24 @@ export default function NotificationMenu() {
               </Button>
             )}
             {subscribed ? (
-              <p className="text-muted-foreground text-[11px]">
+              <p className="text-muted-foreground text-sm">
                 Enabled on this device. You can turn it off here at any time.
               </p>
             ) : null}
           </section>
           <section className="grid gap-2 border-t pt-4">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <h3 className="flex items-center gap-2 text-base font-semibold">
               <Smartphone className="text-primary size-4" aria-hidden />
               Install app
             </h3>
             {installed ? (
-              <p className="text-muted-foreground flex items-center gap-2 text-xs">
+              <p className="text-muted-foreground flex items-center gap-2 text-sm">
                 <Check className="text-primary size-4" aria-hidden />
                 Mechowarts is installed on this device.
               </p>
             ) : (
               <>
-                <p className="text-muted-foreground text-xs leading-relaxed">
+                <p className="text-muted-foreground text-sm leading-relaxed">
                   Add Mechowarts to your home screen for a full-screen app with
                   an offline fallback.
                 </p>
@@ -433,7 +430,7 @@ export default function NotificationMenu() {
                   Install app
                 </Button>
                 {ios ? (
-                  <p className="text-muted-foreground text-[11px]">
+                  <p className="text-muted-foreground text-sm">
                     On iPhone or iPad: tap Share, then Add to Home Screen.
                   </p>
                 ) : null}
@@ -444,7 +441,7 @@ export default function NotificationMenu() {
             <p
               role={notice.tone === "error" ? "alert" : "status"}
               className={cn(
-                "rounded-lg border px-3 py-2 text-xs leading-relaxed",
+                "rounded-lg border px-3 py-2 text-sm leading-relaxed",
                 notice.tone === "error"
                   ? "border-destructive/30 text-destructive"
                   : notice.tone === "success"

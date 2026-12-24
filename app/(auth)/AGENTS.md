@@ -33,6 +33,8 @@ _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a 
 
 ## Roll access
 
-- The roll form uses server actions in `lib/roll-actions.ts`. Only a verified Clerk administrator or assigned representative may review a request at `/dashboard/admin`. Verify the student ID and the code supplied by the student.
+- The roll form uses server actions in `lib/roll-actions.ts`. Only a verified Clerk administrator or assigned representative may review a request at `/dashboard/admin/roll-access`. Verify the student ID and the code supplied by the student.
 - The opaque roll cookie identifies a revocable, student-only account. Keep the separate account ID for private marks. Never derive a Clerk user, email, or editor permissions from the roll.
-- `getRollGreeting()` is a public lookup: entering a roll shows that student's short name (first of two, second of three or more) and Google photo before sign-in. Return only those two fields, keep the per-network limit, and hide unapproved names from other browsers.
+- `lookupRoll()` is a public lookup that runs when a roll is entered. It returns how that student signs in (`password`, `google`, `register` or `closed`), their short name (first of two, second of three or more) and their Google photo. The form uses it to pick the next step, so never add a "First time?" question. Return only those fields and hide unapproved names from other browsers.
+- Names, photos and the Google check are limited per network. Past the limit the lookup still answers from our own database, so a busy campus network never locks anyone out. A Google student then sees the new account form, which keeps the Google button.
+- `components/story/` draws the sign-in illustration from the landing page's characters.

@@ -272,7 +272,7 @@ describe("relativeDay and startsIn", () => {
     const at = (day: string, time: string) =>
       startsIn(utcMilliseconds(day, time), exam);
     expect(at("2026-12-23", "23:30")).toBe("Tomorrow");
-    expect(at(date, "00:30")).toBe("In 8h 30m");
+    expect(at(date, "00:30")).toBe("In 8 h 30 min");
     expect(at(date, "09:00")).toBe("Now");
     expect(at(date, "10:00")).toBe("");
   });

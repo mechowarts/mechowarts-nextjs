@@ -9,11 +9,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ChevronRight, Plus, Settings2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { DirectoryEntry } from "@/components/admin/teacher-directory";
 import { CourseFields, readCourseFields } from "./course-fields";
-import { Badge } from "@/components/ui/badge";
+import ConfirmAction from "@/components/shared/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,10 +51,13 @@ export default function SemesterSetup({
   directory,
   data,
   seriesCode,
+  children,
 }: {
   directory: DirectoryEntry[];
   data: SemesterData;
   seriesCode: string;
+  /** More buttons beside the semester's own. */
+  children?: ReactNode;
 }) {
   const semester = data.semester;
   const archived = semester.state === "archived";
@@ -97,12 +100,6 @@ export default function SemesterSetup({
   };
 
   const activate = async () => {
-    if (
-      !window.confirm(
-        "Activate this semester and archive any active semester for this series?",
-      )
-    )
-      return;
     await action.run(() =>
       activateSemesterAction({
         semesterId: semester.id,
@@ -136,7 +133,7 @@ export default function SemesterSetup({
     }
   };
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       <datalist id="teachers">
         {directory.map((t) => (
           <option key={t.name} value={t.name}>
@@ -144,34 +141,20 @@ export default function SemesterSetup({
           </option>
         ))}
       </datalist>
-      <div className="bg-card flex flex-col gap-4 rounded-xl border p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="bg-secondary text-secondary-foreground px-2 py-1">
-            {semester.level} · {semester.academicSession}
-          </Badge>
-          <Badge
-            className={
-              semester.state === "active"
-                ? "bg-accent text-accent-foreground px-2 py-1"
-                : "bg-muted text-foreground px-2 py-1"
-            }
-          >
-            {semesterStateLabel(semester.state)}
-          </Badge>
-          {archived ? (
-            <span className="text-muted-foreground text-sm">
-              Archived semesters are read only.
+      <div className="flex flex-col gap-3">
+        <div className="border-line flex flex-wrap items-center gap-2 border-y py-4">
+          <p className="min-w-60 flex-1 text-base">
+            <span className="font-semibold">
+              {semesterStateLabel(semester.state)}
             </span>
-          ) : null}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-muted-foreground flex-1 text-sm">
-            {semester.targetTeachingWeeks} weeks from{" "}
-            {formatDateLabel(semester.firstTeachingDate)}
+            <span className="text-muted-foreground block">
+              {semester.academicSession} · {semester.targetTeachingWeeks} weeks
+              from {formatDateLabel(semester.firstTeachingDate)}
+              {archived && " · Read only"}
+            </span>
           </p>
           {saved && (
-            <span role="status" className="text-primary text-xs">
+            <span role="status" className="text-primary text-sm">
               Saved
             </span>
           )}
@@ -243,10 +226,7 @@ export default function SemesterSetup({
                       onValueChange={setTargetWeeks}
                       disabled={archived}
                     >
-                      <SelectTrigger
-                        id="setup-weeks"
-                        className="border-b-input w-full border-b px-2"
-                      >
+                      <SelectTrigger id="setup-weeks" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -267,21 +247,24 @@ export default function SemesterSetup({
             </Dialog>
           )}
           {semester.state === "draft" ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={activate}
-              disabled={action.pending}
+            <ConfirmAction
+              title="Make this the current semester?"
+              description="Students see it from now on. The semester that is current today moves to the archive."
+              confirm="Activate"
+              onConfirm={() => void activate()}
             >
-              Activate semester
-            </Button>
+              <Button type="button" disabled={action.pending}>
+                Activate semester
+              </Button>
+            </ConfirmAction>
           ) : null}
+          {children}
         </div>
         {!details && <ActionError error={action.error} />}
       </div>
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">
+          <h2 className="text-section">
             Courses and teachers · {data.courses.length}
           </h2>
           {!archived && (
@@ -294,8 +277,8 @@ export default function SemesterSetup({
               }}
             >
               <DialogTrigger asChild>
-                <Button size="sm">
-                  <Plus />
+                <Button variant="outline">
+                  <Plus aria-hidden />
                   Add course
                 </Button>
               </DialogTrigger>
@@ -335,10 +318,7 @@ export default function SemesterSetup({
                         setNewCourseType(value as CourseType)
                       }
                     >
-                      <SelectTrigger
-                        id="new-course-type"
-                        className="border-b-input w-full border-b px-2"
-                      >
+                      <SelectTrigger id="new-course-type" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -364,7 +344,7 @@ export default function SemesterSetup({
             </Dialog>
           )}
         </div>
-        <div className="bg-card divide-y rounded-xl border">
+        <div className="border-line divide-line divide-y border-y">
           {data.courses.map((course) => (
             <CourseRow
               key={course.id}
@@ -419,27 +399,32 @@ function CourseRow({
       <DialogTrigger asChild>
         <button
           type="button"
-          className="hover:bg-muted/50 flex w-full items-center justify-between gap-3 p-4 text-left text-sm"
+          className="group flex w-full items-center justify-between gap-3 py-4 text-left text-base"
         >
           <span>
-            <span className="font-semibold">{course.code}</span> ·{" "}
-            {course.title}
-            <span className="text-muted-foreground mt-1 block">
-              {course.type === "lab" ? "Sessional" : "Theory"}{" "}
-              {course.credits && " · " + course.credits + " credits"}{" "}
-              {course.contact && " · " + course.contact} ·{" "}
-              {summary || "No teachers assigned"}
+            <span className="font-semibold group-hover:underline">
+              {course.title}
+            </span>
+            <span className="text-muted-foreground mt-0.5 block text-sm">
+              {[
+                course.code,
+                course.type === "lab" ? "Sessional" : "Theory",
+                course.credits && Number(course.credits) + " credits",
+                summary || "No teachers yet",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </span>
           <ChevronRight className="text-muted-foreground size-4 shrink-0" />
         </button>
       </DialogTrigger>
-      <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="pr-8">
           <DialogTitle>{course.code}</DialogTitle>
           <DialogDescription>{course.title}</DialogDescription>
         </DialogHeader>
-        <div className="mt-4 flex flex-col gap-4 text-sm">
+        <div className="flex flex-col gap-4 text-sm">
           <ActionError error={action.error} />
           {notice && !action.error && <p role="status">{notice}</p>}
           {editing ? (
@@ -526,34 +511,33 @@ function CourseRow({
                   >
                     Edit course & syllabus
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive"
-                    disabled={action.pending}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          "Delete " +
-                            course.code +
-                            " and its routine, tests and final exam?",
-                        )
-                      )
-                        void action.run(() => deleteCourseAction(ids));
-                    }}
+                  <ConfirmAction
+                    title={"Delete " + course.code + "?"}
+                    description="Its classes, tests and semester exam are deleted with it."
+                    confirm="Delete course"
+                    onConfirm={() =>
+                      void action.run(() => deleteCourseAction(ids))
+                    }
                   >
-                    Delete course
-                  </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      disabled={action.pending}
+                    >
+                      Delete course
+                    </Button>
+                  </ConfirmAction>
                 </div>
               )}
             </>
           )}
-          <h3 className="font-semibold">Teachers</h3>
+          <h3 className="text-section">Teachers</h3>
           {course.teachers.map((t) => (
             <div key={t.id} className="flex flex-wrap items-center gap-2">
               <span className="min-w-36 flex-1">
-                {t.teacherName}{" "}
-                {directory.find((d) => d.name === t.teacherName)?.fullName}
+                {directory.find((d) => d.name === t.teacherName)?.fullName ??
+                  t.teacherName}
               </span>
               {!archived && (
                 <>

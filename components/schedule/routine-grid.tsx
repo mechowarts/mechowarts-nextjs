@@ -82,7 +82,7 @@ type CalendarExam = {
 };
 function ExamEntry({ exam }: { exam: CalendarExam }) {
   return (
-    <div className="border-l-4 border-violet-500 bg-violet-500/15 px-2 py-1 text-xs">
+    <div className="border-ink bg-selected border-l-4 px-2 py-1 text-sm">
       <strong>{exam.code} · Semester exam</strong>
       <div>{formatTimeRange(exam.startTime, exam.endTime)}</div>
       {exam.room && <div>{exam.room}</div>}
@@ -239,9 +239,7 @@ export default function RoutineGrid({
   function creditLabel(entry: RoutineGridEntry) {
     const value = courseInfo[entry.courseId]?.credits;
     return value ? (
-      <span className="shrink-0 text-[11px] font-medium">
-        {Number(value)} cr
-      </span>
+      <span className="shrink-0 text-sm font-medium">{Number(value)} cr</span>
     ) : null;
   }
   function teacherLine(entry: RoutineGridEntry) {
@@ -304,7 +302,7 @@ export default function RoutineGrid({
     "40px",
     ...(hasExams ? ["auto"] : []),
     ...PERIOD_SLOTS.map((slot) =>
-      slot.period < 0 ? "34px" : "minmax(96px,1fr)",
+      slot.period < 0 ? "48px" : "minmax(96px,1fr)",
     ),
   ].join(" ");
   return (
@@ -312,7 +310,7 @@ export default function RoutineGrid({
       {weeks.length ? (
         <ScrollArea horizontal className="calendar-scroll h-full">
           <div
-            className="grid min-h-full min-w-[790px] text-xs"
+            className="grid min-h-full min-w-[790px] text-sm"
             style={{
               gridTemplateRows: "36px",
               gridTemplateColumns:
@@ -375,11 +373,11 @@ export default function RoutineGrid({
                           <button
                             {...draggable(item)}
                             className={cn(
-                              "min-w-16 flex-1 rounded-sm px-1 py-0.5 text-left text-xs hover:underline [&[draggable=true]]:cursor-grab",
+                              "min-w-16 flex-1 rounded-sm px-1 py-0.5 text-left text-sm hover:underline [&[draggable=true]]:cursor-grab",
                               item.labFinal
                                 ? "bg-warning-surface font-semibold"
                                 : item.kind === "test"
-                                  ? "bg-destructive/20 font-semibold"
+                                  ? "bg-warning-surface font-semibold"
                                   : item.kind === "lab"
                                     ? "bg-accent"
                                     : "bg-secondary",
@@ -422,14 +420,14 @@ export default function RoutineGrid({
               view !== "day" && "min-w-[928px]",
             )}
             style={{
-              gridTemplateColumns: "88px " + columns.join(" "),
+              gridTemplateColumns: "104px " + columns.join(" "),
               gridTemplateRows: rowTemplate,
             }}
           >
             <div
               ref={measureCorner}
               data-calendar-corner=""
-              className="bg-card border-border text-muted-foreground sticky top-0 left-0 z-30 flex items-center border-r border-b px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
+              className="bg-card border-border text-muted-foreground sticky top-0 left-0 z-30 flex items-center border-r border-b px-2 py-2 text-sm font-semibold"
             >
               {attendanceCorner}
             </div>
@@ -450,7 +448,7 @@ export default function RoutineGrid({
                   <span className="text-sm font-semibold">{day}</span>
                   <span
                     className={cn(
-                      "min-w-0 truncate text-xs",
+                      "min-w-0 truncate text-sm",
                       isToday ? "font-semibold" : "text-muted-foreground",
                     )}
                   >
@@ -468,7 +466,7 @@ export default function RoutineGrid({
 
             {hasExams && (
               <>
-                <div className="bg-card sticky left-0 z-20 border-r border-b p-2 text-xs font-semibold">
+                <div className="bg-card sticky left-0 z-20 border-r border-b p-2 text-sm font-semibold">
                   Exams
                 </div>
                 {DAYS.map((day) => (
@@ -496,13 +494,13 @@ export default function RoutineGrid({
                   >
                     <span
                       className={cn(
-                        "text-xs font-semibold",
+                        "text-sm font-semibold",
                         isBreak ? "text-muted-foreground" : "text-foreground",
                       )}
                     >
                       {slot.label}
                     </span>
-                    <span className="text-muted-foreground text-[11px]">
+                    <span className="text-muted-foreground text-sm tabular-nums">
                       {formatTime12(slot.time)}
                     </span>
                   </div>
@@ -584,7 +582,7 @@ export default function RoutineGrid({
                   {...draggable(entry)}
                   className={cn(
                     drag && "pointer-events-none",
-                    "group relative z-[15] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l-4 px-2 py-1 text-xs",
+                    "group relative z-[15] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l-4 px-2 py-1 text-sm",
                     entry.labFinal
                       ? "text-foreground border-warning bg-warning-surface"
                       : entry.kind === "class"
@@ -624,7 +622,7 @@ export default function RoutineGrid({
                       <strong
                         title="Class test"
                         aria-label="Class test"
-                        className="bg-destructive text-destructive-foreground shrink-0 rounded px-1 text-xs"
+                        className="bg-ink text-sheet shrink-0 rounded-xs px-1 text-sm"
                       >
                         CT
                       </strong>
@@ -660,7 +658,7 @@ export default function RoutineGrid({
                     </p>
                   ) : null}
                   {entry.source === "calendar" ? (
-                    <span className="text-[10px] font-semibold tracking-wide uppercase opacity-80">
+                    <span className="text-sm font-semibold opacity-80">
                       Changed for this week
                     </span>
                   ) : null}
@@ -677,15 +675,13 @@ export default function RoutineGrid({
             if (!v) setDetail(null);
           }}
         >
-          <DialogContent className="max-h-[90dvh] gap-3 overflow-y-auto rounded-2xl p-5 max-sm:top-auto max-sm:bottom-0 max-sm:h-auto max-sm:max-h-[92dvh] max-sm:rounded-t-2xl sm:max-w-lg">
+          <DialogContent className="gap-4 sm:max-w-lg">
             <div className="space-y-1 pr-9">
-              <div className="text-primary flex items-center gap-2 text-xs font-semibold">
+              <div className="text-muted-foreground flex items-center gap-2 text-sm">
                 {detail.labFinal && "Lab final · "}
                 {detail.courseCode} {creditLabel(detail)}
               </div>
-              <DialogTitle className="text-lg leading-tight tracking-tight">
-                {detail.courseTitle}
-              </DialogTitle>
+              <DialogTitle>{detail.courseTitle}</DialogTitle>
               <DialogDescription>
                 {detail.kind === "test"
                   ? "Class test"

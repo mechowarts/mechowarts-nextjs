@@ -18,13 +18,17 @@ const item = (id: string, time: string, end: string) => ({
   room: "",
   teacher: "",
 });
-function agenda(serverNow: number) {
+function agenda(
+  serverNow: number,
+  until = utcMilliseconds("2026-12-25", "00:00"),
+) {
   return render(
     <Agenda
       today={today}
       items={[item("ME 1", "09:00", "10:00"), item("ME 2", "11:00", "12:00")]}
       next={{ date: "2026-12-26", items: [item("ME 3", "08:00", "08:50")] }}
       serverNow={serverNow}
+      until={until}
       calendar="/calendar?week="
       empty="Nothing today."
     />,
@@ -44,18 +48,18 @@ it("marks what is on now and what comes next, and moves on with the clock", () =
   agenda(at("09:30"));
   const text = () => screen.getAllByRole("link").map((e) => e.textContent);
   expect(text()[0]).toContain("Now");
-  expect(text()[1]).toContain("In 1h 30m");
+  expect(text()[1]).toContain("In 1 h 30 min");
   expect(screen.queryByText("ME 3 title")).toBeNull();
 
   act(() => void vi.advanceTimersByTime(60 * 60_000));
   expect(text()[0]).toContain("Done");
-  expect(text()[1]).toContain("In 30m");
+  expect(text()[1]).toContain("In 30 min");
 });
 
 it("shows the next teaching day once today is over", () => {
   vi.setSystemTime(at("12:00"));
   agenda(at("12:00"));
-  expect(screen.getByRole("heading").textContent).toContain("In 2 days");
+  expect(screen.getByRole("heading").textContent).toContain("in 2 days");
   expect(screen.getByRole("link", { name: /ME 3/ }).getAttribute("href")).toBe(
     "/calendar?week=2026-12-26&view=day",
   );
@@ -66,5 +70,13 @@ it("reloads a page left open overnight", () => {
   agenda(at("23:59"));
   expect(refresh).not.toHaveBeenCalled();
   act(() => void vi.advanceTimersByTime(2 * 60_000));
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it("refreshes once when the message at the top goes out of date", () => {
+  vi.setSystemTime(at("08:59"));
+  agenda(at("08:59"), at("09:00"));
+  expect(refresh).not.toHaveBeenCalled();
+  act(() => void vi.advanceTimersByTime(10 * 60_000));
   expect(refresh).toHaveBeenCalledTimes(1);
 });

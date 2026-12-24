@@ -1,4 +1,6 @@
 import Directory from "../directory";
+import PageHeader from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import faculty from "@/data/ruet-faculty.json";
 import directory from "@/data/ruet-teacher-contacts.json";
 import { requireStudent, getStudentSession } from "@/lib/student-session";
@@ -6,7 +8,7 @@ import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import { ArrowUpRight } from "lucide-react";
 import ContactDetails from "../contact-details";
 
-export const metadata = { title: "MTE Family · Teachers | Mechowarts" };
+export const metadata = { title: "Teachers" };
 const contacts = new Map(
   directory.members.map((member) => [member.profile, member]),
 );
@@ -29,20 +31,18 @@ export default async function FamilyTeachersPage() {
   await requireStudent();
   if ((await getStudentSession())?.pendingApproval) return null;
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground">
-          Mechatronics Engineering · {teachers.length} faculty members
-        </p>
-        <a
-          href={directory.source}
-          target="_blank"
-          rel="noreferrer"
-          className="text-primary inline-flex items-center gap-1 font-medium hover:underline"
-        >
-          RUET directory <ArrowUpRight aria-hidden className="size-4" />
-        </a>
-      </div>
+    <div className="mx-auto flex max-w-[70rem] flex-col gap-6">
+      <PageHeader
+        title="Teachers"
+        detail={teachers.length + " teachers in Mechatronics Engineering"}
+        actions={
+          <Button asChild variant="outline">
+            <a href={directory.source} target="_blank" rel="noreferrer">
+              RUET directory <ArrowUpRight aria-hidden />
+            </a>
+          </Button>
+        }
+      />
       <Directory
         label="teachers"
         placeholder="Name, designation, office or phone"
@@ -60,15 +60,15 @@ export default async function FamilyTeachersPage() {
                     href={t.profile}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-primary flex items-center gap-3 rounded-lg [&_[data-slot=avatar]]:size-12"
+                    className="group flex min-h-12 items-center gap-3 [&_[data-slot=avatar]]:size-12"
                   >
                     <TeacherAvatar name={t.fullName} photo={t.photo} />
-                    <h3 className="min-w-0 flex-1 font-semibold">
+                    <h3 className="min-w-0 flex-1 text-base font-semibold group-hover:underline">
                       {t.fullName}
                     </h3>
                     <ArrowUpRight
                       aria-label="RUET profile"
-                      className="text-primary size-4"
+                      className="text-muted-foreground size-5"
                     />
                   </a>
                   <ContactDetails

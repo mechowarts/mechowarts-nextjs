@@ -1,8 +1,37 @@
+/* The landing page keeps its own colours instead of the shared theme. */
 .home {
+  --background: #f4f7f7;
+  --foreground: #142729;
+  --card: #ffffff;
+  --card-foreground: #142729;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --primary-foreground: #ffffff;
+  --secondary: #e6f4f3;
+  --secondary-foreground: #115e59;
+  --muted-foreground: #526669;
+  --border: #dae3e3;
+  --input: #788b8d;
+  --ring: #0f766e;
   --night: #0b181b;
   color: var(--foreground);
   background: var(--background);
   overflow: clip;
+}
+:global(.dark) .home {
+  --background: #10191b;
+  --foreground: #e6f1f1;
+  --card: #172426;
+  --card-foreground: #e6f1f1;
+  --primary: #62d8c6;
+  --primary-hover: #97eadc;
+  --primary-foreground: #092928;
+  --secondary: #203e3d;
+  --secondary-foreground: #a1ece1;
+  --muted-foreground: #a5baba;
+  --border: #324345;
+  --input: #70888a;
+  --ring: #62d8c6;
 }
 .title {
   font-weight: 600;

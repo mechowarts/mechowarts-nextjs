@@ -1,22 +1,19 @@
 "use client";
+
+import EmptyNote from "@/components/shared/empty-note";
 import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
-  EmptyDescription,
-} from "@/components/ui/empty";
+
 export default function DashboardError({ reset }: { reset: () => void }) {
   return (
-    <Empty role="alert">
-      <EmptyHeader>
-        <EmptyTitle>Couldn’t load this page</EmptyTitle>
-        <EmptyDescription>
-          Check your connection and try again. You can still use the menu to
-          open another page.
-        </EmptyDescription>
-      </EmptyHeader>
-      <Button onClick={reset}>Try again</Button>
-    </Empty>
+    <div role="alert" className="mx-auto max-w-[70rem]">
+      <EmptyNote
+        level="h1"
+        title="This page did not load"
+        action={<Button onClick={reset}>Try again</Button>}
+      >
+        Check your connection and try again. The menu still works, so you can
+        also open another page.
+      </EmptyNote>
+    </div>
   );
 }

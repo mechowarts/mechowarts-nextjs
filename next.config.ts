@@ -29,6 +29,33 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/dashboard/family",
+        destination: "/dashboard/family/students",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/schedule",
+        destination: "/dashboard/schedule/class-routine",
+        permanent: false,
+      },
+      ...(["teachers", "roll-access", "series"] as const).map((tab) => ({
+        source: "/dashboard/admin",
+        has: [{ type: "query" as const, key: "tab", value: tab }],
+        destination:
+          "/dashboard/admin/" + (tab === "teachers" ? tab : "roll-access"),
+        permanent: false,
+      })),
+      {
+        source: "/dashboard/admin/series",
+        destination: "/dashboard/admin/roll-access",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/admin",
+        destination: "/dashboard/admin/semesters",
+        permanent: false,
+      },
+      {
         source: "/dashboard/curriculum",
         destination: "/dashboard/theories",
         permanent: false,

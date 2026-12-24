@@ -85,7 +85,7 @@ export default function FocusClock({ initial }: { initial: FocusSnapshot }) {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 flex justify-end sm:inset-x-6"
+      className="pointer-events-none fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 flex justify-end max-lg:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:inset-x-6"
     >
       {message && (
         <div className="bg-popover text-popover-foreground shadow-overlay motion-safe:animate-in motion-safe:slide-in-from-bottom-4 pointer-events-auto flex w-full max-w-sm flex-col gap-3 rounded-xl border p-4 text-sm">
@@ -99,7 +99,7 @@ export default function FocusClock({ initial }: { initial: FocusSnapshot }) {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{message.title}</p>
-              <p className="text-muted-foreground text-xs leading-relaxed">
+              <p className="text-muted-foreground text-sm leading-relaxed">
                 {message.body}
               </p>
             </div>

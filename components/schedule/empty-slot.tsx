@@ -78,7 +78,7 @@ export function CourseSlot({
               <span>
                 {course.code} · {course.type === "lab" ? "Lab" : "Theory"}
               </span>
-              <span className="text-muted-foreground max-w-full truncate text-xs">
+              <span className="text-muted-foreground max-w-full truncate text-sm">
                 {course.title}
               </span>
             </Button>

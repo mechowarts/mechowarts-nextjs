@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { choose } from "@/test/choose";
 import CourseBooks from "./course-books";
 import CurriculumEditor from "@/components/admin/curriculum-editor";
 import {
@@ -59,7 +60,7 @@ const slide = {
   driveUrl: "https://drive.google.com/file/d/abc123/view",
 };
 
-it("opens teacher and chapter levels and lists each matching slide once with all of its topics", async () => {
+it("groups by teacher, opens one chapter at a time and lists each matching slide once with all of its topics", async () => {
   const user = userEvent.setup();
   render(
     <LectureSlides
@@ -76,12 +77,12 @@ it("opens teacher and chapter levels and lists each matching slide once with all
       slides={[slide]}
     />,
   );
-  const first = screen.getByRole("button", { name: /Dr. Rahman/ });
-  expect(first.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.queryByRole("button", { name: /Sensors/ })).toBeNull();
-  await user.click(first);
+  expect(
+    screen.getByRole("heading", { level: 3, name: /Dr. Rahman/ }),
+  ).toBeTruthy();
   expect(screen.queryByText(slide.title)).toBeNull();
-  expect(screen.queryByRole("button", { name: /Robotics/ })).toBeNull();
+  // Only the teacher of a chapter lists it.
+  expect(screen.getAllByRole("button", { name: /Robotics/ })).toHaveLength(1);
   await user.click(screen.getByRole("button", { name: /Sensors/ }));
   expect(screen.getAllByText(slide.title)).toHaveLength(1);
   const topics = within(
@@ -103,11 +104,8 @@ it("opens teacher and chapter levels and lists each matching slide once with all
   expect(screen.queryByRole("button", { name: /Edit/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: /Control/ }));
   expect(screen.getAllByText(slide.title)).toHaveLength(2);
-  await user.click(first);
-  await user.click(screen.getByRole("button", { name: /Dr. Ahmed/ }));
   await user.click(screen.getByRole("button", { name: /Robotics/ }));
   expect(screen.getByText("No resources for this chapter yet.")).toBeTruthy();
-  expect(screen.queryByText(slide.title)).toBeNull();
 });
 
 it("keeps untagged and outdated slides accessible for editing", async () => {
@@ -123,7 +121,6 @@ it("keeps untagged and outdated slides accessible for editing", async () => {
       ]}
     />,
   );
-  await user.click(screen.getByRole("button", { name: /Dr. Rahman/ }));
   await user.click(screen.getByRole("button", { name: /Other resources/ }));
   expect(screen.getByText("Earlier notes")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Edit " + slide.title }));
@@ -145,7 +142,7 @@ it("keeps the topic list out of the course page until the syllabus opens", async
     />,
   );
   expect(screen.queryByText("Angular displacement")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "View syllabus" }));
+  await user.click(screen.getByRole("button", { name: "Syllabus" }));
   const modal = within(screen.getByRole("dialog", { name: /MTE 2205/ }));
   expect(modal.queryByText("Angular displacement")).toBeNull();
   await user.click(modal.getByRole("button", { name: /Sensors/ }));
@@ -177,7 +174,7 @@ it("uses original chapter text with independent class and personal markers", asy
       }
     />,
   );
-  await user.click(screen.getByRole("button", { name: "View syllabus" }));
+  await user.click(screen.getByRole("button", { name: "Syllabus" }));
   await user.click(screen.getByRole("button", { name: /Control/ }));
   expect(screen.getByTitle("Taught · Learned").textContent).toContain(
     "open loop",
@@ -371,7 +368,7 @@ it("only offers the selected teacher's topics and unassigned topics for slide li
   expect(modal.queryByText("Speed")).toBeNull();
   await user.click(modal.getByLabelText("Angular displacement"));
   await user.click(modal.getByLabelText("Light"));
-  await user.selectOptions(modal.getByLabelText("Teacher"), "second");
+  await choose(modal.getByLabelText("Teacher"), "Dr. Ahmed");
   expect(modal.queryByText("Angular displacement")).toBeNull();
   expect(modal.getByLabelText("Speed")).toBeTruthy();
   expect(modal.getByText("1 selected")).toBeTruthy();

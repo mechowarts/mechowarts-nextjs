@@ -1,1 +1,1 @@
-export { default } from "./panel";
+export { default, metadata } from "./panel";
