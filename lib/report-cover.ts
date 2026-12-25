@@ -27,23 +27,65 @@ export type Cover = CoverEntry & {
   teachers: CoverTeacher[];
   name: string;
   roll: string;
+  /** The student's own department, by its full name. */
+  department: string;
+  section: string;
   group: string;
   session: string;
   submitted: string;
   style: CoverStyle;
 };
 
+/** The departments that give degrees, by the third and fourth digit of a roll. */
+export const studentDepartments = {
+  "00": "Civil Engineering",
+  "01": "Electrical & Electronic Engineering",
+  "02": "Mechanical Engineering",
+  "03": "Computer Science & Engineering",
+  "04": "Electronics & Telecommunication Engineering",
+  "05": "Industrial & Production Engineering",
+  "06": "Ceramic & Metallurgical Engineering",
+  "07": "Urban & Regional Planning",
+  "08": "Mechatronics Engineering",
+  "09": "Architecture",
+  "10": "Electrical & Computer Engineering",
+  "11": "Chemical Engineering",
+  "12": "Building Engineering & Construction Management",
+  "13": "Materials Science & Engineering",
+} as const;
+const byCode: Record<string, string> = studentDepartments;
 const DEPARTMENTS: Record<string, string> = {
-  MTE: "Mechatronics Engineering",
-  EEE: "Electrical & Electronic Engineering",
-  ME: "Mechanical Engineering",
-  IPE: "Industrial & Production Engineering",
+  CE: byCode["00"],
+  EEE: byCode["01"],
+  ME: byCode["02"],
+  CSE: byCode["03"],
+  ETE: byCode["04"],
+  IPE: byCode["05"],
+  CME: byCode["06"],
+  URP: byCode["07"],
+  MTE: byCode["08"],
+  Arch: byCode["09"],
+  ECE: byCode["10"],
+  ChE: byCode["11"],
+  BECM: byCode["12"],
+  MSE: byCode["13"],
+  Chem: "Chemistry",
   Math: "Mathematics",
   Phy: "Physics",
   Hum: "Humanities",
 };
 export const departmentName = (code: string) =>
   DEPARTMENTS[code] ? "Dept. of " + DEPARTMENTS[code] : "";
+
+/** What a full roll number says about a student: 2408901 is 24 series, MTE. */
+export function readRoll(roll: string) {
+  const [, year, code] = /^(\d{2})(\d{2})\d{3}$/.exec(roll.trim()) ?? [];
+  if (!year) return { department: "", session: "" };
+  return {
+    department: byCode[code] ?? "",
+    session: "20" + year + "-" + (2001 + Number(year)),
+  };
+}
 
 /** "2026-12-25" as "25 December 2026". Anything else stays off the cover. */
 export function longDate(value: string) {
@@ -216,7 +258,8 @@ function layOut(cover: Cover, measure: Measure, logo: number, scale: number) {
     page,
   );
   gap(2);
-  write("Department of Mechatronics Engineering", 15 * scale, "regular", page);
+  if (cover.department)
+    write("Department of " + cover.department, 15 * scale, "regular", page);
   if (logo) {
     gap(16);
     const height = LOGO * scale;
@@ -281,9 +324,10 @@ function layOut(cover: Cover, measure: Measure, logo: number, scale: number) {
     column(0, "Submitted by", [
       [
         cover.name,
-        "Roll: " + cover.roll,
+        cover.roll.trim() && "Roll: " + cover.roll,
+        cover.section.trim() && "Section: " + cover.section,
         cover.group.trim() && "Group: " + cover.group,
-        "Series: " + cover.roll.slice(0, 2),
+        /^\d{7}$/.test(cover.roll) ? "Series: " + cover.roll.slice(0, 2) : "",
         cover.style.session && cover.session ? "Session: " + cover.session : "",
       ],
     ]),

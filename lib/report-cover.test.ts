@@ -15,6 +15,7 @@ import {
   departmentName,
   longDate,
   nextNumber,
+  readRoll,
   suggestDates,
   wrap,
   type Cover,
@@ -34,6 +35,8 @@ const cover: Cover = {
   teachers: [teacher],
   name: "Arif Hasan",
   roll: "2408901",
+  department: "Mechatronics Engineering",
+  section: "",
   group: "",
   session: "2024-2025",
   done: "2026-12-20",
@@ -196,4 +199,35 @@ it("says which letters it can't print, and still makes the file", async () => {
 it("explains a report it can't read", async () => {
   const text = new TextEncoder().encode("not a pdf").buffer as ArrayBuffer;
   expect(await checkReport(text)).toMatch(/couldn’t be read/);
+});
+
+it("reads the department and session from a roll number", () => {
+  expect(readRoll("2408901")).toEqual({
+    department: "Mechatronics Engineering",
+    session: "2024-2025",
+  });
+  expect(readRoll(" 2303001 ").department).toBe(
+    "Computer Science & Engineering",
+  );
+  expect(readRoll("2499001").department).toBe("");
+  expect(readRoll("24080")).toEqual({ department: "", session: "" });
+});
+
+it("prints the student's own department and section", () => {
+  const text = words({
+    ...cover,
+    department: "Civil Engineering",
+    roll: "2400061",
+    section: "B",
+  });
+  expect(text).toContain("Department of Civil Engineering");
+  expect(text).toContain("Section: B");
+  expect(text).not.toContain("Department of Mechatronics Engineering");
+});
+
+it("leaves out what nobody typed", () => {
+  const text = words({ ...cover, department: "", roll: "", session: "" });
+  expect(text.some((line) => /^(Department of|Roll|Series)/.test(line))).toBe(
+    false,
+  );
 });

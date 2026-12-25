@@ -1,0 +1,2342 @@
+[
+  {
+    "name": "A H M Sarowar Sattar",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "A. F. M. Minhazur Rahman",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "A. S. M. Badrudduza",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Abdul Matin",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Abdul mojid parvej",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Abdulla Al Suman",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Abdulla-All-Mijan",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Abdullah-Al-Mazed Khan",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Abu Sayeed",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Abu Shad",
+    "designation": "Lecturer",
+    "department": "CE"
+  },
+  {
+    "name": "Ahmed Hossain",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Ahsan Habib",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Ajay Krishno Sarkar",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Aktarun Nahar",
+    "designation": "Assistant Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Al Momin Md. Tanveer Karim",
+    "designation": "Assistant Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Alok Kumar Paul",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Anutosh Das",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Aojoy kumar Shuvo",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Armin Rahman Mouly",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Ashadul Islam",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Ashiqur Rahman Turjo",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Asif Zaman Rizve",
+    "designation": "Lecturer",
+    "department": "EEE"
+  },
+  {
+    "name": "Asma Akhter",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Asma-Ul-Husna",
+    "designation": "Associate Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Asrafuzzaman",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Atika Hossain Akhi",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Atonu Saha",
+    "designation": "Lecturer",
+    "department": "CE"
+  },
+  {
+    "name": "Aungkan sen",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Ayeman Mazdi Nahin",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Barshon Sen",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Bayezid Islam",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Belal Hossain",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Biprodip Pal",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Briti Ray",
+    "designation": "Lecturer",
+    "department": "CE"
+  },
+  {
+    "name": "Dr Md Munjure Mowla",
+    "designation": "Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Dr. Abdul Khaleque",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Abu Sadat Md. Sayem",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Abu Sufian Md. Zia Hasan",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Amit Roy",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Anupam Chowdhury",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Barun Kumar Das",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Bulbul Ahmed",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Dip Kumar Saha",
+    "designation": "Associate Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Dr. Forhad Zaman",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. G.K.M. Hasanuzzaman",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. H. M. Rasel",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Ismot Ara Yeasmin",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Jannatul Ferdous",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Jewel Hossen",
+    "designation": "Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Dr. Jishan-E-Giti",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Julia Rahman",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Dr. Kaniz Fatema",
+    "designation": "Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Dr. Kazi Khairul Islam",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Mahadi Hasan Masud",
+    "designation": "Associate Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md Mashum Billal",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Dr. Md Rabiul Hasan",
+    "designation": "Associate Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Dr. Md Rabiul Islam Sarker",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md. Abbas Ali",
+    "designation": "Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Dr. Md. Abdul Alim",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Abdul Kader",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md. Abdul Kader Zilani",
+    "designation": "Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Dr. Md. Abdul Wakil",
+    "designation": "Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Dr. Md. Abdullah Al Mahmood",
+    "designation": "Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Dr. Md. Abdur Rahim",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md. Abu Sayeed",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Akhtar Hossain",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Al Mehedi Hasan",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Dr. Md. Al-Amin-Al-Azadul Islam",
+    "designation": "Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Dr. Md. Alal Hosen",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Md. Aminul Islam",
+    "designation": "Associate Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Dr. Md. Anwar Hossain",
+    "designation": "Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Dr. Md. Arafat Hossain",
+    "designation": "Associate Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Dr. Md. Asadujjaman",
+    "designation": "Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Dr. Md. Ashraful Alam",
+    "designation": "Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Dr. Md. Ashraful Hoque",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Bellal Hossain",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Md. Emdadul Hoque",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md. Faruk Hossain",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Faruk Hossain",
+    "designation": "Associate Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Dr. Md. Fayzur Rahman",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Feruj Alam",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Md. Helal Uddin Molla",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Md. Johirul Islam",
+    "designation": "Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Dr. Md. Kamal Hosain",
+    "designation": "Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Dr. Md. Kamruzzaman",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Kumruzzaman",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Mahmud Sazzad",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Majedur Rahman",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Md. Masud Rana",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Mayeedul Islam",
+    "designation": "Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Dr. Md. Mintu Miah",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Mohibul Islam",
+    "designation": "Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Dr. Md. Mortuza Ali",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Mosharraf Hossain",
+    "designation": "Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Dr. Md. Mostafizur Rahman",
+    "designation": "Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Dr. Md. Nazrul Islam Mondal",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Dr. Md. Niamul Bari",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Nurul Islam",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md. Nuruzzaman",
+    "designation": "Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Dr. Md. Rabiul Islam",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Dr. Md. Rabiul Islam",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Rabiul Islam",
+    "designation": "Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Dr. Md. Rafiqul Islam Sheikh",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Rahat Al Hassan",
+    "designation": "Associate Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Dr. Md. Rokunuzzaman",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md. Ruhul Amin",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Saifur Rahman",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Md. Sajjad Hossain",
+    "designation": "Assistant Professor",
+    "department": "ChE"
+  },
+  {
+    "name": "Dr. Md. Samiul Habib",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Sanowar Hossain",
+    "designation": "Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Dr. Md. Sazzad Hossain",
+    "designation": "Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Dr. Md. Selim Hossain",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Shafi Uddin Miah",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Shafiqul Islam",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Shahid Uz Zaman",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Dr. Md. Shahidul Islam",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Shamim Akhter",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md. Shamim Anower",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Shamsul Alam",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Md. Shazib Uddin",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Md. Sohel Rana",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Yeakub Ali",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Dr. Md. Yeakub Hussain",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Md. Zahanggir Alam",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Md. Zahurul Islam Sarkar",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Mhia Md. Zaglul Shahadat",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Mir Md. Jahangir Kabir",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Dr. Mirza Golam Rabbani",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Mohammad Kamrul Hasan",
+    "designation": "Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Dr. Mohammad Nurur Rahman",
+    "designation": "Associate Professor",
+    "department": "ChE"
+  },
+  {
+    "name": "Dr. Mohammad Rofiqul Islam",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Mohammad Shahed H K Tushar",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Mohammad U. H. Joardder",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Mohammod Abdul Motin",
+    "designation": "Associate Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Mohd. Rafiqul Alam Beg",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Monjur Mourshed",
+    "designation": "Associate Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. MST ILME FARIDATUL",
+    "designation": "Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Dr. Mst. Fateha Samad",
+    "designation": "Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Dr. Mst. Nahid Farha",
+    "designation": "Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Dr. Muhammad Abdul Goffar Khan",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Nirendra Nath Mustafi",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Saila Ahmed",
+    "designation": "Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Dr. Sajal Kumar Das",
+    "designation": "Associate Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Dr. Shah Ariful Hoque Chowdhury",
+    "designation": "Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Dr. Shahajada Mahmudul Hasan",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Shahed Mahmud",
+    "designation": "Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Dr. Sirajul Karim Choudhury",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Sumaiya Sadika Tuly",
+    "designation": "Associate Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Syed Abdul Mofiz",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Syed Mamun R Rasid",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Dr. Tahmina Khatun",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Dr. Tanvir Ahmed",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Dr. Tarif Uddin Ahmed",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Tarun Kumar Pal",
+    "designation": "Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Dr. Tohur Ahmed",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Dr. Tushar Kanti Roy",
+    "designation": "Associate Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Dr. Zinat Tasneem",
+    "designation": "Associate Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Dulal Sarker",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Durjoy Kumar Paul",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Easmin Sultana",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Emrana Kabir Hashi",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Farah Jamal",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Faria Afrin Zinia",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Fariya Tabassum",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Farjana Jesmin",
+    "designation": "Assistant Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Farjana Parvin",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Faruque Abdullah",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Farzana Akter",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "FAZLUR RASHID",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Ferdous Farhana Huq",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Firoz Mahmud",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "G. M. Harun- Or- Rashid",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Hafsa Binte Kibria",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Hasan Sarker",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Hasnat Jahan Sumona",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "HOSSAIN MOHIUDDIN",
+    "designation": "Lecturer",
+    "department": "URP"
+  },
+  {
+    "name": "Iqbal Matin",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Jahid Hasan",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Jannatul Ferdous Mim",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "JANNATUL ROBAIAT MOU",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Junaid Imam Adib",
+    "designation": "Lecturer",
+    "department": "URP"
+  },
+  {
+    "name": "kamrun nahar shushama",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Kashfia Reza Tonni",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Kazi Sumaya Islam Payel",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Keya Roy",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Khairun Nahar",
+    "designation": "Associate Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Khaled Zinnurine",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Khan Md. Ariful Haque",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Kusum Tara",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Lamia Tasnim Ankon",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Mahit Kumar Paul",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Mahmud Hasan",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Mahmudul Hasan",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Maisa Rahman",
+    "designation": "Lecturer",
+    "department": "ChE"
+  },
+  {
+    "name": "Maliha Rahman",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Md Abu Ismail Siddique",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Md Aftab Kamal Rohit",
+    "designation": "Lecturer",
+    "department": "MSE"
+  },
+  {
+    "name": "Md Ashraful Imran",
+    "designation": "Lecturer",
+    "department": "CE"
+  },
+  {
+    "name": "Md Firoz Mahmud",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md Ilias Rahman",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md Manirul Islam",
+    "designation": "Assistant Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Md Masud Rana",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Md Mayenul Islam",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md Rafsan Zaman",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Md Rakibul Haque",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Md Saiful Islam",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md Samiul Sabbir Islam",
+    "designation": "Assistant Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Md Sayeed Anwar",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Md Suzan Ahamed",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Md Tarek Hassan",
+    "designation": "Lecturer",
+    "department": "ETE"
+  },
+  {
+    "name": "Md Tariful Islam",
+    "designation": "Lecturer",
+    "department": "ChE"
+  },
+  {
+    "name": "Md Zunaid Hossen",
+    "designation": "Lecturer",
+    "department": "MTE"
+  },
+  {
+    "name": "Md. Abdul Alim",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Md. Abdul Hadi Shah",
+    "designation": "Associate Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Md. Abdul Kaiyum",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Md. Abdul Malek",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Abdullah Al Mamun",
+    "designation": "Lecturer",
+    "department": "Chem"
+  },
+  {
+    "name": "Md. Abdullah-Al-Mamun",
+    "designation": "Assistant Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Md. Abdur Razzak",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Md. Abu Bokar Siddique",
+    "designation": "Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Md. Abu Hanif Pramanik",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "MD. AHAD ALI",
+    "designation": "Lecturer",
+    "department": "Chem"
+  },
+  {
+    "name": "Md. Ahasan Habib",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "MD. AL-AMIN",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Al-Riad Tonmoy",
+    "designation": "Lecturer",
+    "department": "MSE"
+  },
+  {
+    "name": "Md. Anisul Islam",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Md. Arafat Rahman",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Ariful Haque",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Md. Ariful Islam",
+    "designation": "Lecturer",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Ariful Islam",
+    "designation": "Associate Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Md. Ariful Islam",
+    "designation": "Assistant Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Md. Arshadul Islam",
+    "designation": "Lecturer",
+    "department": "URP"
+  },
+  {
+    "name": "Md. Asaduzzaman",
+    "designation": "Associate Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Md. Ashraful Islam",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Md. Asifur Rahman",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Aslam Mollah",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Md. Azmain Yakin Srizon",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Bakhtierkhalzi",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Dalim Haque",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Md. Estabrak Ahammod Sakib",
+    "designation": "Lecturer",
+    "department": "CME"
+  },
+  {
+    "name": "Md. Fahim Faisal",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Faisal Rahman Badal",
+    "designation": "Assistant Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Md. Farhamdur Reza",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Farhan Shakib",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Farukuzzaman Faruk",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Faysal Ahamed",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Md. Firoj Ali",
+    "designation": "Associate Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Md. Golam Kibria",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Golam Mostakim",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Md. Habibur Rahaman",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Md. Hafiz Ahamed",
+    "designation": "Assistant Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Md. Hasibul Hasan Himel",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Hedayetul Islam Sovon",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Humayan Kabir",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Md. Jahidul Haque",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Md. Jubaer Hossain",
+    "designation": "Lecturer",
+    "department": "BECM"
+  },
+  {
+    "name": "Md. Jubair",
+    "designation": "Assistant Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Md. Khairul Islam",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Md. Khayrul Islam",
+    "designation": "Lecturer",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Limonur Rahman Lingkon",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "MD. LUTFOR RAHMAN",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Md. Mahabubur Rahman",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Md. Mahabur Rahaman",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Mahmudul Hasan",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Mahmudul Hasan",
+    "designation": "Lecturer",
+    "department": "ETE"
+  },
+  {
+    "name": "Md. Mamunur Rashid",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Mazharul Islam",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Mehedi Hasan",
+    "designation": "Assistant Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "MD. Mehedi Hassan Galib",
+    "designation": "Lecturer",
+    "department": "BECM"
+  },
+  {
+    "name": "Md. Meraj Ahmed",
+    "designation": "Lecturer",
+    "department": "MTE"
+  },
+  {
+    "name": "Md. Mintu Ali",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "MD. MOHAYMINUL ISLAM",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Md. Mostafa Kamal",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Mushiur Rahman",
+    "designation": "Lecturer",
+    "department": "IPE"
+  },
+  {
+    "name": "Md. Mustakim",
+    "designation": "Lecturer",
+    "department": "BECM"
+  },
+  {
+    "name": "Md. Nahid Hossan",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Nahiduzzaman",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "MD. NAIMUR RAHMAN",
+    "designation": "Lecturer",
+    "department": "URP"
+  },
+  {
+    "name": "Md. Nasif Osman Khansur",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Nazmul Hoda",
+    "designation": "Assistant Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Md. Nazmul Sharif",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Md. Nobinur Rahman",
+    "designation": "Lecturer",
+    "department": "CE"
+  },
+  {
+    "name": "Md. Nuhi-Alamin",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Nur Alam Riad",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Md. Nuruzzaman",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Md. Omaer Faruq Goni",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Md. Rafiul Islam",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Md. Rafsan Jani Rudro",
+    "designation": "Lecturer",
+    "department": "MSE"
+  },
+  {
+    "name": "Md. Rafsun Jany",
+    "designation": "Assistant Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Md. Rahat Ali",
+    "designation": "Assistant Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Md. Raihan Islam",
+    "designation": "Lecturer",
+    "department": "Phy"
+  },
+  {
+    "name": "Md. Rakib Hossain",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Md. Rakibul Islam",
+    "designation": "Lecturer",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Rakibul Islam",
+    "designation": "Lecturer",
+    "department": "ETE"
+  },
+  {
+    "name": "Md. Rakibul Islam",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Md. Rakibul Islam Bilash",
+    "designation": "Lecturer",
+    "department": "CME"
+  },
+  {
+    "name": "Md. Rasel Ahmed",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Rasel Sarkar",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Md. Rashidul Islam",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Razon Chowdhury",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Riaz Pervez",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Robiul Islam",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Md. Robiul Islam",
+    "designation": "Associate Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Md. Roisul Ajom Ruku",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Ruhul Amin Ratul",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Rumman Howlader",
+    "designation": "Lecturer",
+    "department": "CE"
+  },
+  {
+    "name": "MD. RUMMAN HOWLADER",
+    "designation": "Lecturer",
+    "department": "BECM"
+  },
+  {
+    "name": "Md. Sabbir Ahsan",
+    "designation": "Associate Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Md. Sajidul Islam",
+    "designation": "Lecturer",
+    "department": "Phy"
+  },
+  {
+    "name": "Md. Sajjad Hasan",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Sakib Hassan Chowdhury",
+    "designation": "Lecturer",
+    "department": "MTE"
+  },
+  {
+    "name": "Md. Sakib Zubayer",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Md. Sanowar Hossain",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Sarwar Hosen",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Sarwar Pervez",
+    "designation": "Assistant Professor",
+    "department": "Phy"
+  },
+  {
+    "name": "Md. Sazan Rahman",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Sazol Ahmmed",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Md. Shah Alam",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Shakil Ar Salan",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Md. Shamsul Alam",
+    "designation": "Assistant Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Md. Sidratul Montaha Hossain",
+    "designation": "Lecturer",
+    "department": "CME"
+  },
+  {
+    "name": "Md. Sohel Rana",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Md. Sozib Hossain",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Tanjeeb Hossen Akash",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Tarek Hossein",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Md. Touhidul Islam",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Towfik Hassan",
+    "designation": "Lecturer",
+    "department": "BECM"
+  },
+  {
+    "name": "Md. Wahedul Islam",
+    "designation": "Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Md. Zahangir Alam",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Md. Zahidul Islam",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Md. Zahirul Islam",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Md. Zakir Hossain",
+    "designation": "Lecturer",
+    "department": "Math"
+  },
+  {
+    "name": "MD.EZAJUL ISLAM",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Md.Muhib Ahsan Chowdhury",
+    "designation": "Lecturer",
+    "department": "Hum"
+  },
+  {
+    "name": "Mehedi Hasan",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Miftahul Mobin Chowdhury Shabdik",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Milton Kumar Kundu",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Mim Mashrur Ahmed",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Miraz Ahamed",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Mithun Chakrabartty",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Mohammad Ali",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Mohammad Didar Hossain",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Mohammad Harun Or Rashid",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Mohammad Raihan",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Mohammad Rakibul Islam Anik",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Mohammad Sakif Alam",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Mohammed Nazmul Islam Nahin",
+    "designation": "Lecturer",
+    "department": "ETE"
+  },
+  {
+    "name": "Mohd. Abdus Sobhan",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Mohiuddin Ahmed",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Moloy Kumar Ghosh",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "MOMINUL ISLAM",
+    "designation": "Lecturer",
+    "department": "IPE"
+  },
+  {
+    "name": "MOMINUL ISLAM",
+    "designation": "Lecturer",
+    "department": "Math"
+  },
+  {
+    "name": "Monira Parvin Kona",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Moumita Tasnim Meem",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Mst. Esmotara Begum",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Mst. Mazeda Noor Tasnim",
+    "designation": "Lecturer",
+    "department": "ECE"
+  },
+  {
+    "name": "Mst. Mitu Pervin",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Mst. Nafia Islam Shishir",
+    "designation": "Lecturer",
+    "department": "ECE"
+  },
+  {
+    "name": "Mst. Nisat Tasnim Sadhona",
+    "designation": "Lecturer",
+    "department": "EEE"
+  },
+  {
+    "name": "Mst. Rupale Khatun",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Mst. Sharmin Mostari",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Mst.Morium khatun",
+    "designation": "Lecturer",
+    "department": "ChE"
+  },
+  {
+    "name": "Mst.Sharifa Khatun",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Muhaiminul Islam",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Muhammad Waresul Hassan Nipun",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Mumu Aktar",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Nabilah Nargis",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Nadia Monzur",
+    "designation": "Assistant Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Nadim Mahmud",
+    "designation": "Lecturer",
+    "department": "IPE"
+  },
+  {
+    "name": "Nadim Reza",
+    "designation": "Lecturer",
+    "department": "ECE"
+  },
+  {
+    "name": "Nahin Ul Sadad",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Nazia Afrin Trina",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Nazia Hossain",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "NHM Kamrujjaman Serker",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Nisat Tasnim Songeeta",
+    "designation": "Lecturer",
+    "department": "ChE"
+  },
+  {
+    "name": "Nusrath Zahan",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Oishi Jyoti",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Oishwarjya Ferdous",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Omeo Kumar Ghosh",
+    "designation": "Lecturer",
+    "department": "Chem"
+  },
+  {
+    "name": "Pabitra Chandra Das",
+    "designation": "Assistant Professor",
+    "department": "ChE"
+  },
+  {
+    "name": "Pabitro Prosad Mondal",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Parth Pratim Das Pritam",
+    "designation": "Lecturer",
+    "department": "IPE"
+  },
+  {
+    "name": "Pejush Chandra Sarkar",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Prangon Das",
+    "designation": "Assistant Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Prianka Das",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Prof. A.M. Rezaul Karim Talukder",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Prof. Dr. Boshir Ahmed",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Prof. Dr. Md. Al Mamun",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Prof. Dr. Md. Anwar Hossain",
+    "designation": "Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Prof. Dr. Md. Bodiul Islam",
+    "designation": "Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Prof. Dr. Md. Robiul Awall",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Prof. Dr. S. M. Zahurul Islam",
+    "designation": "Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Prof. Dr. Sumaiya Kabir",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Professor Dr. Md. Ali Hossain",
+    "designation": "Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Professor Dr. Md. Shamimur Rahman",
+    "designation": "Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Pronob Das",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Rabiul Islam Remon",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Ragib Noor Srijan",
+    "designation": "Lecturer",
+    "department": "CE"
+  },
+  {
+    "name": "Raihan Karal",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "RAKIBUL HASAN",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Rakibul Hassan",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Ratul Islam Antor",
+    "designation": "Lecturer",
+    "department": "MSE"
+  },
+  {
+    "name": "Redwanul Haque",
+    "designation": "Lecturer",
+    "department": "CME"
+  },
+  {
+    "name": "Reefat Inum",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Rifa Tabassum Mim",
+    "designation": "Lecturer",
+    "department": "ETE"
+  },
+  {
+    "name": "Rizoan Toufiq",
+    "designation": "Associate Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Rubaeat Ahammed",
+    "designation": "Lecturer",
+    "department": "ETE"
+  },
+  {
+    "name": "RUNA AFROZ RINTU",
+    "designation": "Lecturer",
+    "department": "ChE"
+  },
+  {
+    "name": "S M Abdur Razzak",
+    "designation": "Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "S M NAJMUL HOQUE",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "S. M. Mahedy Hasan",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "S. M. Nasim Rokon",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "S.M. Shovan",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Sadia Sattar",
+    "designation": "Assistant Professor",
+    "department": "ChE"
+  },
+  {
+    "name": "Sadia Zaman Mishu",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Safat Anam",
+    "designation": "Assistant Professor",
+    "department": "ChE"
+  },
+  {
+    "name": "Safia Ishrak",
+    "designation": "Lecturer",
+    "department": "Hum"
+  },
+  {
+    "name": "Safwat Mukarrama Choudhury",
+    "designation": "Lecturer",
+    "department": "MTE"
+  },
+  {
+    "name": "Sagor Chandro Bakchy",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Sajib Dey",
+    "designation": "Assistant Professor",
+    "department": "ChE"
+  },
+  {
+    "name": "Sakib Hossen",
+    "designation": "Lecturer",
+    "department": "EEE"
+  },
+  {
+    "name": "Saniul Islam Anik",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Sarafat Hussain Abhi",
+    "designation": "Assistant Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Sarjana Shabab",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Shadhon Chandra Mohonta",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "SHAH MOHAMMED TAKRIM",
+    "designation": "Assistant Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Shah Sadia Rahman Joya",
+    "designation": "Lecturer",
+    "department": "CME"
+  },
+  {
+    "name": "Sham Datto",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Shamima Akhter Urmi",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Shammi Akter Keya",
+    "designation": "Lecturer",
+    "department": "Arch"
+  },
+  {
+    "name": "Sharaf Tasnim",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Shayla Sharmin",
+    "designation": "Assistant Professor",
+    "department": "BECM"
+  },
+  {
+    "name": "Sheikh Hameem",
+    "designation": "Assistant Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Shoaib Islam",
+    "designation": "Assistant Professor",
+    "department": "Hum"
+  },
+  {
+    "name": "Showaib Ahmed Chowdhury",
+    "designation": "Lecturer",
+    "department": "BECM"
+  },
+  {
+    "name": "Shraboni Rani Paul",
+    "designation": "Lecturer",
+    "department": "CE"
+  },
+  {
+    "name": "Shuvra Prokash Biswas",
+    "designation": "Assistant Professor",
+    "department": "ETE"
+  },
+  {
+    "name": "Shyla Afroge",
+    "designation": "Associate Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Siddhartha Sankar Saha",
+    "designation": "Assistant Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Sohani Munteha Hiam",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "SONIA AKHTER",
+    "designation": "Associate Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Soumya Mandal",
+    "designation": "Lecturer",
+    "department": "ME"
+  },
+  {
+    "name": "Subarto Kumar Ghosh",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Subrata Kumar Sarker",
+    "designation": "Assistant Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Suhrid Shakhar Ghosh",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Sultana Razia",
+    "designation": "Assistant Professor",
+    "department": "Chem"
+  },
+  {
+    "name": "Sumaya Ishrat Moyeen",
+    "designation": "Assistant Professor",
+    "department": "MTE"
+  },
+  {
+    "name": "Sumaya Tabassum",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  },
+  {
+    "name": "Sumita Roy",
+    "designation": "Assistant Professor",
+    "department": "URP"
+  },
+  {
+    "name": "Sunjidah Hossain",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Sushanto Bosak",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Syed Tauhid Zuhori",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "TAHRINA TANZIM TITHI",
+    "designation": "Lecturer",
+    "department": "Hum"
+  },
+  {
+    "name": "Tamanna Sultana Swarna",
+    "designation": "Assistant Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Tamanna Tasnim Prova",
+    "designation": "Assistant Professor",
+    "department": "Math"
+  },
+  {
+    "name": "Tanvir Mahtab Anik",
+    "designation": "Lecturer",
+    "department": "ChE"
+  },
+  {
+    "name": "Tasmia Jannat",
+    "designation": "Lecturer",
+    "department": "CSE"
+  },
+  {
+    "name": "Tasmia Zaman",
+    "designation": "Assistant Professor",
+    "department": "CME"
+  },
+  {
+    "name": "Tasnim Binte Shawkat",
+    "designation": "Assistant Professor",
+    "department": "ECE"
+  },
+  {
+    "name": "Tasnim Sarker Joyeeta",
+    "designation": "Assistant Professor",
+    "department": "EEE"
+  },
+  {
+    "name": "Tasnuva Tabashhum Choudhury",
+    "designation": "Associate Professor",
+    "department": "ME"
+  },
+  {
+    "name": "Toukir Ahmed",
+    "designation": "Assistant Professor",
+    "department": "IPE"
+  },
+  {
+    "name": "Umme Salma Mst. Mahmuda",
+    "designation": "Assistant Professor",
+    "department": "MSE"
+  },
+  {
+    "name": "Utsha Das",
+    "designation": "Assistant Professor",
+    "department": "CSE"
+  },
+  {
+    "name": "Yeasin Ahmead",
+    "designation": "Lecturer",
+    "department": "URP"
+  },
+  {
+    "name": "Z H M Monjur Murshed",
+    "designation": "Associate Professor",
+    "department": "Arch"
+  },
+  {
+    "name": "Zahid Hossain",
+    "designation": "Lecturer",
+    "department": "EEE"
+  },
+  {
+    "name": "Zahidul Islam",
+    "designation": "Assistant Professor",
+    "department": "CE"
+  }
+]

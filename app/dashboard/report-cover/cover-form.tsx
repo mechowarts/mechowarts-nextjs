@@ -21,13 +21,20 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { readCoverMemory, saveCoverMemory } from "@/lib/cover-memory";
+import {
+  clearCoverMemory,
+  OPEN,
+  readCoverMemory,
+  saveCoverMemory,
+} from "@/lib/cover-memory";
 import type { CoverTools } from "@/lib/cover-pdf";
 import {
   addEntry,
   coverFileName,
   kinds,
   nextNumber,
+  readRoll,
+  studentDepartments,
   suggestDates,
   type Cover,
   type CoverEntry,
@@ -40,6 +47,7 @@ import CoverPreview, { CREST } from "./cover-preview";
 
 const OTHER = "other";
 const MOST = 20;
+const MOST_COURSES = 15;
 const styles: [keyof CoverStyle, string][] = [
   ["logo", "RUET logo"],
   ["boxes", "Boxes around the names"],
@@ -52,6 +60,8 @@ const usual: CoverStyle = {
   session: true,
   marks: false,
 };
+const departments = Object.values(studentDepartments).sort();
+const nobody: CoverTeacher = { name: "", designation: "", department: "" };
 const loadPdf = () => import("@/lib/cover-pdf");
 
 function Field({
@@ -102,14 +112,14 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function CoverForm({
-  courses,
   people,
-  name: ownName,
-  roll,
-  session,
+  student,
   today,
-}: CoverMakerProps) {
-  const [memory, setMemory] = useState(() => readCoverMemory(roll));
+}: CoverMakerProps & { today: string }) {
+  const kept = student?.roll ?? OPEN;
+  const ownName = student?.name ?? "";
+  const [memory, setMemory] = useState(() => readCoverMemory(kept));
+  const courses = student?.courses ?? memory.courses ?? [];
   const fresh = (code: string, kind: CoverKind): CoverEntry[] => {
     const dates = courses.find((c) => c.code === code)?.dates ?? [];
     const last = memory.numbers?.[code + " " + kind];
@@ -136,9 +146,18 @@ export default function CoverForm({
   );
   const [own, setOwn] = useState({ code: "", title: "" });
   const [left, setLeft] = useState<string[]>([]);
-  const [added, setAdded] = useState<CoverTeacher[]>([]);
+  // Without a course there is no teacher to tick, so start with one to fill in.
+  const [added, setAdded] = useState<CoverTeacher[]>(course ? [] : [nobody]);
   const [name, setName] = useState(memory.name ?? ownName);
   const [group, setGroup] = useState(memory.group ?? "");
+  const [section, setSection] = useState(memory.section ?? "");
+  const [typedRoll, setTypedRoll] = useState(memory.roll ?? "");
+  const [typedDepartment, setDepartment] = useState(memory.department);
+  const [typedSession, setSession] = useState(memory.session);
+  const roll = student?.roll ?? typedRoll.trim();
+  const department =
+    student?.department ?? typedDepartment ?? readRoll(roll).department;
+  const session = student?.session ?? typedSession ?? readRoll(roll).session;
   const [style, setStyle] = useState({ ...usual, ...memory.style });
   const [report, setReport] = useState<File | null>(null);
   const [problem, setProblem] = useState("");
@@ -173,6 +192,8 @@ export default function CoverForm({
     ],
     name,
     roll,
+    department,
+    section,
     group,
     session,
     submitted,
@@ -189,6 +210,9 @@ export default function CoverForm({
           c.course,
           c.name,
           c.group,
+          c.roll,
+          c.section,
+          c.session,
           ...c.teachers.flatMap((t) => [t.name, t.designation, t.department]),
         ])
         .join(""),
@@ -206,7 +230,7 @@ export default function CoverForm({
     setEntries(fresh(code, next));
     setShown(0);
     setLeft([]);
-    setAdded([]);
+    setAdded(code === OTHER ? [nobody] : []);
     setSubmitted(
       suggestDates(courses.find((c) => c.code === code)?.dates ?? [], today)
         .submitted,
@@ -218,6 +242,30 @@ export default function CoverForm({
   };
   const changeAdded = (at: number, part: Partial<CoverTeacher>) =>
     setAdded(added.map((t, i) => (i === at ? { ...t, ...part } : t)));
+
+  /** What someone without an account would otherwise type again next time. */
+  const typedDetails = (last: Cover) => {
+    const code = last.code.trim();
+    const used = {
+      code,
+      title: last.course,
+      lab: course?.lab ?? lab,
+      teachers: last.teachers,
+      dates: [],
+    };
+    return {
+      roll,
+      department: typedDepartment,
+      session: typedSession,
+      section,
+      courses: code
+        ? [used, ...courses.filter((c) => c.code !== code)].slice(
+            0,
+            MOST_COURSES,
+          )
+        : courses,
+    };
+  };
 
   async function make(share: boolean) {
     setBusy(true);
@@ -263,9 +311,15 @@ export default function CoverForm({
             ? { [last.code + " " + kind]: last.number }
             : {}),
         },
+        ...(student ? {} : typedDetails(last)),
       };
       setMemory(next);
-      saveCoverMemory(roll, next);
+      saveCoverMemory(kept, next);
+      if (!student && course) {
+        // The course now remembers these teachers itself.
+        setLeft([]);
+        setAdded([]);
+      }
     } catch (error) {
       // Closing the share sheet is not a problem.
       if (!(error instanceof DOMException && error.name === "AbortError"))
@@ -286,21 +340,23 @@ export default function CoverForm({
       >
         <Group title="The work">
           <div className="grid gap-4 sm:grid-cols-2" data-guide="cover-course">
-            <Field id="cover-course" label="Course">
-              <Select value={picked} onValueChange={pick}>
-                <SelectTrigger id="cover-course" className="w-full min-w-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {courses.map((item) => (
-                    <SelectItem key={item.code} value={item.code}>
-                      {item.code} · {item.title}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value={OTHER}>Another course</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
+            {courses.length > 0 && (
+              <Field id="cover-course" label="Course">
+                <Select value={picked} onValueChange={pick}>
+                  <SelectTrigger id="cover-course" className="w-full min-w-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {courses.map((item) => (
+                      <SelectItem key={item.code} value={item.code}>
+                        {item.code} · {item.title}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value={OTHER}>Another course</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
             <Field id="cover-kind" label="Kind">
               <Select
                 value={kind}
@@ -489,12 +545,7 @@ export default function CoverForm({
               type="button"
               variant="outline"
               className="justify-self-start"
-              onClick={() =>
-                setAdded([
-                  ...added,
-                  { name: "", designation: "", department: "" },
-                ])
-              }
+              onClick={() => setAdded([...added, nobody])}
             >
               <Plus aria-hidden /> Add a teacher
             </Button>
@@ -510,6 +561,49 @@ export default function CoverForm({
               value={name}
               onText={setName}
             />
+            {!student && (
+              <>
+                <TextField
+                  id="cover-roll"
+                  label="Roll number"
+                  inputMode="numeric"
+                  maxLength={12}
+                  value={typedRoll}
+                  onText={setTypedRoll}
+                />
+                <Field id="cover-department" label="Department">
+                  <Select value={department} onValueChange={setDepartment}>
+                    <SelectTrigger
+                      id="cover-department"
+                      className="w-full min-w-0"
+                    >
+                      <SelectValue placeholder="Choose a department" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departments.map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {item}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <TextField
+                  id="cover-session"
+                  label="Session"
+                  maxLength={20}
+                  value={session}
+                  onText={setSession}
+                />
+                <TextField
+                  id="cover-section"
+                  label="Section, if you have one"
+                  maxLength={20}
+                  value={section}
+                  onText={setSection}
+                />
+              </>
+            )}
             <TextField
               id="cover-group"
               label="Group, if you have one"
@@ -598,6 +692,24 @@ export default function CoverForm({
               </Button>
             )}
           </div>
+          {!student && (
+            <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-sm">
+              <p>
+                Your details stay in this browser, so the next cover is quicker.
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  clearCoverMemory(kept);
+                  window.location.reload();
+                }}
+              >
+                Clear them
+              </Button>
+            </div>
+          )}
         </div>
       </form>
 

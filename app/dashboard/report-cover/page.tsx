@@ -1,17 +1,18 @@
 import EmptyNote from "@/components/shared/empty-note";
 import PageHeader from "@/components/shared/page-header";
 import faculty from "@/data/ruet-faculty.json";
+import { coverPeople } from "@/lib/cover-people";
 import { inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { teachers } from "@/db/schema";
 import {
   departmentName,
+  studentDepartments,
   type CoverCourse,
   type CoverTeacher,
 } from "@/lib/report-cover";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { semesterClasses } from "@/lib/schedule/attendance";
-import { todayInDhaka } from "@/lib/schedule/dates";
 import { groupsOverlap } from "@/lib/schedule/groups";
 import { getSemesterOptions, loadSemesterData } from "@/lib/schedule/queries";
 import type { SemesterOption } from "@/lib/schedule/types";
@@ -20,14 +21,15 @@ import CoverMaker from "./cover-maker";
 
 export const metadata = { title: "Report cover" };
 
-const people = faculty.map((person) => ({
-  profile: person.profile,
-  name: person.fullName,
-  designation: person.designation,
-  department: departmentName(person.department),
-}));
 const byProfile = new Map(
-  people.map(({ profile, ...teacher }) => [profile, teacher]),
+  faculty.map((person) => [
+    person.profile,
+    {
+      name: person.fullName,
+      designation: person.designation,
+      department: departmentName(person.department),
+    },
+  ]),
 );
 
 async function coverCourses(
@@ -106,16 +108,14 @@ export default async function ReportCoverPage() {
         detail="Your course, teachers and dates are filled in. Add the experiment and download it."
       />
       <CoverMaker
-        courses={active ? await coverCourses(active, roll) : []}
-        people={people.map(({ name, designation, department }) => ({
-          name,
-          designation,
-          department,
-        }))}
-        name={session.profile.fullName}
-        roll={roll}
-        session={active?.academicSession ?? ""}
-        today={todayInDhaka()}
+        people={coverPeople}
+        student={{
+          name: session.profile.fullName,
+          roll,
+          department: studentDepartments["08"],
+          session: active?.academicSession ?? "",
+          courses: active ? await coverCourses(active, roll) : [],
+        }}
       />
     </div>
   );

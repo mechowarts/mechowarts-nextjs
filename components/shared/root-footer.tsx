@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 export default function RootFooter() {
   return (
@@ -9,14 +10,19 @@ export default function RootFooter() {
           Technology
         </p>
       </div>
-      <a
-        href="https://discord.gg/RTSYg9SbFZ"
-        target="_blank"
-        rel="noreferrer"
-        className="text-primary inline-flex items-center gap-2"
-      >
-        Join the Discord <ArrowUpRight className="size-4" />
-      </a>
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
+        <Link href="/cover" className="text-primary">
+          Make a report cover
+        </Link>
+        <a
+          href="https://discord.gg/RTSYg9SbFZ"
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary inline-flex items-center gap-2"
+        >
+          Join the Discord <ArrowUpRight className="size-4" />
+        </a>
+      </div>
     </footer>
   );
 }

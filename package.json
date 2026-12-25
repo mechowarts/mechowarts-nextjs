@@ -22,7 +22,8 @@
     "db:migrate": "drizzle-kit migrate",
     "prepare": "husky",
     "import:staff": "node scripts/import-staff.mjs",
-    "import:teachers": "node scripts/import-teachers.mjs"
+    "import:teachers": "node scripts/import-teachers.mjs",
+    "import:cover-teachers": "node scripts/import-cover-teachers.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.8.0",
