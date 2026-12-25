@@ -33,7 +33,7 @@ export default async function DashboardPage() {
   const [semester, days, bank] = await Promise.all([
     loadSemester(access),
     focusDays(roll, now),
-    practiceCourses(),
+    practiceCourses(access),
   ]);
   const questions = new Map(bank.map((course) => [course.code, course.count]));
   const data = semester?.data ?? null;

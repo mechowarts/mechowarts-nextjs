@@ -25,6 +25,8 @@ import { topicsOf } from "./data";
 import { drawFormulas } from "./formulas";
 import { isRight, readNumber } from "./marking";
 import { solutionOf } from "./practice";
+import { openCourses } from "./semester";
+import type { ScheduleAccess } from "@/lib/schedule/access";
 
 const DAY = 86_400_000;
 const MOST_OPEN_REPORTS = 10;
@@ -37,12 +39,15 @@ const read = <T>(schema: z.ZodType<T>, input: unknown) => {
 };
 const questionId = z.uuid("That question was not found.");
 
-async function findQuestion(id: string) {
+/** Only a question of their own semester, or of a course they look after. */
+async function findQuestion(access: ScheduleAccess, id: string) {
   const [question] = await getScheduleDb()
     .select()
     .from(questions)
     .where(eq(questions.id, read(questionId, id)));
   if (!question) throw new ActionError("That question was not found.");
+  if (!(await openCourses(access)).has(question.courseCode))
+    throw new ActionError("That question is not from your semester.");
   return question;
 }
 
@@ -61,7 +66,7 @@ export async function tryQuestion(input: {
   answer: string | null;
 }) {
   return runAction(async (access) => {
-    const question = await findQuestion(input.id);
+    const question = await findQuestion(access, input.id);
     const answer = read(
       z.string().max(60, "That answer is too long.").nullable(),
       input.answer,
@@ -79,7 +84,7 @@ export async function tryQuestion(input: {
 /** How a written answer went, by the student's own word. */
 export async function rateQuestion(input: { id: string; right: boolean }) {
   return runAction(async (access) => {
-    const question = await findQuestion(input.id);
+    const question = await findQuestion(access, input.id);
     if (question.kind !== "written")
       throw new ActionError("This question is marked for you.");
     await remember(rollOf(access), question.id, input.right === true);
@@ -104,7 +109,7 @@ export async function reportQuestion(input: z.input<typeof report>) {
   return runAction(async (access) => {
     const { id, reason, note } = read(report, input);
     const roll = rollOf(access);
-    await findQuestion(id);
+    await findQuestion(access, id);
     const [{ open }] = await getScheduleDb()
       .select({ open: count() })
       .from(questionReports)
@@ -149,7 +154,7 @@ async function openToFix(tx: Tx, id: string, roll: string) {
 /** The plain texts of a reported question, for someone who will fix it. */
 export async function openFix(id: string) {
   return runAction(async (access) => {
-    const question = await findQuestion(id);
+    const question = await findQuestion(access, id);
     const db = getScheduleDb();
     await db.transaction((tx) => openToFix(tx, id, rollOf(access)));
     const [course] = await db
@@ -185,6 +190,7 @@ export async function fixQuestion(input: {
   return runAction(async (access) => {
     const id = read(questionId, input.id);
     const roll = rollOf(access);
+    await findQuestion(access, id);
     const { question, figures } = await readQuestion(input);
     const note = read(
       z
@@ -254,6 +260,7 @@ export async function keepQuestion(input: { id: string; reply: string }) {
         .max(500, "Keep it under 500 letters."),
       input.reply,
     );
+    await findQuestion(access, id);
     await getScheduleDb().transaction(async (tx) => {
       await holdQuestion(tx, id);
       await openToFix(tx, id, roll);

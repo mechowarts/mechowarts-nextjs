@@ -71,7 +71,7 @@ Results
 
 Question beta
 
-- **AC-22**: Every student can practise the questions of any course by topic, by past paper or in order, with formulas, circuits, tables and code drawn as in the paper.
+- **AC-22**: Every student can practise the questions of their own semester by topic, by past paper or in order, with formulas, circuits, tables and code drawn as in the paper.
 - **AC-23**: No answer or solution reaches the browser before the student has tried the question or finished the test.
 - **AC-24**: A student can take a quick test, a written test or a whole past paper against the clock. Answers survive a reload, and the test counts even if they never press Finish.
 - **AC-25**: Any student can report a question, and any other student can fix it or answer why it is right. Nobody can close what only they reported.

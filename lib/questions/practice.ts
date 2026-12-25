@@ -27,12 +27,15 @@ import { rollOf } from "./change";
 import { questionCourses, topicsOf } from "./data";
 import { drawFormulas, type Piece } from "./formulas";
 import { askedWhere, isRight, total } from "./marking";
+import { openCourses, practiceLevel } from "./semester";
 
 const inUse = ne(questions.state, "retired");
 
-/** Courses that have questions, with how many. */
-export const practiceCourses = () =>
-  getScheduleDb()
+/** The courses of a student's own semester that have questions, with how many. */
+export async function practiceCourses(access: ScheduleAccess) {
+  const level = await practiceLevel(access);
+  if (level === null) return [];
+  return getScheduleDb()
     .select({
       code: curriculum.code,
       title: curriculum.title,
@@ -41,9 +44,10 @@ export const practiceCourses = () =>
     })
     .from(questions)
     .innerJoin(curriculum, eq(curriculum.code, questions.courseCode))
-    .where(inUse)
+    .where(and(inUse, eq(curriculum.level, level)))
     .groupBy(curriculum.code, curriculum.title, curriculum.level)
     .orderBy(asc(curriculum.level), asc(curriculum.code));
+}
 export type PracticeCourse = Awaited<
   ReturnType<typeof practiceCourses>
 >[number];
@@ -55,12 +59,20 @@ export type PracticeCourse = Awaited<
 export const topicId = (key: string) =>
   key.slice(0, 8) + key.slice(key.lastIndexOf("-"));
 
-/** Every question of a course, without its texts, in the order to practise. */
+/**
+ * Every question of a course, without its texts, in the order to practise.
+ * There are none for a course of another semester.
+ */
 export async function courseQuestions(access: ScheduleAccess, code: string) {
   const db = getScheduleDb();
-  const [[course], rows] = await Promise.all([
+  const [level, [course], all] = await Promise.all([
+    practiceLevel(access),
     db
-      .select({ title: curriculum.title, syllabus: curriculum.syllabus })
+      .select({
+        title: curriculum.title,
+        syllabus: curriculum.syllabus,
+        level: curriculum.level,
+      })
       .from(curriculum)
       .where(eq(curriculum.code, code)),
     db
@@ -82,6 +94,7 @@ export async function courseQuestions(access: ScheduleAccess, code: string) {
       .where(and(eq(questions.courseCode, code), inUse))
       .orderBy(asc(questions.id)),
   ]);
+  const rows = course?.level === level ? all : [];
   const topics = course ? topicsOf(course) : [];
   const place = new Map(topics.map((topic, i) => [topic.key, i]));
   const where = (key: string | null) => place.get(key ?? "") ?? topics.length;
@@ -241,7 +254,12 @@ export type PracticeQuestion = Awaited<
 
 export async function loadQuestion(access: ScheduleAccess, id: string) {
   if (!z.uuid().safeParse(id).success) return null;
-  return (await questionViews(access, [id]))[0]?.view ?? null;
+  const [views, open] = await Promise.all([
+    questionViews(access, [id]),
+    openCourses(access),
+  ]);
+  const view = views[0]?.view;
+  return view && open.has(view.course.code) ? view : null;
 }
 
 /** The start of a text without its marks, for one line in a list. */
@@ -263,7 +281,7 @@ async function names() {
 
 const LATEST = 30;
 
-export const countMistakes = async () =>
+export const countMistakes = async (access: ScheduleAccess) =>
   (
     await getScheduleDb()
       .select({
@@ -273,13 +291,20 @@ export const countMistakes = async () =>
           ),
       })
       .from(questionReports)
-      .where(eq(questionReports.state, "open"))
+      .innerJoin(questions, eq(questions.id, questionReports.questionId))
+      .where(
+        and(
+          eq(questionReports.state, "open"),
+          inArray(questions.courseCode, [...(await openCourses(access))]),
+        ),
+      )
   )[0].count;
 
-/** Reported questions of every course, and what was fixed lately. */
+/** Reported questions they may open, and what was fixed lately. */
 export async function loadMistakes(access: ScheduleAccess) {
   const db = getScheduleDb();
   const roll = rollOf(access);
+  const codes = [...(await openCourses(access))];
   const [open, fixes, name, managed] = await Promise.all([
     db
       .select({
@@ -293,7 +318,12 @@ export async function loadMistakes(access: ScheduleAccess) {
       .from(questionReports)
       .innerJoin(questions, eq(questions.id, questionReports.questionId))
       .innerJoin(curriculum, eq(curriculum.code, questions.courseCode))
-      .where(eq(questionReports.state, "open"))
+      .where(
+        and(
+          eq(questionReports.state, "open"),
+          inArray(questions.courseCode, codes),
+        ),
+      )
       .groupBy(questions.id, questions.body, curriculum.title)
       .orderBy(asc(sql`min(${questionReports.createdAt})`))
       .limit(200),
@@ -312,6 +342,7 @@ export async function loadMistakes(access: ScheduleAccess) {
       .from(questionFixes)
       .innerJoin(questions, eq(questions.id, questionFixes.questionId))
       .innerJoin(curriculum, eq(curriculum.code, questions.courseCode))
+      .where(inArray(questions.courseCode, codes))
       .orderBy(desc(questionFixes.createdAt))
       .limit(LATEST),
     names(),

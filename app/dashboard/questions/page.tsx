@@ -30,8 +30,6 @@ import {
 } from "@/lib/questions/practice";
 import { getScheduleAccess, type ScheduleAccess } from "@/lib/schedule/access";
 import { formatShortDate, todayInDhaka } from "@/lib/schedule/dates";
-import { pickSemester } from "@/lib/schedule/page-data";
-import { getSemesterOptions } from "@/lib/schedule/queries";
 import { requireStudent } from "@/lib/student-session";
 import CoursePicker from "./course-picker";
 import MistakeList from "./mistakes";
@@ -92,14 +90,14 @@ function Back({ href, children }: { href: string; children: string }) {
 const Gone = () => (
   <EmptyNote
     level="h1"
-    title="There is nothing here any more"
+    title="There is nothing to open here"
     action={
       <Button asChild>
-        <Link href={questionsHref({})}>See all questions</Link>
+        <Link href={questionsHref({})}>See your questions</Link>
       </Button>
     }
   >
-    It may have been taken out of the question bank.
+    It is from another semester, or it was taken out of the question bank.
   </EmptyNote>
 );
 
@@ -229,20 +227,16 @@ async function Bank({
   access: ScheduleAccess;
   params: Params;
 }) {
-  const [courses, semesters, wrong] = await Promise.all([
-    practiceCourses(),
-    getSemesterOptions(access.ownSeries, false),
-    countMistakes(),
+  const [courses, wrong] = await Promise.all([
+    practiceCourses(access),
+    countMistakes(access),
   ]);
-  const level = pickSemester(semesters, undefined)?.level;
-  const course =
-    courses.find((c) => c.code === params.course) ??
-    courses.find((c) => c.level === level) ??
-    courses[0];
+  const course = courses.find((c) => c.code === params.course) ?? courses[0];
   if (!course)
     return (
       <EmptyNote level="h1" title="No questions yet">
-        They appear here once someone adds them.
+        You practise the questions of your own semester. They appear here once
+        your semester is set up and someone adds them.
       </EmptyNote>
     );
   const { code } = course;

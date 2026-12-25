@@ -23,7 +23,7 @@ function Gist({ id, body }: { id: string; body: Piece[] }) {
   );
 }
 
-/** What students reported in every course, and what was fixed lately. */
+/** What students reported in their semester, and what was fixed lately. */
 export default function MistakeList({ open, fixes }: Mistakes) {
   return (
     <>
