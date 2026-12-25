@@ -12,6 +12,7 @@ import "@/styles/index.css";
 import { cn } from "@/lib/utils";
 import ServiceWorkerManager from "@/components/pwa/service-worker-manager";
 import RenderNudge from "@/components/shared/render-nudge";
+import VisitorCount from "@/components/shared/visitor-count";
 
 const playfairDisplayHeading = Playfair_Display({
   subsets: ["latin"],
@@ -87,6 +88,7 @@ export default function RootLayout({
             {children}
             <ServiceWorkerManager />
             <RenderNudge />
+            <VisitorCount />
           </ClerkProvider>
         </ThemeProvider>
       </body>
