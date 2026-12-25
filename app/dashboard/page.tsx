@@ -1,5 +1,6 @@
 import Today from "@/components/dashboard/today";
 import { focusDays } from "@/lib/focus/data";
+import { practiceCourses } from "@/lib/questions/practice";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { teachingWeekStarts } from "@/lib/schedule/calendar";
 import {
@@ -29,10 +30,12 @@ export default async function DashboardPage() {
   const roll = access.studentId.slice(8);
   const now = new Date();
   const today = todayInDhaka(now);
-  const [semester, days] = await Promise.all([
+  const [semester, days, bank] = await Promise.all([
     loadSemester(access),
     focusDays(roll, now),
+    practiceCourses(),
   ]);
+  const questions = new Map(bank.map((course) => [course.code, course.count]));
   const data = semester?.data ?? null;
   const learned = semester?.learned ?? new Map<string, Set<string>>();
   const { group, agenda, next, classes } = overview(data, roll, today);
@@ -43,7 +46,14 @@ export default async function DashboardPage() {
   return (
     <Today
       eyebrow={formatDateLabel(today) + (week ? ", teaching week " + week : "")}
-      plan={planToday({ data, learned, agenda, next, now: now.getTime() })}
+      plan={planToday({
+        data,
+        learned,
+        agenda,
+        next,
+        questions,
+        now: now.getTime(),
+      })}
       today={today}
       agenda={agenda}
       next={next}

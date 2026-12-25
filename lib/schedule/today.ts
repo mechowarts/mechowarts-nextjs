@@ -8,6 +8,7 @@ import {
   utcMilliseconds,
 } from "./dates";
 import { courseHref, courseTopics, type LearnedTopics } from "./machines";
+import { questionsHref } from "@/lib/questions/marking";
 import { visibleTests, type AgendaItem } from "./overview";
 import type { SemesterData } from "./types";
 
@@ -34,12 +35,15 @@ export function planToday({
   learned,
   agenda,
   next,
+  questions,
   now,
 }: {
   data: SemesterData | null;
   learned: LearnedTopics;
   agenda: AgendaItem[];
   next: { date: string; items: AgendaItem[] } | null;
+  /** How many past questions each course has, by its code. */
+  questions?: ReadonlyMap<string, number>;
   now: number;
 }): TodayPlan {
   const today = todayInDhaka(new Date(now));
@@ -59,7 +63,8 @@ export function planToday({
     };
 
   const test = nextTest(data, now);
-  if (test) return { ...plan, ...planTest(test, learned, today, now) };
+  if (test)
+    return { ...plan, ...planTest(test, learned, today, now, questions) };
 
   const upcoming = nextItem(agenda, next, today, now);
   if (!upcoming)
@@ -141,6 +146,7 @@ function planTest(
   learned: LearnedTopics,
   today: string,
   now: number,
+  questions?: ReadonlyMap<string, number>,
 ) {
   const { course, date, time } = test;
   const day = formatDayPhrase(today, date);
@@ -150,6 +156,16 @@ function planTest(
   const until = Math.min(midnight, started || !time ? test.end : test.start);
   const title = "Next: " + course.code + " class test " + day;
   const href = courseHref(course);
+  const past = questions?.get(course.code) ?? 0;
+  const practise = past
+    ? {
+        label:
+          past === 1
+            ? "Practise its past question"
+            : `Practise ${past} past questions`,
+        href: questionsHref({ course: course.code }),
+      }
+    : null;
   // Reading from the syllabus keeps its order, and ignores topics removed
   // from it since the test was set.
   const keys = new Set(test.topicKeys);
@@ -163,7 +179,9 @@ function planTest(
           ? " It started" + at + "."
           : at &&
             " It starts" + at + (test.room ? " in " + test.room : "") + "."),
-      button: { label: "Open the course", href },
+      ...(practise
+        ? { button: practise, link: { label: "Open the course", href } }
+        : { button: { label: "Open the course", href } }),
       until,
     };
 
@@ -183,7 +201,9 @@ function planTest(
           ? " The class test started" + at + "."
           : " The class test is " + day + at + "."),
       progress,
-      button: { label: "Review the topics", href },
+      ...(practise
+        ? { button: practise, link: { label: "Review the topics", href } }
+        : { button: { label: "Review the topics", href } }),
       until,
     };
 

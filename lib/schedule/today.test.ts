@@ -197,6 +197,33 @@ describe("Today without a test to prepare for", () => {
     });
   });
 
+  it("offers past questions before a test, when its course has some", () => {
+    const questions = new Map([["EEE 2297", 273]]);
+    const ask = (classTests: ClassTestView[], known: number) =>
+      planToday({
+        data: data(classTests),
+        learned: learn(known),
+        agenda: [],
+        next: null,
+        questions,
+        now: at(saturday, "08:00"),
+      });
+    const button = {
+      label: "Practise 273 past questions",
+      href: "/dashboard/questions?course=EEE+2297",
+    };
+    expect(ask([{ ...test, topicKeys: [] }], 0)).toMatchObject({
+      button,
+      link: { label: "Open the course" },
+    });
+    expect(ask([test], 6)).toMatchObject({
+      button,
+      link: { label: "Review the topics" },
+    });
+    // Learning what is left comes first.
+    expect(ask([test], 2).button?.label).toMatch(/^Study /);
+  });
+
   it("shows the next class, with its time", () => {
     const button = { label: "Start a focus session" };
     expect(plan(data([]))).toMatchObject({
