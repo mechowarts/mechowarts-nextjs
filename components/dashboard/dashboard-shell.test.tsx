@@ -65,7 +65,7 @@ type Props = Partial<ComponentProps<typeof DashboardShell>>;
 const shell = (props: Props = {}) => (
   <DashboardShell
     profile={null}
-    can={{ managers: false, content: false }}
+    can={{ managers: false, content: false, tutoring: false }}
     {...props}
   >
     {props.children ?? <p>Schedule content</p>}
@@ -247,7 +247,10 @@ it("shows the admin pages only to people who can manage something", () => {
       .map((link) => link.textContent);
   cleanup();
   render(
-    shell({ profile: rollStudent, can: { managers: true, content: true } }),
+    shell({
+      profile: rollStudent,
+      can: { managers: true, content: true, tutoring: false },
+    }),
   );
   expect(tabs()).toEqual([
     "My profile",
@@ -258,7 +261,10 @@ it("shows the admin pages only to people who can manage something", () => {
   ]);
   cleanup();
   render(
-    shell({ profile: rollStudent, can: { managers: false, content: true } }),
+    shell({
+      profile: rollStudent,
+      can: { managers: false, content: true, tutoring: false },
+    }),
   );
   expect(tabs()).toEqual(["My profile", "Questions"]);
 });

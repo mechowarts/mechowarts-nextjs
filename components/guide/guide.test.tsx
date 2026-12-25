@@ -35,7 +35,7 @@ it("has a guide of up to four steps for every page in the menu", () => {
   const names = [...places, profilePlace].flatMap(({ label, tabs }) =>
     tabs.length ? tabs.map((tab) => tab.label) : [label],
   );
-  for (const name of [...names, "Course", "Chat"]) {
+  for (const name of [...names, "Course", "Open notes", "Chat"]) {
     expect(guides[name]?.length, name).toBeGreaterThan(0);
     expect(guides[name].length, name).toBeLessThanOrEqual(4);
   }
@@ -45,6 +45,8 @@ it("names the guide and picks a hint from the address", () => {
   expect(guideName("/dashboard")).toBe("Today");
   expect(guideName("/dashboard/theories")).toBe("Theories");
   expect(guideName("/dashboard/theories?course=EEE+2297")).toBe("Course");
+  expect(guideName("/dashboard/notes?course=EEE+2297")).toBe("Notes");
+  expect(guideName("/dashboard/notes?note=1")).toBe("Open notes");
   expect(guideName("/dashboard/schedule/exam-schedule?board=test")).toBe(
     "Class tests",
   );

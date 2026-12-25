@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  courseExtras,
+  decidePayment,
+  finishPages,
+  publishNote,
+  saveNote,
+  sendPayment,
+} from "@/lib/notes/actions";
+import type { NoteView } from "@/lib/notes/data";
+import { sendPages } from "./make-pages";
+import NoteForm from "./note-form";
+import NotePage from "./note-page";
+import { PaymentRow } from "./note-tools";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("@/lib/notes/actions", () => ({
+  courseExtras: vi.fn(async () => ({
+    ok: true,
+    data: {
+      topics: ["Fourier series"],
+      slides: [{ id: "s1", title: "Lecture 1" }],
+      books: [],
+    },
+  })),
+  saveNote: vi.fn(async () => ({ ok: true, data: { id: "n1" } })),
+  finishPages: vi.fn(async () => ({ ok: true })),
+  publishNote: vi.fn(async () => ({ ok: true })),
+  removeNote: vi.fn(async () => ({ ok: true, data: { kept: false } })),
+  sendPayment: vi.fn(async () => ({ ok: true })),
+  decidePayment: vi.fn(async () => ({ ok: true })),
+}));
+vi.mock("./make-pages", () => ({ sendPages: vi.fn() }));
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const course = { code: "EEE 2297", title: "Signals", level: "2-2" };
+const form = { courses: [course], level: "2-2", paid: true };
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const page = (page: number) => ({ page, width: 700, height: 990 });
+const note = (part: Partial<NoteView> = {}): NoteView => ({
+  id: "n1",
+  title: "Solved examples",
+  topics: [],
+  about: null,
+  state: "published",
+  driveUrl: null,
+  price: 50,
+  payTo: "01712345678",
+  course,
+  owner: { roll: "2308007", name: "Nadia Islam", image: null },
+  links: [],
+  pages: [page(1), page(2), page(3)],
+  mine: false,
+  full: false,
+  admin: false,
+  purchase: null,
+  ...part,
+});
+
+it("shares a Drive link with slides and a video", async () => {
+  const user = userEvent.setup();
+  const done = vi.fn();
+  render(<NoteForm {...form} course="EEE 2297" onDone={done} />);
+  await user.type(screen.getByLabelText("Title"), "Solved examples");
+  await user.click(await screen.findByLabelText("Lecture 1"));
+  expect(courseExtras).toHaveBeenCalledWith("EEE 2297");
+  await user.type(
+    screen.getByLabelText("Google Drive link"),
+    "https://drive.google.com/drive/folders/1AbC",
+  );
+  await user.click(button("Add a link"));
+  await user.type(screen.getByLabelText("Title of link 1"), "Lecture");
+  await user.type(
+    screen.getByLabelText("Address of link 1"),
+    "https://youtu.be/x",
+  );
+  await user.click(button("Share notes"));
+  await waitFor(() => expect(done).toHaveBeenCalledWith("n1"));
+  expect(saveNote).toHaveBeenCalledWith({
+    id: undefined,
+    note: {
+      kind: "free",
+      title: "Solved examples",
+      course: "EEE 2297",
+      topics: [],
+      about: "",
+      links: [
+        { kind: "slide", id: "s1" },
+        { kind: "link", title: "Lecture", url: "https://youtu.be/x" },
+      ],
+      driveUrl: "https://drive.google.com/drive/folders/1AbC",
+    },
+  });
+});
+
+it("doesn't offer to sell when paid notes are not set up", () => {
+  render(<NoteForm {...form} paid={false} onDone={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: "Paid" })).toBeNull();
+});
+
+it("shows a buyer one page, and how to pay", async () => {
+  const user = userEvent.setup();
+  render(<NotePage note={note()} form={form} />);
+  expect(screen.getAllByRole("img", { name: /^Page/ })).toHaveLength(1);
+  expect(screen.getByText("01712345678")).toBeTruthy();
+  await user.type(screen.getByLabelText("Transaction ID"), "BLP4X7K2QM");
+  await user.click(button("I have paid"));
+  expect(sendPayment).toHaveBeenCalledWith({
+    id: "n1",
+    reference: "BLP4X7K2QM",
+  });
+});
+
+it("opens every page after the payment, without asking for money", () => {
+  const purchase = { state: "paid" as const, reference: "BLP4X7K2QM" };
+  render(<NotePage note={note({ full: true, purchase })} form={form} />);
+  expect(screen.getAllByRole("img", { name: /^Page/ })).toHaveLength(3);
+  expect(screen.queryByLabelText("Transaction ID")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+});
+
+it("sends the owner's file, then publishes it", async () => {
+  const user = userEvent.setup();
+  vi.mocked(sendPages).mockResolvedValue({ pages: 2 });
+  const draft = note({ mine: true, full: true, state: "draft", pages: [] });
+  const { container, rerender } = render(<NotePage note={draft} form={form} />);
+  const file = new File(["%PDF"], "notes.pdf", { type: "application/pdf" });
+  await user.upload(
+    container.querySelector<HTMLInputElement>('input[type="file"]')!,
+    file,
+  );
+  await waitFor(() =>
+    expect(finishPages).toHaveBeenCalledWith({ id: "n1", pages: 2 }),
+  );
+  rerender(
+    <NotePage note={{ ...draft, pages: [page(1), page(2)] }} form={form} />,
+  );
+  await user.click(button("Publish for 50 taka"));
+  expect(publishNote).toHaveBeenCalledWith("n1");
+});
+
+it("says what went wrong with a file, and saves nothing", async () => {
+  const user = userEvent.setup();
+  vi.mocked(sendPages).mockResolvedValue({ error: "This PDF has a password." });
+  const { container } = render(
+    <NotePage
+      note={note({ mine: true, full: true, state: "draft", pages: [] })}
+      form={form}
+    />,
+  );
+  await user.upload(
+    container.querySelector<HTMLInputElement>('input[type="file"]')!,
+    new File(["x"], "notes.pdf", { type: "application/pdf" }),
+  );
+  expect(await screen.findByText("This PDF has a password.")).toBeTruthy();
+  expect(finishPages).not.toHaveBeenCalled();
+});
+
+it("asks the owner to look before confirming a payment", async () => {
+  const user = userEvent.setup();
+  render(
+    <ul>
+      <PaymentRow
+        payment={{
+          noteId: "n1",
+          title: "Solved examples",
+          price: 50,
+          reference: "BLP4X7K2QM",
+          buyer: { roll: "2408001", name: "Rafi", image: null },
+        }}
+      />
+    </ul>,
+  );
+  await user.click(button("Confirm the payment from Rafi"));
+  expect(decidePayment).not.toHaveBeenCalled();
+  await user.click(button("Yes, it arrived"));
+  expect(decidePayment).toHaveBeenCalledWith({
+    id: "n1",
+    buyer: "2408001",
+    reference: "BLP4X7K2QM",
+    received: true,
+  });
+});

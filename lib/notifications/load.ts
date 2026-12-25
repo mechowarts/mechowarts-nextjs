@@ -8,15 +8,17 @@ import { inbox, myGroups } from "@/lib/chat/queries";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { getSemesterOptions, loadSemesterData } from "@/lib/schedule/queries";
 import { studentDirectory } from "@/lib/student-directory";
-import { buildFeed, KEEP_DAYS, type ChatNote } from "./feed";
+import { purchaseNews } from "@/lib/notes/data";
+import { buildFeed, KEEP_DAYS, type ChatNote, type SaleNote } from "./feed";
 import { chatNotification } from "./model";
 
 /** Everything the notification menu shows for the signed in student. */
 export async function loadNotifications(access: ScheduleAccess) {
   const roll = access.studentId.slice("student:".length);
-  const [data, chats, states] = await Promise.all([
+  const [data, chats, sales, states] = await Promise.all([
     loadActiveSemester(access),
     loadChats(roll),
+    loadSales(roll),
     getScheduleDb()
       .select({
         key: notificationStates.key,
@@ -32,6 +34,7 @@ export async function loadNotifications(access: ScheduleAccess) {
       data,
       roll,
       chats,
+      sales,
       states: new Map(states.map((row) => [row.key, row.cleared])),
       now,
     }),
@@ -71,6 +74,21 @@ async function loadChats(me: string): Promise<ChatNote[]> {
       }),
     };
   });
+}
+
+async function loadSales(me: string): Promise<SaleNote[]> {
+  const rows = await purchaseNews(
+    me,
+    new Date(Date.now() - KEEP_DAYS.note * 86_400_000),
+  );
+  if (!rows.length) return [];
+  const names = await namesFor(rows.flatMap((row) => [row.buyer, row.owner]));
+  return rows.map((row) => ({
+    ...row,
+    buyer: names.get(row.buyer) ?? row.buyer,
+    owner: names.get(row.owner) ?? row.owner,
+    at: Date.parse(row.at),
+  }));
 }
 
 // The menu asks every minute and names rarely change, so remember them instead

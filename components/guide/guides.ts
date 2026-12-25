@@ -57,6 +57,35 @@ export const guides: Record<string, GuideStep[]> = {
       text: "On Today, its part fills with each lab you attend.",
     },
   ],
+  Notes: [
+    {
+      target: '[data-guide="add-note"]',
+      title: "Share your notes",
+      text: "A Google Drive link is enough. Add the slides and videos that go with them.",
+    },
+    {
+      target: '[data-guide="note"]',
+      title: "Open one",
+      text: "The slides, books and videos that go with it are inside.",
+    },
+    {
+      target: '[data-guide="notes-view"]',
+      title: "Yours are here",
+      text: "Everything you added, in one list.",
+    },
+  ],
+  "Open notes": [
+    {
+      target: '[data-guide="buy"]',
+      title: "Look first, then pay",
+      text: "The first page is free to see. You pay the owner with bKash, and the rest opens when they confirm it.",
+    },
+    {
+      target: '[data-guide="note-links"]',
+      title: "More on the same topic",
+      text: "Slides, books and videos the owner chose.",
+    },
+  ],
   "All semesters": [
     {
       target: '[data-guide="add-results"]',
@@ -220,6 +249,23 @@ export const guides: Record<string, GuideStep[]> = {
       text: "How to reach them is inside.",
     },
   ],
+  Tutoring: [
+    {
+      target: '[data-guide="ask"]',
+      title: "Stuck on something?",
+      text: "Say what you need. Students of your series and older ones offer to teach it.",
+    },
+    {
+      target: '[data-guide="request"]',
+      title: "Good at this one?",
+      text: "Open it and name your price. Everything the student pays is yours.",
+    },
+    {
+      target: '[data-guide="tutoring-view"]',
+      title: "Follow it here",
+      text: "Yours has your requests, your bids and your lessons.",
+    },
+  ],
   "My profile": [
     {
       target: '[data-guide="audience"]',
@@ -286,6 +332,7 @@ const hints: Record<string, string[]> = {
   Courses: [
     "Start focus on a course page counts your time towards that course.",
     "Mark a slide as done and its topics fill your machine.",
+    "Classmates share their notes under Notes.",
     "Add your results after each semester to see your CGPA.",
   ],
   Practice: [
@@ -311,6 +358,8 @@ const hints: Record<string, string[]> = {
 /** The name of the guide for an address. An open course has its own. */
 export function guideName(address: string) {
   const { place, tab, params } = locate(address);
+  if (tab?.label === "Notes")
+    return params.get("note") ? "Open notes" : "Notes";
   if (place?.label === "Courses" && params.get("course")) return "Course";
   return tab?.label ?? place?.label ?? "";
 }

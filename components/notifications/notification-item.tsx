@@ -8,6 +8,7 @@ import {
   FileText,
   LoaderCircle,
   MessageSquare,
+  NotebookText,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export const noteIcons = {
   test: FileText,
   schedule: CalendarDays,
   chat: MessageSquare,
+  note: NotebookText,
 };
 
 const clock = new Intl.DateTimeFormat("en-US", {

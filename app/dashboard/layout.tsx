@@ -9,6 +9,7 @@ import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { studentRoll } from "@/lib/student-directory";
 import { activeTimer } from "@/lib/focus/data";
 import { getScheduleAccess } from "@/lib/schedule/access";
+import { tutoringOn } from "@/lib/tutoring/rules";
 
 export const metadata = {
   title: { template: "%s | Mechowarts", default: "Mechowarts" },
@@ -36,6 +37,7 @@ export default async function DashboardLayout({
       can={{
         managers: !!access?.isAdmin || !!access?.editableSeries.length,
         content: !!access?.isAdmin || !!access?.contentSeries.length,
+        tutoring: tutoringOn(),
       }}
       defaultCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "1"}
     >

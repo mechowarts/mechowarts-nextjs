@@ -35,7 +35,7 @@ export default function DashboardHeader({
   place: Place | undefined;
   tab: Tab | undefined;
   params: URLSearchParams;
-  can: { managers: boolean; content: boolean };
+  can: Record<NonNullable<Tab["only"]>, boolean>;
   profile: StudentProfile | null;
   /** Another page is loading, so this page's tools no longer apply. */
   navigating: boolean;

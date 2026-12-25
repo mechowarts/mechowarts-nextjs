@@ -19,12 +19,15 @@ export default function ConfirmAction({
   description,
   confirm,
   onConfirm,
+  tone = "destructive",
 }: {
   children: ReactElement;
   title: string;
   description: string;
   confirm: string;
   onConfirm: () => void;
+  /** Red, unless it takes nothing away. */
+  tone?: "destructive" | "default";
 }) {
   return (
     <AlertDialog>
@@ -38,7 +41,7 @@ export default function ConfirmAction({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm}>
+          <AlertDialogAction variant={tone} onClick={onConfirm}>
             {confirm}
           </AlertDialogAction>
         </AlertDialogFooter>

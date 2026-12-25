@@ -13,6 +13,8 @@ _These are recommendations to keep your build orderly. You can skip anything tha
 | --- | ----------------------------------------------- | ------- | ----------- |
 | 1   | Schedule                                        | Slice 1 | done        |
 | 2   | XP, leagues, badges and the weekly championship | Slice 2 | in-progress |
+| 3   | Tutoring between students                       | Slice 3 | in-progress |
+| 4   | Notes                                           | Slice 3 | in-progress |
 
 ## Slice 1: Schedule
 
@@ -51,6 +53,39 @@ Students earn XP for focus, learned topics, a higher CGPA and a weekly online te
 - [ ] Test it: `/test XP, leagues, badges and the weekly championship`
       Spec [0003](../specs/0003-xp-leagues-badges/index.md)
       Code [lib/xp](../../lib/xp)
+
+## Slice 3: Learn from each other
+
+### 3. Tutoring between students · in-progress
+
+Students post what they want to be taught, and students of the same or an older series bid. Verified tutors get free bids, and anyone can buy more or subscribe. It stays hidden until it is all finished.
+**Done when:** A student can post, choose a tutor and rate them, a tutor can be verified from their grade sheets and buy bids, and the feature is switched on for everyone.
+
+- [x] Design it (spec): `/architect Tutoring between students`
+- [ ] Build it: `/develop Tutoring between students`
+  - [x] The wall, from a request to a chosen tutor, with a bid balance (AC-1, AC-2, AC-3, AC-5, AC-6, AC-7, AC-17, AC-20, AC-21)
+  - [ ] Grade sheets, verified tutors and their free bids (AC-8, AC-11, AC-13, AC-14, AC-15, AC-16)
+  - [ ] Tutor pages and asking one tutor directly (AC-4, AC-12)
+  - [ ] Packs and the subscription, first with a test payment and then with bKash (AC-9, AC-10)
+  - [ ] Ratings, reports, notifications and guides (AC-18, AC-19, AC-22)
+- [ ] Verify it: `/check verify Tutoring between students`
+- [ ] Test it: `/test Tutoring between students`
+      Spec [0004](../specs/0004-tutoring/index.md)
+
+### 4. Notes · in-progress
+
+Students share their notes by course, with the slides, books and videos that go with them. Most are free and live on Google Drive. An owner can also sell one, and then the pages are encrypted, open only in the app and carry the reader's roll number.
+**Done when:** A student can share a free note, sell a paid one, and buy one from someone else, and nobody can open or download pages they did not pay for.
+
+- [x] Design it (spec): Notes
+- [x] Build it: `/develop Notes`
+  - [x] Free notes, links and the list (AC-1, AC-9, AC-10, AC-11)
+  - [x] Paid notes: pages, encryption, the reader and buying (AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-12)
+  - [x] The bell and guides (AC-8, AC-13)
+- [ ] Verify it: `/check verify Notes`
+- [ ] Test it: `/test Notes`
+      Spec [0005](../specs/0005-notes/index.md)
+      Code [lib/notes](../../lib/notes)
 
 ## Legend
 

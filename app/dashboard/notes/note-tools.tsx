@@ -1,0 +1,363 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Upload } from "lucide-react";
+import ActionError from "@/components/schedule/action-error";
+import { useScheduleAction } from "@/components/schedule/use-schedule-action";
+import ConfirmAction from "@/components/shared/confirm-action";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  decidePayment,
+  finishPages,
+  publishNote,
+  removeNote,
+  sendPayment,
+} from "@/lib/notes/actions";
+import type { NoteView, OwnNotes } from "@/lib/notes/data";
+import { MOST_PAGES, NOTES, pagesText } from "@/lib/notes/words";
+import { taka } from "@/lib/tutoring/words";
+import { sendPages } from "./make-pages";
+import NoteForm, { type NoteFormChoices } from "./note-form";
+import Reader from "./reader";
+
+/** Edit and delete, for the owner. The administrator can only delete. */
+export function OwnerTools({
+  note,
+  form,
+}: {
+  note: NoteView;
+  form: NoteFormChoices;
+}) {
+  const action = useScheduleAction();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {note.mine && (
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button variant="outline">Edit</Button>
+          </SheetTrigger>
+          <SheetContent className="overflow-y-auto sm:max-w-xl">
+            <SheetHeader>
+              <SheetTitle>Edit your notes</SheetTitle>
+              <SheetDescription>
+                {note.price === null
+                  ? "Everyone sees the changes right away."
+                  : "The pages stay the same after they are published."}
+              </SheetDescription>
+            </SheetHeader>
+            <div className="px-6 pb-6">
+              <NoteForm {...form} note={note} onDone={() => setOpen(false)} />
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
+      {note.state !== "archived" && (
+        <ConfirmAction
+          title="Delete these notes?"
+          description={
+            note.price === null
+              ? "They leave the list. Your files on Google Drive stay as they are."
+              : note.mine
+                ? "If someone has paid for them, they are only taken off sale, and those students keep them. Otherwise the pages are deleted for good."
+                : "The pages are deleted for good, also for students who paid."
+          }
+          confirm="Delete"
+          onConfirm={() =>
+            void action.run(
+              () => removeNote(note.id),
+              (result) =>
+                !result?.kept &&
+                router.replace(note.mine ? NOTES + "?view=yours" : NOTES),
+            )
+          }
+        >
+          <Button
+            variant="ghost"
+            className="text-danger"
+            disabled={action.pending}
+          >
+            Delete
+          </Button>
+        </ConfirmAction>
+      )}
+      <ActionError error={action.error} />
+    </>
+  );
+}
+
+/** Where the owner adds the pages, looks at them, and puts them on sale. */
+export function Draft({ note }: { note: NoteView }) {
+  const action = useScheduleAction();
+  const input = useRef<HTMLInputElement>(null);
+  const [round, setRound] = useState(0);
+  const [sent, setSent] = useState<{ done: number; count: number } | null>(
+    null,
+  );
+  const [problem, setProblem] = useState<string | null>(null);
+  const some = note.pages.length > 0;
+  const busy = !!sent || action.pending;
+
+  async function choose(files: File[]) {
+    if (!files.length) return;
+    setProblem(null);
+    setSent({ done: 0, count: 0 });
+    const result = await sendPages(note.id, files, (done, count) =>
+      setSent({ done, count }),
+    );
+    if ("error" in result) setProblem(result.error);
+    else
+      await action.run(() => finishPages({ id: note.id, pages: result.pages }));
+    // The pages have new pictures behind the same numbers.
+    setRound((n) => n + 1);
+    setSent(null);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="border-line flex flex-col items-start gap-4 border-y py-6">
+        <h2 className="text-section">
+          {some ? "Check your pages, then publish" : "Add the pages"}
+        </h2>
+        <p className="text-muted-foreground max-w-prose text-base">
+          {some
+            ? "This is what students get after they pay. The pages can’t change once you publish. Everyone can see the first page."
+            : `Choose a PDF, or photos in the right order. Up to ${MOST_PAGES} pages. Your file stays on this device, and only pictures of its pages are sent.`}
+        </p>
+        <input
+          ref={input}
+          type="file"
+          accept="application/pdf,image/jpeg,image/png,image/webp"
+          multiple
+          hidden
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = "";
+            void choose(files);
+          }}
+        />
+        {sent ? (
+          <div className="grid w-full max-w-sm gap-2">
+            <p role="status" className="text-base tabular-nums">
+              {sent.count
+                ? `Sending ${sent.done} of ${pagesText(sent.count)}`
+                : "Opening your file…"}
+            </p>
+            <progress
+              aria-label="Pages sent"
+              className="accent-action h-2 w-full"
+              value={sent.count ? sent.done : undefined}
+              max={sent.count || undefined}
+            />
+            <p className="text-muted-foreground text-sm">
+              Keep this page open until it is done.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {some && (
+              <Button
+                disabled={busy}
+                onClick={() => void action.run(() => publishNote(note.id))}
+              >
+                Publish for {taka(note.price!)}
+              </Button>
+            )}
+            <Button
+              variant={some ? "outline" : "default"}
+              disabled={busy}
+              onClick={() => input.current?.click()}
+            >
+              <Upload aria-hidden />
+              {some ? "Choose another file" : "Choose a PDF or photos"}
+            </Button>
+          </div>
+        )}
+        {problem && (
+          <p role="alert" className="text-danger text-base">
+            {problem}
+          </p>
+        )}
+        <ActionError error={action.error} />
+      </section>
+      {some && !sent && (
+        <Reader
+          key={round}
+          id={note.id}
+          title={note.title}
+          pages={note.pages}
+          total={note.pages.length}
+        />
+      )}
+    </div>
+  );
+}
+
+export function SellAgain({ id }: { id: string }) {
+  const action = useScheduleAction();
+  return (
+    <div className="grid justify-items-start gap-3">
+      <Button
+        variant="outline"
+        disabled={action.pending}
+        onClick={() => void action.run(() => publishNote(id))}
+      >
+        Put them back on sale
+      </Button>
+      <ActionError error={action.error} />
+    </div>
+  );
+}
+
+/** How to pay, and the transaction ID that proves it. */
+export function Buy({ note }: { note: NoteView }) {
+  const action = useScheduleAction();
+  const field = useId();
+  const state = note.purchase?.state;
+  return (
+    <section
+      aria-labelledby={field}
+      className="border-line flex flex-col gap-4 border-y py-6"
+      data-guide="buy"
+    >
+      <h2 id={field} className="text-section">
+        {state === "waiting"
+          ? note.owner.name + " is checking your payment"
+          : `All ${pagesText(note.pages.length)} for ${taka(note.price!)}`}
+      </h2>
+      {state === "refused" && (
+        <p role="alert" className="text-danger text-base">
+          {note.owner.name} did not find your payment. Check the transaction ID
+          and send it again.
+        </p>
+      )}
+      {state === "waiting" ? (
+        <p className="text-muted-foreground max-w-prose text-base">
+          The pages open here as soon as they confirm it. We will tell you in
+          the bell.
+        </p>
+      ) : (
+        <ol className="max-w-prose list-decimal space-y-1 pl-5 text-base">
+          <li>
+            Send {taka(note.price!)} to{" "}
+            <strong className="tabular-nums">{note.payTo}</strong> with bKash
+            Send Money. It goes straight to {note.owner.name}.
+          </li>
+          <li>Write the transaction ID from the bKash message here.</li>
+        </ol>
+      )}
+      <form
+        className="flex max-w-sm flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const reference = String(
+            new FormData(event.currentTarget).get("reference"),
+          );
+          void action.run(() => sendPayment({ id: note.id, reference }));
+        }}
+      >
+        <Label htmlFor={field + "reference"}>Transaction ID</Label>
+        <div className="flex gap-2">
+          <Input
+            key={note.purchase?.reference}
+            id={field + "reference"}
+            name="reference"
+            required
+            minLength={8}
+            maxLength={16}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            defaultValue={note.purchase?.reference}
+            placeholder="BLP4X7K2QM"
+          />
+          <Button
+            variant={state === "waiting" ? "outline" : "default"}
+            disabled={action.pending}
+          >
+            {action.pending
+              ? "Sending…"
+              : state === "waiting"
+                ? "Correct it"
+                : "I have paid"}
+          </Button>
+        </div>
+        <ActionError error={action.error} />
+      </form>
+      <p className="text-muted-foreground max-w-prose text-sm">
+        Paid notes open only in the app, with your roll number across every
+        page. They can’t be downloaded.
+      </p>
+    </section>
+  );
+}
+
+/** A payment the owner compares with their bKash. */
+export function PaymentRow({
+  payment: { noteId, title, buyer, price, reference },
+}: {
+  payment: OwnNotes["payments"][number];
+}) {
+  const action = useScheduleAction();
+  const decide = (received: boolean) =>
+    void action.run(() =>
+      decidePayment({ id: noteId, buyer: buyer.roll, reference, received }),
+    );
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4 lg:px-2">
+      <div className="min-w-0 flex-1 basis-64 wrap-anywhere">
+        <p className="text-base font-semibold">
+          {taka(price)} from {buyer.name}
+        </p>
+        <p className="text-muted-foreground text-sm">
+          {title} · Transaction ID{" "}
+          <span className="text-ink font-medium tabular-nums">{reference}</span>
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <ConfirmAction
+          tone="default"
+          title={`Did ${taka(price)} arrive?`}
+          description={`Look for transaction ID ${reference} in your own bKash first. After you confirm, ${buyer.name} can read all the pages, and you can’t undo it.`}
+          confirm="Yes, it arrived"
+          onConfirm={() => decide(true)}
+        >
+          <Button
+            variant="outline"
+            disabled={action.pending}
+            aria-label={"Confirm the payment from " + buyer.name}
+          >
+            It arrived
+          </Button>
+        </ConfirmAction>
+        <ConfirmAction
+          title="Not in your bKash?"
+          description={`${buyer.name} is told that you did not find it, and can send a correct transaction ID.`}
+          confirm="Not received"
+          onConfirm={() => decide(false)}
+        >
+          <Button
+            variant="ghost"
+            disabled={action.pending}
+            aria-label={"Refuse the payment from " + buyer.name}
+          >
+            Not received
+          </Button>
+        </ConfirmAction>
+      </div>
+      <ActionError error={action.error} />
+    </li>
+  );
+}

@@ -225,3 +225,31 @@ it("puts the newest first, and drops what was cleared", () => {
     ["class:" + occurrence, true],
   ]);
 });
+
+it("tells the owner of a note to check a payment, and the buyer the answer", () => {
+  const now = at("2026-12-26", "10:00");
+  const sale = {
+    noteId: "n1",
+    title: "Fourier series",
+    state: "waiting" as const,
+    price: 50,
+    reference: "BLP4X7K2QM",
+    buyer: "Rafi",
+    owner: "Nadia",
+    at: now - 1000,
+  };
+  const [check] = feed(null, now, { sales: [sale] });
+  expect(check).toMatchObject({
+    kind: "note",
+    title: "Rafi paid for your notes",
+    href: "/dashboard/notes?view=yours",
+    action: { type: "open", label: "Check payment" },
+  });
+  const [paid] = feed(null, now, { sales: [{ ...sale, state: "paid" }] });
+  expect(paid.href).toBe("/dashboard/notes?note=n1");
+  expect(paid.key).not.toBe(check.key);
+  const [refused] = feed(null, now, { sales: [{ ...sale, state: "refused" }] });
+  expect(refused.body).toContain(
+    "Nadia did not find transaction ID BLP4X7K2QM",
+  );
+});

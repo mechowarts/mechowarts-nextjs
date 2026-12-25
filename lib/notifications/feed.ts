@@ -16,6 +16,7 @@ import {
 } from "@/lib/schedule/dates";
 import { groupsOverlap } from "@/lib/schedule/groups";
 import { courseHref } from "@/lib/schedule/machines";
+import { noteHref, NOTES } from "@/lib/notes/words";
 import { visibleTests } from "@/lib/schedule/overview";
 import type { PrivateMark, SemesterData } from "@/lib/schedule/types";
 import type { PushNotificationPayload } from "./model";
@@ -25,7 +26,13 @@ const EXAMS = "/dashboard/schedule/exam-schedule?board=";
 const CALENDAR = "/dashboard/schedule/class-routine";
 
 /** How long each kind stays in the list. */
-export const KEEP_DAYS = { class: 2, chat: 7, schedule: 14, test: 21 };
+export const KEEP_DAYS = {
+  class: 2,
+  chat: 7,
+  schedule: 14,
+  note: 14,
+  test: 21,
+};
 
 /** What a student can do without leaving the notification. */
 export type NoteAction =
@@ -42,7 +49,7 @@ export type NoteAction =
 export type Note = {
   /** Stays the same for the same event, so it can be read or cleared once. */
   key: string;
-  kind: "class" | "test" | "schedule" | "chat";
+  kind: "class" | "test" | "schedule" | "chat" | "note";
   title: string;
   body: string;
   href: string;
@@ -61,6 +68,18 @@ export type ChatNote = {
   payload: PushNotificationPayload;
 };
 
+/** A payment for a note: to check for its owner, answered for its buyer. */
+export type SaleNote = {
+  noteId: string;
+  title: string;
+  state: "waiting" | "paid" | "refused";
+  price: number;
+  reference: string;
+  buyer: string;
+  owner: string;
+  at: number;
+};
+
 /**
  * Works out a student's notifications from the schedule and chat, so they are
  * always as current as the pages they point to. `states` holds what the
@@ -70,12 +89,14 @@ export function buildFeed({
   data,
   roll,
   chats,
+  sales = [],
   states,
   now,
 }: {
   data: SemesterData | null;
   roll: string;
   chats: ChatNote[];
+  sales?: SaleNote[];
   states: ReadonlyMap<string, boolean>;
   now: number;
 }): Note[] {
@@ -85,6 +106,7 @@ export function buildFeed({
       : []),
     ...(data ? publishedNotes(data) : []),
     ...chats.map(chatNote),
+    ...sales.map(saleNote),
   ]
     .filter(
       (note) =>
@@ -230,5 +252,36 @@ function chatNote({ thread, message, at, payload }: ChatNote): Draft {
     at,
     action: { type: "open", label: "Reply" },
     chat: { thread, message },
+  };
+}
+
+function saleNote(sale: SaleNote): Draft {
+  const { noteId, title, state, price, reference, buyer, owner, at } = sale;
+  const open = noteHref(noteId);
+  const [name, body, href, label] =
+    state === "waiting"
+      ? [
+          `${buyer} paid for your notes`,
+          `Look for ${price} taka with transaction ID ${reference} in your bKash. ${title}.`,
+          NOTES + "?view=yours",
+          "Check payment",
+        ]
+      : state === "paid"
+        ? [title + " is open", owner + " confirmed your payment.", open, "Read"]
+        : [
+            "Your payment was not found",
+            `${owner} did not find transaction ID ${reference}. ${title}.`,
+            open,
+            "Correct it",
+          ];
+  return {
+    // A corrected transaction ID, or another answer, is news again.
+    key: `note:${noteId}:${buyer}:${reference}:${state}`.slice(0, 200),
+    kind: "note",
+    title: name,
+    body,
+    href,
+    at,
+    action: { type: "open", label },
   };
 }

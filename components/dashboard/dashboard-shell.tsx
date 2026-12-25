@@ -17,7 +17,7 @@ import type { StudentProfile } from "@/lib/student-session";
 import { cn } from "@/lib/utils";
 import DashboardHeader from "./dashboard-header";
 import DashboardSidebar, { TabBar } from "./dashboard-sidebar";
-import { locate } from "./places";
+import { locate, type Tab } from "./places";
 import { SIDEBAR_COOKIE } from "./sidebar-cookie";
 
 const Sidebar = memo(DashboardSidebar);
@@ -39,7 +39,7 @@ export default function DashboardShell({
   children: ReactNode;
   profile: StudentProfile | null;
   /** Which pages this student may open besides the usual ones. */
-  can: { managers: boolean; content: boolean };
+  can: Record<NonNullable<Tab["only"]>, boolean>;
   defaultCollapsed?: boolean;
 }>) {
   const pathname = usePathname();

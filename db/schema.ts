@@ -2,6 +2,7 @@ import {
   jsonb,
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
   foreignKey,
@@ -22,6 +23,11 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+
+const bytes = customType<{ data: Buffer }>({
+  dataType: () => "bytea",
+  fromDriver: (value) => Buffer.from(value as Uint8Array),
+});
 
 export const semesterState = pgEnum("semester_state", [
   "draft",
@@ -875,6 +881,219 @@ export const chatMessages = pgTable(
     check(
       "chat_body_length",
       sql`char_length(trim(${t.body})) between 1 and 4000`,
+    ),
+  ],
+);
+/** What a student wants to be taught. Same and older series can see it. */
+export const tutorRequests = pgTable(
+  "tutor_requests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    courseCode: varchar("course_code", { length: 24 })
+      .notNull()
+      .references(() => curriculum.code),
+    /** Copied from the syllabus. Empty means the whole course. */
+    topics: text("topics").array().notNull(),
+    body: text("body").notNull(),
+    requirements: text("requirements"),
+    /** Prices are whole taka, for the whole lesson. */
+    budget: integer("budget"),
+    place: text("place", { enum: ["online", "person", "either"] }).notNull(),
+    /** The last day for bids. After it, an open request has expired. */
+    until: date("until").notNull(),
+    state: text("state", { enum: ["open", "chosen", "closed"] })
+      .default("open")
+      .notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("tutor_request_wall").on(t.state, t.until),
+    index("tutor_request_writer").on(t.roll),
+    check("tutor_request_state", sql`${t.state} in ('open','chosen','closed')`),
+    check(
+      "tutor_request_place",
+      sql`${t.place} in ('online','person','either')`,
+    ),
+    check("tutor_request_budget", sql`${t.budget} between 50 and 5000`),
+  ],
+);
+export const tutorBids = pgTable(
+  "tutor_bids",
+  {
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => tutorRequests.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    price: integer("price").notNull(),
+    minutes: integer("minutes").notNull(),
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.requestId, t.roll] }),
+    index("tutor_bid_tutor").on(t.roll),
+    check("tutor_bid_price", sql`${t.price} between 50 and 5000`),
+    check("tutor_bid_minutes", sql`${t.minutes} between 30 and 180`),
+  ],
+);
+/**
+ * Every bid a tutor got or used. The balance is the sum. `ref` names what it
+ * was for, so the key makes each thing count once. Rows are never changed.
+ */
+export const bidEntries = pgTable(
+  "bid_entries",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    reason: text("reason", {
+      enum: ["verified", "bought", "plan", "bid", "returned"],
+    }).notNull(),
+    ref: text("ref").notNull(),
+    amount: integer("amount").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roll, t.reason, t.ref] }),
+    check(
+      "bid_entry_sign",
+      sql`${t.reason} in ('verified','bought','plan','bid','returned') and ${t.amount} <> 0 and (${t.reason} = 'bid') = (${t.amount} < 0)`,
+    ),
+  ],
+);
+/** The agreement after a student chose a bid. They pay the tutor themselves. */
+export const tutorLessons = pgTable(
+  "tutor_lessons",
+  {
+    requestId: uuid("request_id")
+      .primaryKey()
+      .references(() => tutorRequests.id),
+    student: varchar("student", { length: 7 }).notNull(),
+    tutor: varchar("tutor", { length: 7 }).notNull(),
+    price: integer("price").notNull(),
+    minutes: integer("minutes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    index("tutor_lesson_student").on(t.student),
+    index("tutor_lesson_tutor").on(t.tutor),
+    check("tutor_lesson_two_people", sql`${t.student} <> ${t.tutor}`),
+  ],
+);
+/**
+ * A student's notes for a course. Free ones are on Google Drive. Paid ones are
+ * kept in `note_pages`, and are bought from the owner directly.
+ */
+export const notes = pgTable(
+  "notes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    courseCode: varchar("course_code", { length: 24 })
+      .notNull()
+      .references(() => curriculum.code),
+    title: varchar("title", { length: 120 }).notNull(),
+    /** Copied from the syllabus. Empty means the whole course. */
+    topics: text("topics").array().notNull(),
+    about: text("about"),
+    driveUrl: text("drive_url"),
+    /** Whole taka. */
+    price: integer("price"),
+    /** The owner's bKash number. */
+    payTo: varchar("pay_to", { length: 11 }),
+    state: text("state", { enum: ["draft", "published", "archived"] })
+      .default("draft")
+      .notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("note_course").on(t.courseCode, t.state),
+    index("note_owner").on(t.roll),
+    check("note_state", sql`${t.state} in ('draft','published','archived')`),
+    check(
+      "note_free_or_paid",
+      sql`(${t.driveUrl} is not null and ${t.price} is null and ${t.payTo} is null) or (${t.driveUrl} is null and ${t.price} is not null and ${t.payTo} is not null)`,
+    ),
+    check("note_price", sql`${t.price} between 10 and 2000`),
+  ],
+);
+/** One page of a paid note. `data` is encrypted, see `lib/notes/vault.ts`. */
+export const notePages = pgTable(
+  "note_pages",
+  {
+    noteId: uuid("note_id")
+      .notNull()
+      .references(() => notes.id, { onDelete: "cascade" }),
+    page: integer("page").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    bytes: integer("bytes").notNull(),
+    data: bytes("data").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.noteId, t.page] }),
+    check("note_page_number", sql`${t.page} between 1 and 100`),
+  ],
+);
+/** What goes with a note: a slide or book of ours, or another address. */
+export const noteLinks = pgTable(
+  "note_links",
+  {
+    noteId: uuid("note_id")
+      .notNull()
+      .references(() => notes.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    slideId: uuid("slide_id").references(() => lectureSlides.id, {
+      onDelete: "cascade",
+    }),
+    bookId: uuid("book_id").references(() => courseBooks.id, {
+      onDelete: "cascade",
+    }),
+    title: varchar("title", { length: 160 }),
+    url: text("url"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.noteId, t.position] }),
+    index("note_link_slide").on(t.slideId),
+    index("note_link_book").on(t.bookId),
+    check(
+      "note_link_one",
+      sql`num_nonnulls(${t.slideId}, ${t.bookId}, ${t.url}) = 1 and (${t.url} is null) = (${t.title} is null)`,
+    ),
+  ],
+);
+export const notePurchases = pgTable(
+  "note_purchases",
+  {
+    noteId: uuid("note_id")
+      .notNull()
+      .references(() => notes.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    price: integer("price").notNull(),
+    /** The bKash transaction ID the buyer wrote. */
+    reference: varchar("reference", { length: 12 }).notNull(),
+    state: text("state", { enum: ["waiting", "paid", "refused"] })
+      .default("waiting")
+      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.noteId, t.roll] }),
+    index("note_purchase_buyer").on(t.roll),
+    uniqueIndex("note_purchase_reference")
+      .on(t.reference)
+      .where(sql`${t.state} <> 'refused'`),
+    check(
+      "note_purchase_state",
+      sql`${t.state} in ('waiting','paid','refused') and (${t.state} = 'waiting') = (${t.decidedAt} is null)`,
     ),
   ],
 );

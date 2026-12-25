@@ -1,7 +1,6 @@
-import Link from "next/link";
+import ViewLinks from "@/components/shared/view-links";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { requireStudent } from "@/lib/student-session";
-import { cn } from "@/lib/utils";
 import { DepartmentLeague, SeriesLeague } from "./tables";
 
 export const metadata = { title: "Leagues" };
@@ -22,8 +21,10 @@ export default async function LeaguesPage({
   const department = view === "department";
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">
-      <nav aria-label="League" className="flex gap-2" data-guide="league-view">
-        {[
+      <ViewLinks
+        label="League"
+        guide="league-view"
+        links={[
           {
             label: access.ownSeries + " Series",
             href: PAGE,
@@ -34,22 +35,8 @@ export default async function LeaguesPage({
             href: PAGE + "?view=department",
             open: department,
           },
-        ].map(({ label, href, open }) => (
-          <Link
-            key={href}
-            href={href}
-            aria-current={open ? "page" : undefined}
-            className={cn(
-              "flex h-10 items-center rounded-full border px-4 text-sm font-medium max-lg:h-11",
-              open
-                ? "border-action bg-selected text-action"
-                : "border-line text-ink hover:border-dash",
-            )}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+        ]}
+      />
       {department ? (
         <DepartmentLeague roll={roll} />
       ) : (
