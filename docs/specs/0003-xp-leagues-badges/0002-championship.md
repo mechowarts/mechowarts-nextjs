@@ -2,7 +2,7 @@
 
 ## Summary
 
-Every Friday from 8 PM to 10 PM, each active semester has one online test made from checked questions about its next exams. The computer marks it. This part covers **AC-5** to **AC-12**.
+Every Friday from 8 PM to 10 PM, each active semester has one online test made from questions about its next exams. The computer marks it. This part covers **AC-5** to **AC-12**.
 
 ## Questions
 
@@ -13,9 +13,9 @@ Past papers mostly ask students to derive, define or draw. Each one becomes one 
 
 Every question has an explanation, a course, a topic when one fits, and the years the original was asked.
 
-**States**: draft → checked → retired. Editing a checked question returns it to draft. Only checked questions are drawn.
+**States**: draft (shown as New) → checked → retired. Editing a checked question returns it to draft. New and checked questions are both drawn, checked ones first. Retired ones never are.
 
-**Import**: a manager pastes or uploads a JSON file. It shows what will be added and what is wrong with each bad row, then saves the good ones as drafts. Topics are written as text and matched to the syllabus of the course.
+**Import**: a manager pastes or uploads a JSON file. It shows what will be added and what is wrong with each bad row, then saves the good ones as new questions. Topics are written as text and matched to the syllabus of the course.
 
 **Never put questions or answers in the repository.** Anyone who can read the code could read them.
 
@@ -57,7 +57,7 @@ The most anyone can earn is 1,500. Students with equal marks share a place. Spee
 
 - Writing, importing, checking or opening the answer of a question is recorded in `question_seen`.
 - If a student has seen any question of the paper before it closes, their entry is outside the ranking. They get the 200 for taking part and their mark, but no XP for correct answers and no place. The Start page tells them before they begin.
-- The best people to check questions are students of an older series. The content manager role already allows this, because it can be given for a series that is not your own.
+- Checking is optional. The best people to do it are students of an older series. The content manager role already allows this, because it can be given for a series that is not your own.
 - While a championship is open, the whole Questions page is closed. This hides which questions are in use.
 
 ## Correcting a mistake

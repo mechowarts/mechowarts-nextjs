@@ -47,7 +47,7 @@ export const guides: Record<string, GuideStep[]> = {
     {
       target: 'button[aria-label="Semester"]',
       title: "Look at another semester",
-      text: "Go back to the last one, or see what comes next.",
+      text: "All eight are here, from the first to the last.",
     },
   ],
   Sessionals: [
@@ -55,6 +55,18 @@ export const guides: Record<string, GuideStep[]> = {
       target: '[data-guide="course"]',
       title: "Open a sessional",
       text: "On Today, its part fills with each lab you attend.",
+    },
+  ],
+  "All semesters": [
+    {
+      target: '[data-guide="add-results"]',
+      title: "Add your results",
+      text: "Choose the grade of each course. Your GPA and CGPA are worked out for you, and only you see them.",
+    },
+    {
+      target: '[data-guide="semester-row"]',
+      title: "A higher CGPA pays the most",
+      text: "Each semester that raises it earns at least 2,000 XP. A lower one never takes any away.",
     },
   ],
   Course: [
@@ -224,12 +236,12 @@ export const guides: Record<string, GuideStep[]> = {
     {
       target: '[data-guide="add-questions"]',
       title: "Add questions here",
-      text: "Write one yourself, or import many from a file. They start as drafts.",
+      text: "Write one yourself, or import many from a file. They can be used right away.",
     },
     {
       target: '[data-guide="questions"]',
-      title: "Then someone checks them",
-      text: "Open a draft, look at its answer and mark it as checked. Only checked questions are used.",
+      title: "Fix what is wrong",
+      text: "Open a question to see its answer, correct it, or retire it so it isn’t used.",
     },
   ],
   Semesters: [
@@ -274,6 +286,7 @@ const hints: Record<string, string[]> = {
   Courses: [
     "Start focus on a course page counts your time towards that course.",
     "Mark a slide as done and its topics fill your machine.",
+    "Add your results after each semester to see your CGPA.",
   ],
   Practice: [
     "One finished session is enough for a focus day.",

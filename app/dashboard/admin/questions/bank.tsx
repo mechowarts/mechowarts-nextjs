@@ -25,19 +25,19 @@ import QuestionPanel from "./question-panel";
 export type Topic = { key: string; text: string };
 
 const states: [QuestionState, string][] = [
-  ["draft", "Drafts"],
+  ["draft", "New"],
   ["checked", "Checked"],
   ["retired", "Retired"],
 ];
 
 const empty: Record<QuestionState, { title: string; text: string }> = {
   draft: {
-    title: "No drafts",
-    text: "New questions wait here until someone checks them.",
+    title: "No new questions",
+    text: "Questions you write or import start here. They can be used right away.",
   },
   checked: {
     title: "No checked questions yet",
-    text: "Open a draft, look at its answer and mark it as checked.",
+    text: "If you are sure of an answer, open the question and mark it as checked.",
   },
   retired: {
     title: "No retired questions",
@@ -46,15 +46,9 @@ const empty: Record<QuestionState, { title: string; text: string }> = {
 };
 
 function title({ draft, checked }: Record<QuestionState, number>) {
-  if (draft)
-    return draft === 1
-      ? "1 question is waiting for a check"
-      : `${draft} questions are waiting for a check`;
-  if (checked)
-    return checked === 1
-      ? "1 question is ready"
-      : `${checked} questions are ready`;
-  return "No questions for this course yet";
+  const ready = draft + checked;
+  if (!ready) return "No questions for this course yet";
+  return ready === 1 ? "1 question is ready" : `${ready} questions are ready`;
 }
 
 /** One line about a question: its topic and the years it was asked. */
@@ -107,7 +101,7 @@ export default function QuestionBank({
       />
       <PageHeader
         title={title(count)}
-        detail="Only checked questions are used in a championship. It needs at least 10 for the coming exams."
+        detail="A championship can use every question that isn’t retired. It needs at least 10 for the coming exams."
         actions={
           <div className="flex flex-wrap gap-2" data-guide="add-questions">
             <Button variant="outline" onClick={() => setAdding("many")}>

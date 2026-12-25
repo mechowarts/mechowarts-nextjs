@@ -35,6 +35,7 @@ export const places: Place[] = [
     tabs: [
       { label: "Theories", href: "/dashboard/theories" },
       { label: "Sessionals", href: "/dashboard/sessionals" },
+      { label: "All semesters", href: "/dashboard/semesters" },
     ],
     keep: ["series", "level"],
   },

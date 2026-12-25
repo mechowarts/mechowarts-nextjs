@@ -79,9 +79,9 @@ it("produces distinct topic identifiers for every imported syllabus", () => {
     if (course.syllabus) expect(keys.length).toBeGreaterThan(0);
   }
 });
-it("limits navigation to one semester in either direction", () => {
+it("opens any of the eight semesters", () => {
   expect(visibleLevel("2-2", "2-1")).toBe("2-1");
   expect(visibleLevel("2-2", "3-1")).toBe("3-1");
-  expect(visibleLevel("2-2", "4-2")).toBe("2-2");
+  expect(visibleLevel("2-2", "4-2")).toBe("4-2");
   expect(visibleLevel("1-1", "invalid")).toBe("1-1");
 });

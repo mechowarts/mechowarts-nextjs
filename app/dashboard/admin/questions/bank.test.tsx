@@ -69,7 +69,7 @@ it("checks a question only after its answer is open, then opens the next", async
   });
   render(bank([question("one", "First"), question("two", "Second")]));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "2 questions are waiting for a check",
+    "3 questions are ready",
   );
   await user.click(button(/First/));
   expect(screen.queryByText("Mark as checked")).toBeNull();
@@ -107,7 +107,7 @@ it("shows what a file would add before adding it", async () => {
   await user.paste("[1, 2, 3]");
   await user.click(button("Check the file"));
   expect(screen.getByText("Too short.")).toBeTruthy();
-  await user.click(button("Add 2 questions to the drafts"));
+  await user.click(button("Add 2 questions"));
   expect(importQuestions).toHaveBeenLastCalledWith({
     course: "EEE 2297",
     rows: [1, 2, 3],

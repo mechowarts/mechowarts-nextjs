@@ -203,7 +203,7 @@ export default function QuestionForm({
       </div>
       <ActionError error={action.error} />
       <Button disabled={action.pending} className="self-start">
-        {action.pending ? "Saving…" : "Save as a draft"}
+        {action.pending ? "Saving…" : "Save question"}
       </Button>
     </form>
   );

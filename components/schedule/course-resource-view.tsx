@@ -144,7 +144,7 @@ export default async function CourseResourceView({
         base={basePath + "?series=" + selectedSeries + "&level="}
         level={selected}
         current={current}
-        levels={levels.filter((l) => visibleLevel(current, l) === l)}
+        levels={levels}
       />
     </>
   );

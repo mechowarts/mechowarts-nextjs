@@ -5,6 +5,7 @@ const sources = {
   focus: "Focus time",
   steady: "Four focus days",
   topic: "Topics learned",
+  cgpa: "Higher CGPA",
 } as const;
 type Source = keyof typeof sources;
 

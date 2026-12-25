@@ -6,7 +6,7 @@
 
 ## Summary
 
-Students earn XP (points that never reset) for focused study, learned topics and a weekly online championship made from previous years' questions. XP raises a level that gets harder each time. Weekly leagues inside each series, plus one for the whole department, compare this week's effort. Badges mark a few real milestones. All of it lives in Practice and Profile, so Today and the course pages stay calm.
+Students earn XP (points that never reset) for a higher CGPA, focused study, learned topics and a weekly online championship made from previous years' questions. XP raises a level that gets harder each time. Weekly leagues inside each series, plus one for the whole department, compare this week's effort. Badges mark a few real milestones. All of it lives in Practice and Profile, so Today and the course pages stay calm.
 
 ## Structure
 
@@ -16,6 +16,7 @@ Students earn XP (points that never reset) for focused study, learned topics and
 | [0002 Championship](./0002-championship.md)   | The question bank, the weekly test, marking and fair play     |
 | [0003 Leagues](./0003-leagues.md)             | Series leagues, moving up and down, and the department league |
 | [0004 Badges](./0004-badges.md)               | The twelve badges and when each is earned                     |
+| [0005 Results and CGPA](./0005-results.md)    | All eight semesters, adding results, and what a rise earns    |
 
 **Shared contract**. Every part follows these rules:
 
@@ -40,13 +41,13 @@ Students earn XP (points that never reset) for focused study, learned topics and
 XP and levels
 
 - **AC-1**: A finished focus minute earns 1 XP, up to 120 a day. Four focus days in a week earn 50 more. A topic earns 10 the first time it is learned, and never again.
-- **AC-2**: Marks and attendance never earn or lose XP.
+- **AC-2**: Class marks and attendance never earn or lose XP. Only a higher CGPA does, under **AC-21**.
 - **AC-3**: Total XP never goes down, even after a student unticks a topic or a semester is archived.
 - **AC-4**: Profile shows the level, the XP left to the next level, and where this week's XP came from. Going from level `n` to the next takes `100 × n` XP.
 
 Championship
 
-- **AC-5**: Managers can add, import, check and retire questions. Only checked questions can appear in a championship.
+- **AC-5**: Managers can add, import, check and retire questions. Every question that is not retired can appear in a championship. Checking is optional, and students can report a wrong answer.
 - **AC-6**: Each active semester has a championship on Friday from 8 PM to 10 PM, with up to 20 questions chosen from the exams of the next 14 days. A Friday inside a vacation is skipped.
 - **AC-7**: A student gets one attempt of 25 minutes. Answers are saved as they go, survive a reload or a lost connection, and count even if the student never presses Submit.
 - **AC-8**: No correct answer or explanation reaches a student's browser before the championship closes.
@@ -62,10 +63,15 @@ Leagues
 - **AC-15**: Topics do not count in a league, because students tick them for themselves.
 - **AC-16**: A department league ranks students of every series together on focus minutes alone.
 
+Results
+
+- **AC-20**: Courses shows all eight semesters. Once a semester is over, a student can add and change their grades, and sees the GPA of that semester and their CGPA. Nobody else can see them.
+- **AC-21**: A semester that raises the CGPA earns 2,000 to 3,000 XP, more than anything else. It is paid once for each semester, is never taken back, and does not count in a league.
+
 Badges and design
 
 - **AC-17**: Twelve badges can be earned. Each is given once, with its date, and is never taken away. Only the student sees their own badges.
-- **AC-18**: Today and the course pages show no XP, level, league or badge. Today may list the championship as an event on Friday.
+- **AC-18**: Today and the course pages show no XP, level, league or badge. Today may list the championship as an event on Friday. The message after saving results may say what they earned.
 - **AC-19**: Every new page works by keyboard, at 320px wide, in dark mode and with reduced motion, and has a page guide and a loading hint.
 
 ## Decision
@@ -78,7 +84,7 @@ A Postgres view (a saved query that acts like a table) turns focus sessions, lea
 
 ## Feature design
 
-**Data model sketch**: nine new tables and one view. Each part holds the fields of its own.
+**Data model sketch**: ten new tables and one view. Each part holds the fields of its own.
 
 | Table                    | Key                          | Belongs to                 | Part         |
 | ------------------------ | ---------------------------- | -------------------------- | ------------ |
@@ -91,6 +97,7 @@ A Postgres view (a saved query that acts like a table) turns focus sessions, lea
 | `championship_entries`   | championship, roll           | a championship             | Championship |
 | `league_weeks`           | roll, week                   | a student                  | Leagues      |
 | `student_badges`         | roll, badge                  | a student                  | Badges       |
+| `semester_results`       | roll, level                  | a student                  | Results      |
 | `xp_daily` (view)        | roll, day, source, amount    | reads the tables above     | XP           |
 
 `question_images` is a small extra table that arrives with pictures, in build step 6.
@@ -132,7 +139,8 @@ Each step ends with something a student or manager can use.
 1. **Done.** Add `topic_xp` and the `xp_daily` view, give past learned topics their XP, and show the level on Profile. Change the rule in `design.md`. Satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-18**
 2. **Done.** Add `settleDue()` and `league_weeks`, then the Leagues page with the series and department tables. Move the ranking out of Stats. Satisfies **AC-13**, **AC-14**, **AC-15**, **AC-16**
 3. **Done.** Add the question tables and the Questions page: add, import, check, retire, with formulas. Satisfies **AC-5**
-4. Draft the first 50 questions for each of the five theories of 2-2 in a private file, import them, and have a person check them. Satisfies **AC-5**, **AC-12**
+4. **Done.** Draft the first 50 questions for each of the five theories of 2-2 in a private file, and import them. Nobody has to check them first. Satisfies **AC-5**, **AC-12**
+   - **Added.** Show all eight semesters on Courses, take the results, work out the CGPA, and pay for a rise. Satisfies **AC-20**, **AC-21**
 5. Add the championship: draw the paper, take the test, close, mark, show results, and feed the XP into the leagues. Satisfies **AC-6**, **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-12**
 6. Add pictures in questions, reports from students, and marking again after a correction. Satisfies **AC-5**, **AC-11**
 7. Add the badges on Profile. Satisfies **AC-17**
@@ -150,7 +158,7 @@ Steps 3 and 4 can start beside step 2, because writing good questions is the slo
 
 **Negative / tradeoffs**:
 
-- Past papers ask students to derive, define and draw, which a computer cannot mark. Someone must turn each one into a question with one right answer, and someone must check it. This is the largest cost in the plan.
+- Past papers ask students to derive, define and draw, which a computer cannot mark. Someone must turn each one into a question with one right answer, and some answers will be wrong until a student reports them. This makes reports (step 6) important soon after the first championship.
 - Anyone who checks questions gives up their place in papers that use them.
 - Without a scheduled job, no phone alert can go out at 8 PM. Students see the championship in the app.
 - Friends sitting together can still share answers.

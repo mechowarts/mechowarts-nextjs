@@ -36,14 +36,15 @@ Two Schedule pages let students view class and exam information, while represent
 
 ### 2. XP, leagues, badges and the weekly championship · in-progress
 
-Students earn XP for focus, learned topics and a weekly online test made from previous years' questions. Levels, weekly leagues and a few badges show the result in Practice and Profile.
-**Done when:** Every student has a level that only grows, each series has weekly leagues, and a championship based on the coming exams runs each Friday with checked questions.
+Students earn XP for focus, learned topics, a higher CGPA and a weekly online test made from previous years' questions. Levels, weekly leagues and a few badges show the result in Practice and Profile.
+**Done when:** Every student has a level that only grows, each series has weekly leagues, and a championship based on the coming exams runs each Friday, and a student can add their results to see their CGPA.
 
 - [x] Design it (spec): `/architect XP, leagues, badges and the weekly championship`
 - [ ] Build it: `/develop XP, leagues, badges and the weekly championship`
   - [x] XP and levels on Profile (AC-1, AC-2, AC-3, AC-4)
   - [x] Leagues for each series and the department (AC-13, AC-14, AC-15, AC-16)
-  - [ ] Question bank with checked questions for 2-2 (AC-5, AC-12)
+  - [x] Question bank with questions for 2-2 (AC-5, AC-12)
+  - [x] All semesters, results and CGPA (AC-20, AC-21)
   - [ ] Weekly championship, from the paper to the results (AC-6, AC-7, AC-8, AC-9, AC-10, AC-11)
   - [ ] Badges, notifications, guides and hints (AC-17, AC-18, AC-19)
 - [ ] Verify it: `/check verify XP, leagues, badges and the weekly championship`

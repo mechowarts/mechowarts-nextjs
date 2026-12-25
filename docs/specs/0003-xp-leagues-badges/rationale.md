@@ -34,6 +34,8 @@ I looked through `D:\Academics\2-2` on 2026-12-25.
 - The calculation questions, common in EEE 2297 and ME 2255, turn into number questions well.
 - Many need a circuit or a waveform, so questions need formulas early and pictures soon after.
 
+> **Changed later.** The owner decided that nobody has to check questions first. Students report a wrong answer, and everyone is marked again. The owner also decided that a higher CGPA should earn the most XP, because better results are the point of the whole app.
+
 > ⚠️ Premise note: "Add previous years' questions and make an online test" hides a step. The questions must be rewritten so a computer can mark them, and each one must be checked. One wrong answer key in a test worth this much XP would cost more trust than a week without a test. The plan therefore treats the question bank as real work with its own page and steps.
 
 ## Options considered

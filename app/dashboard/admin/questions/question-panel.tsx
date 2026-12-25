@@ -60,7 +60,7 @@ export default function QuestionPanel({
         <SheetHeader>
           <SheetTitle>Edit the question</SheetTitle>
           <SheetDescription>
-            {course}. It returns to the drafts, so someone can check it again.
+            {course}. It counts as new again after you save.
           </SheetDescription>
         </SheetHeader>
         <div className="px-6 pb-6">
@@ -157,7 +157,7 @@ export default function QuestionPanel({
               disabled={action.pending}
               onClick={() => move("draft")}
             >
-              Return to drafts
+              Use it again
             </Button>
           ) : (
             answer && (

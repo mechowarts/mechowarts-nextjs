@@ -143,7 +143,7 @@ export default function ImportQuestions({
         {action.pending
           ? "One moment…"
           : report?.good
-            ? `Add ${plural(report.good)} to the drafts`
+            ? `Add ${plural(report.good)}`
             : "Check the file"}
       </Button>
     </div>

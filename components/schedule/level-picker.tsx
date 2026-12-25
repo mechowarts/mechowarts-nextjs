@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import Choice from "@/components/shared/choice";
 
-/** Moves between the current semester and the ones beside it. */
+/** Moves between the eight semesters. */
 export default function LevelPicker({
   base,
   level,

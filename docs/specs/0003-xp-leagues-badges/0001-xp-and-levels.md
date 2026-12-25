@@ -2,16 +2,17 @@
 
 ## Summary
 
-XP comes from three things: focused time, learned topics and the championship. Levels get harder one step at a time. This part covers **AC-1** to **AC-4**.
+XP comes from four things: a higher CGPA, focused time, learned topics and the championship. Levels get harder one step at a time. This part covers **AC-1** to **AC-4**.
 
 ## What earns XP
 
-| Source         | XP                                                      | Counts in a league |
-| -------------- | ------------------------------------------------------- | ------------------ |
-| `focus`        | 1 for each finished minute, up to 120 a day             | Yes                |
-| `steady`       | 50, on the fourth focus day of a week                   | Yes                |
-| `topic`        | 10, the first time a topic is learned                   | No                 |
-| `championship` | Up to 1,500. See [Championship](./0002-championship.md) | Yes                |
+| Source         | XP                                                                                   | Counts in a league |
+| -------------- | ------------------------------------------------------------------------------------ | ------------------ |
+| `focus`        | 1 for each finished minute, up to 120 a day                                          | Yes                |
+| `steady`       | 50, on the fourth focus day of a week                                                | Yes                |
+| `topic`        | 10, the first time a topic is learned                                                | No                 |
+| `championship` | Up to 1,500. See [Championship](./0002-championship.md)                              | Yes                |
+| `cgpa`         | 2,000 to 3,000 for a semester that raises the CGPA. See [Results](./0005-results.md) | No                 |
 
 An ordinary week is about 300 to 400 XP from focus. An ordinary championship is about 700, so it is worth roughly two weeks of focus.
 
@@ -39,6 +40,7 @@ The right hand column assumes about 1,100 XP a week for 26 teaching weeks a year
 - `steady`: 50 on the fourth separate focus day of each week that has one.
 - `topic`: 10 for each row of `topic_xp`, on `earned_on`.
 - `championship`: `championship_entries.xp`, on the day of the championship, once it is settled. This source joins the view in build step 5.
+- `cgpa`: `semester_results.xp`, on the day it was earned.
 
 Always filter the view by `roll`, so the existing `focus_student` index is used.
 
@@ -76,7 +78,7 @@ The migration also fills `topic_xp` from every topic already marked `Learned` un
 - A session from 11:50 PM to 12:15 AM belongs to the day it ends, verifies **AC-1**
 - A paused or cancelled session gives nothing, verifies **AC-1**
 - Learning, unticking and learning a topic again gives 10 XP in total, verifies **AC-1**, **AC-3**
-- Changing a mark or an absence changes no XP, verifies **AC-2**
+- Changing a class mark or an absence changes no XP, verifies **AC-2**
 - Totals of 99, 100, 299 and 300 give levels 1, 2, 2 and 3, verifies **AC-4**
 - One student cannot load another student's sources, verifies **AC-4**
 

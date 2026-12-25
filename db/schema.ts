@@ -682,13 +682,37 @@ export const topicXp = pgTable(
   (t) => [primaryKey({ columns: [t.roll, t.courseId, t.topicKey] })],
 );
 /**
+ * A student's grades in one finished semester. Private to them. `xp` is what a
+ * higher CGPA paid. It never goes down, even when a grade is corrected.
+ */
+export const semesterResults = pgTable(
+  "semester_results",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    level: varchar("level", { length: 3 }).notNull(),
+    /** The letter of each course, by its curriculum code. */
+    grades: jsonb("grades").$type<Record<string, string>>().notNull(),
+    xp: integer("xp").default(0).notNull(),
+    earnedOn: date("earned_on"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roll, t.level] }),
+    check(
+      "semester_results_xp",
+      sql`${t.xp} >= 0 and (${t.xp} > 0) = (${t.earnedOn} is not null)`,
+    ),
+  ],
+);
+/**
  * Every point of XP, counted from the real records. Days are in Dhaka and a
  * week starts on Saturday. Always filter it by roll.
  */
 export const xpDaily = pgView("xp_daily", {
   roll: varchar("roll", { length: 7 }).notNull(),
   day: date("day").notNull(),
-  source: text("source", { enum: ["focus", "steady", "topic"] }).notNull(),
+  source: text("source", {
+    enum: ["focus", "steady", "topic", "cgpa"],
+  }).notNull(),
   amount: integer("amount").notNull(),
 }).as(sql`
   with days as not materialized (
@@ -703,7 +727,9 @@ export const xpDaily = pgView("xp_daily", {
     ) as nth from days
   ) numbered where nth = 4
   union all
-  select roll, earned_on, 'topic', 10 * count(*)::int from topic_xp group by 1, 2`);
+  select roll, earned_on, 'topic', 10 * count(*)::int from topic_xp group by 1, 2
+  union all
+  select roll, earned_on, 'cgpa', xp from semester_results where xp > 0`);
 /** A student's result in one closed week. Rows are never changed. */
 export const leagueWeeks = pgTable(
   "league_weeks",
