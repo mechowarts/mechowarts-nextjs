@@ -12,6 +12,7 @@ const OPEN = [
   "/dashboard/theories",
   "/dashboard/sessionals",
   "/dashboard/semesters",
+  "/dashboard/report-cover",
   "/dashboard/pomodoro",
   "/dashboard/pomodoro/stats",
   "/dashboard/leagues",
