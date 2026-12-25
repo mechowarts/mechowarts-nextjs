@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { readCoverLink } from "@/lib/cover-handoff";
+import { readCoverMemory } from "@/lib/cover-memory";
 import CoverForm from "./cover-form";
 
 vi.mock("@/lib/cover-pdf", () => ({
@@ -71,4 +73,27 @@ it("lets anyone else type, and reads the session from their roll", () => {
   expect(
     screen.getByLabelText("Department", { selector: "button" }).textContent,
   ).toBe("Computer Science & Engineering");
+});
+
+it("sends what they typed to Itqan, and only when it has an address", async () => {
+  render(<CoverForm today="2026-12-25" people={[]} />);
+  expect(screen.queryByRole("link", { name: "Print at Itqan" })).toBeNull();
+  cleanup();
+
+  vi.stubEnv("NEXT_PUBLIC_ITQAN_URL", "https://itqan.example");
+  vi.resetModules();
+  const { default: Form } = await import("./cover-form");
+  render(<Form today="2026-12-25" people={[]} />);
+  fireEvent.change(screen.getByLabelText("Your name"), {
+    target: { value: "Arif Hasan" },
+  });
+  const link = screen.getByRole<HTMLAnchorElement>("link", {
+    name: "Print at Itqan",
+  });
+  expect(readCoverLink(new URL(link.href).hash)).toMatchObject([
+    { name: "Arif Hasan", number: "01", submitted: "2026-12-25" },
+  ]);
+  fireEvent.click(link);
+  expect(readCoverMemory("open").name).toBe("Arif Hasan");
+  vi.unstubAllEnvs();
 });

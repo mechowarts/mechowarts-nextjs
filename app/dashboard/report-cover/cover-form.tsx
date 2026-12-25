@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Plus, Share2, X } from "lucide-react";
+import { Download, Plus, Printer, Share2, X } from "lucide-react";
 import {
   useEffect,
   useState,
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { coverLink } from "@/lib/cover-handoff";
 import {
   clearCoverMemory,
   OPEN,
@@ -63,6 +64,8 @@ const usual: CoverStyle = {
 const departments = Object.values(studentDepartments).sort();
 const nobody: CoverTeacher = { name: "", designation: "", department: "" };
 const loadPdf = () => import("@/lib/cover-pdf");
+/** Where Itqan prints covers. Without it, there is no print button. */
+const itqan = process.env.NEXT_PUBLIC_ITQAN_URL;
 
 function Field({
   id,
@@ -267,6 +270,30 @@ export default function CoverForm({
     };
   };
 
+  /** Keeps what they typed for the next cover. */
+  function remember() {
+    const last = covers[covers.length - 1];
+    const next = {
+      name: name.trim() && name !== ownName ? name : undefined,
+      group,
+      style,
+      numbers: {
+        ...memory.numbers,
+        ...(last.code && last.number
+          ? { [last.code + " " + kind]: last.number }
+          : {}),
+      },
+      ...(student ? {} : typedDetails(last)),
+    };
+    setMemory(next);
+    saveCoverMemory(kept, next);
+    if (!student && course) {
+      // The course now remembers these teachers itself.
+      setLeft([]);
+      setAdded([]);
+    }
+  }
+
   async function make(share: boolean) {
     setBusy(true);
     setProblem("");
@@ -300,26 +327,7 @@ export default function CoverForm({
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
         toast.success("Saved as " + file.name);
       }
-      const last = covers[covers.length - 1];
-      const next = {
-        name: name.trim() && name !== ownName ? name : undefined,
-        group,
-        style,
-        numbers: {
-          ...memory.numbers,
-          ...(last.code && last.number
-            ? { [last.code + " " + kind]: last.number }
-            : {}),
-        },
-        ...(student ? {} : typedDetails(last)),
-      };
-      setMemory(next);
-      saveCoverMemory(kept, next);
-      if (!student && course) {
-        // The course now remembers these teachers itself.
-        setLeft([]);
-        setAdded([]);
-      }
+      remember();
     } catch (error) {
       // Closing the share sheet is not a problem.
       if (!(error instanceof DOMException && error.name === "AbortError"))
@@ -691,7 +699,24 @@ export default function CoverForm({
                 <Share2 aria-hidden /> Share
               </Button>
             )}
+            {itqan && (
+              <Button asChild size="lg" variant="outline" className="text-base">
+                <a
+                  href={coverLink(itqan, covers)}
+                  target="_blank"
+                  rel="noopener"
+                  onClick={remember}
+                >
+                  <Printer aria-hidden /> Print at Itqan
+                </a>
+              </Button>
+            )}
           </div>
+          {itqan && report && covers.length === 1 && (
+            <p className="text-muted-foreground text-sm">
+              Itqan gets the cover. Add your report to the order there.
+            </p>
+          )}
           {!student && (
             <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-sm">
               <p>
