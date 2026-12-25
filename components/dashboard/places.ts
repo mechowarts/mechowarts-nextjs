@@ -38,6 +38,7 @@ export const places: Place[] = [
       { label: "Sessionals", href: "/dashboard/sessionals" },
       { label: "Notes", href: "/dashboard/notes" },
       { label: "All semesters", href: "/dashboard/semesters" },
+      { label: "Report cover", href: "/dashboard/report-cover" },
     ],
     keep: ["series", "level"],
   },

@@ -86,6 +86,23 @@ export const guides: Record<string, GuideStep[]> = {
       text: "Slides, books and videos the owner chose.",
     },
   ],
+  "Report cover": [
+    {
+      target: '[data-guide="cover-course"]',
+      title: "Start with the course",
+      text: "Its teachers, your last lab and your next one fill in by themselves.",
+    },
+    {
+      target: '[data-guide="cover-more"]',
+      title: "Several reports to hand in?",
+      text: "Add each experiment and download all the covers in one file.",
+    },
+    {
+      target: '[data-guide="cover-report"]',
+      title: "Skip joining files by hand",
+      text: "Choose your finished report and the cover becomes its first page.",
+    },
+  ],
   "All semesters": [
     {
       target: '[data-guide="add-results"]',
