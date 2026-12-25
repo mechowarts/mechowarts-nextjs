@@ -2,30 +2,69 @@
 
 import { useId, useState } from "react";
 import Choice from "@/components/shared/choice";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CourseOption } from "@/lib/schedule/curriculum";
 import { levels } from "@/lib/schedule/topics";
 
+// About what fits in the list without scrolling.
+const FEW = 6;
+
 /** Things to tick in a form, in a list that scrolls when it is long. */
 export function TickList({
   legend,
+  search: hint,
   options,
   chosen,
   onChange,
 }: {
   legend: string;
+  /** What the search box says. It only shows above a long list. */
+  search: string;
   /** Nothing while they are on their way. */
   options: { value: string; label: string }[] | null;
   chosen: string[];
   onChange: (chosen: string[]) => void;
 }) {
+  const [search, setSearch] = useState("");
   if (options && !options.length) return null;
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = options?.filter(({ label }) => {
+    const text = label.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-medium">{legend}</legend>
-      {options ? (
+      <legend className="mb-2 text-sm font-medium">
+        {legend}{" "}
+        <span
+          className="text-muted-foreground font-normal whitespace-nowrap"
+          aria-live="polite"
+        >
+          {!!chosen.length && chosen.length + " chosen"}
+        </span>
+      </legend>
+      {options && options.length > FEW && (
+        <Input
+          type="search"
+          aria-label={hint}
+          placeholder={hint}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter would send the whole form.
+            if (event.key === "Enter") event.preventDefault();
+          }}
+        />
+      )}
+      {matches ? (
         <div className="border-line divide-line max-h-60 divide-y overflow-y-auto overscroll-contain border-y">
-          {options.map(({ value, label }) => (
+          {!matches.length && (
+            <p role="status" className="text-muted-foreground py-3 text-sm">
+              Nothing matches “{search.trim()}”.
+            </p>
+          )}
+          {matches.map(({ value, label }) => (
             <label
               key={value}
               className="hover:bg-muted flex min-h-11 cursor-pointer items-center gap-3 py-2 pr-2 text-base"
@@ -113,6 +152,8 @@ export default function CourseTopics({
       </div>
       {course && (
         <TickList
+          key={course}
+          search="Search topics"
           legend="Topics. Choose none for the whole course."
           options={
             topics && topics.map((topic) => ({ value: topic, label: topic }))

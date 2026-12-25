@@ -278,12 +278,16 @@ export default function NoteForm({
       {course && extras && (
         <>
           <TickList
+            key={course + "slides"}
+            search="Search slides"
             legend="Slides that go with them"
             options={files(extras.slides)}
             chosen={slides}
             onChange={setSlides}
           />
           <TickList
+            key={course + "books"}
+            search="Search books"
             legend="Books that go with them"
             options={files(extras.books)}
             chosen={books}
