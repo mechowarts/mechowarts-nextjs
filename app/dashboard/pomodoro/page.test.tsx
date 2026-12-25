@@ -16,7 +16,12 @@ vi.mock("@/lib/focus/actions", () => ({ changeTimer: vi.fn() }));
 vi.mock("@/lib/focus/data", () => ({
   activeTimer: async () => ({ session: null, now: 0 }),
   tags: async () => [{ id: "one", code: "MTE 3101", title: "Control Systems" }],
-  focusToday: async () => ({ count: 0, minutes: 0 }),
+  focusToday: async () => ({
+    count: 0,
+    minutes: 0,
+    lastId: null,
+    lastXp: 0,
+  }),
   focusStats: vi.fn(async () => ({
     today: 25,
     minutes: 75,

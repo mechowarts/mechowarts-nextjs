@@ -14,11 +14,13 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { cache } from "react";
 import { getScheduleDb } from "@/db";
 import { courses, semesters, focusSessions as sessions } from "@/db/schema";
 import { addDays, weekStartFor, todayInDhaka } from "@/lib/schedule/dates";
 import type { CourseIds } from "@/lib/schedule/queries";
+import { focusXp } from "@/lib/xp/levels";
 
 export function tags(series: string) {
   return getScheduleDb()
@@ -82,10 +84,17 @@ export async function focusDays(roll: string, now = new Date()) {
     return { date, done: focused.has(date) };
   });
 }
+const newest = <T>(column: PgColumn) =>
+  sql<T | null>`(array_agg(${column} order by ${sessions.endsAt} desc))[1]`;
 /** What was finished today, for the line under the timer. */
 export async function focusToday(roll: string, now = new Date()) {
   const [row] = await getScheduleDb()
-    .select({ count: count(), minutes: total })
+    .select({
+      count: count(),
+      minutes: total,
+      lastId: newest<string>(sessions.id),
+      last: newest<number>(sessions.minutes),
+    })
     .from(sessions)
     .where(
       and(
@@ -94,7 +103,13 @@ export async function focusToday(roll: string, now = new Date()) {
         lte(sessions.endsAt, now),
       ),
     );
-  return { count: row?.count ?? 0, minutes: row?.minutes ?? 0 };
+  const minutes = row?.minutes ?? 0;
+  return {
+    count: row?.count ?? 0,
+    minutes,
+    lastId: row?.lastId ?? null,
+    lastXp: focusXp(minutes) - focusXp(minutes - (row?.last ?? 0)),
+  };
 }
 export async function focusStats(roll: string, now = new Date()) {
   const today = todayInDhaka(now);

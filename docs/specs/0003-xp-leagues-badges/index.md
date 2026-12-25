@@ -1,0 +1,173 @@
+# 0003. XP, leagues, badges and the weekly championship
+
+**Date**: 2026-12-25
+**Status**: In Progress
+**Decision record**: [rationale.md](./rationale.md)
+
+## Summary
+
+Students earn XP (points that never reset) for focused study, learned topics and a weekly online championship made from previous years' questions. XP raises a level that gets harder each time. Weekly leagues inside each series, plus one for the whole department, compare this week's effort. Badges mark a few real milestones. All of it lives in Practice and Profile, so Today and the course pages stay calm.
+
+## Structure
+
+| Part                                          | What it settles                                               |
+| --------------------------------------------- | ------------------------------------------------------------- |
+| [0001 XP and levels](./0001-xp-and-levels.md) | What earns XP, how it is counted, and the level sums          |
+| [0002 Championship](./0002-championship.md)   | The question bank, the weekly test, marking and fair play     |
+| [0003 Leagues](./0003-leagues.md)             | Series leagues, moving up and down, and the department league |
+| [0004 Badges](./0004-badges.md)               | The twelve badges and when each is earned                     |
+
+**Shared contract**. Every part follows these rules:
+
+- A player is a roll number, never a login. Someone who uses both the Google and the roll login has one total.
+- XP is read only from the `xp_daily` view. No page adds up points in its own way.
+- A day is a day in Dhaka. A week runs from Saturday to Friday, as `weekStartFor` already does.
+- There is no scheduled job. `settleDue()` finishes anything overdue when someone next opens the app. It closes championships first, then leagues.
+- Settling is safe to repeat. Two people opening the app at the same second get one result.
+- Total XP never goes down.
+
+## Requirements
+
+**User stories**:
+
+- As a student, I want my study to add up to something so that I keep going through the semester.
+- As a student, I want a weekly test on what my next exams cover so that I practise real questions early.
+- As a student, I want to compare this week with my series so that a slow start last month does not matter.
+- As a content manager, I want to prepare and check questions in one place so that the championship is correct and fair.
+
+**Acceptance criteria**:
+
+XP and levels
+
+- **AC-1**: A finished focus minute earns 1 XP, up to 120 a day. Four focus days in a week earn 50 more. A topic earns 10 the first time it is learned, and never again.
+- **AC-2**: Marks and attendance never earn or lose XP.
+- **AC-3**: Total XP never goes down, even after a student unticks a topic or a semester is archived.
+- **AC-4**: Profile shows the level, the XP left to the next level, and where this week's XP came from. Going from level `n` to the next takes `100 × n` XP.
+
+Championship
+
+- **AC-5**: Managers can add, import, check and retire questions. Only checked questions can appear in a championship.
+- **AC-6**: Each active semester has a championship on Friday from 8 PM to 10 PM, with up to 20 questions chosen from the exams of the next 14 days. A Friday inside a vacation is skipped.
+- **AC-7**: A student gets one attempt of 25 minutes. Answers are saved as they go, survive a reload or a lost connection, and count even if the student never presses Submit.
+- **AC-8**: No correct answer or explanation reaches a student's browser before the championship closes.
+- **AC-9**: After closing, a student sees their mark, their place, every answer with its explanation, and the years it was asked. The first ten places are listed by name. Everyone else sees only their own place.
+- **AC-10**: Someone who has seen the answer of a question in the paper can still play, but is outside the ranking.
+- **AC-11**: A wrong answer key can be corrected after closing. Everyone is marked again and nobody loses XP.
+- **AC-12**: With fewer than 10 usable questions there is no championship that week, and the page says so plainly.
+
+Leagues
+
+- **AC-13**: Each series has three leagues, Aluminium, Steel and Titanium. Everyone starts in Aluminium. The table shows names and this week's XP.
+- **AC-14**: When a week ends, the top fifth of each league moves up and the bottom fifth moves down. A student with no XP that week stays where they are.
+- **AC-15**: Topics do not count in a league, because students tick them for themselves.
+- **AC-16**: A department league ranks students of every series together on focus minutes alone.
+
+Badges and design
+
+- **AC-17**: Twelve badges can be earned. Each is given once, with its date, and is never taken away. Only the student sees their own badges.
+- **AC-18**: Today and the course pages show no XP, level, league or badge. Today may list the championship as an event on Friday.
+- **AC-19**: Every new page works by keyboard, at 320px wide, in dark mode and with reduced motion, and has a page guide and a loading hint.
+
+## Decision
+
+**Chosen option**: Option 2, count XP from the records that already exist, and store only what cannot be worked out later.
+
+A Postgres view (a saved query that acts like a table) turns focus sessions, learned topics and championship results into one list of XP. Championships and league weeks are closed the next time someone opens the app.
+
+**Implementation skills**: `drizzle-orm-patterns` (`giuseppe-trisciuoglio/developer-kit`, `.agents/skills/drizzle-orm-patterns/`) · `zod` (`pproenca/dot-skills`, `.agents/skills/zod/`) · `react-hook-form` (`pproenca/dot-skills`, `.agents/skills/react-hook-form/`) · `shadcn` (`shadcn-ui/ui`, `.agents/skills/shadcn/`) · `web-rules` (`pproenca/dot-skills`, `.agents/skills/web-rules/`)
+
+## Feature design
+
+**Data model sketch**: nine new tables and one view. Each part holds the fields of its own.
+
+| Table                    | Key                          | Belongs to                 | Part         |
+| ------------------------ | ---------------------------- | -------------------------- | ------------ |
+| `topic_xp`               | roll, course, topic          | a student                  | XP           |
+| `questions`              | id                           | a curriculum course        | Championship |
+| `question_seen`          | question, roll               | a question                 | Championship |
+| `question_reports`       | question, roll               | a question                 | Championship |
+| `championships`          | id, one per semester and day | a semester                 | Championship |
+| `championship_questions` | championship, position       | a championship, a question | Championship |
+| `championship_entries`   | championship, roll           | a championship             | Championship |
+| `league_weeks`           | roll, week                   | a student                  | Leagues      |
+| `student_badges`         | roll, badge                  | a student                  | Badges       |
+| `xp_daily` (view)        | roll, day, source, amount    | reads the tables above     | XP           |
+
+`question_images` is a small extra table that arrives with pictures, in build step 6.
+
+**API surface**: server actions in `lib/xp`, `lib/championship`, `lib/leagues` and `lib/badges`, all behind `getScheduleAccess()`. Each part lists its own.
+
+**Where it shows**:
+
+| Place    | Tabs                                                                                  |
+| -------- | ------------------------------------------------------------------------------------- |
+| Practice | Focus timer, Championship, Leagues, Stats                                             |
+| Profile  | My profile gains the level and badges. Managers also get Questions                    |
+| Bell     | Championship open, results ready, moved league, new badge. No message for a new level |
+| Today    | One row under the classes of the day on a championship Friday. Nothing else           |
+| People   | The side panel of a student shows their level                                         |
+
+The list on Stats called "Series this week" moves to Leagues, so there is one ranking and not two.
+
+**Change to `design.md`**: replace the line that begins "Do not add mascots, coins, points" with:
+
+> Do not add mascots, coins, confetti or "boss" wording. XP, levels, leagues and badges live in Practice and Profile, never on Today or a course page. Show one of them at a time, as a plain sentence and at most one bar.
+
+**Key invariants**:
+
+- One total for each roll, and it only grows.
+- A championship has one entry for each student and one paper for each semester and day.
+- Nothing settles twice.
+
+**Security model**: XP and league places are visible inside the app to signed in, approved students. Badges, topic progress, marks and wrong answers stay private to the student. Questions and answers are for managers only until a championship closes. Each part has the details.
+
+**Configuration required**: none. No new service, key or scheduled job.
+
+**Critical test scenarios**: listed in each part.
+
+## Build plan
+
+Each step ends with something a student or manager can use.
+
+1. **Done.** Add `topic_xp` and the `xp_daily` view, give past learned topics their XP, and show the level on Profile. Change the rule in `design.md`. Satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-18**
+2. Add `settleDue()` and `league_weeks`, then the Leagues page with the series and department tables. Move the ranking out of Stats. Satisfies **AC-13**, **AC-14**, **AC-15**, **AC-16**
+3. Add the question tables and the Questions page: add, import, check, retire, with formulas. Satisfies **AC-5**
+4. Draft the first 50 questions for each of the five theories of 2-2 in a private file, import them, and have a person check them. Satisfies **AC-5**, **AC-12**
+5. Add the championship: draw the paper, take the test, close, mark, show results, and feed the XP into the leagues. Satisfies **AC-6**, **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-12**
+6. Add pictures in questions, reports from students, and marking again after a correction. Satisfies **AC-5**, **AC-11**
+7. Add the badges on Profile. Satisfies **AC-17**
+8. Add the notifications, the Friday row on Today, and the guides and hints, then check every new page. Satisfies **AC-18**, **AC-19**
+
+Steps 3 and 4 can start beside step 2, because writing good questions is the slowest part.
+
+## Consequences
+
+**Positive**:
+
+- XP cannot drift from the truth, because it is counted from the real records.
+- Focus time from before the launch counts, so nobody starts from nothing.
+- The question bank can later power daily practice on any topic.
+
+**Negative / tradeoffs**:
+
+- Past papers ask students to derive, define and draw, which a computer cannot mark. Someone must turn each one into a question with one right answer, and someone must check it. This is the largest cost in the plan.
+- Anyone who checks questions gives up their place in papers that use them.
+- Without a scheduled job, no phone alert can go out at 8 PM. Students see the championship in the app.
+- Friends sitting together can still share answers.
+
+**Neutral**:
+
+- Practice grows from two tabs to four.
+- KaTeX (a library that draws formulas) becomes a new dependency.
+
+## Follow-up
+
+- [ ] Daily practice from the question bank, which would let Today's button say "Practise convolution".
+- [ ] More shared activities for the department league, such as a general quiz or series against series.
+- [ ] Papers for the other seven semesters.
+- [ ] Ask the students who typed the question analyses before using their work, and credit them.
+- [ ] Phone alerts at opening time, if the hosting plan allows a scheduled job.
+
+## Rationale
+
+See [rationale.md](./rationale.md).

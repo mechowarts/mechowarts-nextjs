@@ -14,7 +14,8 @@ import {
   useFocusSession,
   type FocusSession,
 } from "@/lib/focus/store";
-import type { activeTimer, tags } from "@/lib/focus/data";
+import type { activeTimer, focusToday, tags } from "@/lib/focus/data";
+import { FOCUS_XP_LIMIT } from "@/lib/xp/levels";
 
 const TICKS = 60;
 
@@ -84,12 +85,12 @@ export default function FocusTimer({
   initial: Awaited<ReturnType<typeof activeTimer>>["session"];
   selected?: string;
   /** Sessions finished today. */
-  today: { count: number; minutes: number };
+  today: Awaited<ReturnType<typeof focusToday>>;
   serverNow: number;
 }) {
   const router = useRouter();
   const current = useFocusSession({ session: initial, now: serverNow });
-  const { breakEndsAt, finished, setBreak, sync } = useFocus();
+  const { breakEndsAt, finished, endedId, setBreak, sync } = useFocus();
   // Buttons respond at once. The server's answer replaces this guess.
   const [guess, setGuess] = useState<{ session: FocusSession | null }>();
   const session = guess ? guess.session : current;
@@ -103,10 +104,20 @@ export default function FocusTimer({
   const [now, setNow] = useState(serverNow);
   const pending = !!guess;
   const [error, setError] = useState("");
+  // Until the server has counted the session, its XP is not known.
+  const earned = today.lastId && today.lastId === endedId ? today.lastXp : 0;
+  const limit =
+    today.minutes >= FOCUS_XP_LIMIT
+      ? " You have earned all the focus XP for today."
+      : "";
   const notice =
     error ||
     (finished === "focus"
-      ? "Focus complete. Your study time has been recorded."
+      ? "Focus complete." +
+        (earned
+          ? ` You earned ${earned} XP.`
+          : " Your study time has been recorded.") +
+        limit
       : finished === "break"
         ? "Break over. Ready to focus?"
         : "");
@@ -290,7 +301,8 @@ export default function FocusTimer({
             ? duration(today.minutes) +
               " today in " +
               today.count +
-              (today.count === 1 ? " session." : " sessions.")
+              (today.count === 1 ? " session." : " sessions.") +
+              limit
             : "Only finished sessions count toward your totals.")}
       </p>
     </section>

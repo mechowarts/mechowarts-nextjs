@@ -30,6 +30,7 @@ import {
 import { rollPattern } from "@/lib/roll-credentials";
 import { approvedRoll, verifiedClerkStudent } from "@/lib/student-directory";
 import { notifySchedulePublished } from "@/lib/notifications/events";
+import { earnTopicXp } from "@/lib/xp/data";
 
 import {
   canEditContent,
@@ -2612,6 +2613,7 @@ async function writeTopicStudy(
       target: [table.userId, table.courseId, table.topicKey],
       set: { status },
     });
+  if (status === "Learned") await earnTopicXp(tx, userId, courseId, keys);
 }
 
 export async function setTopicStudyAction(input: {

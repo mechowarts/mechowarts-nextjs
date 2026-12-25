@@ -1,6 +1,6 @@
 import Directory from "../directory";
 import Link from "next/link";
-import { MessageSquare, UserRoundPen } from "lucide-react";
+import { ChevronsUp, MessageSquare, UserRoundPen } from "lucide-react";
 import EmptyNote from "@/components/shared/empty-note";
 import { Button } from "@/components/ui/button";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
@@ -10,6 +10,7 @@ import {
   type ProfileFieldRow,
 } from "@/lib/student-profile-data";
 import { visibleDetails } from "@/lib/student-profile";
+import { loadLevels } from "@/lib/xp/data";
 import PersonCard from "@/components/shared/person-card";
 import PersonDetails from "@/components/shared/person-details";
 import { profileIcons } from "@/components/shared/profile-icons";
@@ -41,6 +42,7 @@ export default async function FamilyStudentsPage() {
       ? [{ ...person, fields, series: person.roll.slice(0, 2) }]
       : [];
   });
+  const levels = await loadLevels(shared.map((p) => p.roll));
   const series = [...new Set(shared.map((p) => p.series))].sort().reverse();
   return (
     <div className="mx-auto flex max-w-[90rem] flex-col gap-6">
@@ -82,15 +84,21 @@ export default async function FamilyStudentsPage() {
                 ],
                 card: (
                   <PersonCard name={p.name} photo={p.image} detail={p.roll}>
-                    {p.fields.length ? (
-                      <PersonDetails
-                        lines={p.fields.map((field) => ({
+                    <PersonDetails
+                      lines={[
+                        ...p.fields.map((field) => ({
                           icon: profileIcons[field.key],
                           label: field.label,
                           text: field.value,
-                        }))}
-                      />
-                    ) : (
+                        })),
+                        {
+                          icon: ChevronsUp,
+                          label: "Level",
+                          text: String(levels.get(p.roll) ?? 1),
+                        },
+                      ]}
+                    />
+                    {!p.fields.length && (
                       <p className="text-muted-foreground text-base">
                         No other details shared yet.
                       </p>

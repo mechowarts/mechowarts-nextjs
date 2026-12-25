@@ -9,15 +9,17 @@ import { useFocus } from "@/lib/focus/store";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/focus/actions", () => ({ changeTimer: vi.fn() }));
 vi.mock("@/lib/focus/chime", () => ({ prepareChime: vi.fn() }));
-beforeEach(() => useFocus.setState({ asOf: 0, session: null, finished: null }));
+beforeEach(() =>
+  useFocus.setState({ asOf: 0, session: null, finished: null, endedId: null }),
+);
 afterEach(cleanup);
 
-const timer = () => (
+const timer = (minutes = 50) => (
   <FocusTimer
     roll="2408020"
     courses={[]}
     initial={null}
-    today={{ count: 2, minutes: 50 }}
+    today={{ count: 2, minutes, lastId: "last", lastXp: 25 }}
     serverNow={1}
   />
 );
@@ -68,4 +70,19 @@ it("goes back to the last known timer when the change fails", async () => {
   await user.click(button("Start focus")!);
   expect(button("Start focus")?.disabled).toBe(false);
   expect(screen.getByText(/Couldn’t update the timer/)).toBeTruthy();
+});
+
+it("says what a session earned, and when the day is full", () => {
+  const { rerender } = render(timer());
+  act(() => useFocus.setState({ finished: "focus", endedId: "last" }));
+  expect(screen.getByText("Focus complete. You earned 25 XP.")).toBeTruthy();
+  rerender(timer(125));
+  expect(screen.getByRole("status").textContent).toContain(
+    "You have earned all the focus XP for today.",
+  );
+  // The server has not counted the newest session yet.
+  act(() => useFocus.setState({ endedId: "newer" }));
+  expect(screen.getByRole("status").textContent).toContain(
+    "Your study time has been recorded.",
+  );
 });

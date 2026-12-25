@@ -20,7 +20,7 @@ It must feel grown up and be quick to use. When the idea and clarity disagree, c
 4. **Colour has a job.** Teal means tap here. Brass means earned. Red means a problem. Nothing else uses them.
 5. **Progress never gets in the way.** It cannot block, delay or hide a class time, a mark or a file.
 
-Do not add mascots, coins, points, confetti, scoreboards or "boss" wording. Series rankings live in Practice, never on Today.
+Do not add mascots, coins, confetti or "boss" wording. XP, levels, leagues and badges live in Practice and Profile, never on Today or a course page. Show one of them at a time, as a plain sentence and at most one bar.
 
 ## Colour
 

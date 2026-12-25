@@ -176,6 +176,13 @@
       "when": 1798155930415,
       "tag": "0024_notification_states",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798164837741,
+      "tag": "0025_xp",
+      "breakpoints": true
     }
   ]
 }

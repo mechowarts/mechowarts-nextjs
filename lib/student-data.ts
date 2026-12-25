@@ -51,6 +51,10 @@ export async function studentDataId(profile: StudentProfile) {
        select distinct on (course_id,topic_key) ${key},course_id,topic_key,status
        from private_topic_progress where user_id in (${ids})
        order by course_id,topic_key,(status='Learned') desc on conflict do nothing
+     ), earned as (
+       insert into topic_xp(roll,course_id,topic_key)
+       select distinct ${roll},course_id,topic_key from private_topic_progress
+       where user_id in (${ids}) and status='Learned' on conflict do nothing
      ), slides as (
        insert into private_slide_progress(user_id,slide_id,status)
        select distinct on (slide_id) ${key},slide_id,status from private_slide_progress

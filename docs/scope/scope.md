@@ -9,9 +9,10 @@ _These are recommendations to keep your build orderly. You can skip anything tha
 
 ## At a glance
 
-| #   | Feature  | Phase   | Status |
-| --- | -------- | ------- | ------ |
-| 1   | Schedule | Slice 1 | done   |
+| #   | Feature                                         | Phase   | Status      |
+| --- | ----------------------------------------------- | ------- | ----------- |
+| 1   | Schedule                                        | Slice 1 | done        |
+| 2   | XP, leagues, badges and the weekly championship | Slice 2 | in-progress |
 
 ## Slice 1: Schedule
 
@@ -30,6 +31,25 @@ Two Schedule pages let students view class and exam information, while represent
 - [x] Test it: `/test Schedule`
       Spec [0001](../specs/0001-schedule/index.md)
       Code [app/dashboard/schedule](../app/dashboard/schedule)
+
+## Slice 2: Practice that adds up
+
+### 2. XP, leagues, badges and the weekly championship · in-progress
+
+Students earn XP for focus, learned topics and a weekly online test made from previous years' questions. Levels, weekly leagues and a few badges show the result in Practice and Profile.
+**Done when:** Every student has a level that only grows, each series has weekly leagues, and a championship based on the coming exams runs each Friday with checked questions.
+
+- [x] Design it (spec): `/architect XP, leagues, badges and the weekly championship`
+- [ ] Build it: `/develop XP, leagues, badges and the weekly championship`
+  - [x] XP and levels on Profile (AC-1, AC-2, AC-3, AC-4)
+  - [ ] Leagues for each series and the department (AC-13, AC-14, AC-15, AC-16)
+  - [ ] Question bank with checked questions for 2-2 (AC-5, AC-12)
+  - [ ] Weekly championship, from the paper to the results (AC-6, AC-7, AC-8, AC-9, AC-10, AC-11)
+  - [ ] Badges, notifications, guides and hints (AC-17, AC-18, AC-19)
+- [ ] Verify it: `/check verify XP, leagues, badges and the weekly championship`
+- [ ] Test it: `/test XP, leagues, badges and the weekly championship`
+      Spec [0003](../specs/0003-xp-leagues-badges/index.md)
+      Code [lib/xp](../../lib/xp)
 
 ## Legend
 

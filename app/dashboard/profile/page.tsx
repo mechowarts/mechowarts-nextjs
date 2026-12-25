@@ -16,6 +16,8 @@ import {
   toggleDashboardEdit,
 } from "@/lib/schedule/dashboard-access";
 import { getScheduleAccess } from "@/lib/schedule/access";
+import { loadXp } from "@/lib/xp/data";
+import Level from "./level";
 
 export const metadata = { title: "My profile" };
 
@@ -25,10 +27,11 @@ export default async function ProfilePage() {
   if (!session?.allowed || session.pendingApproval || !session.profile)
     return null;
   const roll = studentRoll(session.profile);
-  const [rows, access, dashboard] = await Promise.all([
+  const [rows, access, dashboard, xp] = await Promise.all([
     getProfileFieldRows(roll),
     getScheduleAccess(),
     getDashboardAccess(),
+    loadXp(roll),
   ]);
   const audience = rows.find((r) => r.fieldKey === "profile")?.visibility;
   const initial = {} as Record<
@@ -52,20 +55,27 @@ export default async function ProfilePage() {
   return (
     // On phones the settings follow the form, so the details come first.
     <div className="mx-auto grid max-w-[70rem] gap-x-16 gap-y-8 lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-      <header className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
-        <PersonAvatar size="xl" name={fullName} photo={imageUrl ?? undefined} />
-        <div className="grid gap-1">
-          <h1 className="text-title text-ink wrap-anywhere">{fullName}</h1>
-          <p className="text-muted-foreground text-base tabular-nums">
-            {roll} · {roll.slice(0, 2)} Series
-          </p>
-          {email && (
-            <p className="text-muted-foreground text-sm wrap-anywhere">
-              {email}
+      <div className="grid gap-8">
+        <header className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
+          <PersonAvatar
+            size="xl"
+            name={fullName}
+            photo={imageUrl ?? undefined}
+          />
+          <div className="grid gap-1">
+            <h1 className="text-title text-ink wrap-anywhere">{fullName}</h1>
+            <p className="text-muted-foreground text-base tabular-nums">
+              {roll} · {roll.slice(0, 2)} Series
             </p>
-          )}
-        </div>
-      </header>
+            {email && (
+              <p className="text-muted-foreground text-sm wrap-anywhere">
+                {email}
+              </p>
+            )}
+          </div>
+        </header>
+        <Level xp={xp} />
+      </div>
       <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <StudentProfileForm
           key={roll}
