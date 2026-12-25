@@ -27,7 +27,6 @@ export default async function FocusStatsPage() {
     return { date, minutes: stats.daily[date] ?? 0 };
   });
   const longest = Math.max(...days.map((day) => day.minutes));
-  const best = stats.leaders[0]?.minutes ?? 0;
   return (
     <div className="mx-auto flex max-w-[70rem] flex-col gap-10">
       <PageHeader
@@ -116,70 +115,26 @@ export default async function FocusStatsPage() {
           ))}
         </div>
       </section>
-      <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
-        <section data-guide="by-course">
-          <h2 className="text-section mb-2">Time by course</h2>
-          {stats.courses.length ? (
-            <ul className="border-line divide-line divide-y border-y tabular-nums">
-              {stats.courses.map(({ name, minutes }) => (
-                <li key={name} className="flex flex-col gap-2 py-3 text-base">
-                  <span className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0 wrap-anywhere">{name}</span>
-                    <span className="shrink-0 text-sm">
-                      {duration(minutes)}
-                    </span>
-                  </span>
-                  <ProgressTrack plain done={minutes} total={stats.minutes} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground border-line border-y py-4 text-base">
-              Choose a course on the timer and its time is counted here.
-            </p>
-          )}
-        </section>
-        <section>
-          <h2 className="text-section mb-2">
-            {access.ownSeries} Series this week
-          </h2>
-          {stats.leaders.length ? (
-            <ol className="border-line divide-line divide-y border-y tabular-nums">
-              {stats.leaders.map((p) => {
-                const own = p.roll === roll;
-                return (
-                  <li
-                    key={p.roll}
-                    className={cn(
-                      "grid min-h-13 grid-cols-[1.5rem_5rem_minmax(0,1fr)_5.5rem] items-center gap-3 px-2 py-2 text-base",
-                      own && "bg-selected font-semibold",
-                    )}
-                  >
-                    <span className="text-muted-foreground">
-                      {/* Equal time shares a rank. */}
-                      {stats.leaders.filter((o) => o.minutes > p.minutes)
-                        .length + 1}
-                    </span>
-                    <span>{own ? "You" : p.roll}</span>
-                    <ProgressTrack plain done={p.minutes} total={best} />
-                    <span className="text-right text-sm">
-                      {duration(p.minutes)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p className="text-muted-foreground border-line border-y py-4 text-base">
-              Nobody in your series has finished a session yet this week.
-            </p>
-          )}
-          <p className="text-muted-foreground mt-3 max-w-prose text-sm">
-            Your series sees your roll and total time, never your courses. The
-            list starts again every Saturday.
+      <section data-guide="by-course">
+        <h2 className="text-section mb-2">Time by course</h2>
+        {stats.courses.length ? (
+          <ul className="border-line divide-line divide-y border-y tabular-nums">
+            {stats.courses.map(({ name, minutes }) => (
+              <li key={name} className="flex flex-col gap-2 py-3 text-base">
+                <span className="flex items-baseline justify-between gap-4">
+                  <span className="min-w-0 wrap-anywhere">{name}</span>
+                  <span className="shrink-0 text-sm">{duration(minutes)}</span>
+                </span>
+                <ProgressTrack plain done={minutes} total={stats.minutes} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground border-line border-y py-4 text-base">
+            Choose a course on the timer and its time is counted here.
           </p>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

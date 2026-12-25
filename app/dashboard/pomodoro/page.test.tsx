@@ -29,7 +29,6 @@ vi.mock("@/lib/focus/data", () => ({
     week: "2026-12-19",
     daily: { "2026-12-20": 50, "2026-12-22": 25 },
     courses: [{ name: "Control Systems", minutes: 75 }],
-    leaders: [{ roll: "2308001", minutes: 75 }],
   })),
 }));
 afterEach(() => {
@@ -43,7 +42,7 @@ it("shows the course code and leaves the leaderboard to the stats page", async (
   );
   expect(focusStats).not.toHaveBeenCalled();
 });
-it("shows personal totals and series rankings on the stats route", async () => {
+it("shows only personal totals on the stats route", async () => {
   render(await Stats());
   expect(focusStats).toHaveBeenCalledWith("2308001");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
@@ -56,7 +55,4 @@ it("shows personal totals and series rankings on the stats route", async () => {
   expect(days).toContain("50 min");
   expect(days).toContain("no focus time");
   expect(screen.getByText("Control Systems")).toBeTruthy();
-  expect(screen.getByText("You").parentElement?.textContent).toContain(
-    "1 h 15 min",
-  );
 });

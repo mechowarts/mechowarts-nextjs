@@ -3,13 +3,11 @@ import {
   and,
   asc,
   count,
-  desc,
   eq,
   gt,
   gte,
   inArray,
   isNull,
-  like,
   lte,
   or,
   sql,
@@ -115,36 +113,21 @@ export async function focusStats(roll: string, now = new Date()) {
   const today = todayInDhaka(now);
   const week = weekStartFor(today);
   const start = new Date(week + "T00:00:00+06:00");
-  const db = getScheduleDb();
-  const [leaders, days] = await Promise.all([
-    db
-      .select({ roll: sessions.roll, minutes: total })
-      .from(sessions)
-      .where(
-        and(
-          like(sessions.roll, roll.slice(0, 2) + "%"),
-          gte(sessions.endsAt, start),
-          lte(sessions.endsAt, now),
-        ),
-      )
-      .groupBy(sessions.roll)
-      .orderBy(desc(total), sessions.roll),
-    db
-      .select({
-        minutes: sessions.minutes,
-        end: sessions.endsAt,
-        course: courses.title,
-      })
-      .from(sessions)
-      .leftJoin(courses, eq(courses.id, sessions.courseId))
-      .where(
-        and(
-          eq(sessions.roll, roll),
-          gte(sessions.endsAt, start),
-          lte(sessions.endsAt, now),
-        ),
+  const days = await getScheduleDb()
+    .select({
+      minutes: sessions.minutes,
+      end: sessions.endsAt,
+      course: courses.title,
+    })
+    .from(sessions)
+    .leftJoin(courses, eq(courses.id, sessions.courseId))
+    .where(
+      and(
+        eq(sessions.roll, roll),
+        gte(sessions.endsAt, start),
+        lte(sessions.endsAt, now),
       ),
-  ]);
+    );
   const daily: Record<string, number> = {};
   const byCourse = new Map<string, number>();
   for (const row of days) {
@@ -156,7 +139,6 @@ export async function focusStats(roll: string, now = new Date()) {
     }
   }
   return {
-    leaders,
     week,
     today: daily[today] ?? 0,
     daily,
@@ -164,6 +146,6 @@ export async function focusStats(roll: string, now = new Date()) {
       .map(([name, minutes]) => ({ name, minutes }))
       .sort((a, b) => b.minutes - a.minutes),
     count: days.length,
-    minutes: leaders.find((p) => p.roll === roll)?.minutes ?? 0,
+    minutes: days.reduce((sum, row) => sum + row.minutes, 0),
   };
 }

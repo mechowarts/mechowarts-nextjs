@@ -130,7 +130,7 @@ The list on Stats called "Series this week" moves to Leagues, so there is one ra
 Each step ends with something a student or manager can use.
 
 1. **Done.** Add `topic_xp` and the `xp_daily` view, give past learned topics their XP, and show the level on Profile. Change the rule in `design.md`. Satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-18**
-2. Add `settleDue()` and `league_weeks`, then the Leagues page with the series and department tables. Move the ranking out of Stats. Satisfies **AC-13**, **AC-14**, **AC-15**, **AC-16**
+2. **Done.** Add `settleDue()` and `league_weeks`, then the Leagues page with the series and department tables. Move the ranking out of Stats. Satisfies **AC-13**, **AC-14**, **AC-15**, **AC-16**
 3. Add the question tables and the Questions page: add, import, check, retire, with formulas. Satisfies **AC-5**
 4. Draft the first 50 questions for each of the five theories of 2-2 in a private file, import them, and have a person check them. Satisfies **AC-5**, **AC-12**
 5. Add the championship: draw the paper, take the test, close, mark, show results, and feed the XP into the leagues. Satisfies **AC-6**, **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-12**

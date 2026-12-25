@@ -42,7 +42,7 @@ Students earn XP for focus, learned topics and a weekly online test made from pr
 - [x] Design it (spec): `/architect XP, leagues, badges and the weekly championship`
 - [ ] Build it: `/develop XP, leagues, badges and the weekly championship`
   - [x] XP and levels on Profile (AC-1, AC-2, AC-3, AC-4)
-  - [ ] Leagues for each series and the department (AC-13, AC-14, AC-15, AC-16)
+  - [x] Leagues for each series and the department (AC-13, AC-14, AC-15, AC-16)
   - [ ] Question bank with checked questions for 2-2 (AC-5, AC-12)
   - [ ] Weekly championship, from the paper to the results (AC-6, AC-7, AC-8, AC-9, AC-10, AC-11)
   - [ ] Badges, notifications, guides and hints (AC-17, AC-18, AC-19)

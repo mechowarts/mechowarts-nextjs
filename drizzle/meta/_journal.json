@@ -183,6 +183,13 @@
       "when": 1798164837741,
       "tag": "0025_xp",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798166712433,
+      "tag": "0026_leagues",
+      "breakpoints": true
     }
   ]
 }

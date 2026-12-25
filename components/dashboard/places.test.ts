@@ -4,6 +4,7 @@ import { locate, places, tabHref } from "./places";
 it.each([
   ["/dashboard", "Today", undefined],
   ["/dashboard/theories?level=2-2", "Courses", "Theories"],
+  ["/dashboard/leagues?view=department", "Practice", "Leagues"],
   ["/dashboard/pomodoro/stats", "Practice", "Stats"],
   ["/dashboard/schedule/exam-schedule", "Calendar", "Timetable"],
   ["/dashboard/schedule/exam-schedule?board=test", "Calendar", "Class tests"],

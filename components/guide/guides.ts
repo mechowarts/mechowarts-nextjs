@@ -86,6 +86,18 @@ export const guides: Record<string, GuideStep[]> = {
       text: "The timer keeps going while you use other pages.",
     },
   ],
+  Leagues: [
+    {
+      target: '[data-guide="league"]',
+      title: "Only this week counts",
+      text: "Everyone starts from zero on Saturday. The top fifth moves up a league.",
+    },
+    {
+      target: '[data-guide="league-view"]',
+      title: "Your series, or everyone",
+      text: "The department table compares focus time across all series.",
+    },
+  ],
   Stats: [
     {
       target: '[aria-labelledby="days-title"]',
@@ -254,6 +266,7 @@ const hints: Record<string, string[]> = {
   Practice: [
     "One finished session is enough for a focus day.",
     "The timer keeps going while you use other pages.",
+    "A quiet week never moves you down a league.",
   ],
   Calendar: [
     "You count as present unless you mark yourself absent.",

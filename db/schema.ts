@@ -703,6 +703,28 @@ export const xpDaily = pgView("xp_daily", {
   ) numbered where nth = 4
   union all
   select roll, earned_on, 'topic', 10 * count(*)::int from topic_xp group by 1, 2`);
+/** A student's result in one closed week. Rows are never changed. */
+export const leagueWeeks = pgTable(
+  "league_weeks",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    /** The Saturday it started. */
+    week: date("week").notNull(),
+    seriesCode: varchar("series_code", { length: 2 }).notNull(),
+    tier: integer("tier").notNull(),
+    xp: integer("xp").notNull(),
+    place: integer("place").notNull(),
+    nextTier: integer("next_tier").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roll, t.week] }),
+    index("league_series_week").on(t.seriesCode, t.week),
+    check(
+      "league_tiers",
+      sql`${t.tier} between 1 and 3 and ${t.nextTier} between 1 and 3`,
+    ),
+  ],
+);
 export const pushSubscriptions = pgTable(
   "push_subscriptions",
   {

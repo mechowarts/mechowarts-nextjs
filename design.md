@@ -79,7 +79,7 @@ Five places, with the same names everywhere. A sidebar on desktop and a bar at t
 | -------- | ------------------------------------------------------------ |
 | Today    | The next thing to do, classes today, the machine, focus days |
 | Courses  | Theories and Sessionals, with a page for each course         |
-| Practice | The focus timer and stats                                    |
+| Practice | The focus timer, leagues and stats                           |
 | Calendar | The class routine and all exams                              |
 | People   | Students, teachers and staff                                 |
 
@@ -115,6 +115,7 @@ Profile is not in the list, because your own picture opens it. It holds your det
 - **Focus timer:** one dial with sixty marks that go out as time passes, the time in large figures, and one round button. Everything else on the page stays quiet.
 - **Machine sheet:** the drawing on top and a numbered parts list below. Each row has the part, course, bar and count, and opens the course. A part is a dashed outline until its first topic or lab is done, then fills with brass from the bottom up. Theories are parts of the machine and fill with topics learned. Sessionals are what stands around it and fill with labs attended. Pointing at a part in the list or the drawing fades the others. The drawing stays in view while the list scrolls. If a semester has no drawing, show only the parts list.
 - **Focus days:** seven squares for the last seven days. There is no penalty or warning for a missed day. On wide screens they sit beside the plan at the top of Today.
+- **League table:** place, picture, name with one short line, and this week's XP. The student's own row has the `selected` background. A small heading marks who is moving up, staying or moving down. List only students who earned XP this week, so nobody is shown with a zero.
 - **Class row:** time, course name, code and room, then the teachers.
 - **Dialog and side panel:** one shared height limit, 88% of the screen, with the actions always visible. Full screen on phones.
 - **Select, card, badge and table:** use the shared component in `components/ui/`. Do not style a raw element. For a simple list of options use `Choice`, which also shows its value while the page loads. A lint rule blocks raw selects, custom text sizes and capital letter labels.
