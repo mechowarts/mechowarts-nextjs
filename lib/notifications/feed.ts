@@ -1,0 +1,234 @@
+import {
+  finishedBy,
+  occurrenceId,
+  semesterClasses,
+} from "@/lib/schedule/attendance";
+import { formatScoreCents } from "@/lib/schedule/average";
+import {
+  addDays,
+  classTestTimeRange,
+  formatShortDate,
+  formatTime12,
+  periodEndTime,
+  periodStartTime,
+  todayInDhaka,
+  utcMilliseconds,
+} from "@/lib/schedule/dates";
+import { groupsOverlap } from "@/lib/schedule/groups";
+import { courseHref } from "@/lib/schedule/machines";
+import { visibleTests } from "@/lib/schedule/overview";
+import type { PrivateMark, SemesterData } from "@/lib/schedule/types";
+import type { PushNotificationPayload } from "./model";
+
+const DAY = 86_400_000;
+const EXAMS = "/dashboard/schedule/exam-schedule?board=";
+const CALENDAR = "/dashboard/schedule/class-routine";
+
+/** How long each kind stays in the list. */
+export const KEEP_DAYS = { class: 2, chat: 7, schedule: 14, test: 21 };
+
+/** What a student can do without leaving the notification. */
+export type NoteAction =
+  | { type: "open"; label: string }
+  | {
+      type: "attendance";
+      semesterId: string;
+      courseId: string;
+      occurrence: string;
+      absent: boolean;
+    }
+  | { type: "marks"; testId: string; result: PrivateMark | null };
+
+export type Note = {
+  /** Stays the same for the same event, so it can be read or cleared once. */
+  key: string;
+  kind: "class" | "test" | "schedule" | "chat";
+  title: string;
+  body: string;
+  href: string;
+  /** When it happened, in milliseconds. */
+  at: number;
+  read: boolean;
+  action: NoteAction;
+  chat?: { thread: string; message: number };
+};
+type Draft = Omit<Note, "read">;
+
+export type ChatNote = {
+  thread: string;
+  message: number;
+  at: number;
+  payload: PushNotificationPayload;
+};
+
+/**
+ * Works out a student's notifications from the schedule and chat, so they are
+ * always as current as the pages they point to. `states` holds what the
+ * student has read (false) or cleared (true).
+ */
+export function buildFeed({
+  data,
+  roll,
+  chats,
+  states,
+  now,
+}: {
+  data: SemesterData | null;
+  roll: string;
+  chats: ChatNote[];
+  states: ReadonlyMap<string, boolean>;
+  now: number;
+}): Note[] {
+  return [
+    ...(data?.semester.routinePublishedAt
+      ? [...classNotes(data, roll, now), ...testNotes(data, now)]
+      : []),
+    ...(data ? publishedNotes(data) : []),
+    ...chats.map(chatNote),
+  ]
+    .filter(
+      (note) =>
+        note.at <= now &&
+        note.at > now - KEEP_DAYS[note.kind] * DAY &&
+        !states.get(note.key),
+    )
+    .sort((a, b) => b.at - a.at || a.key.localeCompare(b.key))
+    .map((note) => ({ ...note, read: states.has(note.key) }));
+}
+
+function classNotes(data: SemesterData, roll: string, now: number): Draft[] {
+  const group = Number(roll.slice(-3)) <= 30 ? "first" : "second";
+  const today = todayInDhaka(new Date(now));
+  const oldest = addDays(today, -KEEP_DAYS.class);
+  const absences = new Set(
+    data.attendance
+      ?.filter((row) => !row.present)
+      .map((row) => row.courseId + row.occurrence),
+  );
+  return semesterClasses(data)
+    .filter(
+      (entry) =>
+        entry.date >= oldest &&
+        entry.date <= today &&
+        groupsOverlap(group, entry.labGroup) &&
+        finishedBy(entry, new Date(now)),
+    )
+    .map((entry) => {
+      const occurrence = occurrenceId(entry);
+      const absent = absences.has(entry.courseId + occurrence);
+      const end = periodEndTime(entry.firstPeriod, entry.periodCount);
+      return {
+        key: "class:" + occurrence,
+        kind: "class",
+        title: entry.courseTitle + " has finished",
+        body:
+          `${formatShortDate(entry.date)}, ${formatTime12(periodStartTime(entry.firstPeriod))} to ${formatTime12(end)}. ` +
+          `You are marked ${absent ? "absent" : "present"}.`,
+        href: CALENDAR,
+        at: utcMilliseconds(entry.date, end),
+        action: {
+          type: "attendance",
+          semesterId: data.semester.id,
+          courseId: entry.courseId,
+          occurrence,
+          absent,
+        },
+      };
+    });
+}
+
+function testNotes(data: SemesterData, now: number): Draft[] {
+  const today = todayInDhaka(new Date(now));
+  return visibleTests(data).flatMap((test): Draft[] => {
+    const course = data.courses.find((c) => c.id === test.courseId);
+    const date = test.confirmedDate;
+    if (test.state !== "confirmed" || !date || !course) return [];
+    const range = classTestTimeRange(test);
+    // Without a time, the test counts until its day is over.
+    const end = range
+      ? utcMilliseconds(date, range.endTime)
+      : utcMilliseconds(addDays(date, 1), "00:00");
+    const name = course.code + " class test";
+    // A test that moves to another day is news again.
+    const id = test.id + ":" + date;
+    if (end > now) {
+      const details = [
+        range && "It starts at " + formatTime12(range.startTime),
+        test.room && (range ? "in " : "It is in ") + test.room,
+      ].filter(Boolean);
+      return [
+        {
+          key: "test-soon:" + id,
+          kind: "test",
+          title: `${name} is ${date === today ? "today" : "tomorrow"}`,
+          body: details.length
+            ? details.join(" ") + "."
+            : "The time has not been set yet.",
+          href: courseHref(course),
+          at: utcMilliseconds(addDays(date, -1), "08:00"),
+          action: { type: "open", label: "See topics" },
+        },
+      ];
+    }
+    const result =
+      data.results.find((row) => row.classTestId === test.id) ?? null;
+    return [
+      {
+        key: "test-done:" + id,
+        kind: "test",
+        title: name + " is over",
+        body: !result
+          ? "Add your marks when you get them."
+          : result.state === "absent"
+            ? "You are marked absent."
+            : `You got ${formatScoreCents(result.scoreCents ?? 0)} out of 20.`,
+        href: EXAMS + "test",
+        at: end,
+        action: { type: "marks", testId: test.id, result },
+      },
+    ];
+  });
+}
+
+function publishedNotes({ semester }: SemesterData): Draft[] {
+  return (
+    [
+      ["routine", semester.routinePublishedAt, "Class routine", CALENDAR],
+      ["tests", semester.testsPublishedAt, "Class test dates", EXAMS + "test"],
+      [
+        "finals",
+        semester.finalsPublishedAt,
+        "Semester exam dates",
+        EXAMS + "final",
+      ],
+    ] as const
+  ).flatMap(([section, time, name, href]) =>
+    time
+      ? [
+          {
+            key: `published:${section}:${semester.id}:${Date.parse(time)}`,
+            kind: "schedule" as const,
+            title:
+              name + (section === "routine" ? " is" : " are") + " published",
+            body: `Semester ${semester.level}, ${semester.seriesCode} Series.`,
+            href,
+            at: Date.parse(time),
+            action: { type: "open" as const, label: "View" },
+          },
+        ]
+      : [],
+  );
+}
+
+function chatNote({ thread, message, at, payload }: ChatNote): Draft {
+  return {
+    key: `chat:${thread}:${message}`,
+    kind: "chat",
+    title: payload.title,
+    body: payload.body,
+    href: payload.url,
+    at,
+    action: { type: "open", label: "Reply" },
+    chat: { thread, message },
+  };
+}

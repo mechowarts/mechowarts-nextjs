@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Ellipsis, KeyRound, UserPlus } from "lucide-react";
 import {
   Popover,
@@ -17,8 +17,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import Choice from "@/components/shared/choice";
+import FilterPills from "@/components/shared/filter-pills";
+import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import { ROLE_LABELS } from "@/constants";
 import AssignRole from "@/components/admin/assign-role";
 import { resetRollPassword } from "@/lib/roll-actions";
@@ -39,6 +39,7 @@ export default function Users({
   administrator,
   incomplete,
   admin,
+  children,
 }: {
   users: RegisteredUser[];
   roles: RoleAssignment[];
@@ -46,210 +47,208 @@ export default function Users({
   administrator: string | null;
   incomplete: boolean;
   admin: boolean;
+  /** Shown between the students who are waiting and everyone else. */
+  children?: ReactNode;
 }) {
   const [search, setSearch] = useState("");
   const [series, setSeries] = useState("");
-  const [status, setStatus] = useState("");
   const [target, setTarget] = useState<RegisteredUser | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [menu, setMenu] = useState("");
-  const matches = users.filter(
-    (user) =>
-      (!series || user.roll.startsWith(series)) &&
-      (user.name + " " + user.roll)
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
+  const pending = users.filter(isPending);
+  const approved = users.filter((user) => !isPending(user));
+  const words = search.trim().toLowerCase();
+  const found = approved.filter((user) =>
+    (user.name + " " + user.roll).toLowerCase().includes(words),
   );
-  const pending = matches.filter(isPending);
-  const approved = matches.filter((user) => !isPending(user));
-  const rows =
-    status === "pending"
-      ? pending
-      : status === "approved"
-        ? approved
-        : [...pending, ...approved];
+  const rows = found.filter((user) => user.roll.startsWith(series));
+  const codes = [...new Set(approved.map((user) => user.roll.slice(0, 2)))]
+    .sort()
+    .reverse();
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-section flex items-baseline gap-2">
-        Registered users
-        <span className="text-muted-foreground text-sm font-normal tabular-nums">
-          {users.length}
-        </span>
-      </h2>
+    <>
       {incomplete && (
         <p role="status" className="text-warning text-sm">
           Some Google accounts could not be loaded. Refresh to try again.
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      {!!pending.length && (
+        <section aria-labelledby="waiting-title">
+          <h2 id="waiting-title" className="text-section">
+            Waiting for approval
+          </h2>
+          <p className="text-muted-foreground mt-1 mb-4 text-base">
+            Check the name and roll against the student’s ID before you approve.
+          </p>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {pending.map(({ roll, name, image, account }) => (
+              <li
+                key={roll}
+                className="border-dash flex flex-col gap-4 rounded-xl border border-dashed p-4"
+              >
+                <div className="flex items-center gap-3">
+                  <TeacherAvatar
+                    size="md"
+                    name={name}
+                    photo={image ?? undefined}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-semibold wrap-anywhere">
+                      {name}
+                    </p>
+                    <p className="text-muted-foreground text-sm tabular-nums">
+                      {roll}
+                    </p>
+                  </div>
+                </div>
+                {account && <RollReview id={account.id} approved={false} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {children}
+      <section aria-labelledby="users-title" className="flex flex-col gap-4">
+        <h2 id="users-title" className="text-section">
+          Everyone with an account
+        </h2>
         <Input
           aria-label="Search users"
           type="search"
-          className="max-sm:basis-full sm:max-w-md sm:flex-1"
+          className="sm:max-w-md"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by name or roll"
         />
-        <Choice
-          label="Series"
-          className="max-sm:flex-1"
-          value={series}
-          onChange={setSeries}
-          options={[
-            ["", "All series"],
-            ...[...new Set(users.map((u) => u.roll.slice(0, 2)))].map(
-              (s) => [s, s + " Series"] as const,
-            ),
-          ]}
-        />
-        <Choice
-          label="Approval status"
-          className="max-sm:flex-1"
-          value={status}
-          onChange={setStatus}
-          options={[
-            ["", `All users (${matches.length})`],
-            ["pending", `Waiting (${pending.length})`],
-            ["approved", `Approved (${approved.length})`],
-          ]}
-        />
-      </div>
-      {(search || series || status) && (
-        <div className="flex items-center gap-2">
-          <p role="status" className="text-muted-foreground text-sm">
-            {rows.length} of {users.length} users
+        {codes.length > 1 && (
+          <FilterPills
+            label="Series"
+            value={series}
+            onChange={setSeries}
+            options={[
+              { value: "", label: "Every series", count: found.length },
+              ...codes.map((code) => ({
+                value: code,
+                label: code + " Series",
+                count: found.filter((user) => user.roll.startsWith(code))
+                  .length,
+              })),
+            ]}
+          />
+        )}
+        {notice && (
+          <p role="status" className="text-primary text-sm">
+            {notice}
           </p>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setSearch("");
-              setSeries("");
-              setStatus("");
-            }}
-          >
-            Clear filters
-          </Button>
-        </div>
-      )}
-      {notice && (
-        <p role="status" className="text-primary text-sm">
-          {notice}
-        </p>
-      )}
-      {!!pending.length && status !== "approved" && (
-        <p className="text-muted-foreground text-sm">
-          Check the name and roll against the student’s ID before you approve.
-        </p>
-      )}
-      {rows.length ? (
-        <ul className="border-line divide-line divide-y border-y">
-          {rows.map((user) => {
-            const { roll, account } = user;
-            const held = roles.filter((role) => role.roll === roll);
-            const approved = !isPending(user);
-            return (
-              <li
-                key={roll}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm"
-              >
-                <div className="min-w-32 flex-1">
-                  <p className="text-base font-semibold break-words">
-                    {user.name}
-                  </p>
-                  <p className="text-muted-foreground tabular-nums">
-                    {roll} · {signIn(user)}
-                  </p>
-                </div>
-                {roll === administrator && <Badge>Admin</Badge>}
-                {held.map(({ role, seriesCode }) => (
-                  <Badge key={role + seriesCode}>
-                    {ROLE_LABELS[role]}, {seriesCode} Series
-                  </Badge>
-                ))}
-                {!approved && (
-                  <Badge className="text-danger">Waiting for approval</Badge>
-                )}
-                {account && !approved && (
-                  <RollReview id={account.id} approved={false} />
-                )}
-                {admin && (roll !== administrator || account) && (
-                  <Popover
-                    open={menu === roll}
-                    onOpenChange={(open) => setMenu(open ? roll : "")}
-                  >
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={"More for " + user.name}
-                        title="More"
-                      >
-                        <Ellipsis />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="end"
-                      className="grid w-56 gap-1 p-2 [&_button]:w-full [&_button]:justify-start"
+        )}
+        {rows.length ? (
+          <ul className="border-line divide-line divide-y border-y">
+            {rows.map((user) => {
+              const { roll, account } = user;
+              const held = roles.filter((role) => role.roll === roll);
+              return (
+                <li key={roll} className="flex items-center gap-3 py-3">
+                  <TeacherAvatar
+                    size="md"
+                    name={user.name}
+                    photo={user.image ?? undefined}
+                  />
+                  <div className="grid min-w-0 flex-1 gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold wrap-anywhere">
+                        {user.name}
+                      </p>
+                      <p className="text-muted-foreground text-sm tabular-nums">
+                        {roll} · {signIn(user)}
+                      </p>
+                    </div>
+                    <div className="text-sm font-medium empty:hidden">
+                      {roll === administrator && <p>Admin</p>}
+                      {held.map(({ role, seriesCode }) => (
+                        <p key={role + seriesCode}>
+                          {ROLE_LABELS[role]}, {seriesCode} Series
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                  {admin && (roll !== administrator || account) && (
+                    <Popover
+                      open={menu === roll}
+                      onOpenChange={(open) => setMenu(open ? roll : "")}
                     >
-                      {roll !== administrator && (user.google || approved) && (
-                        <AssignRole
-                          users={users}
-                          series={seriesCodes}
-                          roll={roll}
-                          onAssigned={(message) => {
-                            setMenu("");
-                            setNotice(message);
-                          }}
-                        >
-                          <Button variant="ghost">
-                            <UserPlus />
-                            Assign role
-                          </Button>
-                        </AssignRole>
-                      )}
-                      {account && (
+                      <PopoverTrigger asChild>
                         <Button
                           variant="ghost"
-                          onClick={() => {
-                            setMenu("");
-                            setNotice("");
-                            setError("");
-                            setTarget(user);
-                          }}
+                          size="icon"
+                          aria-label={"More for " + user.name}
+                          title="More"
                         >
-                          <KeyRound />
-                          Reset password
+                          <Ellipsis />
                         </Button>
-                      )}
-                      {account && approved && (
-                        <RollReview
-                          id={account.id}
-                          approved
-                          hasRole={held.length > 0}
-                        />
-                      )}
-                    </PopoverContent>
-                  </Popover>
-                )}
-                {!admin && account && approved && (
-                  <RollReview
-                    id={account.id}
-                    approved
-                    hasRole={held.length > 0}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground border-line border-y py-6 text-base">
-          {users.length ? "No matching users." : "No registered users yet."}
-        </p>
-      )}
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="end"
+                        className="grid w-56 gap-1 p-2 [&_button]:w-full [&_button]:justify-start [&_button]:gap-2 [&_button]:px-3"
+                      >
+                        {roll !== administrator && (
+                          <AssignRole
+                            users={users}
+                            series={seriesCodes}
+                            roll={roll}
+                            onAssigned={(message) => {
+                              setMenu("");
+                              setNotice(message);
+                            }}
+                          >
+                            <Button variant="ghost">
+                              <UserPlus />
+                              Assign role
+                            </Button>
+                          </AssignRole>
+                        )}
+                        {account && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                setMenu("");
+                                setNotice("");
+                                setError("");
+                                setTarget(user);
+                              }}
+                            >
+                              <KeyRound />
+                              Reset password
+                            </Button>
+                            <RollReview
+                              id={account.id}
+                              approved
+                              hasRole={held.length > 0}
+                            />
+                          </>
+                        )}
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                  {!admin && account && (
+                    <RollReview
+                      id={account.id}
+                      approved
+                      hasRole={held.length > 0}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground border-line border-y py-6 text-base">
+            {approved.length ? "No matching users." : "No accounts yet."}
+          </p>
+        )}
+      </section>
       <Dialog
         open={!!target}
         onOpenChange={(open) => {
@@ -317,6 +316,6 @@ export default function Users({
           </form>
         </DialogContent>
       </Dialog>
-    </section>
+    </>
   );
 }

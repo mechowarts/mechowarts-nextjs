@@ -26,6 +26,7 @@ import {
 import type { SemesterData, LabViva } from "@/lib/schedule/types";
 import ActionError from "./action-error";
 import CalendarEntryLink from "./calendar-entry-link";
+import TeacherNames from "./teacher-names";
 import { useScheduleAction } from "./use-schedule-action";
 import { cn } from "@/lib/utils";
 
@@ -104,11 +105,15 @@ export default function LabFinalsBoard({
               key={course.id}
               className="grid grid-cols-2 border-b sm:grid-cols-3"
             >
-              <div className="bg-muted/30 col-span-2 p-3 sm:col-span-1 sm:border-r">
+              <div className="col-span-2 p-3 sm:col-span-1 sm:border-r">
                 <strong>{course.code}</strong>
                 <span className="text-muted-foreground ml-2 text-sm sm:mt-1 sm:ml-0 sm:block">
                   {course.title}
                 </span>
+                <TeacherNames
+                  teachers={course.teachers}
+                  className="text-muted-foreground mt-1 text-sm"
+                />
               </div>
               {rows
                 .filter((r) => r.course.id === course.id)

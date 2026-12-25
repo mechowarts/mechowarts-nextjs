@@ -13,7 +13,6 @@ import DashboardLoading from "@/app/dashboard/loading";
 import { ToolbarProvider } from "@/components/shared/toolbar";
 import type { StudentProfile } from "@/lib/student-session";
 import { cn } from "@/lib/utils";
-import AccountMenu from "./account-menu";
 import DashboardHeader from "./dashboard-header";
 import DashboardSidebar, { TabBar } from "./dashboard-sidebar";
 import { locate } from "./places";
@@ -33,15 +32,11 @@ export default function DashboardShell({
   children,
   profile,
   canManage,
-  editing,
-  toggleEditing,
   defaultCollapsed = false,
 }: Readonly<{
   children: ReactNode;
   profile: StudentProfile | null;
   canManage: boolean;
-  editing?: boolean;
-  toggleEditing?: () => Promise<void>;
   defaultCollapsed?: boolean;
 }>) {
   const pathname = usePathname();
@@ -51,6 +46,7 @@ export default function DashboardShell({
   const [address, setAddress] = useOptimistic(current);
   const navigating = address !== current;
   const { place, tab, params } = locate(address);
+  const photo = profile?.imageUrl ?? undefined;
   const fullScreen = FULL_SCREEN.includes(pathname);
 
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
@@ -77,6 +73,7 @@ export default function DashboardShell({
       <Sidebar
         current={place?.label}
         onNavigate={onNavigate}
+        photo={photo}
         collapsed={collapsed}
         onToggleCollapse={toggleCollapse}
       />
@@ -85,15 +82,8 @@ export default function DashboardShell({
           place={place}
           tab={tab}
           params={params}
+          canManage={canManage}
           onNavigate={onNavigate}
-          account={
-            <AccountMenu
-              profile={profile}
-              canManage={canManage}
-              editing={editing}
-              toggleEditing={toggleEditing}
-            />
-          }
         />
         {navigating && (
           <div className="min-h-0 flex-1 overflow-hidden px-4.5 py-6 lg:px-7.5">
@@ -118,7 +108,11 @@ export default function DashboardShell({
           )}
           <ToolbarProvider>{children}</ToolbarProvider>
         </main>
-        <BottomTabs current={place?.label} onNavigate={onNavigate} />
+        <BottomTabs
+          current={place?.label}
+          onNavigate={onNavigate}
+          photo={photo}
+        />
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import {
   periodEndTime,
   periodStartTime,
 } from "./dates";
+import { namedTeachers, type ShownTeacher } from "./teachers";
 import type { RoutineGridEntry, SemesterData } from "./types";
 
 export type AgendaItem = {
@@ -20,7 +21,7 @@ export type AgendaItem = {
   time: string;
   end: string;
   room: string;
-  teacher: string;
+  teachers: ShownTeacher[];
 };
 
 type Assessment = AgendaItem & { date: string };
@@ -63,7 +64,7 @@ export function overview(
     title: course(e.courseId)?.title ?? "",
     kind: "Semester exam",
     room: e.room ?? "",
-    teacher: "",
+    teachers: course(e.courseId)?.teachers ?? [],
   }));
   const viva = visible?.semester.labFinals?.viva;
   if (viva)
@@ -76,7 +77,7 @@ export function overview(
       title: "Viva",
       kind: "Viva",
       room: viva.room,
-      teacher: "",
+      teachers: [],
     });
   for (const t of visible?.classTests ?? [])
     if (t.state === "confirmed" && t.confirmedDate) {
@@ -90,10 +91,10 @@ export function overview(
         title: course(t.courseId)?.title ?? "",
         kind: routineKinds.test,
         room: t.room ?? "",
-        teacher:
-          course(t.courseId)?.teachers.find(
+        teachers:
+          course(t.courseId)?.teachers.filter(
             (teacher) => teacher.id === t.teacherAssignmentId,
-          )?.teacherName ?? "",
+          ) ?? [],
       });
     }
   for (const e of classes)
@@ -127,17 +128,17 @@ export function overview(
   }
 
   return { group, agenda: agendaFor(today), next };
-}
 
-function routineItem(e: RoutineGridEntry): AgendaItem {
-  return {
-    id: e.key,
-    code: e.courseCode,
-    title: e.courseTitle,
-    kind: e.labFinal ? "Lab final" : routineKinds[e.kind],
-    time: periodStartTime(e.firstPeriod),
-    end: periodEndTime(e.firstPeriod, e.periodCount),
-    room: e.room,
-    teacher: e.teacherName,
-  };
+  function routineItem(e: RoutineGridEntry): AgendaItem {
+    return {
+      id: e.key,
+      code: e.courseCode,
+      title: e.courseTitle,
+      kind: e.labFinal ? "Lab final" : routineKinds[e.kind],
+      time: periodStartTime(e.firstPeriod),
+      end: periodEndTime(e.firstPeriod, e.periodCount),
+      room: e.room,
+      teachers: namedTeachers(e.teacherName, course(e.courseId)?.teachers),
+    };
+  }
 }

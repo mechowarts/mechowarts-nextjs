@@ -936,8 +936,9 @@ it("shows the best-three average with how it was counted", () => {
   });
   const now = "2026-11-23T12:00:00+06:00";
   const { rerender } = render(student(result(2), now));
-  const average = () =>
-    screen.getByText("My averages").closest("section")!.textContent;
+  expect(screen.getAllByRole("button", { name: /My marks/ })).toHaveLength(2);
+  const average = () => screen.getByRole("dialog").textContent;
+  fireEvent.click(screen.getByRole("button", { name: "My averages" }));
   expect(average()).toContain("2 of 3 marks added");
   rerender(student(result(3), now));
   expect(average()).toContain("Provisional · best 3 of 3");

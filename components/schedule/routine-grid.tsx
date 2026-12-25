@@ -251,7 +251,7 @@ export default function RoutineGrid({
         {entry.teacherName.split(" / ").map((name, index) => (
           <span key={index} className="flex min-w-0 items-center gap-1">
             <TeacherAvatar
-              compact
+              size="xs"
               name={name}
               photo={courseInfo[entry.courseId]?.photos[name]}
             />
@@ -348,11 +348,10 @@ export default function RoutineGrid({
                       {...target(date)}
                       className={cn(
                         "data-over:ring-primary flex min-h-24 flex-col gap-1 border-r border-b p-1 data-over:ring-2 data-over:ring-inset",
-                        i > 4 && "bg-muted/50",
-                        today === date && "bg-primary/10",
+                        today === date && "bg-selected",
                         view === "month" &&
                           date.slice(0, 7) !== anchor?.slice(0, 7) &&
-                          "bg-muted",
+                          "text-muted-foreground opacity-60",
                       )}
                     >
                       <span
@@ -487,10 +486,7 @@ export default function RoutineGrid({
                 <Fragment key={slot.label}>
                   <div
                     style={{ gridRow, gridColumn: 1 }}
-                    className={cn(
-                      "bg-card border-border border-b-foreground/20 sticky left-0 z-20 flex flex-col justify-center border-r border-b px-2",
-                      isBreak && "bg-muted",
-                    )}
+                    className="bg-card border-border border-b-foreground/20 sticky left-0 z-20 flex flex-col justify-center border-r border-b px-2"
                   >
                     <span
                       className={cn(
@@ -537,13 +533,10 @@ export default function RoutineGrid({
                       }
                       className={cn(
                         "data-over:ring-primary border-border border-r last:border-r-0 data-over:ring-2 data-over:ring-inset",
-                        vacation(addDays(weekStart, DAY_OFFSETS[day])) &&
-                          "bg-muted/60",
-                        isBreak
-                          ? "bg-muted/40"
-                          : !isSchoolDay(day)
-                            ? "bg-muted/40"
-                            : onAdd && "hover:bg-secondary/50 cursor-pointer",
+                        !isBreak &&
+                          isSchoolDay(day) &&
+                          onAdd &&
+                          "hover:bg-muted cursor-pointer",
                       )}
                     />
                   ))}

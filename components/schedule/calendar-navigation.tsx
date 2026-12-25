@@ -10,7 +10,7 @@ import { ListFilter } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Choice from "@/components/shared/choice";
+import Choice, { type ChoiceOption } from "@/components/shared/choice";
 import Toolbar from "@/components/shared/toolbar";
 import { Button } from "@/components/ui/button";
 import type { SemesterOption, SeriesOption } from "@/lib/schedule/types";
@@ -22,7 +22,9 @@ import {
 } from "@/lib/schedule/calendar";
 import { addDays } from "@/lib/schedule/dates";
 import { labLabels } from "@/lib/schedule/groups";
+import type { ShownTeacher } from "@/lib/schedule/teachers";
 import SchedulePickers from "./schedule-pickers";
+import { teacherOptions } from "./teacher-names";
 import WeekPicker from "./week-picker";
 
 export default function CalendarNavigation({
@@ -44,7 +46,7 @@ export default function CalendarNavigation({
 }: {
   filters: CalendarFilters;
   courses: { id: string; code: string; title: string }[];
-  teachers: string[];
+  teachers: ShownTeacher[];
   series: string;
   options: SeriesOption[];
   semesters: SemesterOption[];
@@ -194,7 +196,9 @@ export default function CalendarNavigation({
               ])}
               {field("Teacher", "teacher", filters.teacher, [
                 ["", "All teachers"],
-                ...teachers.map((t) => [t, t] as const),
+                ...teacherOptions(
+                  teachers.map((t) => ({ ...t, id: t.teacherName })),
+                ),
               ])}
               {showGroups &&
                 field("Lab group", "group", group ?? "", [
@@ -237,7 +241,7 @@ export default function CalendarNavigation({
     label: string,
     name: string,
     value: string,
-    options: (readonly [string, string])[],
+    options: ChoiceOption[],
   ) {
     return (
       <div className="grid min-w-0 gap-1">

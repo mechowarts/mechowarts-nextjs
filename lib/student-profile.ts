@@ -78,8 +78,8 @@ export function profileFieldVisible(
 export const audienceLabels: Record<ProfileVisibility, string> = {
   private: "Only me",
   series: "My series",
-  series_and_juniors: "My series and juniors",
-  public: "All verified students",
+  series_and_juniors: "Series and juniors",
+  public: "Every student",
 };
 export type ProfileDetails = Record<
   ProfileFieldKey,

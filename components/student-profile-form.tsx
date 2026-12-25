@@ -1,10 +1,10 @@
 "use client";
-import { useActionState, useState, useEffect } from "react";
-import PageHeader from "@/components/shared/page-header";
-import TeacherAvatar from "@/components/schedule/teacher-avatar";
+import { startTransition, useActionState, useEffect, useState } from "react";
+import { Globe, Lock, Users, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { profileIcons } from "@/components/shared/profile-icons";
 import Choice from "@/components/shared/choice";
 import { saveStudentProfile } from "@/lib/student-profile-actions";
 import {
@@ -16,39 +16,17 @@ import {
   type ProfileVisibility,
 } from "@/lib/student-profile";
 
-function Audience({
-  id,
-  label,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: ProfileVisibility;
-  onChange: (value: ProfileVisibility) => void;
-}) {
-  return (
-    <Choice
-      label={label + " visibility"}
-      name={"audience-" + id}
-      value={value}
-      options={PROFILE_VISIBILITIES.map(
-        (option) => [option, audienceLabels[option]] as const,
-      )}
-      onChange={(next) => onChange(next as ProfileVisibility)}
-      className="w-full"
-    />
-  );
-}
+const audienceIcons = {
+  private: Lock,
+  series: Users,
+  series_and_juniors: UsersRound,
+  public: Globe,
+};
 export default function StudentProfileForm({
-  name,
-  photo,
   roll,
   initial,
   audience,
 }: {
-  name: string;
-  photo?: string;
   roll: string;
   initial: ProfileDetails;
   audience: ProfileVisibility;
@@ -81,85 +59,112 @@ export default function StudentProfileForm({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   return (
-    <form action={submit} className="mx-auto flex max-w-3xl flex-col gap-8">
+    <form
+      className="flex flex-col gap-8"
+      // A form `action` resets the form when it ends, which puts the radio
+      // buttons back to the choice the page loaded with.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        startTransition(() => submit(form));
+      }}
+    >
       <input type="hidden" name="roll" value={roll} />
-      <div className="flex items-center gap-4 [&_[data-slot=avatar]]:size-16">
-        <TeacherAvatar name={name} photo={photo} />
-        <div className="min-w-0 flex-1">
-          <PageHeader
-            title={name}
-            detail={roll + " · " + roll.slice(0, 2) + " Series"}
-          />
+      <fieldset>
+        <legend className="text-section">Who can see your profile</legend>
+        <p className="text-muted-foreground mt-1 mb-4 text-base">
+          {scope === "private"
+            ? "Nobody can find you on the Students page."
+            : "They see your name, your roll and the details you share below."}
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {PROFILE_VISIBILITIES.map((option) => {
+            const Icon = audienceIcons[option];
+            return (
+              <label
+                key={option}
+                className="border-line has-checked:border-action has-checked:bg-selected has-checked:text-action has-focus-visible:outline-ring flex min-h-20 cursor-pointer flex-col justify-between gap-2 rounded-lg border p-3 text-sm font-medium has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+              >
+                <input
+                  type="radio"
+                  name="audience-profile"
+                  value={option}
+                  checked={scope === option}
+                  onChange={() => setScope(option)}
+                  className="sr-only"
+                />
+                <Icon aria-hidden className="size-5" />
+                {audienceLabels[option]}
+              </label>
+            );
+          })}
         </div>
-      </div>
-      <section className="border-line grid items-center gap-3 border-y py-4 sm:grid-cols-[1fr_14rem]">
-        <div>
-          <h2 className="text-section">Who can see your profile</h2>
-          <p className="text-muted-foreground mt-1 text-base">
-            {scope === "private"
-              ? "Nobody can find you on the Students page."
-              : "They see your name, your roll and the details you share below."}
-          </p>
+      </fieldset>
+      <section>
+        <h2 className="text-section">Personal details</h2>
+        <p className="text-muted-foreground mt-1 text-base">
+          You can share each detail with fewer people than your profile.
+        </p>
+        <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+          {PROFILE_FIELDS.map(({ key, label, placeholder }) => {
+            const Icon = profileIcons[key];
+            return (
+              <div key={key} className="min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor={key} className="text-base">
+                    <Icon
+                      aria-hidden
+                      className="text-muted-foreground size-5"
+                    />
+                    {label}
+                  </Label>
+                  <Choice
+                    label={label + " visibility"}
+                    name={"audience-" + key}
+                    value={details[key].visibility}
+                    options={PROFILE_VISIBILITIES.map(
+                      (option) => [option, audienceLabels[option]] as const,
+                    )}
+                    onChange={(visibility) =>
+                      setDetails({
+                        ...details,
+                        [key]: {
+                          ...details[key],
+                          visibility: visibility as ProfileVisibility,
+                        },
+                      })
+                    }
+                    className="text-muted-foreground hover:text-ink border-0 px-0"
+                  />
+                </div>
+                <Input
+                  id={key}
+                  name={key}
+                  maxLength={160}
+                  placeholder={placeholder}
+                  inputMode={
+                    key === "whatsapp"
+                      ? "tel"
+                      : key === "facebook"
+                        ? "url"
+                        : "text"
+                  }
+                  autoComplete={key === "whatsapp" ? "tel" : "off"}
+                  value={details[key].value ?? ""}
+                  onChange={(e) =>
+                    setDetails({
+                      ...details,
+                      [key]: { ...details[key], value: e.target.value },
+                    })
+                  }
+                />
+              </div>
+            );
+          })}
         </div>
-        <Audience
-          id="profile"
-          label="Profile"
-          value={scope}
-          onChange={setScope}
-        />
-      </section>
-      <section className="divide-line divide-y">
-        <div className="pb-2">
-          <h2 className="text-section">Personal details</h2>
-          <p className="text-muted-foreground mt-1 text-base">
-            You can share each detail with fewer people than your profile.
-          </p>
-        </div>
-        {PROFILE_FIELDS.map(({ key, label, placeholder }) => (
-          <div
-            key={key}
-            className="grid items-end gap-2 py-4 sm:grid-cols-[1fr_14rem] sm:gap-4"
-          >
-            <div className="grid gap-2">
-              <Label htmlFor={key}>{label}</Label>
-              <Input
-                id={key}
-                name={key}
-                maxLength={160}
-                placeholder={placeholder}
-                inputMode={
-                  key === "whatsapp"
-                    ? "tel"
-                    : key === "facebook"
-                      ? "url"
-                      : "text"
-                }
-                autoComplete={key === "whatsapp" ? "tel" : "off"}
-                value={details[key].value ?? ""}
-                onChange={(e) =>
-                  setDetails({
-                    ...details,
-                    [key]: { ...details[key], value: e.target.value },
-                  })
-                }
-              />
-            </div>
-            <Audience
-              id={key}
-              label={label}
-              value={details[key].visibility}
-              onChange={(visibility) =>
-                setDetails({
-                  ...details,
-                  [key]: { ...details[key], visibility },
-                })
-              }
-            />
-          </div>
-        ))}
       </section>
       {(dirty || pending || message) && (
-        <div className="bg-sheet shadow-overlay sticky bottom-0 flex min-h-16 items-center gap-2 rounded-xl p-3">
+        <div className="bg-sheet border-line shadow-overlay sticky bottom-0 flex min-h-16 items-center gap-2 rounded-xl border p-3">
           <p
             role="status"
             className="text-muted-foreground min-w-0 flex-1 text-sm"

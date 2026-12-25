@@ -3,15 +3,12 @@ import DashboardShell from "@/components/dashboard/dashboard-shell";
 import { SIDEBAR_COOKIE } from "@/components/dashboard/sidebar-cookie";
 import FocusClock from "@/components/focus/focus-clock";
 import PendingApproval from "@/components/dashboard/pending-approval";
+import { Toaster } from "@/components/ui/sonner";
 import Presence from "@/components/dashboard/presence";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { studentRoll } from "@/lib/student-directory";
 import { activeTimer } from "@/lib/focus/data";
 import { getScheduleAccess } from "@/lib/schedule/access";
-import {
-  getDashboardAccess,
-  toggleDashboardEdit,
-} from "@/lib/schedule/dashboard-access";
 
 export const metadata = {
   title: { template: "%s | Mechowarts", default: "Mechowarts" },
@@ -26,9 +23,8 @@ export default async function DashboardLayout({
   const session = await getStudentSession();
   const profile = session?.profile ?? null;
   if (session?.pendingApproval) return <PendingApproval profile={profile} />;
-  const [access, dashboard, timer, jar] = await Promise.all([
+  const [access, timer, jar] = await Promise.all([
     getScheduleAccess(),
-    getDashboardAccess(),
     // The timer is a convenience here. A failure must not take the menu down.
     profile ? activeTimer(studentRoll(profile)).catch(() => null) : null,
     cookies(),
@@ -37,12 +33,11 @@ export default async function DashboardLayout({
   return (
     <DashboardShell
       profile={profile}
-      canManage={!!access?.editableSeries.length}
+      canManage={!!access?.isAdmin || !!access?.editableSeries.length}
       defaultCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "1"}
-      editing={access?.isAdmin ? !!dashboard?.isAdmin : undefined}
-      toggleEditing={access?.isAdmin ? toggleDashboardEdit : undefined}
     >
       <Presence />
+      <Toaster />
       {children}
       {timer && <FocusClock initial={timer} />}
     </DashboardShell>

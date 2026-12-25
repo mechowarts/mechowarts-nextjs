@@ -1,9 +1,9 @@
 "use server";
 
 import { z } from "zod";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import { pushSubscriptions } from "@/db/schema";
+import { notificationStates, pushSubscriptions } from "@/db/schema";
 import { studentRoll } from "@/lib/student-directory";
 import { getStudentSession } from "@/lib/student-session";
 import { deliverPush } from "./deliver";
@@ -164,6 +164,69 @@ export async function sendTestNotification(): Promise<
     return {
       ok: false,
       error: "Couldn't send a test notification. Please try again.",
+    };
+  }
+}
+
+// Longer than any notification stays in the list, so a cleared one cannot
+// come back when its row is removed.
+const STATE_DAYS = 60;
+
+/** Remembers that the student read or cleared these, or forgets that they did. */
+export async function updateNotifications(input: {
+  keys: string[];
+  state: "read" | "cleared" | "unread";
+}): Promise<PushActionResult> {
+  const roll = await currentRoll();
+  if (!roll)
+    return { ok: false, error: "Sign in again to change notifications." };
+  const parsed = z
+    .object({
+      keys: z.array(z.string().min(1).max(200)).min(1).max(200),
+      state: z.enum(["read", "cleared", "unread"]),
+    })
+    .safeParse(input);
+  if (!parsed.success)
+    return { ok: false, error: "Couldn't update notifications." };
+  const keys = [...new Set(parsed.data.keys)];
+  const { state } = parsed.data;
+  const mine = eq(notificationStates.roll, roll);
+  try {
+    const db = getScheduleDb();
+    if (state === "unread") {
+      await db
+        .delete(notificationStates)
+        .where(and(mine, inArray(notificationStates.key, keys)));
+      return { ok: true };
+    }
+    const cleared = state === "cleared";
+    await db
+      .insert(notificationStates)
+      .values(keys.map((key) => ({ roll, key, cleared })))
+      .onConflictDoUpdate({
+        target: [notificationStates.roll, notificationStates.key],
+        set: { cleared, updatedAt: sql`now()` },
+      });
+    await db
+      .delete(notificationStates)
+      .where(
+        and(
+          mine,
+          lt(
+            notificationStates.updatedAt,
+            new Date(Date.now() - STATE_DAYS * 86_400_000),
+          ),
+        ),
+      );
+    return { ok: true };
+  } catch (error) {
+    console.error(
+      "Updating notifications failed:",
+      error instanceof Error ? error.message : "unknown error",
+    );
+    return {
+      ok: false,
+      error: "Couldn't update notifications. Please try again.",
     };
   }
 }

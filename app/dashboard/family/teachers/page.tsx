@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 import faculty from "@/data/ruet-faculty.json";
 import directory from "@/data/ruet-teacher-contacts.json";
 import { requireStudent, getStudentSession } from "@/lib/student-session";
-import TeacherAvatar from "@/components/schedule/teacher-avatar";
+import PersonCard from "@/components/shared/person-card";
 import { ArrowUpRight } from "lucide-react";
-import ContactDetails from "../contact-details";
+import { contactLines } from "../contact-lines";
 
 export const metadata = { title: "Teachers" };
 const contacts = new Map(
@@ -55,28 +55,12 @@ export default async function FamilyTeachersPage() {
               name: t.fullName,
               keywords: [t.designation, t.office, t.phone, t.email],
               card: (
-                <>
-                  <a
-                    href={t.profile}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group flex min-h-12 items-center gap-3 [&_[data-slot=avatar]]:size-12"
-                  >
-                    <TeacherAvatar name={t.fullName} photo={t.photo} />
-                    <h3 className="min-w-0 flex-1 text-base font-semibold group-hover:underline">
-                      {t.fullName}
-                    </h3>
-                    <ArrowUpRight
-                      aria-label="RUET profile"
-                      className="text-muted-foreground size-5"
-                    />
-                  </a>
-                  <ContactDetails
-                    phone={t.phone ?? ""}
-                    email={t.email ?? ""}
-                    office={t.office ?? ""}
-                  />
-                </>
+                <PersonCard
+                  name={t.fullName}
+                  photo={t.photo}
+                  href={t.profile}
+                  lines={contactLines(t)}
+                />
               ),
             })),
         }))}

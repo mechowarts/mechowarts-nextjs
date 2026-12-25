@@ -169,6 +169,13 @@
       "when": 1798126013297,
       "tag": "0023_roles_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798155930415,
+      "tag": "0024_notification_states",
+      "breakpoints": true
     }
   ]
 }

@@ -116,6 +116,7 @@ function AgendaRow({
       ]
         .filter(Boolean)
         .join(", ")}
+      teachers={item.teachers}
       status={done ? "Done" : status}
       done={done}
     />

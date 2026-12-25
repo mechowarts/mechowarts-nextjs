@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Check, Coffee, Timer, X } from "lucide-react";
+import { Check, Coffee, Timer } from "lucide-react";
+import { toast } from "sonner";
+import NoticeToast from "@/components/shared/notice-toast";
 import { Button } from "@/components/ui/button";
 import { playChime } from "@/lib/focus/chime";
 import { countdown } from "@/lib/focus/format";
@@ -16,6 +18,7 @@ import {
 } from "@/lib/focus/store";
 
 const PAGE = "/dashboard/pomodoro";
+const TOAST = "focus-timer";
 const messages = {
   focus: {
     title: "Focus complete",
@@ -79,57 +82,48 @@ export default function FocusClock({ initial }: { initial: FocusSnapshot }) {
     };
   }, [end, kind, finish, router]);
 
-  const message =
-    finished && !pathname.startsWith(PAGE) ? messages[finished] : null;
-  const dismiss = () => useFocus.setState({ finished: null });
-  return (
-    <div
-      role="status"
-      className="pointer-events-none fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 flex justify-end max-lg:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:inset-x-6"
-    >
-      {message && (
-        <div className="bg-popover text-popover-foreground shadow-overlay motion-safe:animate-in motion-safe:slide-in-from-bottom-4 pointer-events-auto flex w-full max-w-sm flex-col gap-3 rounded-xl border p-4 text-sm">
-          <div className="flex items-start gap-3">
-            <span className="bg-secondary text-secondary-foreground grid size-9 shrink-0 place-items-center rounded-lg">
-              {finished === "focus" ? (
-                <Check aria-hidden className="size-4" />
-              ) : (
-                <Timer aria-hidden className="size-4" />
-              )}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{message.title}</p>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                {message.body}
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Dismiss"
-              onClick={dismiss}
-            >
-              <X />
+  const away = !pathname.startsWith(PAGE);
+  useEffect(() => {
+    if (!finished || !away) return;
+    const dismiss = () => useFocus.setState({ finished: null });
+    // The timer page tells the student itself, so only hide the message there.
+    let hidden = false;
+    toast.custom(
+      () => (
+        <NoticeToast
+          icon={finished === "focus" ? Check : Timer}
+          {...messages[finished]}
+          onDismiss={dismiss}
+        >
+          {finished === "focus" && (
+            <Button size="sm" onClick={() => setBreak(Date.now() + BREAK_MS)}>
+              <Coffee />5 min break
             </Button>
-          </div>
-          <div className="flex gap-2">
-            {finished === "focus" && (
-              <Button size="sm" onClick={() => setBreak(Date.now() + BREAK_MS)}>
-                <Coffee />5 min break
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant={finished === "focus" ? "outline" : "default"}
-              asChild
-            >
-              <Link href={PAGE} onClick={dismiss}>
-                Open timer
-              </Link>
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+          )}
+          <Button
+            size="sm"
+            variant={finished === "focus" ? "outline" : "default"}
+            asChild
+          >
+            <Link href={PAGE} onClick={dismiss}>
+              Open timer
+            </Link>
+          </Button>
+        </NoticeToast>
+      ),
+      // It waits for an answer, because the student may be looking away.
+      {
+        id: TOAST,
+        duration: Infinity,
+        onDismiss: () => {
+          if (!hidden) dismiss();
+        },
+      },
+    );
+    return () => {
+      hidden = true;
+      toast.dismiss(TOAST);
+    };
+  }, [finished, away, setBreak]);
+  return null;
 }

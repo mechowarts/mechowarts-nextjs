@@ -9,6 +9,13 @@ import {
   type ProfileVisibility,
 } from "@/lib/student-profile";
 import StudentProfileForm from "@/components/student-profile-form";
+import ProfileSettings from "@/components/dashboard/profile-settings";
+import PersonAvatar from "@/components/schedule/teacher-avatar";
+import {
+  getDashboardAccess,
+  toggleDashboardEdit,
+} from "@/lib/schedule/dashboard-access";
+import { getScheduleAccess } from "@/lib/schedule/access";
 
 export const metadata = { title: "My profile" };
 
@@ -18,7 +25,11 @@ export default async function ProfilePage() {
   if (!session?.allowed || session.pendingApproval || !session.profile)
     return null;
   const roll = studentRoll(session.profile);
-  const rows = await getProfileFieldRows(roll);
+  const [rows, access, dashboard] = await Promise.all([
+    getProfileFieldRows(roll),
+    getScheduleAccess(),
+    getDashboardAccess(),
+  ]);
   const audience = rows.find((r) => r.fieldKey === "profile")?.visibility;
   const initial = {} as Record<
     ProfileFieldKey,
@@ -37,14 +48,37 @@ export default async function ProfilePage() {
         : "private",
     };
   }
+  const { fullName, imageUrl, email, roll: rollAccount } = session.profile;
   return (
-    <StudentProfileForm
-      key={roll}
-      name={session.profile.fullName}
-      photo={session.profile.imageUrl ?? undefined}
-      roll={roll}
-      audience={isProfileVisibility(audience) ? audience : "private"}
-      initial={initial}
-    />
+    // On phones the settings follow the form, so the details come first.
+    <div className="mx-auto grid max-w-[70rem] gap-x-16 gap-y-8 lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+      <header className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
+        <PersonAvatar size="xl" name={fullName} photo={imageUrl ?? undefined} />
+        <div className="grid gap-1">
+          <h1 className="text-title text-ink wrap-anywhere">{fullName}</h1>
+          <p className="text-muted-foreground text-base tabular-nums">
+            {roll} · {roll.slice(0, 2)} Series
+          </p>
+          {email && (
+            <p className="text-muted-foreground text-sm wrap-anywhere">
+              {email}
+            </p>
+          )}
+        </div>
+      </header>
+      <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <StudentProfileForm
+          key={roll}
+          roll={roll}
+          audience={isProfileVisibility(audience) ? audience : "private"}
+          initial={initial}
+        />
+      </div>
+      <ProfileSettings
+        google={!rollAccount}
+        editing={access?.isAdmin ? !!dashboard?.isAdmin : undefined}
+        toggleEditing={toggleDashboardEdit}
+      />
+    </div>
   );
 }

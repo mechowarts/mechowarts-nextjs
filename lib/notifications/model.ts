@@ -64,7 +64,7 @@ export function schedulePublishedNotification(
     return {
       title: "Class tests published",
       body: `${seriesCode} Series class tests are ready to view.`,
-      url: "/dashboard/schedule/class-routine",
+      url: "/dashboard/schedule/exam-schedule?board=test",
       tag: `schedule:tests:${seriesCode}`,
       kind: "schedule",
     };
@@ -72,7 +72,7 @@ export function schedulePublishedNotification(
   return {
     title: "Final exam routine published",
     body: `${seriesCode} Series final exam schedule is ready to view.`,
-    url: "/dashboard/schedule/exam-schedule",
+    url: "/dashboard/schedule/exam-schedule?board=final",
     tag: `schedule:finals:${seriesCode}`,
     kind: "schedule",
   };

@@ -137,8 +137,8 @@ export default function RoutineEntryDialog(props: Props) {
           <div
             className={
               props.weeklyOnly
-                ? "bg-muted grid grid-cols-2 gap-1 rounded-lg p-1"
-                : "bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-4"
+                ? "border-line grid grid-cols-2 gap-1 rounded-lg border p-1"
+                : "border-line grid grid-cols-2 gap-1 rounded-lg border p-1 sm:grid-cols-4"
             }
           >
             {(props.weeklyOnly

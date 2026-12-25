@@ -13,7 +13,13 @@ beforeEach(() => useFocus.setState({ asOf: 0, session: null, finished: null }));
 afterEach(cleanup);
 
 const timer = () => (
-  <FocusTimer roll="2408020" courses={[]} initial={null} serverNow={1} />
+  <FocusTimer
+    roll="2408020"
+    courses={[]}
+    initial={null}
+    today={{ count: 2, minutes: 50 }}
+    serverNow={1}
+  />
 );
 const button = (name: string) =>
   screen.queryByRole<HTMLButtonElement>("button", { name });
@@ -42,6 +48,17 @@ it("starts at once and is usable as soon as the server answers", async () => {
     }),
   );
   expect(button("Pause")?.disabled).toBe(false);
+});
+
+it("offers the break first once a session is finished", async () => {
+  render(timer());
+  expect(screen.getByText("50 min today in 2 sessions.")).toBeTruthy();
+  act(() => useFocus.setState({ finished: "focus" }));
+  const labels = screen
+    .getAllByRole("button")
+    .map((node) => node.textContent)
+    .filter((text) => /focus|break/.test(text ?? ""));
+  expect(labels).toEqual(["5 min break", "Start focus"]);
 });
 
 it("goes back to the last known timer when the change fails", async () => {

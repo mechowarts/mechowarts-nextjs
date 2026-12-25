@@ -3,7 +3,7 @@
 import CalendarEntryLink from "./calendar-entry-link";
 
 import { useSearchParams } from "next/navigation";
-import { useState, useRef, useSyncExternalStore } from "react";
+import { useState, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ChevronRight, List, Table2 } from "lucide-react";
@@ -25,20 +25,20 @@ import type {
   PrivateMark,
   TestItemView,
 } from "@/lib/schedule/types";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import LabFinalsBoard from "./lab-finals-board";
 import WeeklyTemplate from "./weekly-template";
 import ExamTableView from "./exam-table-view";
-import TeacherAvatar from "./teacher-avatar";
+import TeacherNames from "./teacher-names";
 import ResultEntry from "./result-entry";
 import { testDetails } from "@/lib/schedule/exam";
+import type { ShownTeacher } from "@/lib/schedule/teachers";
 
 const boards = ["classes", "test", "lab-finals", "final"] as const;
-const compactQuery = "(max-width: 74.99rem)";
-function subscribeLayout(notify: () => void) {
-  const media = window.matchMedia?.(compactQuery);
-  media?.addEventListener("change", notify);
-  return () => media?.removeEventListener("change", notify);
-}
 type Kind = "test" | "final";
 type Selection = { kind: Kind; id: string };
 type Entry = {
@@ -50,7 +50,7 @@ type Entry = {
   details?: string | null;
   result: PrivateMark | null;
   cancelled?: boolean;
-  teacher?: { name: string; photo?: string };
+  teachers: ShownTeacher[];
 };
 function markText(result: PrivateMark | null, kind: Kind) {
   if (!result) return null;
@@ -66,11 +66,10 @@ function testEntry(test: TestItemView): Entry {
     kind: "test",
     code: test.courseCode,
     title: test.courseTitle,
-    teacher: { name: test.teacherName, photo: test.teacherPhoto },
+    teachers: [{ teacherName: test.teacherName, photo: test.teacherPhoto }],
     description: [
       test.courseCode,
       "CT " + test.slotNumber,
-      test.teacherName,
       test.dateLabel ?? (test.plannedWeek ? "Week " + test.plannedWeek : null),
       test.state === "planned" && test.plannedDay,
       test.timeLabel,
@@ -110,13 +109,8 @@ function Board({
   active,
 }: Props & { viewMode: (typeof boards)[number] }) {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const compact = useSyncExternalStore(
-    subscribeLayout,
-    () => window.matchMedia?.(compactQuery).matches ?? false,
-    () => false,
-  );
-  const [useList, setUseList] = useState<boolean | null>(null);
-  const list = !editorData && (useList ?? (viewMode !== "classes" || compact));
+  const [wantsList, setWantsList] = useState(false);
+  const list = !editorData && wantsList;
   const trigger = useRef<HTMLElement | null>(null);
   function open(kind: Kind, id: string) {
     trigger.current =
@@ -140,6 +134,9 @@ function Board({
       description: [item.courseCode, item.dateLabel, item.timeLabel, item.room]
         .filter(Boolean)
         .join(" · "),
+      teachers:
+        routineData.courses.find((course) => course.id === item.courseId)
+          ?.teachers ?? [],
       details: item.details,
       result: finalMarks[item.id] ?? null,
     }));
@@ -148,6 +145,22 @@ function Board({
   const selected = selection?.id
     ? byId.get(selection.kind + selection.id)
     : undefined;
+  // The same short note beside a test in the list and in its grid square.
+  const now = useNow(view.serverNowMs);
+  const times = new Map(view.upcoming.map((item) => [item.id, item]));
+  const pastIds = new Set(view.past.map((item) => item.id));
+  function note(kind: Kind, id: string) {
+    const entry = byId.get(kind + id);
+    const time = times.get(id);
+    if (time) return startsIn(now, time);
+    if (isAdmin || !entry) return "";
+    if (entry.result) return "My marks · " + markText(entry.result, kind);
+    return pastIds.has(id) && active ? "Add marks" : "";
+  }
+  const averages =
+    viewMode === "test" &&
+    !isAdmin &&
+    view.markGroups.some((group) => group.average.recordedCount > 0);
   const calendarEntry =
     selected?.kind === "test"
       ? routineData?.classTests.find((test) => test.id === selected.id)
@@ -165,7 +178,20 @@ function Board({
     <>
       {!editorData && viewMode !== "lab-finals" && (
         <ToolbarActions>
-          <Button variant="outline" onClick={() => setUseList(!list)}>
+          {averages && !list && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline">My averages</Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="max-h-[min(88dvh,var(--radix-popover-content-available-height))] w-[min(32rem,calc(100vw-1.5rem))] overflow-y-auto"
+              >
+                <Averages groups={view.markGroups} />
+              </PopoverContent>
+            </Popover>
+          )}
+          <Button variant="outline" onClick={() => setWantsList(!list)}>
             {list ? (
               <>
                 <Table2 data-icon="inline-start" />
@@ -204,8 +230,8 @@ function Board({
           view={view}
           entries={byId}
           open={open}
-          showMarks={!isAdmin}
-          active={active}
+          note={note}
+          showAverages={averages}
         />
       ) : (
         <ExamTableView
@@ -213,6 +239,7 @@ function Board({
           data={editorData ?? routineData}
           board={viewMode as "test" | "final"}
           onView={editorData ? undefined : open}
+          note={editorData ? undefined : note}
         />
       )}
       {!editorData && selected && (
@@ -233,10 +260,8 @@ function Board({
           >
             <DialogHeader className="pr-8">
               <DialogTitle>{selected.title}</DialogTitle>
-              <DialogDescription className="flex items-center gap-2">
-                {selected.teacher && <TeacherAvatar {...selected.teacher} />}
-                {selected.description}
-              </DialogDescription>
+              <DialogDescription>{selected.description}</DialogDescription>
+              <TeacherNames teachers={selected.teachers} empty="" />
             </DialogHeader>
             {routineData && calendarEntry && (
               <CalendarEntryLink data={routineData} entry={calendarEntry} />
@@ -300,7 +325,7 @@ function Averages({ groups }: { groups: ExamViewData["markGroups"] }) {
   return (
     <section>
       <h2 className="text-section mb-2">My averages</h2>
-      <ul className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-4">
         {marked.map(({ courseId, courseCode, courseTitle, average }) => (
           <li
             key={courseId}
@@ -331,18 +356,16 @@ function AssessmentList({
   view,
   entries,
   open,
-  showMarks,
-  active,
+  note,
+  showAverages,
 }: {
   board: Kind;
   view: ExamViewData;
   entries: Map<string, Entry>;
   open: (kind: Kind, id: string) => void;
-  showMarks: boolean;
-  active: boolean;
+  note: (kind: Kind, id: string) => string;
+  showAverages: boolean;
 }) {
-  const now = useNow(view.serverNowMs);
-  const times = new Map(view.upcoming.map((item) => [item.id, item]));
   const groups = [
     {
       title: "Upcoming",
@@ -370,7 +393,7 @@ function AssessmentList({
             this semester.
           </p>
         )}
-        {board === "test" && showMarks && <Averages groups={view.markGroups} />}
+        {showAverages && <Averages groups={view.markGroups} />}
         {groups.map(({ title, items }) => (
           <section key={title}>
             <h2 className="text-section mb-2">
@@ -383,13 +406,7 @@ function AssessmentList({
               {items.map(({ id }) => {
                 const entry = entries.get(board + id);
                 if (!entry) return null;
-                const score = showMarks && markText(entry.result, entry.kind);
-                const time = times.get(id);
-                const hint = time
-                  ? startsIn(now, time)
-                  : title === "Past" && showMarks && active && !score
-                    ? "Add marks"
-                    : "";
+                const hint = note(board, id);
                 return (
                   <li key={id}>
                     <button
@@ -408,11 +425,11 @@ function AssessmentList({
                         <span className="text-muted-foreground text-sm leading-relaxed tabular-nums">
                           {entry.description}
                         </span>
-                        {score && (
-                          <span className="text-primary text-sm font-medium">
-                            My marks · {score}
-                          </span>
-                        )}
+                        <TeacherNames
+                          teachers={entry.teachers}
+                          empty=""
+                          className="text-muted-foreground text-sm"
+                        />
                       </span>
                       {hint && (
                         <span className="text-muted-foreground shrink-0 text-sm font-medium">

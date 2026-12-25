@@ -683,6 +683,24 @@ export const pushSubscriptions = pgTable(
   ],
 );
 
+// Notifications are worked out from the schedule and chat. A row here only
+// means the student has read one, or cleared it from the list.
+export const notificationStates = pgTable(
+  "notification_states",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    key: varchar("key", { length: 200 }).notNull(),
+    cleared: boolean("cleared").default(false).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roll, t.key] }),
+    check("notification_roll_format", sql`${t.roll} ~ '^[0-9]{2}08[0-9]{3}$'`),
+  ],
+);
+
 export const chatMessages = pgTable(
   "chat_messages",
   {

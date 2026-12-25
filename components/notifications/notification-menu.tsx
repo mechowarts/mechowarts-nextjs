@@ -1,459 +1,275 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { ArrowLeft, Bell, ChevronRight } from "lucide-react";
+import ResultEntry from "@/components/schedule/result-entry";
+import { Button } from "@/components/ui/button";
 import {
-  Bell,
-  Check,
-  Download,
-  LoaderCircle,
-  Send,
-  Smartphone,
-} from "lucide-react";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Popover,
   PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Note } from "@/lib/notifications/feed";
 import { cn } from "@/lib/utils";
-import {
-  removePushSubscription,
-  savePushSubscription,
-  sendTestNotification,
-} from "@/lib/notifications/actions";
-import {
-  existingPushSubscription,
-  getOrCreatePushSubscription,
-  isIos,
-  isStandalone,
-  pushPublicKey,
-  pushSupported,
-  serializePushSubscription,
-} from "@/lib/pwa/client";
+import NotificationItem from "./notification-item";
+import NotificationSettings from "./notification-settings";
+import { useNotifications } from "./use-notifications";
+import { usePushSettings } from "./use-push-settings";
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+export default function NotificationMenu(props: {
+  onNavigate: (href: string) => void;
+}) {
+  const [client] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={client}>
+      <Menu {...props} />
+    </QueryClientProvider>
+  );
 }
 
-type Notice = { tone: "info" | "error" | "success"; text: string };
-
-async function syncExistingPush() {
-  const subscription = await existingPushSubscription();
-  if (!subscription) return { subscribed: false };
-  const payload = serializePushSubscription(subscription);
-  if (!payload) return { subscribed: false };
-  const result = await savePushSubscription(payload);
-  if (!result.ok) {
-    return {
-      subscribed: false,
-      error: result.error || "Couldn't sync notifications.",
-    };
-  }
-  return { subscribed: true };
-}
-
-export default function NotificationMenu() {
+function Menu({ onNavigate }: { onNavigate: (href: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [supported, setSupported] = useState(false);
-  const [permission, setPermission] =
-    useState<NotificationPermission>("default");
-  const [subscribed, setSubscribed] = useState(false);
-  const [busy, setBusy] = useState<"enable" | "disable" | "test" | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [installPrompt, setInstallPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const [ios, setIos] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const supportedNow = pushSupported();
-
-    const onInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => {
-      setInstalled(true);
-      setInstallPrompt(null);
-    };
-    const media = window.matchMedia?.("(display-mode: standalone)");
-    const onMediaChange = () => setInstalled(isStandalone());
-
-    window.addEventListener("beforeinstallprompt", onInstallPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    media?.addEventListener?.("change", onMediaChange);
-
-    const sync = () => {
-      void syncExistingPush()
-        .then((result) => {
-          if (cancelled) return;
-          setSubscribed(result.subscribed);
-          if (result.subscribed) setPermission("granted");
-          if (result.error) {
-            setNotice({ tone: "error", text: result.error });
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setSubscribed(false);
-        });
-    };
-    const onSubscriptionChange = () => {
-      if (supportedNow && Notification.permission === "granted") sync();
-    };
-
-    window.addEventListener(
-      "mechowarts:push-subscription-change",
-      onSubscriptionChange,
-    );
-
-    queueMicrotask(() => {
-      if (cancelled) return;
-      setSupported(supportedNow);
-      setIos(isIos());
-      setInstalled(isStandalone());
-      if (supportedNow) setPermission(Notification.permission);
-      setReady(true);
-      if (supportedNow && Notification.permission === "granted") sync();
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [marksFor, setMarksFor] = useState<Note | null>(null);
+  const push = usePushSettings();
+  const { data, isError, isFetching, refetch, on, change, clear, saved } =
+    useNotifications({
+      menuOpen: open,
+      openMenu: () => toggle(true),
+      onOpen: (href) => {
+        setOpen(false);
+        onNavigate(href);
+      },
+      addMarks: (note) => {
+        setOpen(false);
+        setMarksFor(note);
+      },
     });
+  const notes = data?.notes ?? [];
+  const unread = notes.filter((note) => !note.read);
+  const listed = unreadOnly ? unread : notes;
 
-    return () => {
-      cancelled = true;
-      window.removeEventListener("beforeinstallprompt", onInstallPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-      window.removeEventListener(
-        "mechowarts:push-subscription-change",
-        onSubscriptionChange,
-      );
-      media?.removeEventListener?.("change", onMediaChange);
-    };
-  }, []);
-
-  async function enable() {
-    setBusy("enable");
-    setNotice(null);
-    let created: PushSubscription | null = null;
-    try {
-      let currentPermission = Notification.permission;
-      if (currentPermission !== "granted") {
-        currentPermission = await Notification.requestPermission();
-        setPermission(currentPermission);
-      }
-      if (currentPermission !== "granted") {
-        setNotice(
-          currentPermission === "denied"
-            ? {
-                tone: "error",
-                text: "Notifications are blocked. Allow them in your browser settings.",
-              }
-            : {
-                tone: "info",
-                text: "Notification permission was not granted.",
-              },
-        );
-        return;
-      }
-      const hadSubscription = await existingPushSubscription().catch(
-        () => null,
-      );
-      const subscription = await getOrCreatePushSubscription();
-      if (!hadSubscription) created = subscription;
-      const payload = serializePushSubscription(subscription);
-      if (!payload) {
-        throw new Error("This browser didn't return a complete subscription.");
-      }
-      const result = await savePushSubscription(payload);
-      if (!result.ok) {
-        throw new Error(result.error || "Couldn't save notifications.");
-      }
-      setSubscribed(true);
-      setNotice({
-        tone: "success",
-        text: "Notifications enabled on this device.",
-      });
-    } catch (error) {
-      if (created) await created.unsubscribe().catch(() => {});
-      setNotice({
-        tone: "error",
-        text:
-          error instanceof Error
-            ? error.message
-            : "Couldn't enable notifications. Please try again.",
-      });
-    } finally {
-      setBusy(null);
-    }
+  function toggle(next: boolean) {
+    setOpen(next);
+    if (!next) return;
+    setSettingsOpen(false);
+    void refetch();
   }
-
-  async function disable() {
-    setBusy("disable");
-    setNotice(null);
-    try {
-      const subscription = await existingPushSubscription().catch(() => null);
-      if (subscription) {
-        const payload = serializePushSubscription(subscription);
-        if (payload) {
-          const result = await removePushSubscription({
-            endpoint: payload.endpoint,
-          });
-          if (!result.ok) {
-            throw new Error(result.error || "Couldn't update notifications.");
-          }
-        }
-        await subscription.unsubscribe().catch(() => {});
-      }
-      setSubscribed(false);
-      setNotice({
-        tone: "info",
-        text: "Notifications turned off on this device.",
-      });
-    } catch (error) {
-      setNotice({
-        tone: "error",
-        text:
-          error instanceof Error
-            ? error.message
-            : "Couldn't turn off notifications. Please try again.",
-      });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function test() {
-    setBusy("test");
-    setNotice(null);
-    try {
-      const result = await sendTestNotification();
-      if (!result.ok) {
-        setNotice({ tone: "error", text: result.error });
-        return;
-      }
-      setNotice({
-        tone: "success",
-        text:
-          result.sent > 1
-            ? `Test notification sent to ${result.sent} devices.`
-            : "Test notification sent.",
-      });
-    } catch {
-      setNotice({
-        tone: "error",
-        text: "Couldn't send a test notification. Please try again.",
-      });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function install() {
-    setNotice(null);
-    if (installPrompt) {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      if (choice.outcome === "accepted") {
-        setInstallPrompt(null);
-        setNotice({
-          tone: "success",
-          text: "Mechowarts is being installed on this device.",
-        });
-      } else {
-        setNotice({
-          tone: "info",
-          text: "Install dismissed. You can install later from your browser menu.",
-        });
-      }
-      return;
-    }
-    setNotice({
-      tone: "info",
-      text: ios
-        ? "On iPhone or iPad, tap Share, then Add to Home Screen."
-        : "Open your browser menu and choose Install app or Add to Home screen.",
-    });
-  }
-
-  const needsIosInstall = ios && !installed && !subscribed;
-  const showDot = ready && subscribed;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex size-11 shrink-0 items-center justify-center rounded-md transition-colors"
-          title={showDot ? "Notifications enabled" : "Notifications"}
-          aria-label="Notifications"
-        >
-          <Bell className="size-5" aria-hidden="true" />
-          {showDot ? (
-            <span className="bg-primary absolute top-2.5 right-2.5 size-2 rounded-full" />
-          ) : null}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        className="max-h-[min(80dvh,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-1rem))] gap-0 overflow-y-auto p-0"
-      >
-        <PopoverHeader className="border-b px-4 py-3">
-          <PopoverTitle className="text-section">Notifications</PopoverTitle>
-          <PopoverDescription className="text-sm">
-            Alerts for chats, tests and schedules, plus install options.
-          </PopoverDescription>
-        </PopoverHeader>
-        <div className="grid gap-4 p-4">
-          <section className="grid gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-base font-semibold">
-                <Bell className="text-primary size-4" aria-hidden />
-                Push notifications
-              </h3>
-              {ready && supported ? (
-                <span
-                  className={cn(
-                    "text-sm",
-                    subscribed
-                      ? "text-ink font-semibold"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {subscribed
-                    ? "On"
-                    : permission === "denied"
-                      ? "Blocked"
-                      : "Off"}
-                </span>
-              ) : null}
-            </div>
-            <p className="text-muted-foreground text-sm leading-relaxed">
-              New chat messages, class tests and published routines.
-            </p>
-            {!ready ? (
-              <p role="status" className="text-muted-foreground text-sm">
-                Checking this browser…
-              </p>
-            ) : !supported ? (
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                This browser doesn&apos;t support push notifications.
-              </p>
-            ) : permission === "denied" ? (
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Notifications are blocked for Mechowarts in your browser
-                settings.
-              </p>
-            ) : needsIosInstall ? (
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                On iPhone and iPad, add Mechowarts to your Home Screen first,
-                then enable notifications inside the installed app.
-              </p>
-            ) : !pushPublicKey ? (
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Push notifications are not available yet.
-              </p>
-            ) : subscribed ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void test()}
-                  disabled={!!busy}
-                >
-                  {busy === "test" ? (
-                    <LoaderCircle className="animate-spin" />
-                  ) : (
-                    <Send />
-                  )}
-                  Send test
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void disable()}
-                  disabled={!!busy}
-                >
-                  {busy === "disable" ? (
-                    <LoaderCircle className="animate-spin" />
-                  ) : null}
-                  Turn off
-                </Button>
-              </div>
-            ) : (
-              <Button
-                size="sm"
-                className="justify-self-start"
-                onClick={() => void enable()}
-                disabled={!!busy}
+    <>
+      <Popover open={open} onOpenChange={toggle}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className="text-muted-foreground relative"
+            title="Notifications"
+            aria-label={
+              "Notifications" +
+              (unread.length ? `, ${unread.length} unread` : "")
+            }
+          >
+            <Bell className="size-5" aria-hidden />
+            {!!unread.length && (
+              <span
+                aria-hidden
+                className="bg-action text-on-action ring-sheet absolute top-0.5 right-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold tabular-nums ring-2"
               >
-                {busy === "enable" ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <Bell />
-                )}
-                Enable notifications
+                {unread.length > 9 ? "9+" : unread.length}
+              </span>
+            )}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          sideOffset={8}
+          collisionPadding={8}
+          aria-label="Notifications"
+          className="max-h-[min(40rem,var(--radix-popover-content-available-height))] w-[min(25rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
+        >
+          {settingsOpen ? renderSettings() : renderList()}
+        </PopoverContent>
+      </Popover>
+      <Dialog
+        open={!!marksFor}
+        onOpenChange={(next) => {
+          if (!next) setMarksFor(null);
+        }}
+      >
+        {marksFor?.action.type === "marks" && (
+          <DialogContent>
+            <DialogHeader className="pr-8">
+              <DialogTitle>
+                {marksFor.action.result ? "Change marks" : "Add marks"}
+              </DialogTitle>
+              <DialogDescription>
+                {marksFor.title.replace(/ is over$/, "")}. Only you can see your
+                marks.
+              </DialogDescription>
+            </DialogHeader>
+            <ResultEntry
+              kind="test"
+              assessmentId={marksFor.action.testId}
+              result={marksFor.action.result}
+              close={() => {
+                setMarksFor(null);
+                void saved(marksFor);
+              }}
+            />
+          </DialogContent>
+        )}
+      </Dialog>
+    </>
+  );
+
+  function renderList() {
+    return (
+      <>
+        <div className="border-line shrink-0 border-b px-4 pt-3 pb-2">
+          <div className="flex min-h-10 items-center justify-between gap-2">
+            <PopoverTitle>Notifications</PopoverTitle>
+            {!!listed.length && (
+              <Button
+                variant="ghost"
+                size="xs"
+                className="text-action -mr-2"
+                onClick={() => void clear(listed)}
+              >
+                Clear all
               </Button>
             )}
-            {subscribed ? (
-              <p className="text-muted-foreground text-sm">
-                Enabled on this device. You can turn it off here at any time.
-              </p>
-            ) : null}
-          </section>
-          <section className="grid gap-2 border-t pt-4">
-            <h3 className="flex items-center gap-2 text-base font-semibold">
-              <Smartphone className="text-primary size-4" aria-hidden />
-              Install app
-            </h3>
-            {installed ? (
-              <p className="text-muted-foreground flex items-center gap-2 text-sm">
-                <Check className="text-primary size-4" aria-hidden />
-                Mechowarts is installed on this device.
-              </p>
-            ) : (
-              <>
-                <p className="text-muted-foreground text-sm leading-relaxed">
-                  Add Mechowarts to your home screen for a full-screen app with
-                  an offline fallback.
-                </p>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div role="group" aria-label="Show" className="-ml-2 flex">
+              {([false, true] as const).map((only) => (
                 <Button
-                  size="sm"
-                  variant="outline"
-                  className="justify-self-start"
-                  onClick={() => void install()}
+                  key={String(only)}
+                  variant="ghost"
+                  size="xs"
+                  aria-pressed={unreadOnly === only}
+                  className={cn(
+                    unreadOnly === only
+                      ? "bg-selected text-action hover:bg-selected hover:text-action font-semibold"
+                      : "text-muted-foreground",
+                  )}
+                  onClick={() => setUnreadOnly(only)}
                 >
-                  <Download />
-                  Install app
+                  {only ? `Unread (${unread.length})` : "All"}
                 </Button>
-                {ios ? (
-                  <p className="text-muted-foreground text-sm">
-                    On iPhone or iPad: tap Share, then Add to Home Screen.
-                  </p>
-                ) : null}
-              </>
+              ))}
+            </div>
+            {!!unread.length && (
+              <Button
+                variant="ghost"
+                size="xs"
+                className="text-action -mr-2"
+                onClick={() => void change(unread, "read")}
+              >
+                Mark all as read
+              </Button>
             )}
-          </section>
-          {notice ? (
-            <p
-              role={notice.tone === "error" ? "alert" : "status"}
-              className={cn(
-                "rounded-lg border px-3 py-2 text-sm leading-relaxed",
-                notice.tone === "error"
-                  ? "border-destructive/30 text-destructive"
-                  : notice.tone === "success"
-                    ? "border-primary/25 bg-secondary text-secondary-foreground"
-                    : "bg-muted text-muted-foreground",
-              )}
-            >
-              {notice.text}
-            </p>
-          ) : null}
+          </div>
         </div>
-      </PopoverContent>
-    </Popover>
-  );
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {listed.length ? (
+            <ul className="divide-line divide-y">
+              {listed.map((note) => (
+                <NotificationItem
+                  key={note.key}
+                  note={note}
+                  now={data!.now}
+                  on={on}
+                  onClear={() => void clear([note])}
+                />
+              ))}
+            </ul>
+          ) : (
+            <div role="status" className="px-4 py-8">
+              {data ? (
+                <>
+                  <p className="text-base font-semibold">
+                    {unreadOnly && notes.length
+                      ? "You have read everything"
+                      : "Nothing new"}
+                  </p>
+                  <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+                    Finished classes, class tests, new messages and published
+                    schedules appear here.
+                  </p>
+                </>
+              ) : isError && !isFetching ? (
+                <>
+                  <p className="text-base font-semibold">
+                    Your notifications could not be loaded
+                  </p>
+                  <Button
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => void refetch()}
+                  >
+                    Try again
+                  </Button>
+                </>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <span className="sr-only">Loading notifications</span>
+                  <Skeleton className="h-5 w-3/4" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-1/2" />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          className="border-line hover:bg-muted/50 flex min-h-12 shrink-0 items-center gap-2 border-t px-4 text-left text-sm font-medium -outline-offset-2"
+        >
+          <span className="flex-1">Alerts on this device</span>
+          <span className="text-muted-foreground font-normal">
+            {push.ready && (push.subscribed ? "On" : "Off")}
+          </span>
+          <ChevronRight
+            aria-hidden
+            className="text-muted-foreground size-4 shrink-0"
+          />
+        </button>
+      </>
+    );
+  }
+
+  function renderSettings() {
+    return (
+      <>
+        <div className="border-line flex shrink-0 items-center gap-1 border-b px-2 py-2">
+          <Button
+            autoFocus
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Back to notifications"
+            onClick={() => setSettingsOpen(false)}
+          >
+            <ArrowLeft />
+          </Button>
+          <PopoverTitle>Alerts and app</PopoverTitle>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <NotificationSettings {...push} />
+        </div>
+      </>
+    );
+  }
 }

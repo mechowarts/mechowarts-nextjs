@@ -1,5 +1,8 @@
 /* global self, caches, clients, fetch, Response, URL */
 const IS_DEV = new URL(self.location.href).searchParams.has("dev");
+const IS_SAFARI =
+  /safari/i.test(self.navigator.userAgent) &&
+  !/chrome|chromium|android/i.test(self.navigator.userAgent);
 const VERSION = "v1";
 const STATIC_CACHE = `mechowarts-static-${VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -122,7 +125,25 @@ self.addEventListener("push", (event) => {
     renotify: Boolean(tag),
     data: { url, kind: data.kind || "update" },
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    (async () => {
+      const windows = await clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const onScreen = windows.filter(
+        (client) =>
+          client.visibilityState === "visible" &&
+          new URL(client.url).pathname.startsWith("/dashboard"),
+      );
+      for (const client of onScreen)
+        client.postMessage({ type: "NOTIFICATION" });
+      // The open page shows its own message, so a second one from the device
+      // would only repeat it. Safari stops alerts from sites that skip one.
+      if (onScreen.length && data.kind !== "test" && !IS_SAFARI) return;
+      await self.registration.showNotification(title, options);
+    })(),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

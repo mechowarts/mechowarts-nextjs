@@ -5,11 +5,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Choice from "@/components/shared/choice";
+import FilterPills from "@/components/shared/filter-pills";
 
 export type DirectoryGroup = {
   title: string;
-  /** Shown under the title, even when the group has nobody in it. */
-  intro?: ReactNode;
   members: {
     id: string;
     name: string;
@@ -19,7 +18,7 @@ export type DirectoryGroup = {
   }[];
 };
 
-/** A list of people, grouped, that filters while you type. */
+/** A grid of people, grouped, that filters while you type. */
 export default function Directory({
   label,
   placeholder,
@@ -37,6 +36,7 @@ export default function Directory({
   const params = useSearchParams();
   const [query, setQuery] = useState(params?.get("q") ?? "");
   const [sorted, setSorted] = useState(params?.get("sort") === orderBy);
+  const [only, setOnly] = useState("");
 
   // Keeps the address shareable without asking the server again.
   useEffect(() => {
@@ -56,19 +56,22 @@ export default function Directory({
   }, [query, sorted, orderBy]);
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = groups.map((group) => {
-    const members = group.members.filter((member) => {
-      const text = [member.name, ...member.keywords].join(" ").toLowerCase();
-      return words.every((word) => text.includes(word));
+  const shown = groups
+    .filter((group) => group.members.length)
+    .map((group) => {
+      const members = group.members.filter((member) => {
+        const text = [member.name, ...member.keywords].join(" ").toLowerCase();
+        return words.every((word) => text.includes(word));
+      });
+      if (sorted) members.sort((a, b) => a[orderBy].localeCompare(b[orderBy]));
+      return { ...group, members };
     });
-    if (sorted) members.sort((a, b) => a[orderBy].localeCompare(b[orderBy]));
-    return { ...group, members };
-  });
-  const count = shown.reduce((sum, group) => sum + group.members.length, 0);
+  const visible = shown.filter((group) => !only || group.title === only);
+  const count = visible.reduce((sum, group) => sum + group.members.length, 0);
 
   return (
     <>
-      <div className="grid gap-2">
+      <div className="grid gap-3">
         <form
           role="search"
           className="flex flex-wrap items-center gap-2"
@@ -95,19 +98,39 @@ export default function Directory({
             ]}
             onChange={(order) => setSorted(order === orderBy)}
           />
-          {(query || sorted) && (
+          {(query || sorted || only) && (
             <Button
               type="button"
               variant="ghost"
               onClick={() => {
                 setQuery("");
                 setSorted(false);
+                setOnly("");
               }}
             >
               Clear
             </Button>
           )}
         </form>
+        {shown.length > 1 && (
+          <FilterPills
+            label={"Show " + label}
+            value={only}
+            onChange={setOnly}
+            options={[
+              {
+                value: "",
+                label: "Everyone",
+                count: shown.reduce((sum, g) => sum + g.members.length, 0),
+              },
+              ...shown.map(({ title, members }) => ({
+                value: title,
+                label: title,
+                count: members.length,
+              })),
+            ]}
+          />
+        )}
         <p
           role="status"
           className="text-muted-foreground text-sm wrap-anywhere empty:hidden"
@@ -119,30 +142,17 @@ export default function Directory({
             : ""}
         </p>
       </div>
-      {shown.map(({ title, intro, members }) =>
-        members.length || (intro && !words.length) ? (
+      {visible.map(({ title, members }) =>
+        members.length ? (
           <section key={title} aria-label={title}>
-            <h2 className="text-section mb-2 flex items-baseline gap-2">
-              {title}
-              {members.length > 0 && (
-                <span className="text-muted-foreground text-sm font-normal">
-                  {members.length}
-                </span>
-              )}
-            </h2>
-            {intro && <div className="mb-3">{intro}</div>}
-            {members.length > 0 && (
-              <ul className="border-line grid border-b lg:grid-cols-2 lg:gap-x-12">
-                {members.map((member) => (
-                  <li
-                    key={member.id}
-                    className="border-line min-w-0 border-t py-4 text-base"
-                  >
-                    {member.card}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <h2 className="text-section mb-3">{title}</h2>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
+              {members.map((member) => (
+                <li key={member.id} className="min-w-0">
+                  {member.card}
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null,
       )}

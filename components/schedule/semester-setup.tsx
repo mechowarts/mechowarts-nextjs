@@ -8,7 +8,7 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { ChevronRight, Plus, Settings2 } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { DirectoryEntry } from "@/components/admin/teacher-directory";
@@ -38,7 +38,10 @@ import {
 import { formatDateLabel } from "@/lib/schedule/dates";
 import type { CourseType, SemesterData } from "@/lib/schedule/types";
 
+import { cn } from "@/lib/utils";
 import ActionError from "./action-error";
+import TeacherAvatar from "./teacher-avatar";
+import TeacherNames from "./teacher-names";
 import { useScheduleAction } from "./use-schedule-action";
 
 function semesterStateLabel(state: string) {
@@ -132,8 +135,9 @@ export default function SemesterSetup({
       setAdding(false);
     }
   };
+  const waiting = data.courses.filter((c) => !c.teachers.length).length;
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-10">
       <datalist id="teachers">
         {directory.map((t) => (
           <option key={t.name} value={t.name}>
@@ -142,17 +146,26 @@ export default function SemesterSetup({
         ))}
       </datalist>
       <div className="flex flex-col gap-3">
-        <div className="border-line flex flex-wrap items-center gap-2 border-y py-4">
-          <p className="min-w-60 flex-1 text-base">
-            <span className="font-semibold">
-              {semesterStateLabel(semester.state)}
-            </span>
-            <span className="text-muted-foreground block">
-              {semester.academicSession} · {semester.targetTeachingWeeks} weeks
-              from {formatDateLabel(semester.firstTeachingDate)}
-              {archived && " · Read only"}
-            </span>
-          </p>
+        <dl className="border-line grid grid-cols-2 gap-x-6 gap-y-4 border-y py-5 text-base lg:grid-cols-4">
+          {(
+            [
+              [
+                "Status",
+                semesterStateLabel(semester.state) +
+                  (archived ? ", read only" : ""),
+              ],
+              ["Session", semester.academicSession],
+              ["First class", formatDateLabel(semester.firstTeachingDate)],
+              ["Teaching", semester.targetTeachingWeeks + " weeks"],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-muted-foreground text-sm">{label}</dt>
+              <dd className="text-section tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-center gap-2">
           {saved && (
             <span role="status" className="text-primary text-sm">
               Saved
@@ -174,7 +187,7 @@ export default function SemesterSetup({
               }}
             >
               <DialogTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button variant="outline">
                   <Settings2 />
                   Edit semester
                 </Button>
@@ -263,10 +276,17 @@ export default function SemesterSetup({
         {!details && <ActionError error={action.error} />}
       </div>
       <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-section">
-            Courses and teachers · {data.courses.length}
-          </h2>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-section">Courses and teachers</h2>
+            <p className="text-muted-foreground text-base">
+              {waiting
+                ? waiting +
+                  (waiting === 1 ? " course has" : " courses have") +
+                  " no teacher yet."
+                : data.courses.length + " courses, all with a teacher."}
+            </p>
+          </div>
           {!archived && (
             <Dialog
               open={adding}
@@ -344,16 +364,28 @@ export default function SemesterSetup({
             </Dialog>
           )}
         </div>
-        <div className="border-line divide-line divide-y border-y">
-          {data.courses.map((course) => (
-            <CourseRow
-              key={course.id}
-              course={course}
-              semester={semester}
-              directory={directory}
-            />
-          ))}
-        </div>
+        {(["theory", "lab"] as const).map((type) => {
+          const courses = data.courses.filter((c) => c.type === type);
+          return (
+            !!courses.length && (
+              <div key={type} className="mt-2">
+                <h3 className="mb-3 text-base font-semibold">
+                  {type === "lab" ? "Sessionals" : "Theories"}
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {courses.map((course) => (
+                    <CourseCard
+                      key={course.id}
+                      course={course}
+                      semester={semester}
+                      directory={directory}
+                    />
+                  ))}
+                </div>
+              </div>
+            )
+          );
+        })}
         {added && (
           <p role="status" className="text-primary text-sm">
             Course added.
@@ -364,7 +396,7 @@ export default function SemesterSetup({
   );
 }
 
-function CourseRow({
+function CourseCard({
   course,
   semester,
   directory,
@@ -384,7 +416,6 @@ function CourseRow({
     seriesCode: semester.seriesCode,
     expectedVersion: semester.version,
   };
-  const summary = course.teachers.map((t) => t.teacherName).join(" · ");
   return (
     <Dialog
       onOpenChange={(open) => {
@@ -399,24 +430,30 @@ function CourseRow({
       <DialogTrigger asChild>
         <button
           type="button"
-          className="group flex w-full items-center justify-between gap-3 py-4 text-left text-base"
+          className={cn(
+            "group hover:border-action flex w-full flex-col justify-between gap-4 rounded-xl border p-4 text-left text-base",
+            course.teachers.length
+              ? "border-line"
+              : "border-dash border-dashed",
+          )}
         >
           <span>
-            <span className="font-semibold group-hover:underline">
-              {course.title}
-            </span>
-            <span className="text-muted-foreground mt-0.5 block text-sm">
+            <span className="text-muted-foreground block text-sm">
               {[
                 course.code,
-                course.type === "lab" ? "Sessional" : "Theory",
                 course.credits && Number(course.credits) + " credits",
-                summary || "No teachers yet",
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
+            <span className="mt-0.5 block font-semibold group-hover:underline group-hover:underline-offset-4">
+              {course.title}
+            </span>
           </span>
-          <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+          <TeacherNames
+            teachers={course.teachers}
+            className="text-muted-foreground text-sm"
+          />
         </button>
       </DialogTrigger>
       <DialogContent className="overflow-y-auto sm:max-w-2xl">
@@ -535,7 +572,8 @@ function CourseRow({
           <h3 className="text-section">Teachers</h3>
           {course.teachers.map((t) => (
             <div key={t.id} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-36 flex-1">
+              <TeacherAvatar name={t.teacherName} photo={t.photo} />
+              <span className="min-w-28 flex-1 text-base">
                 {directory.find((d) => d.name === t.teacherName)?.fullName ??
                   t.teacherName}
               </span>

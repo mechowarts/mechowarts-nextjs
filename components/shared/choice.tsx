@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Select,
   SelectContent,
@@ -12,6 +12,13 @@ import { cn } from "@/lib/utils";
 
 // Radix keeps "" for "nothing chosen", so an "All" option needs its own value.
 const EMPTY = "__empty";
+
+/** A value, its name, and a small picture to show beside the name. */
+export type ChoiceOption = readonly [
+  value: string,
+  label: string,
+  picture?: ReactNode,
+];
 
 /** Pick one option from a list. Give it a `name` to use it inside a form. */
 export default function Choice({
@@ -27,7 +34,7 @@ export default function Choice({
   className,
 }: {
   label: string;
-  options: (readonly [value: string, label: string])[];
+  options: ChoiceOption[];
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
@@ -40,12 +47,12 @@ export default function Choice({
 }) {
   const [own, setOwn] = useState(defaultValue);
   const chosen = value ?? own;
-  const known = options.some(([option]) => option === chosen);
+  const selected = options.find(([option]) => option === chosen);
   return (
     <>
       {name && <input type="hidden" name={name} value={chosen} />}
       <Select
-        value={known ? chosen || EMPTY : ""}
+        value={selected ? chosen || EMPTY : ""}
         disabled={disabled}
         onValueChange={(next) => {
           if (!next) return;
@@ -62,12 +69,20 @@ export default function Choice({
           {/* Radix only knows the text once the page has started, so without
               this the box is empty while the page loads. */}
           <SelectValue placeholder={placeholder ?? label}>
-            {options.find(([option]) => option === chosen)?.[1]}
+            {selected?.[2] ? (
+              <>
+                {selected[2]}
+                <span className="truncate">{selected[1]}</span>
+              </>
+            ) : (
+              selected?.[1]
+            )}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {options.map(([option, text]) => (
+          {options.map(([option, text, picture]) => (
             <SelectItem key={option} value={option || EMPTY}>
+              {picture}
               {text}
             </SelectItem>
           ))}

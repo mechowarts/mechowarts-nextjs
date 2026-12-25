@@ -121,10 +121,13 @@ export default function ExamTableView({
   data,
   board,
   onView,
+  note,
 }: {
   data: SemesterData;
   board?: "test" | "final";
   onView?: (kind: "test" | "final", id: string) => void;
+  /** A few words under an entry, such as "In 2 days" or a mark. */
+  note?: (kind: "test" | "final", id: string) => string;
 }) {
   const finalsBoard = board === "final";
   const finalLabel = "Semester exam";
@@ -475,7 +478,7 @@ export default function ExamTableView({
         </span>
         <span className="text-muted-foreground flex max-w-full items-center gap-1 text-sm">
           <TeacherAvatar
-            compact
+            size="xs"
             name={teacher}
             photo={
               course?.teachers.find((t) => t.id === test.teacherAssignmentId)
@@ -486,7 +489,17 @@ export default function ExamTableView({
             {teacher} · {classTestShortTime(test)}
           </span>
         </span>
+        {noteLine("test", test.id)}
       </button>
+    );
+  }
+
+  function noteLine(kind: "test" | "final", id: string) {
+    const text = note?.(kind, id);
+    return (
+      text && (
+        <span className="max-w-full truncate text-sm font-medium">{text}</span>
+      )
     );
   }
 
@@ -533,6 +546,7 @@ export default function ExamTableView({
           {finalShortTime(exam)}
           {exam.room ? " · " + exam.room : ""}
         </span>
+        {noteLine("final", exam.id)}
       </button>
     );
   }
@@ -676,7 +690,7 @@ export default function ExamTableView({
                         scope="row"
                         className={cn(
                           "bg-card border-border sticky left-0 z-10 border-r border-b px-2 py-2 align-top font-semibold",
-                          !schoolDay && "bg-muted/60 text-muted-foreground",
+                          !schoolDay && "text-muted-foreground",
                         )}
                       >
                         <span title={label}>{day}</span>
@@ -703,10 +717,9 @@ export default function ExamTableView({
                             data-day={day}
                             {...dragProps}
                             className={cn(
-                              "border-border hover:bg-muted/20 relative h-px min-w-36 border-r border-b p-0 align-top transition-colors last:border-r-0",
-                              !schoolDay && "bg-muted/30",
+                              "border-border relative h-px min-w-36 border-r border-b p-0 align-top transition-colors last:border-r-0",
                               overNow &&
-                                "bg-primary/10 ring-primary ring-2 ring-inset",
+                                "bg-selected ring-primary ring-2 ring-inset",
                             )}
                           >
                             <div className="flex h-full flex-col">
@@ -816,9 +829,9 @@ export default function ExamTableView({
                           data-day={day}
                           {...dragProps}
                           className={cn(
-                            "border-border hover:bg-muted/20 relative h-px min-w-36 border-r border-b p-0 align-top transition-colors last:border-r-0",
+                            "border-border relative h-px min-w-36 border-r border-b p-0 align-top transition-colors last:border-r-0",
                             overNow &&
-                              "bg-primary/10 ring-primary ring-2 ring-inset",
+                              "bg-selected ring-primary ring-2 ring-inset",
                           )}
                         >
                           <div className="flex h-full flex-col">

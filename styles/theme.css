@@ -3,8 +3,9 @@
 :root {
   /* Design tokens, named as in design.md. Its `muted` is `muted-foreground`
      here, because shadcn already uses `muted` for a surface. */
-  --page: #eef3f3;
-  --sheet: #ffffff;
+  --page: #ffffff;
+  /* The app has one background. Lines separate things, not shades. */
+  --sheet: var(--page);
   --ink: #11292d;
   --muted-foreground: #52686c;
   --line: #d3dddd;
@@ -41,11 +42,11 @@
   --sidebar-ring: var(--action);
 
   --font-size: 100%;
-  --muted: #e4eaeb;
-  --accent: #ccebe9;
-  --accent-foreground: #115e59;
+  --muted: color-mix(in srgb, var(--ink) 6%, var(--page));
+  --accent: var(--selected);
+  --accent-foreground: var(--action);
   --destructive-foreground: #ffffff;
-  --input-background: #f3f3f5;
+  --input-background: var(--page);
   --switch-background: #cbced4;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
@@ -68,7 +69,6 @@
 
 .dark {
   --page: #0f1d20;
-  --sheet: #15272b;
   --ink: #e8f1f0;
   --muted-foreground: #9db3b5;
   --line: #294045;
@@ -82,14 +82,10 @@
   --danger: #ff98a8;
 
   color-scheme: dark;
-  --muted: #2a393c;
-  --accent: #294845;
-  --accent-foreground: #c1f4ed;
   --destructive-foreground: #39151a;
   --online: #4ade80;
   --warning: #ffcc89;
   --warning-surface: #48331e;
-  --input-background: var(--card);
   --shadow-float: 0 14px 40px -10px rgb(0 0 0 / 50%);
 }
 
@@ -374,6 +370,21 @@
   /* Hide the row when a page has no tools for this student. */
   .page-toolbar:not(:has(button, a, input, p)) {
     display: none;
+  }
+  /* The semester machine: a blueprint, the one panel with its own colour. */
+  .blueprint {
+    --page: #12414c;
+    --sheet: #12414c;
+    --ink: #f1f8f8;
+    --muted-foreground: #b5d0d4;
+    --line: #2f5f6a;
+    --dash: #8fb4ba;
+    --steel: #2c5a65;
+    --earned: #e0ad4f;
+    --earned-soft: #e0ad4f;
+    --ring: #f1f8f8;
+    background: var(--page);
+    color: var(--ink);
   }
   .no-scrollbar {
     scrollbar-width: none;

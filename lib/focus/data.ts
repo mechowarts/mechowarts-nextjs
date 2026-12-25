@@ -2,6 +2,7 @@ import "server-only";
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gt,
@@ -21,7 +22,7 @@ import type { CourseIds } from "@/lib/schedule/queries";
 
 export function tags(series: string) {
   return getScheduleDb()
-    .select({ id: courses.id, code: courses.code })
+    .select({ id: courses.id, code: courses.code, title: courses.title })
     .from(courses)
     .innerJoin(semesters, eq(semesters.id, courses.semesterId))
     .where(and(eq(semesters.seriesCode, series), eq(semesters.state, "active")))
@@ -81,6 +82,20 @@ export async function focusDays(roll: string, now = new Date()) {
     return { date, done: focused.has(date) };
   });
 }
+/** What was finished today, for the line under the timer. */
+export async function focusToday(roll: string, now = new Date()) {
+  const [row] = await getScheduleDb()
+    .select({ count: count(), minutes: total })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.roll, roll),
+        gte(sessions.endsAt, new Date(todayInDhaka(now) + "T00:00:00+06:00")),
+        lte(sessions.endsAt, now),
+      ),
+    );
+  return { count: row?.count ?? 0, minutes: row?.minutes ?? 0 };
+}
 export async function focusStats(roll: string, now = new Date()) {
   const today = todayInDhaka(now);
   const week = weekStartFor(today);
@@ -100,8 +115,13 @@ export async function focusStats(roll: string, now = new Date()) {
       .groupBy(sessions.roll)
       .orderBy(desc(total), sessions.roll),
     db
-      .select({ minutes: sessions.minutes, end: sessions.endsAt })
+      .select({
+        minutes: sessions.minutes,
+        end: sessions.endsAt,
+        course: courses.title,
+      })
       .from(sessions)
+      .leftJoin(courses, eq(courses.id, sessions.courseId))
       .where(
         and(
           eq(sessions.roll, roll),
@@ -111,7 +131,10 @@ export async function focusStats(roll: string, now = new Date()) {
       ),
   ]);
   const daily: Record<string, number> = {};
+  const byCourse = new Map<string, number>();
   for (const row of days) {
+    const name = row.course ?? "General study";
+    byCourse.set(name, (byCourse.get(name) ?? 0) + row.minutes);
     if (row.end) {
       const key = todayInDhaka(row.end);
       daily[key] = (daily[key] ?? 0) + row.minutes;
@@ -122,6 +145,9 @@ export async function focusStats(roll: string, now = new Date()) {
     week,
     today: daily[today] ?? 0,
     daily,
+    courses: [...byCourse]
+      .map(([name, minutes]) => ({ name, minutes }))
+      .sort((a, b) => b.minutes - a.minutes),
     count: days.length,
     minutes: leaders.find((p) => p.roll === roll)?.minutes ?? 0,
   };

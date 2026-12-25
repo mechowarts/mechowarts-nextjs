@@ -4,20 +4,40 @@ import Link from "next/link";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import FocusBadge from "@/components/focus/focus-badge";
 import Brand from "@/components/shared/brand";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { places } from "./places";
+import { places, type Place } from "./places";
 
 type MenuProps = {
   /** The label of the place on screen. */
   current: string | undefined;
   onNavigate: (href: string) => void;
+  /** The student's own picture, shown for Profile. */
+  photo?: string;
 };
 
-/** The five places, down the side of large screens. */
+function PlaceIcon({
+  place: { label, icon: Icon },
+  photo,
+}: {
+  place: Place;
+  photo?: string;
+}) {
+  if (label === "Profile" && photo)
+    return (
+      <Avatar aria-hidden className="size-5">
+        <AvatarImage src={photo} alt="" />
+      </Avatar>
+    );
+  return Icon && <Icon className="size-5 shrink-0" aria-hidden />;
+}
+
+/** The six places, down the side of large screens. */
 export default function DashboardSidebar({
   current,
   onNavigate,
+  photo,
   collapsed,
   onToggleCollapse,
 }: MenuProps & { collapsed: boolean; onToggleCollapse: () => void }) {
@@ -41,7 +61,8 @@ export default function DashboardSidebar({
         </Link>
       </div>
       <nav aria-label="Main menu" className="flex flex-1 flex-col gap-1 p-3">
-        {places.map(({ label, href, icon: Icon }) => {
+        {places.map((place) => {
+          const { label, href } = place;
           const active = label === current;
           return (
             <Link
@@ -56,10 +77,10 @@ export default function DashboardSidebar({
                 collapsed && "flex-col justify-center gap-0.5 px-0",
                 active
                   ? "bg-selected text-action font-semibold"
-                  : "text-ink hover:bg-page",
+                  : "text-ink hover:bg-muted",
               )}
             >
-              {Icon && <Icon className="size-5 shrink-0" aria-hidden />}
+              <PlaceIcon place={place} photo={photo} />
               {!collapsed && <span className="flex-1">{label}</span>}
               {label === "Practice" && <FocusBadge />}
             </Link>
@@ -83,14 +104,15 @@ export default function DashboardSidebar({
   );
 }
 
-/** The same five places along the bottom of phones and tablets. */
-export function TabBar({ current, onNavigate }: MenuProps) {
+/** The same six places along the bottom of phones and tablets. */
+export function TabBar({ current, onNavigate, photo }: MenuProps) {
   return (
     <nav
       aria-label="Main menu"
-      className="border-line bg-sheet z-40 grid shrink-0 grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="border-line bg-sheet z-40 grid shrink-0 grid-cols-6 gap-0.5 border-t p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
     >
-      {places.map(({ label, href, icon: Icon }) => {
+      {places.map((place) => {
+        const { label, href } = place;
         const active = label === current;
         return (
           <Link
@@ -99,17 +121,20 @@ export function TabBar({ current, onNavigate }: MenuProps) {
             onNavigate={() => onNavigate(href)}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs -outline-offset-2",
-              active ? "text-action font-semibold" : "text-muted-foreground",
+              "relative flex h-13 flex-col items-center justify-center gap-0.5 rounded-lg text-xs -outline-offset-2",
+              active
+                ? "bg-selected text-action font-semibold"
+                : "bg-sheet text-muted-foreground",
             )}
           >
-            {Icon && <Icon className="size-5" aria-hidden />}
-            {label}
+            <PlaceIcon place={place} photo={photo} />
             {label === "Practice" && (
-              <span className="bg-sheet absolute top-0.5 left-1/2 ml-3 rounded-sm px-0.5">
+              // A running timer takes the place of the name.
+              <span className="peer contents">
                 <FocusBadge />
               </span>
             )}
+            <span className="peer-has-[span]:sr-only">{label}</span>
           </Link>
         );
       })}

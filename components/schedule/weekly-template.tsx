@@ -36,6 +36,7 @@ import {
 } from "@/lib/schedule/dates";
 import { alternatingLab, labLabels } from "@/lib/schedule/groups";
 import { weeklyTemplateEntries } from "@/lib/schedule/routine";
+import { namedTeachers } from "@/lib/schedule/teachers";
 import type {
   RoutineGridEntry,
   ScheduleDayName,
@@ -43,6 +44,7 @@ import type {
 } from "@/lib/schedule/types";
 import { cn } from "@/lib/utils";
 import TeacherAvatar from "./teacher-avatar";
+import TeacherNames from "./teacher-names";
 import RoutineEntryDialog from "./routine-entry-dialog";
 
 const periods = PERIOD_SLOTS.filter((slot) => slot.period > 0);
@@ -69,6 +71,8 @@ export default function WeeklyTemplate({
   const [over, setOver] = useState<string | null>(null);
   const entries = weeklyTemplateEntries(data);
   const courses = new Map(data.courses.map((course) => [course.id, course]));
+  const teachersOf = (entry: RoutineGridEntry) =>
+    namedTeachers(entry.teacherName, courses.get(entry.courseId)?.teachers);
   const available = data.courses.filter((course) =>
     weeklySlotAvailable(course, data.weeklyMeetings),
   );
@@ -172,7 +176,6 @@ export default function WeeklyTemplate({
                                 {[
                                   entry.courseCode,
                                   entry.room,
-                                  entry.teacherName,
                                   entry.labGroup && labLabels[entry.labGroup],
                                   alternatingLab(courses.get(entry.courseId)) &&
                                     "Alternates weekly",
@@ -180,6 +183,10 @@ export default function WeeklyTemplate({
                                   .filter(Boolean)
                                   .join(" · ")}
                               </span>
+                              <TeacherNames
+                                teachers={teachersOf(entry)}
+                                className="text-muted-foreground text-sm"
+                              />
                             </span>
                           </button>
                         </li>
@@ -336,7 +343,7 @@ export default function WeeklyTemplate({
                                     className="flex max-w-full min-w-0 items-center gap-1"
                                   >
                                     <TeacherAvatar
-                                      compact
+                                      size="xs"
                                       name={name}
                                       photo={teacher?.photo}
                                     />
@@ -540,7 +547,9 @@ export default function WeeklyTemplate({
               <dt>Room</dt>
               <dd>{selected.room}</dd>
               <dt>Teacher</dt>
-              <dd>{selected.teacherName}</dd>
+              <dd>
+                <TeacherNames teachers={teachersOf(selected)} />
+              </dd>
               {selected.labGroup &&
                 courses.get(selected.courseId)?.labSwitchAfterWeek && (
                   <>

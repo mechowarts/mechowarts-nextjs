@@ -28,7 +28,7 @@ export default async function RollAccessPage() {
         user.google && isScheduleAdminEmail(user.roll + "@student.ruet.ac.bd"),
     )?.roll ?? null;
   return (
-    <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
+    <div className="mx-auto flex max-w-[70rem] flex-col gap-10">
       <PageHeader
         title={
           pending
@@ -43,13 +43,6 @@ export default async function RollAccessPage() {
             : "Approve the accounts of your series."
         }
       />
-      {access.isAdmin && (
-        <AdminPanel
-          series={access.configuredSeriesCodes}
-          roles={roles}
-          users={users}
-        />
-      )}
       <Users
         users={users}
         roles={roles}
@@ -57,7 +50,15 @@ export default async function RollAccessPage() {
         administrator={administrator}
         incomplete={incomplete}
         admin={access.isAdmin}
-      />
+      >
+        {access.isAdmin && (
+          <AdminPanel
+            series={access.configuredSeriesCodes}
+            roles={roles}
+            users={users}
+          />
+        )}
+      </Users>
     </div>
   );
 }

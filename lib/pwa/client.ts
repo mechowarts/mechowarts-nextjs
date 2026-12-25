@@ -1,6 +1,9 @@
 export const pushPublicKey =
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? "";
 
+/** Sent to the page when a push arrives while it is on screen. */
+export const NOTIFICATION_EVENT = "mechowarts:notification";
+
 let registrationPromise: Promise<ServiceWorkerRegistration | null> | null =
   null;
 

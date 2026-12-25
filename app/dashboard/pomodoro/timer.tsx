@@ -2,13 +2,12 @@
 import ConfirmAction from "@/components/shared/confirm-action";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Coffee, Pause, Play, RotateCcw } from "lucide-react";
+import { Coffee, Pause, Play, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Choice from "@/components/shared/choice";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { changeTimer } from "@/lib/focus/actions";
 import { prepareChime } from "@/lib/focus/chime";
-import { countdown } from "@/lib/focus/format";
+import { countdown, duration } from "@/lib/focus/format";
 import {
   BREAK_MS,
   useFocus,
@@ -17,17 +16,74 @@ import {
 } from "@/lib/focus/store";
 import type { activeTimer, tags } from "@/lib/focus/data";
 
+const TICKS = 60;
+
+/** A dial with sixty marks. They go out one by one as the time runs down. */
+function Dial({ share }: { share: number }) {
+  const left = Math.ceil(share * TICKS);
+  return (
+    <svg
+      viewBox="0 0 200 200"
+      className="absolute inset-0 size-full"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      {Array.from({ length: TICKS }, (_, i) => (
+        <line
+          key={i}
+          x1="100"
+          x2="100"
+          y1="3"
+          y2={i % 5 ? 11 : 16}
+          strokeWidth="2"
+          transform={`rotate(${(i * 360) / TICKS} 100 100)`}
+          className={
+            "transition-colors duration-300 " +
+            (i < left ? "stroke-action" : "stroke-line")
+          }
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** The one big round button of the timer, with its name under it. */
+function RoundButton({
+  icon: Icon,
+  label,
+  ...props
+}: { icon: LucideIcon; label: string } & Pick<
+  React.ComponentProps<"button">,
+  "disabled" | "onClick"
+>) {
+  return (
+    <button
+      type="button"
+      className="group text-ink flex flex-col items-center gap-2 rounded-xl text-base font-semibold disabled:opacity-60"
+      {...props}
+    >
+      <span className="bg-action text-on-action group-hover:bg-primary-hover grid size-18 place-items-center rounded-full transition-colors">
+        <Icon aria-hidden className="size-7 fill-current" />
+      </span>
+      {label}
+    </button>
+  );
+}
+
 export default function FocusTimer({
   roll,
   courses,
   initial,
   selected,
+  today,
   serverNow,
 }: {
   roll: string;
   courses: Awaited<ReturnType<typeof tags>>;
   initial: Awaited<ReturnType<typeof activeTimer>>["session"];
   selected?: string;
+  /** Sessions finished today. */
+  today: { count: number; minutes: number };
   serverNow: number;
 }) {
   const router = useRouter();
@@ -109,13 +165,53 @@ export default function FocusTimer({
     }
   }
   const active = !!session || !!rest;
+  const startFocus = () =>
+    run({
+      type: "start",
+      minutes: length,
+      courseId: tag === "none" ? null : tag,
+    });
+  function startBreak() {
+    prepareChime();
+    setError("");
+    const time = Date.now();
+    setNow(time);
+    setBreak(time + BREAK_MS);
+  }
+  const breakFirst = finished === "focus";
   return (
     <section className="mx-auto flex min-h-full max-w-md flex-col items-center justify-center gap-6">
       <h1 className="sr-only">Focus timer</h1>
+      <Choice
+        label="Studying for"
+        className="hover:border-dash border-line max-w-full rounded-full px-4 text-base font-medium"
+        value={course}
+        onChange={setTag}
+        disabled={active || pending}
+        options={[
+          ["none", "General study"],
+          ...courses.map((c) => [c.id, c.code + " · " + c.title] as const),
+        ]}
+      />
+      <div className="relative grid aspect-square w-full max-w-[clamp(12rem,calc(100dvh-30rem),24rem)] place-items-center">
+        <Dial share={Math.min(1, left / total)} />
+        <div className="text-center">
+          <p className="text-muted-foreground text-base">
+            {rest ? "Short break" : session?.pausedMs ? "Paused" : "Focus"}
+          </p>
+          <div
+            role="timer"
+            className="text-[clamp(3.25rem,min(17vw,11dvh),5.5rem)] leading-none font-semibold tracking-tight tabular-nums"
+          >
+            {countdown(left)}
+          </div>
+        </div>
+      </div>
+      {/* Hidden rather than removed, so the dial never jumps. */}
       <div
         role="group"
         aria-label="Session length"
-        className="border-line grid w-full max-w-sm grid-cols-3 border-b"
+        className={"flex gap-2 " + (active ? "invisible" : "")}
       >
         {([15, 25, 50] as const).map((m) => (
           <button
@@ -124,70 +220,18 @@ export default function FocusTimer({
             aria-pressed={minutes === m}
             disabled={active || pending}
             onClick={() => setLength(m)}
-            className="text-muted-foreground aria-pressed:border-action aria-pressed:text-ink -mb-px min-h-11 border-b-2 border-transparent text-base aria-pressed:font-semibold"
+            className="text-muted-foreground aria-pressed:bg-selected aria-pressed:text-action hover:text-ink h-11 rounded-full px-4 text-base aria-pressed:font-semibold"
           >
             {m} min
           </button>
         ))}
       </div>
-      <div className="relative grid aspect-square w-full max-w-[clamp(13rem,calc(100dvh-32rem),22rem)] place-items-center">
-        <svg
-          viewBox="0 0 200 200"
-          className="absolute inset-0 size-full -rotate-90"
-          fill="none"
-          aria-hidden
-        >
-          <circle
-            cx="100"
-            cy="100"
-            r="94"
-            stroke="currentColor"
-            className="text-steel"
-            strokeWidth="6"
-          />
-          <circle
-            cx="100"
-            cy="100"
-            r="94"
-            stroke="currentColor"
-            className="text-action"
-            strokeWidth="6"
-            pathLength="100"
-            strokeDasharray="100"
-            strokeDashoffset={100 - 100 * Math.min(1, left / total)}
-          />
-        </svg>
-        <div className="text-center">
-          <p className="text-muted-foreground text-base">
-            {rest ? "Short break" : session?.pausedMs ? "Paused" : "Focus"}
-          </p>
-          <div
-            role="timer"
-            className="text-[clamp(2.75rem,min(14vw,9dvh),4.5rem)] font-semibold tracking-tight tabular-nums"
-          >
-            {countdown(left)}
-          </div>
-        </div>
-      </div>
-      <Field className="max-w-sm">
-        <FieldLabel htmlFor="tag">Studying for</FieldLabel>
-        <Choice
-          id="tag"
-          label="Studying for"
-          className="w-full"
-          value={course}
-          onChange={setTag}
-          disabled={active || pending}
-          options={[
-            ["none", "General study"],
-            ...courses.map((c) => [c.id, c.code] as const),
-          ]}
-        />
-      </Field>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex min-h-36 flex-col items-center gap-2">
         {session ? (
           <>
-            <Button
+            <RoundButton
+              icon={session.endsAt ? Pause : Play}
+              label={session.endsAt ? "Pause" : "Resume"}
               disabled={pending}
               onClick={() =>
                 run({
@@ -195,70 +239,58 @@ export default function FocusTimer({
                   id: session.id,
                 })
               }
-            >
-              {session.endsAt ? (
-                <>
-                  <Pause />
-                  Pause
-                </>
-              ) : (
-                <>
-                  <Play />
-                  Resume
-                </>
-              )}
-            </Button>
+            />
             <ConfirmAction
               title="Reset this focus session?"
               description="This stops the timer. Time from an unfinished session won’t count toward your study totals."
               confirm="Reset timer"
               onConfirm={() => void run({ type: "cancel", id: session.id })}
             >
-              <Button disabled={pending} variant="outline">
-                <RotateCcw data-icon="inline-start" />
+              <Button
+                disabled={pending}
+                variant="ghost"
+                className="text-muted-foreground text-base"
+              >
                 Reset
               </Button>
             </ConfirmAction>
           </>
         ) : rest ? (
-          <Button variant="outline" onClick={() => setBreak(null)}>
+          <Button
+            size="lg"
+            variant="outline"
+            className="text-base"
+            onClick={() => setBreak(null)}
+          >
             End break
           </Button>
         ) : (
           <>
-            <Button
+            <RoundButton
+              icon={breakFirst ? Coffee : Play}
+              label={breakFirst ? "5 min break" : "Start focus"}
               disabled={pending}
-              variant={finished === "focus" ? "outline" : "default"}
-              onClick={() =>
-                run({
-                  type: "start",
-                  minutes: length,
-                  courseId: tag === "none" ? null : tag,
-                })
-              }
-            >
-              <Play />
-              Start focus
-            </Button>
+              onClick={breakFirst ? startBreak : startFocus}
+            />
             <Button
-              variant={finished === "focus" ? "default" : "outline"}
-              className={finished === "focus" ? "order-first" : undefined}
+              variant="ghost"
+              className="text-muted-foreground text-base"
               disabled={pending}
-              onClick={() => {
-                prepareChime();
-                setError("");
-                const time = Date.now();
-                setNow(time);
-                setBreak(time + BREAK_MS);
-              }}
+              onClick={breakFirst ? startFocus : startBreak}
             >
-              <Coffee />5 min break
+              {breakFirst ? "Start focus" : "5 min break"}
             </Button>
           </>
         )}
       </div>
       <p role="status" className="text-muted-foreground text-center text-base">
-        {notice || "Only finished sessions count toward your totals."}
+        {notice ||
+          (today.count
+            ? duration(today.minutes) +
+              " today in " +
+              today.count +
+              (today.count === 1 ? " session." : " sessions.")
+            : "Only finished sessions count toward your totals.")}
       </p>
     </section>
   );

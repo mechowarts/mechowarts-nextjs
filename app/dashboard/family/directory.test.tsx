@@ -64,6 +64,16 @@ it("filters while typing, by name or any shared detail", () => {
   expect(names()).toHaveLength(3);
 });
 
+it("shows one group at a time when asked", () => {
+  render(directory);
+  fireEvent.click(screen.getByRole("button", { name: /23 Series/ }));
+  expect(names()).toEqual(["Zubayer"]);
+  search("anika");
+  expect(names()).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(names()).toHaveLength(3);
+});
+
 it("opens a shared search and keeps the address up to date", () => {
   vi.useFakeTimers();
   params.value = "q=rafid";

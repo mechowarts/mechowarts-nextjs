@@ -1,45 +1,59 @@
 "use client";
 
 import { useActionState } from "react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { addStaff } from "@/lib/staff-actions";
+
+const fields = [
+  { name: "name", label: "Name", maxLength: 160, required: true },
+  { name: "role", label: "Role", maxLength: 120 },
+  { name: "contact", label: "Contact", maxLength: 160 },
+];
 
 export default function StaffAddForm() {
   const [message, submit, pending] = useActionState(addStaff, "");
   return (
-    <form
-      action={submit}
-      className="border-line grid items-end gap-4 border-t py-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]"
-    >
-      <div className="grid gap-1">
-        <label className="text-sm font-medium" htmlFor="staff-name">
-          Name
-        </label>
-        <Input id="staff-name" name="name" maxLength={160} required />
-      </div>
-      <div className="grid gap-1">
-        <label className="text-sm font-medium" htmlFor="staff-role">
-          Role
-        </label>
-        <Input id="staff-role" name="role" maxLength={120} />
-      </div>
-      <div className="grid gap-1">
-        <label className="text-sm font-medium" htmlFor="staff-contact">
-          Contact
-        </label>
-        <Input id="staff-contact" name="contact" maxLength={160} />
-      </div>
-      <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Adding…" : "Add staff"}
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button>
+          <Plus aria-hidden /> Add staff
         </Button>
-      </div>
-      {message && (
-        <p role="status" className="col-span-full text-sm">
-          {message}
-        </p>
-      )}
-    </form>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add a staff member</DialogTitle>
+          <DialogDescription>
+            For someone who is missing from the RUET directory.
+          </DialogDescription>
+        </DialogHeader>
+        <form action={submit} className="grid gap-4">
+          {fields.map(({ label, ...field }) => (
+            <div key={field.name} className="grid gap-2">
+              <Label htmlFor={"staff-" + field.name}>{label}</Label>
+              <Input id={"staff-" + field.name} {...field} />
+            </div>
+          ))}
+          {message && (
+            <p role="status" className="text-sm">
+              {message}
+            </p>
+          )}
+          <Button type="submit" disabled={pending}>
+            {pending ? "Adding…" : "Add staff member"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

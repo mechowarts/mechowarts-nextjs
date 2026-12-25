@@ -9,8 +9,10 @@ import {
 import Choice from "@/components/shared/choice";
 import { Button } from "@/components/ui/button";
 import { updateTopicsAction } from "@/lib/schedule/actions";
+import type { TeacherView } from "@/lib/schedule/types";
 import { statuses, type TopicStatus } from "@/lib/schedule/topics";
 import ActionError from "./action-error";
+import { teacherOptions } from "./teacher-names";
 import { useScheduleAction } from "./use-schedule-action";
 
 export default function CourseQuickActions({
@@ -20,7 +22,7 @@ export default function CourseQuickActions({
   keys,
 }: {
   code: string;
-  teachers: { id: string; teacherName: string }[];
+  teachers: Pick<TeacherView, "id" | "teacherName" | "photo">[];
   editor: {
     semesterId: string;
     seriesCode: string;
@@ -78,7 +80,7 @@ export default function CourseQuickActions({
             className="w-full"
             options={[
               ["", "Keep teachers"],
-              ...teachers.map((t) => [t.id, t.teacherName] as const),
+              ...teacherOptions(teachers),
               ["none", "Unassign"],
             ]}
           />

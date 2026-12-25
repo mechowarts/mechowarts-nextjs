@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type { TeacherView } from "@/lib/schedule/types";
+import TeacherNames from "./teacher-names";
 
 export default function MeetingTeacherPicker({
   id,
@@ -51,9 +52,11 @@ export default function MeetingTeacherPicker({
           className="w-full justify-between"
           disabled={!teachers.length}
         >
-          <span className="truncate">
-            {selected?.teacherName ?? (optional ? "None" : "Choose teacher")}
-          </span>
+          {selected ? (
+            <TeacherNames teachers={[selected]} className="flex-nowrap" />
+          ) : (
+            <span>{optional ? "None" : "Choose teacher"}</span>
+          )}
           <ChevronsUpDown aria-hidden />
         </Button>
       </PopoverTrigger>
@@ -87,7 +90,7 @@ export default function MeetingTeacherPicker({
               className="justify-between"
               onClick={() => choose(t.id)}
             >
-              <span className="truncate">{t.teacherName}</span>
+              <TeacherNames teachers={[t]} />
               {value === t.id && <Check aria-hidden />}
             </Button>
           ))}

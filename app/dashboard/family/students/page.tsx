@@ -11,7 +11,8 @@ import {
   type ProfileFieldRow,
 } from "@/lib/student-profile-data";
 import { visibleDetails } from "@/lib/student-profile";
-import TeacherAvatar from "@/components/schedule/teacher-avatar";
+import PersonCard from "@/components/shared/person-card";
+import { profileIcons } from "@/components/shared/profile-icons";
 
 export const metadata = { title: "Students" };
 export default async function FamilyStudentsPage() {
@@ -46,14 +47,6 @@ export default async function FamilyStudentsPage() {
       <PageHeader
         title="Students"
         detail="Everyone who shares their profile with you."
-        actions={
-          <Button asChild variant="outline">
-            <Link href="/dashboard/profile">
-              <UserRoundPen aria-hidden />
-              My profile
-            </Link>
-          </Button>
-        }
       />
       {incomplete && (
         <p role="status" className="text-muted-foreground text-sm">
@@ -61,7 +54,14 @@ export default async function FamilyStudentsPage() {
         </p>
       )}
       {!series.length ? (
-        <EmptyNote title="No shared profiles yet">
+        <EmptyNote
+          title="No shared profiles yet"
+          action={
+            <Button asChild>
+              <Link href="/dashboard/profile">Open my profile</Link>
+            </Button>
+          }
+        >
           Students appear here when they choose to share. You can be the first
           from your profile.
         </EmptyNote>
@@ -84,42 +84,31 @@ export default async function FamilyStudentsPage() {
                   ...p.fields.map((field) => field.value),
                 ],
                 card: (
-                  <>
-                    <div className="flex items-center gap-3 [&_[data-slot=avatar]]:size-12">
-                      <TeacherAvatar
-                        name={p.name}
-                        photo={p.image ?? undefined}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold wrap-anywhere">{p.name}</p>
-                        <p className="text-muted-foreground text-sm tabular-nums">
-                          {p.roll}
-                        </p>
-                      </div>
-                      {p.roll !== viewer && (
-                        <Button asChild variant="ghost" size="icon">
-                          <Link
-                            href={"/dashboard/chat?thread=" + p.roll}
-                            aria-label={"Message " + p.name}
-                          >
-                            <MessageSquare className="size-5" />
-                          </Link>
-                        </Button>
+                  <PersonCard
+                    name={p.name}
+                    photo={p.image}
+                    detail={p.roll}
+                    lines={p.fields.map((field) => ({
+                      icon: profileIcons[field.key],
+                      label: field.label,
+                      text: field.value,
+                    }))}
+                  >
+                    <Button asChild variant="outline" className="sm:w-full">
+                      {p.roll === viewer ? (
+                        <Link href="/dashboard/profile">
+                          <UserRoundPen aria-hidden /> Edit my card
+                        </Link>
+                      ) : (
+                        <Link
+                          href={"/dashboard/chat?thread=" + p.roll}
+                          aria-label={"Message " + p.name}
+                        >
+                          <MessageSquare aria-hidden /> Message
+                        </Link>
                       )}
-                    </div>
-                    {!!p.fields.length && (
-                      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm sm:pl-15">
-                        {p.fields.map((field) => (
-                          <div className="contents" key={field.key}>
-                            <dt className="text-muted-foreground">
-                              {field.label}
-                            </dt>
-                            <dd className="wrap-anywhere">{field.value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                  </>
+                    </Button>
+                  </PersonCard>
                 ),
               })),
           }))}

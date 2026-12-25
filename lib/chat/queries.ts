@@ -1,5 +1,15 @@
 import "server-only";
-import { and, inArray, desc, eq, isNotNull, lt, or, sql } from "drizzle-orm";
+import {
+  and,
+  inArray,
+  desc,
+  eq,
+  gte,
+  isNotNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import {
   chatGroups,
@@ -92,7 +102,8 @@ export async function history(me: string, thread: string, before?: number) {
   };
 }
 
-export async function inbox(me: string) {
+/** The latest message of each conversation, or only of those active `since`. */
+export async function inbox(me: string, since?: Date) {
   const db = getScheduleDb();
   const visible = db
     .select({
@@ -105,11 +116,14 @@ export async function inbox(me: string) {
     })
     .from(messages)
     .where(
-      or(
-        inArray(messages.groupId, memberships(me)),
-        eq(messages.seriesCode, me.slice(0, 2)),
-        eq(messages.recipient, me),
-        and(isNotNull(messages.recipient), eq(messages.sender, me)),
+      and(
+        since && gte(messages.createdAt, since),
+        or(
+          inArray(messages.groupId, memberships(me)),
+          eq(messages.seriesCode, me.slice(0, 2)),
+          eq(messages.recipient, me),
+          and(isNotNull(messages.recipient), eq(messages.sender, me)),
+        ),
       ),
     )
     .as("visible");

@@ -6,17 +6,18 @@ import { userEvent } from "@testing-library/user-event";
 import Toolbar, { ToolbarActions } from "@/components/shared/toolbar";
 import DashboardShell from "./dashboard-shell";
 
-vi.mock("@/lib/roll-actions", () => ({ rollLogout: vi.fn() }));
 vi.mock("@/lib/notifications/actions", () => ({
   savePushSubscription: vi.fn(),
   removePushSubscription: vi.fn(),
   sendTestNotification: vi.fn(),
+  updateNotifications: vi.fn(),
 }));
-const clerk = vi.hoisted(() => ({
-  signOut: vi.fn(),
-  openUserProfile: vi.fn(),
+vi.mock("@/lib/schedule/attendance-action", () => ({
+  recordAttendance: vi.fn(),
 }));
-vi.mock("@clerk/nextjs", () => ({ useClerk: () => clerk }));
+vi.mock("@/lib/schedule/actions", () => ({
+  savePrivateResultAction: vi.fn(),
+}));
 const navigate = vi.fn<() => Promise<void>>();
 vi.mock("next/link", () => ({
   default: ({
@@ -40,6 +41,7 @@ vi.mock("next/link", () => ({
 const route = vi.hoisted(() => ({ path: "", query: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.path,
+  useRouter: () => ({ refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(route.query),
 }));
 
@@ -47,6 +49,7 @@ beforeEach(() => {
   route.path = "/dashboard/schedule/class-routine";
   route.query = "";
   vi.clearAllMocks();
+  vi.stubGlobal("fetch", async () => Response.json({ now: 0, notes: [] }));
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -71,13 +74,13 @@ const rollStudent = {
   imageUrl: "",
   roll: "2408001",
 };
-// jsdom has no screen size, so the side menu, the bottom bar and both rows of
-// tabs are all in the page. The first of each is the desktop one.
+// jsdom has no screen size, so the side menu and the bottom bar are both in
+// the page. The first is the desktop one.
 const menus = () => screen.getAllByRole("navigation", { name: "Main menu" });
 const tabs = () =>
-  within(screen.getAllByRole("navigation", { name: "Calendar pages" })[0]);
+  within(screen.getByRole("navigation", { name: "Calendar pages" }));
 
-it("offers the same five places on large and small screens", () => {
+it("offers the same six places on large and small screens", () => {
   render(shell());
   expect(menus()).toHaveLength(2);
   for (const menu of menus()) {
@@ -85,7 +88,14 @@ it("offers the same five places on large and small screens", () => {
       within(menu)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Today", "Courses", "Practice", "Calendar", "People"]);
+    ).toEqual([
+      "Today",
+      "Courses",
+      "Practice",
+      "Calendar",
+      "People",
+      "Profile",
+    ]);
     expect(
       within(menu)
         .getByRole("link", { name: "Calendar" })
@@ -94,14 +104,13 @@ it("offers the same five places on large and small screens", () => {
   }
 });
 
-it("puts chat, notifications and the account in the bar of every page", () => {
+it("puts chat and notifications in the bar of every page", () => {
   for (const path of ["/dashboard", "/dashboard/theories", "/dashboard/chat"]) {
     route.path = path;
     render(shell());
     const bar = within(screen.getByRole("banner"));
     expect(bar.getByRole("link", { name: "Chat" })).toBeTruthy();
     expect(bar.getByRole("button", { name: "Notifications" })).toBeTruthy();
-    expect(bar.getByRole("button", { name: "Your account" })).toBeTruthy();
     cleanup();
   }
 });
@@ -141,7 +150,7 @@ it("switches between routine boards without loading a page", async () => {
   expect(navigate).not.toHaveBeenCalled();
 });
 
-it.each(["Courses", "Practice", "People"])(
+it.each(["Courses", "Practice", "People", "Profile"])(
   "opens %s in the menu while its page is loading",
   async (name) => {
     let finish!: () => void;
@@ -189,50 +198,38 @@ it("collects a page's own tools in that page, never in the top bar", () => {
   ).toBeNull();
 });
 
-it("shows administration only to people who can manage something", async () => {
+it("keeps the pages of a place in a menu under its name on phones", async () => {
   const user = userEvent.setup();
-  render(shell({ profile: rollStudent }));
-  await user.click(screen.getByRole("button", { name: "Your account" }));
-  expect(screen.getByText("2408001")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "My profile" })).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
-  expect(screen.queryByText("Admin editing")).toBeNull();
-  cleanup();
-  render(
-    shell({
-      profile: rollStudent,
-      canManage: true,
-      editing: true,
-      toggleEditing: vi.fn(),
-    }),
+  route.path = "/dashboard/schedule/exam-schedule";
+  route.query = "series=24&board=test";
+  render(shell());
+  await user.click(
+    screen.getByRole("button", { name: "Class tests, Calendar pages" }),
   );
-  await user.click(screen.getByRole("button", { name: "Your account" }));
-  expect(screen.getByRole("link", { name: "Administration" })).toBeTruthy();
+  const menu = within(screen.getByRole("dialog"));
   expect(
-    screen
-      .getByRole("button", { name: /Admin editing/ })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
+    menu
+      .getByRole("link", { name: "Class tests" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  await user.click(menu.getByRole("link", { name: "Semester exams" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("signs a Google student out through Clerk", async () => {
-  const user = userEvent.setup();
-  render(
-    shell({
-      profile: {
-        id: "user_1",
-        fullName: "Arif Hasan",
-        email: "2408001@student.ruet.ac.bd",
-        imageUrl: "",
-      },
-    }),
-  );
-  await user.click(screen.getByRole("button", { name: "Your account" }));
-  await user.click(screen.getByRole("button", { name: "Google account" }));
-  expect(clerk.openUserProfile).toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Your account" }));
-  await user.click(screen.getByRole("button", { name: "Sign out" }));
-  expect(clerk.signOut).toHaveBeenCalledWith({ redirectUrl: "/sign-in" });
+it("shows the admin pages only to people who can manage something", () => {
+  route.path = "/dashboard/profile";
+  render(shell({ profile: rollStudent }));
+  const bar = () => within(screen.getByRole("banner"));
+  expect(bar().getByText("Profile")).toBeTruthy();
+  expect(bar().queryByRole("navigation")).toBeNull();
+  expect(bar().queryByRole("button", { name: /pages/ })).toBeNull();
+  cleanup();
+  render(shell({ profile: rollStudent, canManage: true }));
+  expect(
+    within(bar().getByRole("navigation", { name: "Profile pages" }))
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["My profile", "Semesters", "Users", "Course teachers"]);
 });
 
 it("fills the screen on the calendar and pads ordinary pages", () => {

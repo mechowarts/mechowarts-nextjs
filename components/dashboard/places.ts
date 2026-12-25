@@ -3,11 +3,18 @@ import {
   CalendarDays,
   House,
   Target,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
-export type Tab = { label: string; href: string; board?: string };
+export type Tab = {
+  label: string;
+  href: string;
+  board?: string;
+  /** Only for people who can run a series. */
+  manage?: boolean;
+};
 export type Place = {
   label: string;
   href: string;
@@ -19,7 +26,7 @@ export type Place = {
 
 const ROUTINE = "/dashboard/schedule/exam-schedule";
 
-/** The five places in the menu. Each page is a place, or one tab inside it. */
+/** The six places in the menu. Each page is a place, or one tab inside it. */
 export const places: Place[] = [
   { label: "Today", href: "/dashboard", icon: House, tabs: [] },
   {
@@ -64,22 +71,29 @@ export const places: Place[] = [
       { label: "Staff", href: "/dashboard/family/staff" },
     ],
   },
-];
-
-// Reached from the top bar and the account menu instead of the main menu.
-const otherPlaces: Place[] = [
-  { label: "Chat", href: "/dashboard/chat", tabs: [] },
-  { label: "My profile", href: "/dashboard/profile", tabs: [] },
   {
-    label: "Administration",
-    href: "/dashboard/admin/semesters",
+    label: "Profile",
+    href: "/dashboard/profile",
+    icon: UserRound,
     tabs: [
-      { label: "Semesters", href: "/dashboard/admin/semesters" },
-      { label: "Users", href: "/dashboard/admin/roll-access" },
-      { label: "Teachers", href: "/dashboard/admin/teachers" },
+      { label: "My profile", href: "/dashboard/profile" },
+      {
+        label: "Semesters",
+        href: "/dashboard/admin/semesters",
+        manage: true,
+      },
+      { label: "Users", href: "/dashboard/admin/roll-access", manage: true },
+      {
+        label: "Course teachers",
+        href: "/dashboard/admin/teachers",
+        manage: true,
+      },
     ],
   },
 ];
+
+// Reached from the top bar instead of the main menu.
+const chat: Place = { label: "Chat", href: "/dashboard/chat", tabs: [] };
 
 const boardOf = (params: URLSearchParams) => params.get("board") ?? "classes";
 
@@ -87,7 +101,7 @@ const boardOf = (params: URLSearchParams) => params.get("board") ?? "classes";
 export function locate(address: string) {
   const [pathname, query = ""] = address.split("?");
   const params = new URLSearchParams(query);
-  for (const place of [...places, ...otherPlaces]) {
+  for (const place of [...places, chat]) {
     const tab = place.tabs.find(
       (tab) =>
         tab.href === pathname && (!tab.board || tab.board === boardOf(params)),

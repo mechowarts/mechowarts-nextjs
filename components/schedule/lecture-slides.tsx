@@ -34,6 +34,7 @@ import type { LectureSlideView, TeacherView } from "@/lib/schedule/types";
 import ActionError from "./action-error";
 import SyllabusTopicsPicker from "./syllabus-topics-picker";
 import TeacherAvatar from "./teacher-avatar";
+import { teacherOptions } from "./teacher-names";
 import SlideProgress from "./slide-progress";
 import { useScheduleAction } from "./use-schedule-action";
 
@@ -460,7 +461,7 @@ function SlideEditor({
                 label="Teacher"
                 className="w-full"
                 value={teacherId}
-                options={teachers.map((t) => [t.id, t.teacherName])}
+                options={teacherOptions(teachers)}
                 onChange={(next) => {
                   setTeacherId(next);
                   setSelected((current) =>

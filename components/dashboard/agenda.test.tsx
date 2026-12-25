@@ -16,7 +16,7 @@ const item = (id: string, time: string, end: string) => ({
   time,
   end,
   room: "",
-  teacher: "",
+  teachers: [],
 });
 function agenda(
   serverNow: number,

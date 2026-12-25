@@ -1,13 +1,13 @@
 import Directory from "../directory";
 import PageHeader from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import ContactDetails from "../contact-details";
+import { contactLines } from "../contact-lines";
 import { ArrowUpRight } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { getStaffRows } from "@/lib/student-profile-data";
 import StaffAddForm from "@/components/staff-add-form";
-import TeacherAvatar from "@/components/schedule/teacher-avatar";
+import PersonCard from "@/components/shared/person-card";
 import directory from "@/data/ruet-staff.json";
 
 export const metadata = { title: "Staff" };
@@ -40,11 +40,14 @@ export default async function FamilyStaffPage() {
         title="Staff"
         detail="Officers and staff of Mechatronics Engineering"
         actions={
-          <Button asChild variant="outline">
-            <a href={directory.source} target="_blank" rel="noreferrer">
-              RUET directory <ArrowUpRight aria-hidden />
-            </a>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <a href={directory.source} target="_blank" rel="noreferrer">
+                RUET directory <ArrowUpRight aria-hidden />
+              </a>
+            </Button>
+            {canManageStaff && <StaffAddForm />}
+          </>
         }
       />
       <Directory
@@ -63,38 +66,26 @@ export default async function FamilyStaffPage() {
                 member.email,
               ],
               card: (
-                <>
-                  <div className="flex items-center gap-3 [&_[data-slot=avatar]]:size-12">
-                    <TeacherAvatar
-                      name={member.name}
-                      photo={member.photo ?? undefined}
-                    />
-                    <div>
-                      <h3 className="text-base font-semibold">{member.name}</h3>
-                      <p className="text-muted-foreground text-sm">
-                        {member.role}
-                      </p>
-                    </div>
-                  </div>
-                  <ContactDetails {...member} />
-                </>
+                <PersonCard
+                  name={member.name}
+                  photo={member.photo}
+                  detail={member.role}
+                  lines={contactLines(member)}
+                />
               ),
             })),
           },
           {
             title: "Additional staff",
-            intro: canManageStaff && <StaffAddForm />,
             members: local.map((row) => ({
               id: row.id,
               name: row.name,
               keywords: [row.role, row.contact],
               card: (
-                <div className="wrap-anywhere">
-                  <h3 className="text-base font-semibold">{row.name}</h3>
-                  <p className="text-muted-foreground text-sm">
-                    {[row.role, row.contact].filter(Boolean).join(" · ")}
-                  </p>
-                </div>
+                <PersonCard
+                  name={row.name}
+                  detail={[row.role, row.contact].filter(Boolean).join(" · ")}
+                />
               ),
             })),
           },

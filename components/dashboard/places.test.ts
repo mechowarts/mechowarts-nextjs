@@ -8,7 +8,8 @@ it.each([
   ["/dashboard/schedule/exam-schedule", "Calendar", "Timetable"],
   ["/dashboard/schedule/exam-schedule?board=test", "Calendar", "Class tests"],
   ["/dashboard/chat", "Chat", undefined],
-  ["/dashboard/admin/roll-access", "Administration", "Users"],
+  ["/dashboard/profile", "Profile", "My profile"],
+  ["/dashboard/admin/roll-access", "Profile", "Users"],
   ["/dashboard/unknown", undefined, undefined],
 ])("finds %s in the menu", (address, place, tab) => {
   const found = locate(address);

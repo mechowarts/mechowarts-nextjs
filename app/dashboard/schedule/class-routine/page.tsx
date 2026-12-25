@@ -101,16 +101,22 @@ export default async function ClassRoutinePage({
       title: c.title,
     })) ?? [];
   const teachers = [
-    ...new Set(
-      calendar?.courses.flatMap((c) => c.teachers.map((t) => t.teacherName)),
-    ),
-  ].sort();
+    ...new Map(
+      calendar?.courses.flatMap((c) =>
+        c.teachers.map((t) => [t.teacherName, t] as const),
+      ),
+    ).values(),
+  ]
+    .map(({ teacherName, photo }) => ({ teacherName, photo }))
+    .sort((a, b) => a.teacherName.localeCompare(b.teacherName));
   const kind = value(params.kind) ?? "";
   const filters = {
     weekends: value(params.weekends) === "1",
     kind: ["class", "lab", "test", "final"].includes(kind) ? kind : "",
     course: courses.find((c) => c.id === value(params.course))?.id ?? "",
-    teacher: teachers.find((t) => t === value(params.teacher)) ?? "",
+    teacher:
+      teachers.find((t) => t.teacherName === value(params.teacher))
+        ?.teacherName ?? "",
   };
   const date =
     view === "day" ? calendarDate(anchor, 0, filters.weekends) : anchor;

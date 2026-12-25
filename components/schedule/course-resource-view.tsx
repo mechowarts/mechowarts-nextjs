@@ -34,6 +34,7 @@ import CourseSyllabus from "./course-syllabus";
 import CurriculumEditor from "@/components/admin/curriculum-editor";
 import { Button } from "@/components/ui/button";
 import LectureSlides from "./lecture-slides";
+import TeacherNames from "./teacher-names";
 
 export default async function CourseResourceView({
   type,
@@ -238,11 +239,15 @@ export default async function CourseResourceView({
                 c.code,
                 credits(c.credits),
                 "elective" in c && c.elective && "Elective",
-                assigned.map((t) => t.teacherName).join(", "),
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
+            <TeacherNames
+              teachers={assigned}
+              empty=""
+              className="text-muted-foreground mt-1.5 text-sm"
+            />
           </span>
           {here && topics.length > 0 ? (
             <span className="flex flex-col gap-1.5">
@@ -306,6 +311,7 @@ export default async function CourseResourceView({
                 : undefined
             }
           />
+          <TeacherNames teachers={assigned} empty="" className="text-base" />
           <div className="flex flex-wrap items-center gap-2">
             {active && (
               <Button asChild>

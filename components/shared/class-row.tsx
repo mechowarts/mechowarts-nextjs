@@ -1,12 +1,15 @@
 import Link from "next/link";
+import TeacherNames from "@/components/schedule/teacher-names";
 import { formatTime12 } from "@/lib/schedule/dates";
+import type { ShownTeacher } from "@/lib/schedule/teachers";
 
-/** The time, the course name, then its code and room. */
+/** The time, the course name, its code and room, then its teachers. */
 export default function ClassRow({
   href,
   time,
   name,
   detail,
+  teachers,
   status,
   done = false,
 }: {
@@ -15,6 +18,7 @@ export default function ClassRow({
   time: string;
   name: string;
   detail: string;
+  teachers: ShownTeacher[];
   status?: string;
   done?: boolean;
 }) {
@@ -36,6 +40,11 @@ export default function ClassRow({
           {name}
         </span>
         <span className="text-muted-foreground block text-sm">{detail}</span>
+        <TeacherNames
+          teachers={teachers}
+          empty=""
+          className="text-muted-foreground mt-1 text-sm"
+        />
       </span>
       {status && (
         <span

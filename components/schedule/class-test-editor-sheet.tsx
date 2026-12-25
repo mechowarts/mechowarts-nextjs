@@ -293,7 +293,7 @@ export default function ClassTestEditorSheet({
                     <SelectItem key={teacher.id} value={teacher.id}>
                       <span className="inline-flex max-w-full items-center gap-2 align-middle">
                         <TeacherAvatar
-                          compact
+                          size="xs"
                           name={teacher.teacherName}
                           photo={teacher.photo}
                         />

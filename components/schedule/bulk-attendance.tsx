@@ -154,7 +154,7 @@ export default function BulkAttendance({
             ).length;
             return (
               <section key={date}>
-                <label className="bg-muted flex cursor-pointer items-center gap-3 px-3 py-2 text-sm font-semibold">
+                <label className="border-line flex cursor-pointer items-center gap-3 px-3 py-2 text-sm font-semibold">
                   <Checkbox
                     disabled={action.pending}
                     checked={

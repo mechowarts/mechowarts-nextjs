@@ -8,7 +8,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
-import { UserPlus, Plus } from "lucide-react";
+import { UserPlus, Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import type { RegisteredUser } from "@/lib/student-directory";
 
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
+import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import AssignRole from "./assign-role";
 
 export default function AdminPanel({
@@ -35,7 +36,7 @@ export default function AdminPanel({
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState("");
   const action = useScheduleAction();
-  const names = new Map(users.map((user) => [user.roll, user.name]));
+  const people = new Map(users.map((user) => [user.roll, user]));
   const assigned = series
     .map((code) => ({
       code,
@@ -45,7 +46,7 @@ export default function AdminPanel({
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-section">Representatives and content managers</h2>
+        <h2 className="text-section">Who runs each series</h2>
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -82,28 +83,31 @@ export default function AdminPanel({
             : "Add a series to get started."}
         </p>
       ) : (
-        <div className="border-line divide-line divide-y border-y">
+        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {assigned.map(({ code, members }) => (
-            <section
-              key={code}
-              className="grid gap-x-4 py-3 sm:grid-cols-[9rem_1fr]"
-            >
-              <h3 className="text-ink py-2 text-base font-semibold">
+            <section key={code} className="border-line rounded-xl border p-4">
+              <h3 className="text-ink mb-2 text-base font-semibold">
                 {code} Series
               </h3>
-              <ul className="divide-line divide-y">
+              <ul className="grid gap-1">
                 {members.map(({ roll, role }) => {
                   const label = ROLE_LABELS[role];
-                  const name = names.get(roll) ?? roll;
+                  const person = people.get(roll);
+                  const name = person?.name ?? roll;
                   return (
                     <li
                       key={role + roll}
-                      className="flex items-center justify-between gap-2 py-1 text-sm"
+                      className="flex items-center gap-3 py-1 text-base"
                     >
-                      <span className="min-w-0 wrap-anywhere">
+                      <TeacherAvatar
+                        size="md"
+                        name={name}
+                        photo={person?.image ?? undefined}
+                      />
+                      <span className="min-w-0 flex-1 wrap-anywhere">
                         <span className="font-medium">{name}</span>
                         <span className="text-muted-foreground block text-sm tabular-nums">
-                          {name === roll ? label : roll + " · " + label}
+                          {label}
                         </span>
                       </span>
                       <ConfirmAction
@@ -137,15 +141,16 @@ export default function AdminPanel({
                         }}
                       >
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
-                          className="text-danger"
+                          className="text-muted-foreground"
                           disabled={action.pending}
+                          title="Remove"
                           aria-label={
                             "Remove " + name + " as " + label.toLowerCase()
                           }
                         >
-                          Remove
+                          <X />
                         </Button>
                       </ConfirmAction>
                     </li>

@@ -61,12 +61,12 @@ it("builds schedule publish notifications with the right destination", () => {
   });
   expect(schedulePublishedNotification("tests", "24")).toMatchObject({
     title: "Class tests published",
-    url: "/dashboard/schedule/class-routine",
+    url: "/dashboard/schedule/exam-schedule?board=test",
     tag: "schedule:tests:24",
   });
   expect(schedulePublishedNotification("finals", "23")).toMatchObject({
     title: "Final exam routine published",
-    url: "/dashboard/schedule/exam-schedule",
+    url: "/dashboard/schedule/exam-schedule?board=final",
     tag: "schedule:finals:23",
   });
   expect(testNotification.url).toBe("/dashboard");

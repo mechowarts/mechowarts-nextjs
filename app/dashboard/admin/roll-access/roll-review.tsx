@@ -18,7 +18,12 @@ export default function RollReview({
   const submitButton = useRef<HTMLButtonElement>(null);
   const label = approved ? "Revoke login" : "Reject";
   return (
-    <form action={submit} className="flex flex-wrap items-center gap-2">
+    <form
+      action={submit}
+      className={
+        "flex flex-wrap items-center gap-2" + (approved ? "" : " *:flex-1")
+      }
+    >
       <input type="hidden" name="id" value={id} />
       {!approved && (
         <Button size="sm" disabled={busy} name="decision" value="approve">
@@ -49,7 +54,7 @@ export default function RollReview({
         <Button
           type="button"
           size="sm"
-          variant="ghost"
+          variant={approved ? "ghost" : "outline"}
           className="text-danger"
           disabled={busy}
         >
@@ -58,7 +63,7 @@ export default function RollReview({
         </Button>
       </ConfirmAction>
       {error && (
-        <p role="alert" className="text-destructive w-full text-sm">
+        <p role="alert" className="text-destructive basis-full text-sm">
           {error}
         </p>
       )}

@@ -20,14 +20,13 @@ It must feel grown up and be quick to use. When the idea and clarity disagree, c
 4. **Colour has a job.** Teal means tap here. Brass means earned. Red means a problem. Nothing else uses them.
 5. **Progress never gets in the way.** It cannot block, delay or hide a class time, a mark or a file.
 
-Do not add mascots, coins, points, confetti, scoreboards or "boss" wording. The group derby lives in Practice, never on Today.
+Do not add mascots, coins, points, confetti, scoreboards or "boss" wording. Series rankings live in Practice, never on Today.
 
 ## Colour
 
 | Token         | Light     | Dark      | Use                                  |
 | ------------- | --------- | --------- | ------------------------------------ |
-| `page`        | `#eef3f3` | `#0f1d20` | Page background                      |
-| `sheet`       | `#ffffff` | `#15272b` | Menus, dialogs, the machine sheet    |
+| `page`        | `#ffffff` | `#0f1d20` | The one background of the whole app  |
 | `ink`         | `#11292d` | `#e8f1f0` | Text and drawing lines               |
 | `muted`       | `#52686c` | `#9db3b5` | Secondary text                       |
 | `line`        | `#d3dddd` | `#294045` | Dividers                             |
@@ -40,6 +39,9 @@ Do not add mascots, coins, points, confetti, scoreboards or "boss" wording. The 
 | `steel`       | `#dbe5e8` | `#2b4146` | Neutral parts in the drawing         |
 | `danger`      | `#ae1134` | `#ff98a8` | Errors and destructive actions       |
 
+- **Stay flat.** The page, sidebar, bars, tables, cards, menus and dialogs share one background. `sheet` and `card` in code are other names for it. Separate things with space or a thin line, never with a second shade.
+- Only three things have a fill: what is selected or scheduled (`selected`), a test or exam (`warning-surface`), and the semester machine. A faint grey is allowed for hover and loading.
+- The semester machine is the one coloured panel, drawn like a blueprint: `#12414c` in both light and dark, with pale lines and brass parts. Its colours live in the `.blueprint` class. Do not use them elsewhere.
 - In code, `muted` is named `muted-foreground`, because shadcn uses `muted` for a surface.
 - Text needs a contrast of at least 4.5 to 1. Icons, outlines and fills need 3 to 1.
 - `earned` is a fill, never a text colour. It does not reach 4.5 to 1 in light mode.
@@ -64,26 +66,28 @@ One family: **Anek Latin**, with **Anek Bangla** for Bangla text so both match i
 
 - Space comes from 4, 8, 12, 16, 24 and 32px.
 - Page padding is 18px on phones and 30px on desktop. Page content is at most 1120px wide, except the calendar.
-- Buttons and inputs have 8px corners. The machine sheet has 4px corners and a 1.5px ink border, like a drawing sheet. Dialogs have 12px corners.
-- Prefer lists with thin dividers over boxes. Only the machine sheet and dialogs get a border. Never put a box inside a box.
+- Buttons and inputs have 8px corners. The machine panel has 4px corners. Cards and dialogs have 12px corners. Filters and the timer's choices are pills.
+- Use a grid of cards for people, teachers and courses you manage. A card is a thin line with no fill and no shadow. Its line is dashed while something is missing, such as an approval or a teacher.
+- Use a list with thin dividers for everything else. Never put a box inside a box.
 - Only floating things (menus and dialogs) have a shadow.
 
 ## Menu
 
-Five places, with the same names everywhere. A sidebar on desktop and a tab bar at the bottom on phones.
+Six places, with the same names everywhere. A sidebar on desktop and a bar at the bottom on phones. The open place has a `selected` background in both.
 
-| Place    | What it holds                                                |
-| -------- | ------------------------------------------------------------ |
-| Today    | The next thing to do, classes today, the machine, focus days |
-| Courses  | Theories and Sessionals, with a page for each course         |
-| Practice | Class test prep, the focus timer, stats and the group derby  |
-| Calendar | The class routine and all exams                              |
-| People   | Students, teachers and staff                                 |
+| Place    | What it holds                                                              |
+| -------- | -------------------------------------------------------------------------- |
+| Today    | The next thing to do, classes today, the machine, focus days               |
+| Courses  | Theories and Sessionals, with a page for each course                       |
+| Practice | The focus timer and stats                                                  |
+| Calendar | The class routine and all exams                                            |
+| People   | Students, teachers and staff                                               |
+| Profile  | Your details and settings, and the admin pages for people who run a series |
 
-- The top bar is the same on every page: the place on the left, then Chat, notifications and the account on the right. Tools for one page never go in it.
-- The pages inside a place are tabs in the top bar. Phones show the place name first and the tabs in a second row that scrolls sideways. There is no third level of menu.
+- The top bar is the same on every page: the pages of the open place on the left, then Chat and notifications. Tools for one page never go in it.
+- On desktop those pages are tabs. On phones the bar shows the name of the open page, and tapping it opens a menu with the others. There is no third level of menu.
 - Moving between tabs keeps the chosen series and semester.
-- Profile, Administration, admin editing, dark mode and signing out sit in the account menu.
+- Dark mode, admin editing, the Google account and signing out are the settings on the Profile page.
 - The list of places and tabs lives in `components/dashboard/places.ts`.
 - Hide tools that are not finished. Do not link to a "Coming soon" page.
 - A place has one name in the menu, title, buttons and messages.
@@ -94,6 +98,7 @@ Five places, with the same names everywhere. A sidebar on desktop and a tab bar 
 - Use one scroll area per page. On phones, the main button may stick above the tab bar.
 - On desktop, use at most two columns. On phones, use one.
 - Put rare actions in one "More" menu instead of a row of icons.
+- When something can be a grid or a list, the grid is what opens. The list is one button away.
 - Full width pages such as the calendar have one `Toolbar` above the content. Other pages put their tools beside the title with `PageHeader`.
 
 ## Components
@@ -101,9 +106,13 @@ Five places, with the same names everywhere. A sidebar on desktop and a tab bar 
 - **Button:** one filled button per screen. Others are outlined or plain text. At least 44px tall on phones and 40px on desktop. The label says what happens, such as "Practise convolution".
 - **Progress track:** one segment per topic. Finished is solid `earned`. Unfinished is an empty dashed outline. Use a plain bar above 12 topics. Always write the count beside it.
 - **Topic row:** a square mark, the name, and one line of detail. Finished shows brass with a tick. Unfinished is dashed. The next topic has a teal name.
+- **Teacher:** wherever a teacher is named, show their picture in a small circle before the name. Use `TeacherNames`, or `teacherOptions` inside a `Choice`. Without a picture the circle shows a person or their initials.
+- **Person card:** `PersonCard`, with the picture, name, one line about them, how to reach them, then one button. On phones the picture sits beside the text.
+- **Filters:** `FilterPills` for a few groups that each show a count.
+- **Focus timer:** one dial with sixty marks that go out as time passes, the time in large figures, and one round button. Everything else on the page stays quiet.
 - **Machine sheet:** the drawing on top and a numbered parts list below. Each row has the part, course, bar and count, and opens the course. A part is a dashed outline until its first topic is ready, then fills with brass from the bottom up. If a semester has no drawing, show only the parts list.
 - **Focus days:** seven squares for the last seven days. There is no penalty or warning for a missed day.
-- **Class row:** time, course name, then code and room.
+- **Class row:** time, course name, code and room, then the teachers.
 - **Dialog and side panel:** one shared height limit, 88% of the screen, with the actions always visible. Full screen on phones.
 - **Select, card, badge and table:** use the shared component in `components/ui/`. Do not style a raw element. For a simple list of options use `Choice`, which also shows its value while the page loads. A lint rule blocks raw selects, custom text sizes and capital letter labels.
 - **Asking first:** use `ConfirmAction` before deleting something, never the browser's own pop up. The button that opens it is plain red text, not a red block.
@@ -115,6 +124,14 @@ Five places, with the same names everywhere. A sidebar on desktop and a tab bar 
 - **Loading:** keep the layout in place with skeletons.
 - **Error:** say what failed and how to fix it, next to where it happened.
 - **Saved:** change the thing itself. Do not add a message for small changes.
+
+## Notifications and toasts
+
+- The bell holds the record. Everything a student was told is in its list, with All and Unread filters, Mark all as read and Clear all.
+- A toast is for something that arrives from elsewhere while the student is doing something else, or to offer Undo. Never use one to confirm what the student just did on the page.
+- All toasts look the same. Use `NoticeToast`. More than two at once become one.
+- Put the next step in the notification itself, such as Mark absent or Add marks, and show the result in the same place.
+- Chat messages stay quiet while Chat is open.
 
 ## Motion
 

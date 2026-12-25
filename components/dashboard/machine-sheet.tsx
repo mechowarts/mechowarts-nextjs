@@ -17,7 +17,7 @@ export default function MachineSheet({ machine }: { machine: Machine }) {
   return (
     <section
       aria-labelledby="machine-title"
-      className="border-ink bg-sheet @container min-w-0 rounded-sm border-[1.5px]"
+      className="blueprint @container min-w-0 rounded-sm"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3">
         <h2 id="machine-title" className="text-section text-ink">
@@ -33,7 +33,7 @@ export default function MachineSheet({ machine }: { machine: Machine }) {
           <Drawing progress={progress} />
         </div>
       )}
-      <ul className="border-ink border-t-[1.5px]">
+      <ul className="border-line border-t">
         {machine.rows.map((row) => (
           <li key={row.id} className="border-line border-t first:border-t-0">
             <Link

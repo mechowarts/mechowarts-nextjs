@@ -7,7 +7,9 @@ import {
 } from "@/lib/schedule/topics";
 import Choice from "@/components/shared/choice";
 import { updateTopicsAction } from "@/lib/schedule/actions";
+import type { TeacherView } from "@/lib/schedule/types";
 import ActionError from "./action-error";
+import TeacherNames, { teacherOptions } from "./teacher-names";
 import { useScheduleAction } from "./use-schedule-action";
 
 type Progress = { topicKey: string; teacherId: string | null; status: string };
@@ -38,7 +40,7 @@ export default function TopicTracker({
 }: {
   tracked?: boolean;
   chapters: Chapter[];
-  teachers: { id: string; teacherName: string }[];
+  teachers: Pick<TeacherView, "id" | "teacherName" | "photo">[];
   progress: Progress[];
   editor?: {
     courseId: string;
@@ -91,13 +93,13 @@ export default function TopicTracker({
     return (
       <Choice
         label={"Teacher for " + label}
-        className="w-40"
+        className="w-44"
         placeholder="Mixed teachers"
         disabled={pending || !teachers.length}
         value={owners.size === 1 ? [...owners][0] : "mixed"}
         options={[
           ["", teachers.length ? "Unassigned" : "No teachers"],
-          ...teachers.map((t) => [t.id, t.teacherName] as const),
+          ...teacherOptions(teachers),
         ]}
         onChange={(id) => save(group, { teacherId: id || null })}
       />
@@ -135,11 +137,16 @@ export default function TopicTracker({
       {chapters.map((c) => {
         const group = c.topics.map((t) => t.key);
         const owners = new Set(group.map((k) => byKey.get(k)?.teacherId));
-        const name = (k: string) =>
-          teachers.find((t) => t.id === byKey.get(k)?.teacherId)?.teacherName;
+        const owner = (k: string) => (
+          <TeacherNames
+            teachers={teachers.filter((t) => t.id === byKey.get(k)?.teacherId)}
+            empty=""
+            className="text-sm"
+          />
+        );
         return (
           <section key={group[0]}>
-            <div className="bg-muted/60 flex items-center gap-2 px-2 py-1.5">
+            <div className="border-line flex items-center gap-2 border-b px-2 py-1.5">
               {editor && (
                 <input
                   type="checkbox"
@@ -158,10 +165,7 @@ export default function TopicTracker({
               <h3 className="flex-1 text-sm font-semibold">{c.title}</h3>
               {editor
                 ? teacherPicker(group, c.title)
-                : tracked &&
-                  owners.size === 1 && (
-                    <span className="text-sm">{name(group[0])}</span>
-                  )}
+                : tracked && owners.size === 1 && owner(group[0])}
             </div>
             <ul className="divide-y">
               {c.topics.map((t) => {
@@ -190,11 +194,7 @@ export default function TopicTracker({
                     </label>
                     {editor
                       ? teacherPicker([t.key], t.text)
-                      : owners.size > 1 && (
-                          <span className="text-sm font-medium">
-                            {name(t.key)}
-                          </span>
-                        )}
+                      : owners.size > 1 && owner(t.key)}
                     {status && (
                       <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-0.5 text-sm font-medium">
                         {status}

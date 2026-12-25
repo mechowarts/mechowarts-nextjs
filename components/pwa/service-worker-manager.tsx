@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { registerServiceWorker } from "@/lib/pwa/client";
+import { NOTIFICATION_EVENT, registerServiceWorker } from "@/lib/pwa/client";
 
 export default function ServiceWorkerManager() {
   useEffect(() => {
@@ -9,6 +9,8 @@ export default function ServiceWorkerManager() {
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === "PUSH_SUBSCRIPTION_CHANGE") {
         window.dispatchEvent(new Event("mechowarts:push-subscription-change"));
+      } else if (event.data?.type === "NOTIFICATION") {
+        window.dispatchEvent(new Event(NOTIFICATION_EVENT));
       }
     };
     navigator.serviceWorker.addEventListener("message", onMessage);

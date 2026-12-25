@@ -16,12 +16,14 @@ vi.mock("@/lib/focus/actions", () => ({ changeTimer: vi.fn() }));
 vi.mock("@/lib/focus/data", () => ({
   activeTimer: async () => ({ session: null, now: 0 }),
   tags: async () => [{ id: "one", code: "MTE 3101", title: "Control Systems" }],
-  focusDays: async () => [],
+  focusToday: async () => ({ count: 0, minutes: 0 }),
   focusStats: vi.fn(async () => ({
     today: 25,
     minutes: 75,
     count: 3,
     week: "2026-12-19",
+    daily: { "2026-12-20": 50, "2026-12-22": 25 },
+    courses: [{ name: "Control Systems", minutes: 75 }],
     leaders: [{ roll: "2308001", minutes: 75 }],
   })),
 }));
@@ -31,7 +33,9 @@ afterEach(() => {
 });
 it("shows the course code and leaves the leaderboard to the stats page", async () => {
   render(await Pomodoro({ searchParams: Promise.resolve({ course: "one" }) }));
-  expect(screen.getByRole("combobox").textContent).toBe("MTE 3101");
+  expect(screen.getByRole("combobox").textContent).toBe(
+    "MTE 3101 · Control Systems",
+  );
   expect(focusStats).not.toHaveBeenCalled();
 });
 it("shows personal totals and series rankings on the stats route", async () => {
@@ -43,6 +47,10 @@ it("shows personal totals and series rankings on the stats route", async () => {
   expect(
     screen.getByText("25 min of it today. 3 sessions finished this week."),
   ).toBeTruthy();
+  const days = screen.getAllByRole("list")[0].textContent;
+  expect(days).toContain("50 min");
+  expect(days).toContain("no focus time");
+  expect(screen.getByText("Control Systems")).toBeTruthy();
   expect(screen.getByText("You").parentElement?.textContent).toContain(
     "1 h 15 min",
   );
