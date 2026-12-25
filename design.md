@@ -83,7 +83,7 @@ Five places, with the same names everywhere. A sidebar on desktop and a bar at t
 | Calendar | The class routine and all exams                              |
 | People   | Students, teachers and staff                                 |
 
-Profile is not in the list, because your own picture opens it. It holds your details and settings, and the admin pages for people who run a series. On desktop your picture, name and email or roll number are at the foot of the sidebar. On phones your picture is at the right end of the top bar.
+Profile is not in the list, because your own picture opens it. It holds your details and settings, and the admin pages for people who run a series. Content managers get only Questions there. On desktop your picture, name and email or roll number are at the foot of the sidebar. On phones your picture is at the right end of the top bar.
 
 - The top bar is the same on every page: the pages of the open place on the left, then Chat and notifications. On the People pages, the search and filters are there too, and phones fold them into one search button. Other tools never go in it.
 - When the sidebar is collapsed, the logo opens it again.
@@ -117,6 +117,7 @@ Profile is not in the list, because your own picture opens it. It holds your det
 - **Focus days:** seven squares for the last seven days. There is no penalty or warning for a missed day. On wide screens they sit beside the plan at the top of Today.
 - **League table:** place, picture, name with one short line, and this week's XP. The student's own row has the `selected` background. A small heading marks who is moving up, staying or moving down. List only students who earned XP this week, so nobody is shown with a zero.
 - **Class row:** time, course name, code and room, then the teachers.
+- **Question list:** one row for each question, with its formulas drawn, its topic and the years it was asked. Answers are never in the list. A row opens a side panel, where seeing the answer is its own step, because it takes that person out of the ranking.
 - **Dialog and side panel:** one shared height limit, 88% of the screen, with the actions always visible. Full screen on phones.
 - **Select, card, badge and table:** use the shared component in `components/ui/`. Do not style a raw element. For a simple list of options use `Choice`, which also shows its value while the page loads. A lint rule blocks raw selects, custom text sizes and capital letter labels.
 - **Asking first:** use `ConfirmAction` before deleting something, never the browser's own pop up. The button that opens it is plain red text, not a red block.

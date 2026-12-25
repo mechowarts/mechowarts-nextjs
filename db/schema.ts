@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -724,6 +725,65 @@ export const leagueWeeks = pgTable(
       sql`${t.tier} between 1 and 3 and ${t.nextTier} between 1 and 3`,
     ),
   ],
+);
+export const questionState = pgEnum("question_state", [
+  "draft",
+  "checked",
+  "retired",
+]);
+/** Questions for the championship. They must never be put in the repository. */
+export const questions = pgTable(
+  "questions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    courseCode: varchar("course_code", { length: 24 })
+      .notNull()
+      .references(() => curriculum.code),
+    /** A key from the course's syllabus. */
+    topicKey: text("topic_key"),
+    kind: text("kind", { enum: ["choice", "number"] }).notNull(),
+    body: text("body").notNull(),
+    choices: jsonb("choices").$type<string[]>(),
+    answerIndex: integer("answer_index"),
+    answerValue: doublePrecision("answer_value"),
+    tolerancePercent: doublePrecision("tolerance_percent"),
+    unit: varchar("unit", { length: 20 }),
+    explanation: text("explanation").notNull(),
+    /** Exam years the original question was asked in. */
+    askedIn: integer("asked_in").array().notNull(),
+    state: questionState("state").default("draft").notNull(),
+    writtenBy: varchar("written_by", { length: 7 }).notNull(),
+    checkedBy: varchar("checked_by", { length: 7 }),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("question_course_state").on(t.courseCode, t.state),
+    uniqueIndex("question_once").on(t.courseCode, sql`md5(${t.body})`),
+    check(
+      "question_answer",
+      sql`case ${t.kind}
+        when 'choice' then ${t.answerValue} is null and coalesce(jsonb_array_length(${t.choices}) = 4 and ${t.answerIndex} between 0 and 3, false)
+        when 'number' then ${t.choices} is null and ${t.answerIndex} is null and coalesce(${t.answerValue} is not null and ${t.tolerancePercent} between 0 and 20, false)
+        else false end`,
+    ),
+    check(
+      "question_checked",
+      sql`(${t.state} <> 'checked') or (${t.checkedBy} is not null and ${t.checkedAt} is not null)`,
+    ),
+  ],
+);
+/** Who has seen the answer of a question, and when they first did. */
+export const questionSeen = pgTable(
+  "question_seen",
+  {
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    seenAt: timestamp("seen_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.questionId, t.roll] })],
 );
 export const pushSubscriptions = pgTable(
   "push_subscriptions",

@@ -11,6 +11,7 @@ it.each([
   ["/dashboard/chat", "Chat", undefined],
   ["/dashboard/profile", "Profile", "My profile"],
   ["/dashboard/admin/roll-access", "Profile", "Users"],
+  ["/dashboard/admin/questions?course=x", "Profile", "Questions"],
   ["/dashboard/unknown", undefined, undefined],
 ])("finds %s in the menu", (address, place, tab) => {
   const found = locate(address);

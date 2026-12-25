@@ -33,12 +33,13 @@ const FULL_SCREEN = [
 export default function DashboardShell({
   children,
   profile,
-  canManage,
+  can,
   defaultCollapsed = false,
 }: Readonly<{
   children: ReactNode;
   profile: StudentProfile | null;
-  canManage: boolean;
+  /** Which pages this student may open besides the usual ones. */
+  can: { managers: boolean; content: boolean };
   defaultCollapsed?: boolean;
 }>) {
   const pathname = usePathname();
@@ -85,7 +86,7 @@ export default function DashboardShell({
             place={place}
             tab={tab}
             params={params}
-            canManage={canManage}
+            can={can}
             profile={profile}
             navigating={navigating}
             onNavigate={onNavigate}

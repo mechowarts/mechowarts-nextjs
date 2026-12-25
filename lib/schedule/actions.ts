@@ -32,11 +32,7 @@ import { approvedRoll, verifiedClerkStudent } from "@/lib/student-directory";
 import { notifySchedulePublished } from "@/lib/notifications/events";
 import { earnTopicXp } from "@/lib/xp/data";
 
-import {
-  canEditContent,
-  getScheduleAccess,
-  type ScheduleAccess,
-} from "./access";
+import { canEditContent, type ScheduleAccess } from "./access";
 import { parseScoreToCents, roundedScoreCentsToNumeric } from "./average";
 import { seriesLabel } from "./config";
 import {
@@ -64,6 +60,7 @@ import {
   meetingsConflict,
 } from "./timetable";
 import { buildRoutineBaseEntries } from "./routine";
+import { ActionError, errorCode, runAction } from "./run-action";
 import { canonicalDriveUrl, parseDriveLink } from "./drive";
 import type {
   ActionResult,
@@ -78,56 +75,6 @@ import type {
   SemesterState,
   StudyStatus,
 } from "./types";
-
-class ActionError extends Error {
-  stale: boolean;
-  constructor(message: string, stale = false) {
-    super(message);
-    this.stale = stale;
-  }
-}
-
-function errorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== "object") return undefined;
-  const record = error as { code?: unknown; cause?: unknown };
-  if (typeof record.code === "string") return record.code;
-  return errorCode(record.cause);
-}
-
-async function runAction<T>(
-  fn: (access: ScheduleAccess) => Promise<T>,
-): Promise<ActionResult<T>> {
-  try {
-    const access = await getScheduleAccess();
-    if (!access) {
-      return {
-        ok: false,
-        error: "You need to sign in with a verified RUET student account.",
-      };
-    }
-    const data = await fn(access);
-    return { ok: true, data };
-  } catch (error) {
-    if (error instanceof ActionError) {
-      return { ok: false, error: error.message, stale: error.stale };
-    }
-    if (errorCode(error) === "23505") {
-      return {
-        ok: false,
-        error:
-          "That value is already in use. Check for duplicates and try again.",
-      };
-    }
-    console.error(
-      "Schedule action failed:",
-      error instanceof Error ? error.message : "unknown error",
-    );
-    return {
-      ok: false,
-      error: "We could not save your change right now. Please try again.",
-    };
-  }
-}
 
 function requireAdmin(access: ScheduleAccess) {
   if (!access.isAdmin) {

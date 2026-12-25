@@ -63,7 +63,11 @@ afterEach(() => {
 
 type Props = Partial<ComponentProps<typeof DashboardShell>>;
 const shell = (props: Props = {}) => (
-  <DashboardShell profile={null} canManage={false} {...props}>
+  <DashboardShell
+    profile={null}
+    can={{ managers: false, content: false }}
+    {...props}
+  >
     {props.children ?? <p>Schedule content</p>}
   </DashboardShell>
 );
@@ -237,13 +241,26 @@ it("shows the admin pages only to people who can manage something", () => {
   expect(bar().getByText("Profile")).toBeTruthy();
   expect(bar().queryByRole("navigation")).toBeNull();
   expect(bar().queryByRole("button", { name: /pages/ })).toBeNull();
-  cleanup();
-  render(shell({ profile: rollStudent, canManage: true }));
-  expect(
+  const tabs = () =>
     within(bar().getByRole("navigation", { name: "Profile pages" }))
       .getAllByRole("link")
-      .map((link) => link.textContent),
-  ).toEqual(["My profile", "Semesters", "Users", "Course teachers"]);
+      .map((link) => link.textContent);
+  cleanup();
+  render(
+    shell({ profile: rollStudent, can: { managers: true, content: true } }),
+  );
+  expect(tabs()).toEqual([
+    "My profile",
+    "Semesters",
+    "Users",
+    "Questions",
+    "Course teachers",
+  ]);
+  cleanup();
+  render(
+    shell({ profile: rollStudent, can: { managers: false, content: true } }),
+  );
+  expect(tabs()).toEqual(["My profile", "Questions"]);
 });
 
 it("fills the screen on the calendar and pads ordinary pages", () => {

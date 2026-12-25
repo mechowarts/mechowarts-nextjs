@@ -33,7 +33,10 @@ export default async function DashboardLayout({
   return (
     <DashboardShell
       profile={profile}
-      canManage={!!access?.isAdmin || !!access?.editableSeries.length}
+      can={{
+        managers: !!access?.isAdmin || !!access?.editableSeries.length,
+        content: !!access?.isAdmin || !!access?.contentSeries.length,
+      }}
       defaultCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "1"}
     >
       <Presence />

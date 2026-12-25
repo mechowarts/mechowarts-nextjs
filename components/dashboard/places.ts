@@ -11,8 +11,8 @@ export type Tab = {
   label: string;
   href: string;
   board?: string;
-  /** Only for people who can run a series. */
-  manage?: boolean;
+  /** Only for people who can run a series, or who look after its content. */
+  only?: "managers" | "content";
 };
 export type Place = {
   label: string;
@@ -79,12 +79,17 @@ export const profilePlace: Place = {
   href: "/dashboard/profile",
   tabs: [
     { label: "My profile", href: "/dashboard/profile" },
-    { label: "Semesters", href: "/dashboard/admin/semesters", manage: true },
-    { label: "Users", href: "/dashboard/admin/roll-access", manage: true },
+    {
+      label: "Semesters",
+      href: "/dashboard/admin/semesters",
+      only: "managers",
+    },
+    { label: "Users", href: "/dashboard/admin/roll-access", only: "managers" },
+    { label: "Questions", href: "/dashboard/admin/questions", only: "content" },
     {
       label: "Course teachers",
       href: "/dashboard/admin/teachers",
-      manage: true,
+      only: "managers",
     },
   ],
 };

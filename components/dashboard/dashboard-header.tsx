@@ -27,7 +27,7 @@ export default function DashboardHeader({
   place,
   tab,
   params,
-  canManage,
+  can,
   profile,
   navigating,
   onNavigate,
@@ -35,7 +35,7 @@ export default function DashboardHeader({
   place: Place | undefined;
   tab: Tab | undefined;
   params: URLSearchParams;
-  canManage: boolean;
+  can: { managers: boolean; content: boolean };
   profile: StudentProfile | null;
   /** Another page is loading, so this page's tools no longer apply. */
   navigating: boolean;
@@ -44,7 +44,7 @@ export default function DashboardHeader({
   const [open, setOpen] = useState(false);
   const chat = place?.href === "/dashboard/chat";
   const own = place === profilePlace;
-  const tabs = place?.tabs.filter((item) => canManage || !item.manage) ?? [];
+  const tabs = place?.tabs.filter((item) => !item.only || can[item.only]) ?? [];
   const many = tabs.length > 1;
   const name = place?.label ?? "Mechowarts";
 

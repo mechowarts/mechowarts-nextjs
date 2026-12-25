@@ -220,6 +220,18 @@ export const guides: Record<string, GuideStep[]> = {
       text: "Dark mode, these guides and signing out.",
     },
   ],
+  Questions: [
+    {
+      target: '[data-guide="add-questions"]',
+      title: "Add questions here",
+      text: "Write one yourself, or import many from a file. They start as drafts.",
+    },
+    {
+      target: '[data-guide="questions"]',
+      title: "Then someone checks them",
+      text: "Open a draft, look at its answer and mark it as checked. Only checked questions are used.",
+    },
+  ],
   Semesters: [
     {
       target: '[data-guide="semester"]',
