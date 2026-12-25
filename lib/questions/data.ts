@@ -52,8 +52,18 @@ export type QuestionCourse = Awaited<
   ReturnType<typeof questionCourses>
 >[number];
 
-export const topicsOf = (course: Pick<QuestionCourse, "syllabus">) =>
-  splitSyllabus(course.syllabus).flatMap((chapter) => chapter.topics);
+/** Two chapters can share a topic name, so those carry their chapter too. */
+export function topicsOf(course: Pick<QuestionCourse, "syllabus">) {
+  const all = splitSyllabus(course.syllabus).flatMap(({ title, topics }) =>
+    topics.map(({ key, text }) => ({ key, text, title })),
+  );
+  return all.map(({ key, text, title }) => ({
+    key,
+    text: all.some((topic) => topic.key !== key && topic.text === text)
+      ? `${title}: ${text}`
+      : text,
+  }));
+}
 
 export async function countQuestions(codes: string[]) {
   if (!codes.length) return [];

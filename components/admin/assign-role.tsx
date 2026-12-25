@@ -29,7 +29,8 @@ const roles: { value: StudentRole; description: string }[] = [
   },
   {
     value: "cm",
-    description: "Manages lecture slides, books and topic progress only.",
+    description:
+      "Manages lecture slides, books, topic progress and championship questions only.",
   },
 ];
 

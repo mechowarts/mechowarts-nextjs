@@ -57,7 +57,7 @@ export default async function QuestionsPage({
       key={course.code + state}
       courses={courses.map(({ code, title }) => ({ code, title }))}
       course={course.code}
-      topics={topicsOf(course).map(({ key, text }) => ({ key, text }))}
+      topics={topicsOf(course)}
       count={count}
       state={state}
       questions={questions}
