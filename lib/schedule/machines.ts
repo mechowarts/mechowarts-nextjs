@@ -1,4 +1,5 @@
-import type { SemesterData } from "./types";
+import { finishedBy, occurrenceId } from "./attendance";
+import type { RoutineGridEntry, SemesterData } from "./types";
 
 /** Topic keys the student has learned, by course id. */
 export type LearnedTopics = ReadonlyMap<string, ReadonlySet<string>>;
@@ -16,6 +17,10 @@ const machineParts: Partial<Record<string, Partial<Record<string, Part>>>> = {
     "EEE 2297": { number: 3, name: "Controller" },
     "ME 2255": { number: 4, name: "Frame and links" },
     "Math 2227": { number: 5, name: "Motion path" },
+    "MTE 2206": { number: 6, name: "Camera" },
+    "MTE 2210": { number: 7, name: "Digital twin" },
+    "EEE 2288": { number: 8, name: "Motor drive" },
+    "ME 2256": { number: 9, name: "Workpiece" },
   },
 };
 
@@ -31,29 +36,63 @@ export function courseHref(course: Course) {
   );
 }
 
-export function buildMachine(data: SemesterData, learned: LearnedTopics) {
+/**
+ * A theory fills with the topics the student has learned. A sessional has no
+ * topics of its own, so it fills with the lab classes the student attended.
+ */
+export function buildMachine(
+  data: SemesterData,
+  learned: LearnedTopics,
+  /** Every class of the semester for this student's group. */
+  classes: RoutineGridEntry[],
+  now: Date,
+) {
   const { level } = data.semester;
-  const rows = data.courses.map((course) => {
-    const part = machineParts[level]?.[course.code];
+  const missed = new Set(
+    data.attendance
+      ?.filter((row) => !row.present)
+      .map((row) => row.courseId + row.occurrence),
+  );
+  function labs(courseId: string) {
+    const all = classes.filter((e) => e.courseId === courseId && !e.labFinal);
+    const attended = all.filter(
+      (e) => finishedBy(e, now) && !missed.has(courseId + occurrenceId(e)),
+    );
+    return { done: attended.length, total: all.length };
+  }
+  function topicCount(course: Course) {
     const topics = courseTopics(course);
     const known = learned.get(course.id);
+    return {
+      done: topics.filter((topic) => known?.has(topic.key)).length,
+      total: topics.length,
+    };
+  }
+  const rows = data.courses.map((course) => {
+    const part = machineParts[level]?.[course.code];
+    const lab = course.type === "lab";
     return {
       id: course.id,
       href: courseHref(course),
       number: part?.number ?? null,
       name: part?.name ?? course.title,
       code: course.code,
-      done: topics.filter((topic) => known?.has(topic.key)).length,
-      total: topics.length,
+      unit: lab ? ("labs" as const) : ("topics" as const),
+      ...(lab ? labs(course.id) : topicCount(course)),
     };
   });
   // Numbered parts first, in balloon order. Other courses keep their order.
   rows.sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity) || 0);
-  return {
-    level,
-    rows,
-    done: rows.reduce((sum, row) => sum + row.done, 0),
-    total: rows.reduce((sum, row) => sum + row.total, 0),
-  };
+  const sum = (unit: "topics" | "labs") =>
+    rows
+      .filter((row) => row.unit === unit)
+      .reduce(
+        (all, row) => ({
+          done: all.done + row.done,
+          total: all.total + row.total,
+        }),
+        { done: 0, total: 0 },
+      );
+  return { level, rows, topics: sum("topics"), labs: sum("labs") };
 }
 export type Machine = ReturnType<typeof buildMachine>;

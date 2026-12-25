@@ -145,7 +145,7 @@ export default function SemesterSetup({
           </option>
         ))}
       </datalist>
-      <div className="flex flex-col gap-3">
+      <div data-guide="semester" className="flex flex-col gap-3">
         <dl className="border-line grid grid-cols-2 gap-x-6 gap-y-4 border-y py-5 text-base lg:grid-cols-4">
           {(
             [
@@ -275,7 +275,7 @@ export default function SemesterSetup({
         </div>
         {!details && <ActionError error={action.error} />}
       </div>
-      <section className="flex flex-col gap-3">
+      <section data-guide="semester-courses" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-section">Courses and teachers</h2>

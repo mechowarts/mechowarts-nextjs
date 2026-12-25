@@ -1,11 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { Ellipsis, KeyRound, UserPlus } from "lucide-react";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { KeyRound, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -18,8 +13,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import FilterPills from "@/components/shared/filter-pills";
+import PersonCard from "@/components/shared/person-card";
+import PersonDetails from "@/components/shared/person-details";
 import TeacherAvatar from "@/components/schedule/teacher-avatar";
 import { ROLE_LABELS } from "@/constants";
+import { cn } from "@/lib/utils";
 import AssignRole from "@/components/admin/assign-role";
 import { resetRollPassword } from "@/lib/roll-actions";
 import type { RoleAssignment } from "@/lib/schedule/types";
@@ -47,7 +45,7 @@ export default function Users({
   administrator: string | null;
   incomplete: boolean;
   admin: boolean;
-  /** Shown between the students who are waiting and everyone else. */
+  /** Who runs each series. It sits beside the accounts on wide screens. */
   children?: ReactNode;
 }) {
   const [search, setSearch] = useState("");
@@ -56,7 +54,7 @@ export default function Users({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [menu, setMenu] = useState("");
+  const [opened, setOpened] = useState("");
   const pending = users.filter(isPending);
   const approved = users.filter((user) => !isPending(user));
   const words = search.trim().toLowerCase();
@@ -68,9 +66,15 @@ export default function Users({
     .sort()
     .reverse();
   return (
-    <>
+    <div
+      className={cn(
+        "grid gap-10",
+        children &&
+          "xl:grid-cols-[minmax(0,1fr)_18rem] xl:grid-rows-[auto_1fr] xl:gap-x-8",
+      )}
+    >
       {incomplete && (
-        <p role="status" className="text-warning text-sm">
+        <p role="status" className="text-warning col-span-full text-sm">
           Some Google accounts could not be loaded. Refresh to try again.
         </p>
       )}
@@ -82,7 +86,7 @@ export default function Users({
           <p className="text-muted-foreground mt-1 mb-4 text-base">
             Check the name and roll against the student’s ID before you approve.
           </p>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
             {pending.map(({ roll, name, image, account }) => (
               <li
                 key={roll}
@@ -109,139 +113,56 @@ export default function Users({
           </ul>
         </section>
       )}
-      {children}
-      <section aria-labelledby="users-title" className="flex flex-col gap-4">
+      {children && (
+        <div className="xl:col-start-2 xl:row-span-2 xl:row-start-1">
+          {children}
+        </div>
+      )}
+      <section
+        aria-labelledby="users-title"
+        className="flex min-w-0 flex-col gap-4 xl:col-start-1"
+      >
         <h2 id="users-title" className="text-section">
           Everyone with an account
         </h2>
-        <Input
-          aria-label="Search users"
-          type="search"
-          className="sm:max-w-md"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name or roll"
-        />
-        {codes.length > 1 && (
-          <FilterPills
-            label="Series"
-            value={series}
-            onChange={setSeries}
-            options={[
-              { value: "", label: "Every series", count: found.length },
-              ...codes.map((code) => ({
-                value: code,
-                label: code + " Series",
-                count: found.filter((user) => user.roll.startsWith(code))
-                  .length,
-              })),
-            ]}
+        <div className="flex flex-wrap items-center gap-3">
+          <Input
+            aria-label="Search users"
+            type="search"
+            className="sm:w-72"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name or roll"
           />
-        )}
+          {codes.length > 1 && (
+            <FilterPills
+              label="Series"
+              value={series}
+              onChange={setSeries}
+              options={[
+                { value: "", label: "Every series", count: found.length },
+                ...codes.map((code) => ({
+                  value: code,
+                  label: code + " Series",
+                  count: found.filter((user) => user.roll.startsWith(code))
+                    .length,
+                })),
+              ]}
+            />
+          )}
+        </div>
         {notice && (
           <p role="status" className="text-primary text-sm">
             {notice}
           </p>
         )}
         {rows.length ? (
-          <ul className="border-line divide-line divide-y border-y">
-            {rows.map((user) => {
-              const { roll, account } = user;
-              const held = roles.filter((role) => role.roll === roll);
-              return (
-                <li key={roll} className="flex items-center gap-3 py-3">
-                  <TeacherAvatar
-                    size="md"
-                    name={user.name}
-                    photo={user.image ?? undefined}
-                  />
-                  <div className="grid min-w-0 flex-1 gap-x-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
-                    <div className="min-w-0">
-                      <p className="text-base font-semibold wrap-anywhere">
-                        {user.name}
-                      </p>
-                      <p className="text-muted-foreground text-sm tabular-nums">
-                        {roll} · {signIn(user)}
-                      </p>
-                    </div>
-                    <div className="text-sm font-medium empty:hidden">
-                      {roll === administrator && <p>Admin</p>}
-                      {held.map(({ role, seriesCode }) => (
-                        <p key={role + seriesCode}>
-                          {ROLE_LABELS[role]}, {seriesCode} Series
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                  {admin && (roll !== administrator || account) && (
-                    <Popover
-                      open={menu === roll}
-                      onOpenChange={(open) => setMenu(open ? roll : "")}
-                    >
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={"More for " + user.name}
-                          title="More"
-                        >
-                          <Ellipsis />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        align="end"
-                        className="grid w-56 gap-1 p-2 [&_button]:w-full [&_button]:justify-start [&_button]:gap-2 [&_button]:px-3"
-                      >
-                        {roll !== administrator && (
-                          <AssignRole
-                            users={users}
-                            series={seriesCodes}
-                            roll={roll}
-                            onAssigned={(message) => {
-                              setMenu("");
-                              setNotice(message);
-                            }}
-                          >
-                            <Button variant="ghost">
-                              <UserPlus />
-                              Assign role
-                            </Button>
-                          </AssignRole>
-                        )}
-                        {account && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              onClick={() => {
-                                setMenu("");
-                                setNotice("");
-                                setError("");
-                                setTarget(user);
-                              }}
-                            >
-                              <KeyRound />
-                              Reset password
-                            </Button>
-                            <RollReview
-                              id={account.id}
-                              approved
-                              hasRole={held.length > 0}
-                            />
-                          </>
-                        )}
-                      </PopoverContent>
-                    </Popover>
-                  )}
-                  {!admin && account && (
-                    <RollReview
-                      id={account.id}
-                      approved
-                      hasRole={held.length > 0}
-                    />
-                  )}
-                </li>
-              );
-            })}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
+            {rows.map((user) => (
+              <li key={user.roll} className="min-w-0">
+                {renderUser(user)}
+              </li>
+            ))}
           </ul>
         ) : (
           <p className="text-muted-foreground border-line border-y py-6 text-base">
@@ -316,6 +237,80 @@ export default function Users({
           </form>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
+
+  function renderUser(user: RegisteredUser) {
+    const { roll, account } = user;
+    const held = roles.filter((role) => role.roll === roll);
+    const duties = [
+      ...(roll === administrator ? ["Admin"] : []),
+      ...held.map(
+        ({ role, seriesCode }) =>
+          ROLE_LABELS[role] + ", " + seriesCode + " Series",
+      ),
+    ];
+    return (
+      <PersonCard
+        name={user.name}
+        photo={user.image}
+        detail={
+          <>
+            {roll}
+            {duties.map((duty) => (
+              <span key={duty} className="text-ink block font-medium">
+                {duty.split(", ")[0]}
+              </span>
+            ))}
+          </>
+        }
+        open={opened === roll}
+        onOpenChange={(open) => setOpened(open ? roll : "")}
+      >
+        <PersonDetails
+          lines={[
+            { icon: LogIn, label: "Signs in with", text: signIn(user) },
+            {
+              icon: ShieldCheck,
+              label: "Role",
+              text: duties.join(". ") || "Student",
+            },
+          ]}
+        />
+        <div className="grid gap-2 empty:hidden [&_button]:w-full">
+          {admin && roll !== administrator && (
+            <AssignRole
+              users={users}
+              series={seriesCodes}
+              roll={roll}
+              onAssigned={(message) => {
+                setOpened("");
+                setNotice(message);
+              }}
+            >
+              <Button variant="outline">
+                <UserPlus aria-hidden /> Assign role
+              </Button>
+            </AssignRole>
+          )}
+          {admin && account && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setOpened("");
+                setNotice("");
+                setError("");
+                setTarget(user);
+              }}
+            >
+              <KeyRound aria-hidden /> Reset password
+            </Button>
+          )}
+          {account && (
+            <RollReview id={account.id} approved hasRole={held.length > 0} />
+          )}
+        </div>
+      </PersonCard>
+    );
+  }
 }

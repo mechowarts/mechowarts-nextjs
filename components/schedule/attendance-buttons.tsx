@@ -88,6 +88,7 @@ export default function AttendanceButtons({
       <PopoverAnchor asChild>
         <div
           role="group"
+          data-guide="attendance"
           aria-label={
             "Attendance for " +
             entry.courseCode +

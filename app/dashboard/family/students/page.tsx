@@ -2,7 +2,6 @@ import Directory from "../directory";
 import Link from "next/link";
 import { MessageSquare, UserRoundPen } from "lucide-react";
 import EmptyNote from "@/components/shared/empty-note";
-import PageHeader from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { studentDirectory, studentRoll } from "@/lib/student-directory";
@@ -12,6 +11,7 @@ import {
 } from "@/lib/student-profile-data";
 import { visibleDetails } from "@/lib/student-profile";
 import PersonCard from "@/components/shared/person-card";
+import PersonDetails from "@/components/shared/person-details";
 import { profileIcons } from "@/components/shared/profile-icons";
 
 export const metadata = { title: "Students" };
@@ -43,11 +43,8 @@ export default async function FamilyStudentsPage() {
   });
   const series = [...new Set(shared.map((p) => p.series))].sort().reverse();
   return (
-    <div className="mx-auto flex max-w-[70rem] flex-col gap-6">
-      <PageHeader
-        title="Students"
-        detail="Everyone who shares their profile with you."
-      />
+    <div className="mx-auto flex max-w-[90rem] flex-col gap-6">
+      <h1 className="sr-only">Students</h1>
       {incomplete && (
         <p role="status" className="text-muted-foreground text-sm">
           Some profiles could not be loaded. Refresh to try again.
@@ -68,7 +65,7 @@ export default async function FamilyStudentsPage() {
       ) : (
         <Directory
           label="students"
-          placeholder="Name, roll or shared detail"
+          placeholder="Name, roll or blood group"
           orders={["Name, A to Z", "Roll number"]}
           orderBy="id"
           groups={series.map((code) => ({
@@ -84,20 +81,24 @@ export default async function FamilyStudentsPage() {
                   ...p.fields.map((field) => field.value),
                 ],
                 card: (
-                  <PersonCard
-                    name={p.name}
-                    photo={p.image}
-                    detail={p.roll}
-                    lines={p.fields.map((field) => ({
-                      icon: profileIcons[field.key],
-                      label: field.label,
-                      text: field.value,
-                    }))}
-                  >
-                    <Button asChild variant="outline" className="sm:w-full">
+                  <PersonCard name={p.name} photo={p.image} detail={p.roll}>
+                    {p.fields.length ? (
+                      <PersonDetails
+                        lines={p.fields.map((field) => ({
+                          icon: profileIcons[field.key],
+                          label: field.label,
+                          text: field.value,
+                        }))}
+                      />
+                    ) : (
+                      <p className="text-muted-foreground text-base">
+                        No other details shared yet.
+                      </p>
+                    )}
+                    <Button asChild>
                       {p.roll === viewer ? (
                         <Link href="/dashboard/profile">
-                          <UserRoundPen aria-hidden /> Edit my card
+                          <UserRoundPen aria-hidden /> Edit my profile
                         </Link>
                       ) : (
                         <Link

@@ -6,6 +6,36 @@
 /* styles */
 @import "./theme";
 
+/* The page guide: everything outside the lit box is dimmed by its shadow. */
+.guide-light {
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.6);
+  transition-property: top, left, width, height;
+  transition-duration: 350ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.guide-card {
+  transition-property: top, left, opacity;
+  transition-duration: 350ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.guide-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: 2px solid #fff;
+  animation: guide-ring 900ms ease-out 350ms 2;
+}
+@keyframes guide-ring {
+  from {
+    outline-offset: 0;
+    outline-color: #fff;
+  }
+  to {
+    outline-offset: 12px;
+    outline-color: transparent;
+  }
+}
+
 @keyframes loading-slide {
   from {
     transform: translateX(-100%);

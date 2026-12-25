@@ -58,19 +58,20 @@ it("lists Google and roll users together with the actions that apply", async () 
   expect(screen.getAllByRole("listitem")).toHaveLength(4);
 
   const google = row("Rafi Ahmed");
-  expect(google.getByText("2308002 · Google")).toBeTruthy();
+  expect(google.getByText("2308002")).toBeTruthy();
   const user = userEvent.setup();
-  await user.click(google.getByRole("button", { name: "More for Rafi Ahmed" }));
+  await user.click(google.getByRole("button", { name: /Rafi Ahmed/ }));
+  const panel = within(screen.getByRole("dialog", { name: "Rafi Ahmed" }));
+  expect(panel.getByText("Google")).toBeTruthy();
+  expect(panel.getByText("Student")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Reset|Revoke/ })).toBeNull();
   expect(screen.getByRole("button", { name: "Assign role" })).toBeTruthy();
   await user.keyboard("{Escape}");
 
   const representative = row("Anika Rahman");
-  expect(
-    representative.getByText("Class representative, 24 Series"),
-  ).toBeTruthy();
+  expect(representative.getByText("Class representative")).toBeTruthy();
   await user.click(
-    representative.getByRole("button", { name: "More for Anika Rahman" }),
+    representative.getByRole("button", { name: /Anika Rahman/ }),
   );
   for (const name of ["Assign role", "Reset password", "Revoke login"])
     expect(screen.getByRole("button", { name })).toBeTruthy();
@@ -81,15 +82,20 @@ it("lists Google and roll users together with the actions that apply", async () 
   expect(pending.queryByRole("button", { name: /Assign role/ })).toBeNull();
 
   expect(row("Site Admin").getByText("Admin")).toBeTruthy();
-  expect(row("Site Admin").queryByRole("button")).toBeNull();
+  await user.click(row("Site Admin").getByRole("button"));
+  expect(
+    screen.queryByRole("button", { name: /Assign|Reset|Revoke/ }),
+  ).toBeNull();
 });
 
-it("hides role and password controls from representatives", () => {
+it("hides role and password controls from representatives", async () => {
   render(<Users {...list} admin={false} incomplete />);
+  await userEvent.setup().click(row("Anika Rahman").getByRole("button"));
   expect(
     screen.queryByRole("button", { name: /Assign role|Reset password/ }),
   ).toBeNull();
   expect(screen.getByRole("button", { name: "Revoke login" })).toBeTruthy();
+  await userEvent.setup().keyboard("{Escape}");
   expect(screen.getByText(/could not be loaded/)).toBeTruthy();
 });
 
@@ -127,7 +133,7 @@ it("assigns a content manager by typing a roll number", async () => {
 it("fills in the roll from a user's row", async () => {
   const user = userEvent.setup();
   render(<Users {...list} admin />);
-  await user.click(screen.getByRole("button", { name: "More for Rafi Ahmed" }));
+  await user.click(row("Rafi Ahmed").getByRole("button"));
   await user.click(screen.getByRole("button", { name: "Assign role" }));
   const dialog = within(screen.getByRole("dialog", { name: "Assign a role" }));
   const field = dialog.getByLabelText("Roll number") as HTMLInputElement;

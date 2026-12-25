@@ -1,5 +1,5 @@
 import { Mail, MapPin, Phone } from "lucide-react";
-import type { PersonLine } from "@/components/shared/person-card";
+import type { PersonLine } from "@/components/shared/person-details";
 
 /** Phone, email and office of a teacher or staff member. */
 export function contactLines({

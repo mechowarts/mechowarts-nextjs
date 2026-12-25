@@ -70,7 +70,7 @@ export default function StudentProfileForm({
       }}
     >
       <input type="hidden" name="roll" value={roll} />
-      <fieldset>
+      <fieldset data-guide="audience">
         <legend className="text-section">Who can see your profile</legend>
         <p className="text-muted-foreground mt-1 mb-4 text-base">
           {scope === "private"

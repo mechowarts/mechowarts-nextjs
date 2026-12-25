@@ -1,13 +1,11 @@
 import Directory from "../directory";
-import PageHeader from "@/components/shared/page-header";
-import { Button } from "@/components/ui/button";
 import { contactLines } from "../contact-lines";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Contact } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { getStaffRows } from "@/lib/student-profile-data";
-import StaffAddForm from "@/components/staff-add-form";
 import PersonCard from "@/components/shared/person-card";
+import PersonDetails from "@/components/shared/person-details";
 import directory from "@/data/ruet-staff.json";
 
 export const metadata = { title: "Staff" };
@@ -20,7 +18,6 @@ export default async function FamilyStaffPage() {
   await requireStudent();
   const access = await getScheduleAccess();
   if (!access) return null;
-  const canManageStaff = access.isAdmin || access.repSeries.length > 0;
   const rows = await getStaffRows();
   const local = rows.filter(
     (row) =>
@@ -35,24 +32,11 @@ export default async function FamilyStaffPage() {
       ),
   );
   return (
-    <div className="mx-auto flex max-w-[70rem] flex-col gap-6">
-      <PageHeader
-        title="Staff"
-        detail="Officers and staff of Mechatronics Engineering"
-        actions={
-          <>
-            <Button asChild variant="outline">
-              <a href={directory.source} target="_blank" rel="noreferrer">
-                RUET directory <ArrowUpRight aria-hidden />
-              </a>
-            </Button>
-            {canManageStaff && <StaffAddForm />}
-          </>
-        }
-      />
+    <div className="mx-auto flex max-w-[90rem] flex-col gap-6">
+      <h1 className="sr-only">Staff</h1>
       <Directory
         label="staff"
-        placeholder="Name, role, office or phone"
+        placeholder="Search staff"
         groups={[
           {
             title: "Officers and staff",
@@ -70,8 +54,9 @@ export default async function FamilyStaffPage() {
                   name={member.name}
                   photo={member.photo}
                   detail={member.role}
-                  lines={contactLines(member)}
-                />
+                >
+                  <PersonDetails lines={contactLines(member)} />
+                </PersonCard>
               ),
             })),
           },
@@ -82,15 +67,30 @@ export default async function FamilyStaffPage() {
               name: row.name,
               keywords: [row.role, row.contact],
               card: (
-                <PersonCard
-                  name={row.name}
-                  detail={[row.role, row.contact].filter(Boolean).join(" · ")}
-                />
+                <PersonCard name={row.name} detail={row.role}>
+                  <PersonDetails
+                    lines={[
+                      {
+                        icon: Contact,
+                        label: "Contact",
+                        text: row.contact || "Contact not listed",
+                      },
+                    ]}
+                  />
+                </PersonCard>
               ),
             })),
           },
         ]}
       />
+      <a
+        href={directory.source}
+        target="_blank"
+        rel="noreferrer"
+        className="section-link w-fit"
+      >
+        RUET directory <ArrowUpRight aria-hidden className="size-4" />
+      </a>
     </div>
   );
 }

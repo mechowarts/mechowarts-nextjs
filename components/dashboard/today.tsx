@@ -35,7 +35,7 @@ export default function Today({
 }) {
   return (
     <div className="@container mx-auto flex max-w-[70rem] flex-col gap-8 text-base wrap-anywhere">
-      <div className="flex flex-col gap-4">
+      <div data-guide="plan" className="flex flex-col gap-4">
         <PageHeader eyebrow={eyebrow} title={plan.title} detail={plan.detail} />
         {plan.progress && (
           <div className="max-w-xl">

@@ -59,6 +59,7 @@ function RoundButton({
   return (
     <button
       type="button"
+      data-guide="timer"
       className="group text-ink flex flex-col items-center gap-2 rounded-xl text-base font-semibold disabled:opacity-60"
       {...props}
     >

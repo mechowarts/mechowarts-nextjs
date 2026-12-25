@@ -1,14 +1,7 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import faculty from "@/data/ruet-faculty.json";
-import { ExternalLink, Pencil } from "lucide-react";
+import { ArrowUpRight, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import Choice from "@/components/shared/choice";
 import PageHeader from "@/components/shared/page-header";
@@ -16,6 +9,7 @@ import FilterPills from "@/components/shared/filter-pills";
 import PersonCard from "@/components/shared/person-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { updateTeacherProfileAction } from "@/lib/schedule/actions";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
@@ -48,7 +42,6 @@ export default function TeacherDirectory({
   );
   const missing = found.filter((t) => !profiles.has(t.ruetProfile ?? ""));
   const rows = unlinked ? missing : found;
-  const current = directory.find((t) => t.name === editing);
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
@@ -96,7 +89,7 @@ export default function TeacherDirectory({
           </p>
         )}
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3">
         {rows.map((t) => {
           const profile = profiles.get(t.ruetProfile ?? "");
           return (
@@ -104,7 +97,6 @@ export default function TeacherDirectory({
               <PersonCard
                 name={t.fullName || t.name}
                 photo={profile?.photo}
-                href={profile?.profile}
                 unfinished={!profile}
                 detail={
                   <>
@@ -114,98 +106,85 @@ export default function TeacherDirectory({
                       : "No RUET profile chosen"}
                   </>
                 }
+                open={editing === t.name}
+                onOpenChange={(open) => {
+                  if (action.pending) return;
+                  action.setError(null);
+                  setEditing(open ? t.name : "");
+                }}
               >
-                {canEdit && (
-                  <Button
-                    variant="outline"
-                    className="sm:w-full"
-                    onClick={() => {
-                      action.setError(null);
-                      setEditing(t.name);
-                    }}
-                    aria-label={"Edit " + t.name}
-                  >
-                    <Pencil aria-hidden /> Edit
+                {profile && (
+                  <Button asChild variant="outline">
+                    <a href={profile.profile} target="_blank" rel="noreferrer">
+                      RUET profile <ArrowUpRight aria-hidden />
+                    </a>
                   </Button>
                 )}
+                {canEdit && editForm(t)}
               </PersonCard>
             </li>
           );
         })}
       </ul>
-      {current && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open && !action.pending) setEditing("");
-          }}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Edit {current.name}</DialogTitle>
-              <DialogDescription>
-                Update this teacher across all series.
-              </DialogDescription>
-            </DialogHeader>
-            <ActionError error={action.error} />
-            <form
-              className="grid gap-2 pt-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = new FormData(e.currentTarget);
-                void action.run(
-                  () =>
-                    updateTeacherProfileAction({
-                      name: current.name,
-                      fullName: String(form.get("fullName")),
-                      ruetProfile: String(form.get("profile")) || null,
-                      expectedVersion: current.version,
-                    }),
-                  () => setEditing(""),
-                );
-              }}
-            >
-              <label htmlFor="teacher-name">Full name</label>
-              <Input
-                id="teacher-name"
-                name="fullName"
-                required
-                aria-label={"Full name for " + current.name}
-                defaultValue={current.fullName ?? ""}
-                maxLength={160}
-              />
-              <label htmlFor="teacher-profile">RUET profile</label>
-              <Choice
-                id="teacher-profile"
-                name="profile"
-                label="RUET profile"
-                className="w-full"
-                defaultValue={current.ruetProfile ?? ""}
-                options={[
-                  ["", "Not chosen"],
-                  ...faculty.map(
-                    (p) =>
-                      [p.profile, p.fullName + " · " + p.department] as const,
-                  ),
-                ]}
-              />
-              <div className="flex gap-1">
-                <Button size="sm" disabled={action.pending}>
-                  Save
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setEditing("")}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
     </section>
   );
+
+  function editForm(t: DirectoryEntry) {
+    return (
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          void action.run(
+            () =>
+              updateTeacherProfileAction({
+                name: t.name,
+                fullName: String(form.get("fullName")),
+                ruetProfile: String(form.get("profile")) || null,
+                expectedVersion: t.version,
+              }),
+            () => setEditing(""),
+          );
+        }}
+      >
+        <div>
+          <h3 className="text-section">Edit</h3>
+          <p className="text-muted-foreground text-sm">
+            Changes show in every series.
+          </p>
+        </div>
+        <ActionError error={action.error} />
+        <div className="grid gap-2">
+          <Label htmlFor="teacher-name">Full name</Label>
+          <Input
+            id="teacher-name"
+            name="fullName"
+            required
+            defaultValue={t.fullName ?? ""}
+            maxLength={160}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="teacher-profile">RUET profile</Label>
+          <Choice
+            id="teacher-profile"
+            name="profile"
+            label="RUET profile"
+            className="w-full"
+            defaultValue={t.ruetProfile ?? ""}
+            options={[
+              ["", "Not chosen"],
+              ...faculty.map(
+                (p) => [p.profile, p.fullName + " · " + p.department] as const,
+              ),
+            ]}
+          />
+        </div>
+        <Button disabled={action.pending}>
+          {action.pending ? "Saving…" : "Save"}
+        </Button>
+      </form>
+    );
+  }
 }

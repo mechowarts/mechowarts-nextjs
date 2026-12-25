@@ -127,7 +127,7 @@ export function overview(
     if (items.length) next = { date, items };
   }
 
-  return { group, agenda: agendaFor(today), next };
+  return { group, agenda: agendaFor(today), next, classes };
 
   function routineItem(e: RoutineGridEntry): AgendaItem {
     return {

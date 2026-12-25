@@ -28,7 +28,7 @@ export default async function RollAccessPage() {
         user.google && isScheduleAdminEmail(user.roll + "@student.ruet.ac.bd"),
     )?.roll ?? null;
   return (
-    <div className="mx-auto flex max-w-[70rem] flex-col gap-10">
+    <div className="mx-auto flex max-w-[90rem] flex-col gap-8">
       <PageHeader
         title={
           pending

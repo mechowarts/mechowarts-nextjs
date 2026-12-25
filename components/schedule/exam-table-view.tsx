@@ -452,6 +452,7 @@ export default function ExamTableView({
       <button
         key={test.id}
         type="button"
+        data-guide="test"
         draggable={draggable}
         title={title}
         onClick={() =>
@@ -520,6 +521,7 @@ export default function ExamTableView({
       <button
         key={exam.id}
         type="button"
+        data-guide="final"
         draggable={draggable}
         title={title}
         onClick={() =>

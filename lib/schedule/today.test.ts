@@ -4,7 +4,7 @@ import { buildMachine, courseTopics } from "./machines";
 import { overview } from "./overview";
 import { splitSyllabus } from "./syllabus";
 import { planToday } from "./today";
-import type { ClassTestView, SemesterData } from "./types";
+import type { ClassTestView, RoutineGridEntry, SemesterData } from "./types";
 
 const chapters = splitSyllabus(
   "Signals: Energy, Step, Linearity, Convolution, Steady state, Switching.",
@@ -230,10 +230,24 @@ describe("Today without a test to prepare for", () => {
 });
 
 describe("machine", () => {
+  const now = new Date(at(saturday, "12:00"));
+  const labOn = (date: string, more?: Partial<RoutineGridEntry>) =>
+    ({
+      key: "weekly:" + date,
+      kind: "lab",
+      courseId: "lab",
+      date,
+      firstPeriod: 1,
+      periodCount: 3,
+      ...more,
+    }) as RoutineGridEntry;
+
   it("lists numbered parts first, then every other course", () => {
-    expect(buildMachine(data(), learn(3))).toMatchObject({
-      done: 3,
-      total: 6,
+    const source = data();
+    source.courses[0].code = "EEE 9999";
+    expect(buildMachine(source, learn(3), [], now)).toMatchObject({
+      topics: { done: 3, total: 6 },
+      labs: { done: 0, total: 0 },
       rows: [
         { number: 3, name: "Controller", code: "EEE 2297", done: 3, total: 6 },
         { number: null, name: "Drives Sessional", done: 0, total: 0 },
@@ -241,10 +255,38 @@ describe("machine", () => {
     });
   });
 
+  it("fills a sessional with the labs the student attended", () => {
+    const source = data();
+    source.attendance = [
+      {
+        courseId: "lab",
+        occurrence: "weekly:2026-12-19/2026-12-19",
+        present: false,
+      },
+    ];
+    const classes = [
+      labOn("2026-12-12"),
+      labOn("2026-12-19"),
+      // Still going on at noon, so it doesn't count yet.
+      labOn(saturday, { firstPeriod: 4 }),
+      labOn("2027-01-02"),
+      labOn("2027-01-09", { labFinal: true }),
+    ];
+    const machine = buildMachine(source, learn(0), classes, now);
+    expect(machine.labs).toEqual({ done: 1, total: 4 });
+    expect(machine.rows[1]).toMatchObject({
+      number: 8,
+      name: "Motor drive",
+      unit: "labs",
+      done: 1,
+      total: 4,
+    });
+  });
+
   it("uses course titles for a semester without a drawing", () => {
     const source = data();
     source.semester.level = "3-1";
-    expect(buildMachine(source, learn(0)).rows).toMatchObject([
+    expect(buildMachine(source, learn(0), [], now).rows).toMatchObject([
       { number: null, name: "Drives Sessional" },
       { number: null, name: "Signals and Linear Systems" },
     ]);

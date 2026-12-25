@@ -10,7 +10,9 @@ import {
   type ReactNode,
 } from "react";
 import DashboardLoading from "@/app/dashboard/loading";
-import { ToolbarProvider } from "@/components/shared/toolbar";
+import { guideName } from "@/components/guide/guides";
+import PageGuide from "@/components/guide/page-guide";
+import { ToolbarProvider, TopBarProvider } from "@/components/shared/toolbar";
 import type { StudentProfile } from "@/lib/student-session";
 import { cn } from "@/lib/utils";
 import DashboardHeader from "./dashboard-header";
@@ -46,7 +48,7 @@ export default function DashboardShell({
   const [address, setAddress] = useOptimistic(current);
   const navigating = address !== current;
   const { place, tab, params } = locate(address);
-  const photo = profile?.imageUrl ?? undefined;
+  const guide = guideName(current);
   const fullScreen = FULL_SCREEN.includes(pathname);
 
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
@@ -73,47 +75,48 @@ export default function DashboardShell({
       <Sidebar
         current={place?.label}
         onNavigate={onNavigate}
-        photo={photo}
+        profile={profile}
         collapsed={collapsed}
         onToggleCollapse={toggleCollapse}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <DashboardHeader
-          place={place}
-          tab={tab}
-          params={params}
-          canManage={canManage}
-          onNavigate={onNavigate}
-        />
-        {navigating && (
-          <div className="min-h-0 flex-1 overflow-hidden px-4.5 py-6 lg:px-7.5">
-            <DashboardLoading />
-          </div>
-        )}
-        {/* `relative` contains absolutely positioned descendants, such as
+      <TopBarProvider>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <DashboardHeader
+            place={place}
+            tab={tab}
+            params={params}
+            canManage={canManage}
+            profile={profile}
+            navigating={navigating}
+            onNavigate={onNavigate}
+          />
+          {navigating && (
+            <div className="min-h-0 flex-1 overflow-hidden px-4.5 py-6 lg:px-7.5">
+              <DashboardLoading address={address} />
+            </div>
+          )}
+          {/* `relative` contains absolutely positioned descendants, such as
             Radix's hidden form selects, so they can't scroll the page. */}
-        <main
-          id="main"
-          tabIndex={-1}
-          hidden={navigating}
-          className={cn(
-            "relative min-h-0 min-w-0 flex-1 outline-none",
-            fullScreen
-              ? "overflow-hidden"
-              : "overflow-x-clip overflow-y-auto px-4.5 py-6 lg:px-7.5",
-          )}
-        >
-          {fullScreen && (
-            <h1 className="sr-only">{tab?.label ?? place?.label}</h1>
-          )}
-          <ToolbarProvider>{children}</ToolbarProvider>
-        </main>
-        <BottomTabs
-          current={place?.label}
-          onNavigate={onNavigate}
-          photo={photo}
-        />
-      </div>
+          <main
+            id="main"
+            tabIndex={-1}
+            hidden={navigating}
+            className={cn(
+              "relative min-h-0 min-w-0 flex-1 outline-none",
+              fullScreen
+                ? "overflow-hidden"
+                : "overflow-x-clip overflow-y-auto px-4.5 py-6 lg:px-7.5",
+            )}
+          >
+            {fullScreen && (
+              <h1 className="sr-only">{tab?.label ?? place?.label}</h1>
+            )}
+            <ToolbarProvider>{children}</ToolbarProvider>
+          </main>
+          <BottomTabs current={place?.label} onNavigate={onNavigate} />
+        </div>
+      </TopBarProvider>
+      <PageGuide key={guide} name={guide} ready={!navigating} />
     </div>
   );
 }

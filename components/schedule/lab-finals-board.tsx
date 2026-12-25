@@ -89,7 +89,7 @@ export default function LabFinalsBoard({
         );
       }}
     >
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div data-guide="lab-finals" className="min-h-0 flex-1 overflow-auto">
         <div className="bg-card sticky top-0 z-10 grid grid-cols-2 border-b text-sm font-semibold sm:grid-cols-3">
           <span className="hidden border-r p-3 sm:block">Lab</span>
           {labGroups.map((group) => (

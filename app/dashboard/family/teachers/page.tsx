@@ -1,10 +1,10 @@
 import Directory from "../directory";
-import PageHeader from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import faculty from "@/data/ruet-faculty.json";
 import directory from "@/data/ruet-teacher-contacts.json";
 import { requireStudent, getStudentSession } from "@/lib/student-session";
 import PersonCard from "@/components/shared/person-card";
+import PersonDetails from "@/components/shared/person-details";
 import { ArrowUpRight } from "lucide-react";
 import { contactLines } from "../contact-lines";
 
@@ -31,21 +31,11 @@ export default async function FamilyTeachersPage() {
   await requireStudent();
   if ((await getStudentSession())?.pendingApproval) return null;
   return (
-    <div className="mx-auto flex max-w-[70rem] flex-col gap-6">
-      <PageHeader
-        title="Teachers"
-        detail={teachers.length + " teachers in Mechatronics Engineering"}
-        actions={
-          <Button asChild variant="outline">
-            <a href={directory.source} target="_blank" rel="noreferrer">
-              RUET directory <ArrowUpRight aria-hidden />
-            </a>
-          </Button>
-        }
-      />
+    <div className="mx-auto flex max-w-[90rem] flex-col gap-6">
+      <h1 className="sr-only">Teachers</h1>
       <Directory
         label="teachers"
-        placeholder="Name, designation, office or phone"
+        placeholder="Search teachers"
         groups={groups.map((role) => ({
           title: role,
           members: teachers
@@ -58,13 +48,27 @@ export default async function FamilyTeachersPage() {
                 <PersonCard
                   name={t.fullName}
                   photo={t.photo}
-                  href={t.profile}
-                  lines={contactLines(t)}
-                />
+                  detail={t.designation}
+                >
+                  <PersonDetails lines={contactLines(t)} />
+                  <Button asChild variant="outline">
+                    <a href={t.profile} target="_blank" rel="noreferrer">
+                      RUET profile <ArrowUpRight aria-hidden />
+                    </a>
+                  </Button>
+                </PersonCard>
               ),
             })),
         }))}
       />
+      <a
+        href={directory.source}
+        target="_blank"
+        rel="noreferrer"
+        className="section-link w-fit"
+      >
+        RUET directory <ArrowUpRight aria-hidden className="size-4" />
+      </a>
     </div>
   );
 }

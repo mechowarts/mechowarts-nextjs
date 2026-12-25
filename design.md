@@ -65,7 +65,7 @@ One family: **Anek Latin**, with **Anek Bangla** for Bangla text so both match i
 ## Space and shape
 
 - Space comes from 4, 8, 12, 16, 24 and 32px.
-- Page padding is 18px on phones and 30px on desktop. Page content is at most 1120px wide, except the calendar.
+- Page padding is 18px on phones and 30px on desktop. Page content is at most 1120px wide. Pages of people and accounts may use 1440px, and the calendar uses everything.
 - Buttons and inputs have 8px corners. The machine panel has 4px corners. Cards and dialogs have 12px corners. Filters and the timer's choices are pills.
 - Use a grid of cards for people, teachers and courses you manage. A card is a thin line with no fill and no shadow. Its line is dashed while something is missing, such as an approval or a teacher.
 - Use a list with thin dividers for everything else. Never put a box inside a box.
@@ -73,21 +73,23 @@ One family: **Anek Latin**, with **Anek Bangla** for Bangla text so both match i
 
 ## Menu
 
-Six places, with the same names everywhere. A sidebar on desktop and a bar at the bottom on phones. The open place has a `selected` background in both.
+Five places, with the same names everywhere. A sidebar on desktop and a bar at the bottom on phones, which never holds more than five. The open place has a `selected` background in both.
 
-| Place    | What it holds                                                              |
-| -------- | -------------------------------------------------------------------------- |
-| Today    | The next thing to do, classes today, the machine, focus days               |
-| Courses  | Theories and Sessionals, with a page for each course                       |
-| Practice | The focus timer and stats                                                  |
-| Calendar | The class routine and all exams                                            |
-| People   | Students, teachers and staff                                               |
-| Profile  | Your details and settings, and the admin pages for people who run a series |
+| Place    | What it holds                                                |
+| -------- | ------------------------------------------------------------ |
+| Today    | The next thing to do, classes today, the machine, focus days |
+| Courses  | Theories and Sessionals, with a page for each course         |
+| Practice | The focus timer and stats                                    |
+| Calendar | The class routine and all exams                              |
+| People   | Students, teachers and staff                                 |
 
-- The top bar is the same on every page: the pages of the open place on the left, then Chat and notifications. Tools for one page never go in it.
+Profile is not in the list, because your own picture opens it. It holds your details and settings, and the admin pages for people who run a series. On desktop your picture, name and email or roll number are at the foot of the sidebar. On phones your picture is at the right end of the top bar.
+
+- The top bar is the same on every page: the pages of the open place on the left, then Chat and notifications. On the People pages, the search and filters are there too, and phones fold them into one search button. Other tools never go in it.
+- When the sidebar is collapsed, the logo opens it again.
 - On desktop those pages are tabs. On phones the bar shows the name of the open page, and tapping it opens a menu with the others. There is no third level of menu.
 - Moving between tabs keeps the chosen series and semester.
-- Dark mode, admin editing, the Google account and signing out are the settings on the Profile page.
+- Dark mode, page guides, admin editing, the Google account and signing out are the settings on the Profile page.
 - The list of places and tabs lives in `components/dashboard/places.ts`.
 - Hide tools that are not finished. Do not link to a "Coming soon" page.
 - A place has one name in the menu, title, buttons and messages.
@@ -95,6 +97,7 @@ Six places, with the same names everywhere. A sidebar on desktop and a bar at th
 ## Page layout
 
 - Order: date or back link, title, one sentence, progress, main button, content.
+- Leave out a title that only repeats the open tab, as on the People pages. Keep it for screen readers.
 - Use one scroll area per page. On phones, the main button may stick above the tab bar.
 - On desktop, use at most two columns. On phones, use one.
 - Put rare actions in one "More" menu instead of a row of icons.
@@ -107,10 +110,10 @@ Six places, with the same names everywhere. A sidebar on desktop and a bar at th
 - **Progress track:** one segment per topic. Finished is solid `earned`. Unfinished is an empty dashed outline. Use a plain bar above 12 topics. Always write the count beside it.
 - **Topic row:** a square mark, the name, and one line of detail. Finished shows brass with a tick. Unfinished is dashed. The next topic has a teal name.
 - **Teacher:** wherever a teacher is named, show their picture in a small circle before the name. Use `TeacherNames`, or `teacherOptions` inside a `Choice`. Without a picture the circle shows a person or their initials.
-- **Person card:** `PersonCard`, with the picture, name, one line about them, how to reach them, then one button. On phones the picture sits beside the text.
+- **Person card:** `PersonCard`, with the picture, name and one short line. Nothing else goes on the card. Tapping it opens a side panel with `PersonDetails` and the buttons.
 - **Filters:** `FilterPills` for a few groups that each show a count.
 - **Focus timer:** one dial with sixty marks that go out as time passes, the time in large figures, and one round button. Everything else on the page stays quiet.
-- **Machine sheet:** the drawing on top and a numbered parts list below. Each row has the part, course, bar and count, and opens the course. A part is a dashed outline until its first topic is ready, then fills with brass from the bottom up. If a semester has no drawing, show only the parts list.
+- **Machine sheet:** the drawing on top and a numbered parts list below. Each row has the part, course, bar and count, and opens the course. A part is a dashed outline until its first topic or lab is done, then fills with brass from the bottom up. Theories are parts of the machine and fill with topics learned. Sessionals are what stands around it and fill with labs attended. Pointing at a part in the list or the drawing fades the others. If a semester has no drawing, show only the parts list.
 - **Focus days:** seven squares for the last seven days. There is no penalty or warning for a missed day.
 - **Class row:** time, course name, code and room, then the teachers.
 - **Dialog and side panel:** one shared height limit, 88% of the screen, with the actions always visible. Full screen on phones.
@@ -133,9 +136,16 @@ Six places, with the same names everywhere. A sidebar on desktop and a bar at th
 - Put the next step in the notification itself, such as Mark absent or Add marks, and show the result in the same place.
 - Chat messages stay quiet while Chat is open.
 
+## Page guides and hints
+
+- The first visit to a page lights up a few things on it, one at a time, and says what they do. The rest of the page is dimmed. Four steps at most, and only for things the page can't explain itself.
+- It shows once on each device, can always be skipped, and waits while the student is typing or has something open. The switch on the Profile page turns guides off, or replays them.
+- Every new page or tab gets a guide in `components/guide/guides.ts`. Point at things with a `data-guide` name.
+- While a page loads, one hint about that page shows under the skeletons. It must be true and useful, never a joke.
+
 ## Motion
 
-When a topic is finished, its segment and its part fill once, in 300ms. That is the only celebration. Menus and dialogs may fade or slide for up to 200ms. With reduced motion, changes are instant.
+When a topic is finished, its segment and its part fill once, in 300ms. That is the only celebration. Menus and dialogs may fade or slide for up to 200ms. The light of a page guide may take 350ms to move, and pulses twice. With reduced motion, changes are instant.
 
 ## Accessibility
 

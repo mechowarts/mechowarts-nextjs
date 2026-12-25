@@ -35,7 +35,7 @@ export default async function DashboardPage() {
   ]);
   const data = semester?.data ?? null;
   const learned = semester?.learned ?? new Map<string, Set<string>>();
-  const { group, agenda, next } = overview(data, roll, today);
+  const { group, agenda, next, classes } = overview(data, roll, today);
   const week = data
     ? teachingWeekStarts(data).indexOf(weekStartFor(today)) + 1
     : 0;
@@ -57,7 +57,7 @@ export default async function DashboardPage() {
             : "No classes or exams today."
       }
       days={days}
-      machine={data && buildMachine(data, learned)}
+      machine={data && buildMachine(data, learned, classes, now)}
     />
   );
 }
@@ -70,7 +70,7 @@ async function loadSemester(
   const active = options.find((s) => s.state === "active");
   if (!active) return null;
   const [data, learned] = await Promise.all([
-    loadSemesterData(active, null, true, true),
+    loadSemesterData(active, access.studentId, true, true),
     getLearnedTopics(semesterCourseIds(active.id), access.studentId),
   ]);
   return { data, learned };

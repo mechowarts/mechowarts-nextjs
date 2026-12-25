@@ -4,35 +4,46 @@ import Link from "next/link";
 import { useState } from "react";
 import { Check, ChevronDown, MessageSquare } from "lucide-react";
 import NotificationMenu from "@/components/notifications/notification-menu";
+import PersonAvatar from "@/components/schedule/teacher-avatar";
+import { TopBarToolsSlot } from "@/components/shared/toolbar";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import type { StudentProfile } from "@/lib/student-session";
 import { cn } from "@/lib/utils";
-import { tabHref, type Place, type Tab } from "./places";
+import { profilePlace, tabHref, type Place, type Tab } from "./places";
 
 /**
  * The same bar on every page: the pages of this place on the left, then chat
- * and notifications. Phones keep the pages in a menu under the page's name.
- * Tools for one page belong in that page.
+ * and notifications. Phones keep the pages in a menu under the page's name, and
+ * open Profile from the student's picture. The sidebar holds it on desktop.
+ * Only the search and filters of the People pages join them. Other tools
+ * belong in their page.
  */
 export default function DashboardHeader({
   place,
   tab,
   params,
   canManage,
+  profile,
+  navigating,
   onNavigate,
 }: {
   place: Place | undefined;
   tab: Tab | undefined;
   params: URLSearchParams;
   canManage: boolean;
+  profile: StudentProfile | null;
+  /** Another page is loading, so this page's tools no longer apply. */
+  navigating: boolean;
   onNavigate: (href: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const chat = place?.href === "/dashboard/chat";
+  const own = place === profilePlace;
   const tabs = place?.tabs.filter((item) => canManage || !item.manage) ?? [];
   const many = tabs.length > 1;
   const name = place?.label ?? "Mechowarts";
@@ -66,7 +77,7 @@ export default function DashboardHeader({
     });
 
   return (
-    <header className="border-line bg-sheet workspace-bar z-40 flex shrink-0 items-center gap-4 border-b px-4.5 lg:px-7.5">
+    <header className="border-line bg-sheet workspace-bar relative z-40 flex shrink-0 items-center gap-1 border-b px-4.5 lg:gap-4 lg:px-7.5">
       <div className="flex min-w-0 flex-1 self-stretch">
         {many ? (
           <>
@@ -85,13 +96,13 @@ export default function DashboardHeader({
                 <button
                   type="button"
                   aria-label={(tab?.label ?? name) + ", " + name + " pages"}
-                  className="text-section text-ink -ml-2 flex min-h-11 min-w-0 items-center gap-1.5 self-center rounded-lg px-2 lg:hidden"
+                  className="text-section text-ink -ml-2 flex min-h-11 min-w-0 items-center gap-1 self-center rounded-lg pl-2 lg:hidden"
                 >
                   <span className="truncate">{tab?.label ?? name}</span>
                   <ChevronDown
                     aria-hidden
                     className={cn(
-                      "text-muted-foreground size-5 shrink-0 transition-transform",
+                      "text-muted-foreground size-4 shrink-0 transition-transform",
                       open && "rotate-180",
                     )}
                   />
@@ -112,7 +123,8 @@ export default function DashboardHeader({
           <p className="text-section text-ink self-center truncate">{name}</p>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <TopBarToolsSlot hidden={navigating} />
+      <div className="flex shrink-0 items-center lg:gap-1">
         <Button
           asChild
           variant="ghost"
@@ -130,6 +142,22 @@ export default function DashboardHeader({
           </Link>
         </Button>
         <NotificationMenu onNavigate={onNavigate} />
+        <Link
+          href={profilePlace.href}
+          onNavigate={() => onNavigate(profilePlace.href)}
+          aria-label="Profile"
+          aria-current={own ? "page" : undefined}
+          title="Profile"
+          className={cn(
+            "grid size-11 place-items-center rounded-lg lg:hidden",
+            own && "bg-selected",
+          )}
+        >
+          <PersonAvatar
+            name={profile?.fullName ?? "Student"}
+            photo={profile?.imageUrl ?? undefined}
+          />
+        </Link>
       </div>
     </header>
   );

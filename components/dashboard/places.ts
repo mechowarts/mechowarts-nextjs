@@ -3,7 +3,6 @@ import {
   CalendarDays,
   House,
   Target,
-  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -26,7 +25,7 @@ export type Place = {
 
 const ROUTINE = "/dashboard/schedule/exam-schedule";
 
-/** The six places in the menu. Each page is a place, or one tab inside it. */
+/** The five places in the menu. Each page is a place, or one tab inside it. */
 export const places: Place[] = [
   { label: "Today", href: "/dashboard", icon: House, tabs: [] },
   {
@@ -71,26 +70,23 @@ export const places: Place[] = [
       { label: "Staff", href: "/dashboard/family/staff" },
     ],
   },
-  {
-    label: "Profile",
-    href: "/dashboard/profile",
-    icon: UserRound,
-    tabs: [
-      { label: "My profile", href: "/dashboard/profile" },
-      {
-        label: "Semesters",
-        href: "/dashboard/admin/semesters",
-        manage: true,
-      },
-      { label: "Users", href: "/dashboard/admin/roll-access", manage: true },
-      {
-        label: "Course teachers",
-        href: "/dashboard/admin/teachers",
-        manage: true,
-      },
-    ],
-  },
 ];
+
+/** Opened from the student's own picture, so it isn't in the list of places. */
+export const profilePlace: Place = {
+  label: "Profile",
+  href: "/dashboard/profile",
+  tabs: [
+    { label: "My profile", href: "/dashboard/profile" },
+    { label: "Semesters", href: "/dashboard/admin/semesters", manage: true },
+    { label: "Users", href: "/dashboard/admin/roll-access", manage: true },
+    {
+      label: "Course teachers",
+      href: "/dashboard/admin/teachers",
+      manage: true,
+    },
+  ],
+};
 
 // Reached from the top bar instead of the main menu.
 const chat: Place = { label: "Chat", href: "/dashboard/chat", tabs: [] };
@@ -101,7 +97,7 @@ const boardOf = (params: URLSearchParams) => params.get("board") ?? "classes";
 export function locate(address: string) {
   const [pathname, query = ""] = address.split("?");
   const params = new URLSearchParams(query);
-  for (const place of [...places, chat]) {
+  for (const place of [...places, profilePlace, chat]) {
     const tab = place.tabs.find(
       (tab) =>
         tab.href === pathname && (!tab.board || tab.board === boardOf(params)),

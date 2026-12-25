@@ -66,12 +66,27 @@ it("filters while typing, by name or any shared detail", () => {
 
 it("shows one group at a time when asked", () => {
   render(directory);
+  fireEvent.click(screen.getByRole("button", { name: /Filter and sort/ }));
   fireEvent.click(screen.getByRole("button", { name: /23 Series/ }));
   expect(names()).toEqual(["Zubayer"]);
   search("anika");
   expect(names()).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   expect(names()).toHaveLength(3);
+});
+
+it("folds the search into one button and clears it when closed", () => {
+  render(directory);
+  const form = screen.getByRole("search");
+  expect(form.className).toContain("max-lg:hidden");
+  fireEvent.click(screen.getByRole("button", { name: "Search students" }));
+  expect(form.className).not.toContain("max-lg:hidden");
+  expect(document.activeElement).toBe(screen.getByRole("searchbox"));
+  search("anika");
+  expect(names()).toEqual(["Anika"]);
+  fireEvent.click(screen.getByRole("button", { name: "Close search" }));
+  expect(names()).toHaveLength(3);
+  expect(form.className).toContain("max-lg:hidden");
 });
 
 it("opens a shared search and keeps the address up to date", () => {

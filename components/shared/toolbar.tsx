@@ -34,6 +34,33 @@ export default function Toolbar({ children }: { children?: ReactNode }) {
   );
 }
 
+const TopBarSlot = createContext<[Slot, Dispatch<SetStateAction<Slot>>] | null>(
+  null,
+);
+
+export function TopBarProvider({ children }: { children: ReactNode }) {
+  return <TopBarSlot value={useState<Slot>(null)}>{children}</TopBarSlot>;
+}
+
+/** Where the top bar shows the search and filters of the page below it. */
+export function TopBarToolsSlot({ hidden }: { hidden?: boolean }) {
+  const slot = useContext(TopBarSlot);
+  return (
+    <div
+      ref={slot?.[1]}
+      hidden={hidden}
+      className="flex shrink-0 items-center empty:hidden"
+    />
+  );
+}
+
+/** Puts a page's search and filters in the top bar. */
+export function TopBarTools({ children }: { children: ReactNode }) {
+  const slot = useContext(TopBarSlot);
+  if (!slot) return children;
+  return slot[0] ? createPortal(children, slot[0]) : null;
+}
+
 export function ToolbarActions({ children }: { children: ReactNode }) {
   const slot = useContext(ToolbarSlot);
   if (!slot) return children;

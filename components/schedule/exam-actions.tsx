@@ -181,7 +181,9 @@ function Board({
           {averages && !list && (
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline">My averages</Button>
+                <Button variant="outline" data-guide="averages">
+                  My averages
+                </Button>
               </PopoverTrigger>
               <PopoverContent
                 align="end"
@@ -191,7 +193,11 @@ function Board({
               </PopoverContent>
             </Popover>
           )}
-          <Button variant="outline" onClick={() => setWantsList(!list)}>
+          <Button
+            variant="outline"
+            data-guide="view"
+            onClick={() => setWantsList(!list)}
+          >
             {list ? (
               <>
                 <Table2 data-icon="inline-start" />

@@ -228,6 +228,7 @@ export default async function CourseResourceView({
       <li key={c.code} className="flex items-center gap-2">
         <Link
           href={base + "&course=" + encodeURIComponent(c.code)}
+          data-guide="course"
           className="group grid min-w-0 flex-1 gap-x-8 gap-y-2 py-4 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-center"
         >
           <span className="min-w-0">
@@ -312,7 +313,10 @@ export default async function CourseResourceView({
             }
           />
           <TeacherNames teachers={assigned} empty="" className="text-base" />
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            data-guide="course-tools"
+            className="flex flex-wrap items-center gap-2"
+          >
             {active && (
               <Button asChild>
                 <Link href={"/dashboard/pomodoro?course=" + localIds[0]}>

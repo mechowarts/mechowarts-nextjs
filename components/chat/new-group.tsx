@@ -38,7 +38,11 @@ export default function NewGroup({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" className="my-1 w-full justify-start">
+        <Button
+          variant="ghost"
+          data-guide="new-group"
+          className="my-1 w-full justify-start"
+        >
           <UsersRound />
           New group
         </Button>

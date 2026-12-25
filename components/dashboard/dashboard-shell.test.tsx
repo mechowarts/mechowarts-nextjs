@@ -80,28 +80,42 @@ const menus = () => screen.getAllByRole("navigation", { name: "Main menu" });
 const tabs = () =>
   within(screen.getByRole("navigation", { name: "Calendar pages" }));
 
-it("offers the same six places on large and small screens", () => {
+it("offers the same five places on large and small screens", () => {
   render(shell());
   expect(menus()).toHaveLength(2);
   for (const menu of menus()) {
     expect(
       within(menu)
         .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual([
-      "Today",
-      "Courses",
-      "Practice",
-      "Calendar",
-      "People",
-      "Profile",
-    ]);
+        .map((link) => link.textContent)
+        .slice(0, 5),
+    ).toEqual(["Today", "Courses", "Practice", "Calendar", "People"]);
     expect(
       within(menu)
         .getByRole("link", { name: "Calendar" })
         .getAttribute("aria-current"),
     ).toBe("page");
   }
+});
+
+it("opens your profile from the sidebar's foot and the phone's top bar", () => {
+  route.path = "/dashboard/profile";
+  render(shell({ profile: rollStudent }));
+  const own = within(menus()[0]).getByRole("link", { name: /^Profile/ });
+  expect(own.textContent).toContain("Md. Arif Hasan2408001");
+  expect(own.getAttribute("aria-current")).toBe("page");
+  const bar = within(screen.getByRole("banner"));
+  expect(bar.getByRole("link", { name: "Profile" }).className).toContain(
+    "lg:hidden",
+  );
+  expect(
+    within(menus()[1]).queryByRole("link", { name: /Profile/ }),
+  ).toBeNull();
+  cleanup();
+  // A Google account shows its email instead.
+  const email = "2408001@student.ruet.ac.bd";
+  render(shell({ profile: { ...rollStudent, roll: undefined, email } }));
+  expect(within(menus()[0]).getByText(email)).toBeTruthy();
 });
 
 it("puts chat and notifications in the bar of every page", () => {
@@ -150,7 +164,7 @@ it("switches between routine boards without loading a page", async () => {
   expect(navigate).not.toHaveBeenCalled();
 });
 
-it.each(["Courses", "Practice", "People", "Profile"])(
+it.each(["Courses", "Practice", "People", /^Profile/])(
   "opens %s in the menu while its page is loading",
   async (name) => {
     let finish!: () => void;
@@ -250,7 +264,11 @@ it("remembers a collapsed sidebar for the next visit", async () => {
   await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
   // The names stay available to screen readers when only icons are left.
   expect(within(menus()[0]).getByRole("link", { name: "People" })).toBeTruthy();
+  // The logo is the button that opens it again.
   await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+  expect(
+    screen.getByRole("link", { name: "Mechowarts, go to Today" }),
+  ).toBeTruthy();
   cleanup();
   render(shell({ defaultCollapsed: true }));
   expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();

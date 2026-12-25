@@ -117,7 +117,7 @@ export default async function FocusStatsPage() {
         </div>
       </section>
       <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
-        <section>
+        <section data-guide="by-course">
           <h2 className="text-section mb-2">Time by course</h2>
           {stats.courses.length ? (
             <ul className="border-line divide-line divide-y border-y tabular-nums">

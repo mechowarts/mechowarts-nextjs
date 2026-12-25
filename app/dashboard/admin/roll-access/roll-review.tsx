@@ -54,7 +54,7 @@ export default function RollReview({
         <Button
           type="button"
           size="sm"
-          variant={approved ? "ghost" : "outline"}
+          variant="outline"
           className="text-danger"
           disabled={busy}
         >

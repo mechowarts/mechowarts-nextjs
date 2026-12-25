@@ -3,46 +3,36 @@
 import Link from "next/link";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import FocusBadge from "@/components/focus/focus-badge";
+import PersonAvatar from "@/components/schedule/teacher-avatar";
 import Brand from "@/components/shared/brand";
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import type { StudentProfile } from "@/lib/student-session";
 import { cn } from "@/lib/utils";
-import { places, type Place } from "./places";
+import { places, profilePlace } from "./places";
 
 type MenuProps = {
   /** The label of the place on screen. */
   current: string | undefined;
   onNavigate: (href: string) => void;
-  /** The student's own picture, shown for Profile. */
-  photo?: string;
 };
 
-function PlaceIcon({
-  place: { label, icon: Icon },
-  photo,
-}: {
-  place: Place;
-  photo?: string;
-}) {
-  if (label === "Profile" && photo)
-    return (
-      <Avatar aria-hidden className="size-5">
-        <AvatarImage src={photo} alt="" />
-      </Avatar>
-    );
-  return Icon && <Icon className="size-5 shrink-0" aria-hidden />;
-}
+const chosen = "bg-selected text-action font-semibold";
 
-/** The six places, down the side of large screens. */
+/** The places down the side of large screens, with your profile at the foot. */
 export default function DashboardSidebar({
   current,
   onNavigate,
-  photo,
+  profile,
   collapsed,
   onToggleCollapse,
-}: MenuProps & { collapsed: boolean; onToggleCollapse: () => void }) {
-  const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose;
-  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+}: MenuProps & {
+  profile: StudentProfile | null;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+}) {
+  const own = current === profilePlace.label;
+  const name = profile?.fullName ?? profilePlace.label;
+  const account = profile?.email || profile?.roll;
   return (
     <aside
       className={cn(
@@ -53,66 +43,112 @@ export default function DashboardSidebar({
       <div
         className={cn(
           "workspace-bar flex shrink-0 items-center",
-          collapsed ? "justify-center" : "px-5",
+          collapsed ? "justify-center" : "justify-between gap-2 pr-3 pl-5",
         )}
       >
-        <Link href="/dashboard" aria-label="Mechowarts, go to Today">
-          <Brand compact={collapsed} />
-        </Link>
-      </div>
-      <nav aria-label="Main menu" className="flex flex-1 flex-col gap-1 p-3">
-        {places.map((place) => {
-          const { label, href } = place;
-          const active = label === current;
-          return (
-            <Link
-              key={href}
-              href={href}
-              onNavigate={() => onNavigate(href)}
-              aria-label={collapsed ? label : undefined}
-              title={collapsed ? label : undefined}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-h-11 items-center gap-3 rounded-lg px-3 text-base",
-                collapsed && "flex-col justify-center gap-0.5 px-0",
-                active
-                  ? "bg-selected text-action font-semibold"
-                  : "text-ink hover:bg-muted",
-              )}
-            >
-              <PlaceIcon place={place} photo={photo} />
-              {!collapsed && <span className="flex-1">{label}</span>}
-              {label === "Practice" && <FocusBadge />}
+        {collapsed ? (
+          // There is only room for one, so the logo opens the sidebar.
+          <button
+            type="button"
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            onClick={onToggleCollapse}
+            className="group relative grid size-11 cursor-pointer place-items-center rounded-lg"
+          >
+            <Brand compact />
+            <span className="bg-primary text-primary-foreground absolute inset-1.5 grid place-items-center rounded-md opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              <PanelLeftOpen className="size-4" aria-hidden />
+            </span>
+          </button>
+        ) : (
+          <>
+            <Link href="/dashboard" aria-label="Mechowarts, go to Today">
+              <Brand />
             </Link>
-          );
-        })}
-      </nav>
-      <div className="p-3">
-        <Button
-          variant="ghost"
-          size={collapsed ? "icon" : "default"}
-          aria-label={label}
-          title={label}
-          onClick={onToggleCollapse}
-          className="text-muted-foreground w-full justify-start px-3"
-        >
-          <Toggle aria-hidden />
-          {!collapsed && "Collapse"}
-        </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              onClick={onToggleCollapse}
+              className="text-muted-foreground shrink-0"
+            >
+              <PanelLeftClose className="size-5" aria-hidden />
+            </Button>
+          </>
+        )}
       </div>
+      <nav aria-label="Main menu" className="flex min-h-0 flex-1 flex-col">
+        <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+          {places.map(({ label, href, icon: Icon }) => {
+            const active = label === current;
+            return (
+              <Link
+                key={href}
+                href={href}
+                onNavigate={() => onNavigate(href)}
+                aria-label={collapsed ? label : undefined}
+                title={collapsed ? label : undefined}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-11 items-center gap-3 rounded-lg px-3 text-base",
+                  collapsed && "flex-col justify-center gap-0.5 px-0",
+                  active ? chosen : "text-ink hover:bg-muted",
+                )}
+              >
+                {Icon && <Icon className="size-5 shrink-0" aria-hidden />}
+                {!collapsed && <span className="flex-1">{label}</span>}
+                {label === "Practice" && <FocusBadge />}
+              </Link>
+            );
+          })}
+        </div>
+        <div className="border-line border-t p-3">
+          <Link
+            href={profilePlace.href}
+            onNavigate={() => onNavigate(profilePlace.href)}
+            aria-label={"Profile, " + name}
+            title={[name, account].filter(Boolean).join("\n")}
+            aria-current={own ? "page" : undefined}
+            className={cn(
+              "flex min-h-13 items-center gap-2.5 rounded-lg px-2",
+              collapsed && "justify-center px-0",
+              own ? "bg-selected" : "hover:bg-muted",
+            )}
+          >
+            <PersonAvatar name={name} photo={profile?.imageUrl ?? undefined} />
+            {!collapsed && (
+              <span className="min-w-0 flex-1">
+                <span
+                  className={cn(
+                    "block truncate text-base",
+                    own ? "text-action font-semibold" : "text-ink",
+                  )}
+                >
+                  {name}
+                </span>
+                {account && (
+                  <span className="text-muted-foreground block truncate text-sm tabular-nums">
+                    {account}
+                  </span>
+                )}
+              </span>
+            )}
+          </Link>
+        </div>
+      </nav>
     </aside>
   );
 }
 
-/** The same six places along the bottom of phones and tablets. */
-export function TabBar({ current, onNavigate, photo }: MenuProps) {
+/** The same places along the bottom of phones and tablets. */
+export function TabBar({ current, onNavigate }: MenuProps) {
   return (
     <nav
       aria-label="Main menu"
-      className="border-line bg-sheet z-40 grid shrink-0 grid-cols-6 gap-0.5 border-t p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
+      className="border-line bg-sheet z-40 grid shrink-0 grid-cols-5 gap-1 border-t p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
     >
-      {places.map((place) => {
-        const { label, href } = place;
+      {places.map(({ label, href, icon: Icon }) => {
         const active = label === current;
         return (
           <Link
@@ -122,12 +158,10 @@ export function TabBar({ current, onNavigate, photo }: MenuProps) {
             aria-current={active ? "page" : undefined}
             className={cn(
               "relative flex h-13 flex-col items-center justify-center gap-0.5 rounded-lg text-xs -outline-offset-2",
-              active
-                ? "bg-selected text-action font-semibold"
-                : "bg-sheet text-muted-foreground",
+              active ? chosen : "bg-sheet text-muted-foreground",
             )}
           >
-            <PlaceIcon place={place} photo={photo} />
+            {Icon && <Icon className="size-5 shrink-0" aria-hidden />}
             {label === "Practice" && (
               // A running timer takes the place of the name.
               <span className="peer contents">

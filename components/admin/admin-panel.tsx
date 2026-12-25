@@ -44,7 +44,7 @@ export default function AdminPanel({
     }))
     .filter((group) => group.members.length);
   return (
-    <section className="flex flex-col gap-4">
+    <section data-guide="roles" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-section">Who runs each series</h2>
         <div className="flex flex-wrap gap-2">
@@ -83,7 +83,7 @@ export default function AdminPanel({
             : "Add a series to get started."}
         </p>
       ) : (
-        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
           {assigned.map(({ code, members }) => (
             <section key={code} className="border-line rounded-xl border p-4">
               <h3 className="text-ink mb-2 text-base font-semibold">
