@@ -16,7 +16,7 @@ export const metadata = { title: "Questions" };
 export default async function QuestionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ course?: string; state?: string }>;
+  searchParams: Promise<{ course?: string; state?: string; most?: string }>;
 }) {
   await requireStudent();
   const access = await getScheduleAccess();
@@ -51,6 +51,8 @@ export default async function QuestionsPage({
     course,
     state,
     access.studentId.slice(8),
+    // Drawing hundreds of formulas at once makes a slow page.
+    Math.min(600, Math.max(60, Number(asked.most) || 60)),
   );
   return (
     <QuestionBank

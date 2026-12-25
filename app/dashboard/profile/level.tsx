@@ -6,6 +6,8 @@ const sources = {
   steady: "Four focus days",
   topic: "Topics learned",
   cgpa: "Higher CGPA",
+  report: "Mistakes you found",
+  fix: "Questions you fixed",
 } as const;
 type Source = keyof typeof sources;
 

@@ -133,10 +133,10 @@ export async function SeriesLeague({ roll }: { roll: string }) {
         nobody(name)
       )}
       <p className="text-muted-foreground max-w-prose text-sm">
-        Focus time counts, and four focus days in a week add 50 XP. Learned
-        topics raise your level but don’t count here. Your series sees your
-        name, level and XP, never what you studied. Everyone starts from zero on
-        Saturday.
+        Focus time and four focus days in a week count, and so do mistakes you
+        find or fix in the question bank. Learned topics raise your level but
+        don’t count here. Your series sees your name, level and XP, never what
+        you studied. Everyone starts from zero on Saturday.
       </p>
     </>
   );
@@ -152,15 +152,15 @@ export async function DepartmentLeague({ roll }: { roll: string }) {
         title={
           own
             ? `You are ${ordinal(own.place)} in the department this week`
-            : "The whole department, on focus time"
+            : "The whole department"
         }
         detail={
           !count
             ? undefined
             : own
               ? count === 1
-                ? "Nobody else has finished a focus session yet."
-                : `Out of ${count} students who finished a focus session.`
+                ? "Nobody else has earned XP yet."
+                : `Out of ${count} students who earned XP.`
               : "Finish a focus session to join this week’s table."
         }
         actions={count ? startFocus : undefined}
@@ -174,8 +174,9 @@ export async function DepartmentLeague({ roll }: { roll: string }) {
         nobody("the department")
       )}
       <p className="text-muted-foreground max-w-prose text-sm">
-        Only focus time counts here, because it means the same in every year.
-        One minute is 1 XP, up to 120 a day.
+        Focus time counts, and so do mistakes you find or fix in the question
+        bank, because they mean the same in every year. One focus minute is 1
+        XP, up to 120 a day.
       </p>
     </>
   );

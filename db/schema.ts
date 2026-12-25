@@ -24,6 +24,15 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+/** A picture that belongs to a question. Its text shows it as {{name}}. */
+export type Figure = {
+  name: string;
+  id: string;
+  alt: string;
+  width: number;
+  height: number;
+};
+
 const bytes = customType<{ data: Buffer }>({
   dataType: () => "bytea",
   fromDriver: (value) => Buffer.from(value as Uint8Array),
@@ -717,7 +726,7 @@ export const xpDaily = pgView("xp_daily", {
   roll: varchar("roll", { length: 7 }).notNull(),
   day: date("day").notNull(),
   source: text("source", {
-    enum: ["focus", "steady", "topic", "cgpa"],
+    enum: ["focus", "steady", "topic", "cgpa", "report", "fix"],
   }).notNull(),
   amount: integer("amount").notNull(),
 }).as(sql`
@@ -735,7 +744,14 @@ export const xpDaily = pgView("xp_daily", {
   union all
   select roll, earned_on, 'topic', 10 * count(*)::int from topic_xp group by 1, 2
   union all
-  select roll, earned_on, 'cgpa', xp from semester_results where xp > 0`);
+  select roll, earned_on, 'cgpa', xp from semester_results where xp > 0
+  union all
+  select r.roll, (r.closed_at at time zone 'Asia/Dhaka')::date, 'report', least(75, 15 * count(*)::int)
+  from question_reports r join question_fixes f on f.id = r.fix_id
+  where f.undone_at is null and f.roll <> r.roll group by 1, 2
+  union all
+  select roll, (created_at at time zone 'Asia/Dhaka')::date, 'fix', least(150, 30 * count(*)::int)
+  from question_fixes where earns and undone_at is null group by 1, 2`);
 /** A student's result in one closed week. Rows are never changed. */
 export const leagueWeeks = pgTable(
   "league_weeks",
@@ -763,7 +779,9 @@ export const questionState = pgEnum("question_state", [
   "checked",
   "retired",
 ]);
-/** Questions for the championship. They must never be put in the repository. */
+/** Where a question was asked before. */
+export type PaperRef = { year: number; exam: "final" | "ct"; part: string };
+/** Questions to practise on. They must never be put in the repository. */
 export const questions = pgTable(
   "questions",
   {
@@ -773,7 +791,8 @@ export const questions = pgTable(
       .references(() => curriculum.code),
     /** A key from the course's syllabus. */
     topicKey: text("topic_key"),
-    kind: text("kind", { enum: ["choice", "number"] }).notNull(),
+    /** The computer marks a choice and a number. Students mark written ones. */
+    kind: text("kind", { enum: ["choice", "number", "written"] }).notNull(),
     body: text("body").notNull(),
     choices: jsonb("choices").$type<string[]>(),
     answerIndex: integer("answer_index"),
@@ -783,6 +802,11 @@ export const questions = pgTable(
     explanation: text("explanation").notNull(),
     /** Exam years the original question was asked in. */
     askedIn: integer("asked_in").array().notNull(),
+    papers: jsonb("papers").$type<PaperRef[]>().default([]).notNull(),
+    /** What it was worth in the exam. */
+    marks: doublePrecision("marks"),
+    /** The pictures its texts show, as {{name}}. */
+    figures: jsonb("figures").$type<Figure[]>().default([]).notNull(),
     state: questionState("state").default("draft").notNull(),
     writtenBy: varchar("written_by", { length: 7 }).notNull(),
     checkedBy: varchar("checked_by", { length: 7 }),
@@ -797,6 +821,7 @@ export const questions = pgTable(
       sql`case ${t.kind}
         when 'choice' then ${t.answerValue} is null and coalesce(jsonb_array_length(${t.choices}) = 4 and ${t.answerIndex} between 0 and 3, false)
         when 'number' then ${t.choices} is null and ${t.answerIndex} is null and coalesce(${t.answerValue} is not null and ${t.tolerancePercent} between 0 and 20, false)
+        when 'written' then ${t.choices} is null and ${t.answerIndex} is null and ${t.answerValue} is null
         else false end`,
     ),
     check(
@@ -816,6 +841,136 @@ export const questionSeen = pgTable(
     seenAt: timestamp("seen_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.questionId, t.roll] })],
+);
+/** Pictures in questions. A row never changes, so browsers can keep it. */
+export const questionFigures = pgTable("question_figures", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  /** The same picture is kept once. */
+  hash: varchar("hash", { length: 64 }).notNull().unique(),
+  type: text("type", { enum: ["svg", "webp"] }).notNull(),
+  /** Drawings are kept gzipped. */
+  data: bytes("data").notNull(),
+  addedBy: varchar("added_by", { length: 7 }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+/** The parts of a question that a fix can change. */
+export type QuestionContent = Pick<
+  typeof questions.$inferSelect,
+  | "topicKey"
+  | "kind"
+  | "body"
+  | "choices"
+  | "answerIndex"
+  | "answerValue"
+  | "tolerancePercent"
+  | "unit"
+  | "explanation"
+  | "figures"
+>;
+/** Every change to a question that was in use, and what it was before. */
+export const questionFixes = pgTable(
+  "question_fixes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    /** The version of the question that this fix made. */
+    version: integer("version").notNull(),
+    before: jsonb("before").$type<QuestionContent>().notNull(),
+    note: varchar("note", { length: 500 }),
+    /** It answered somebody else's report, so it earns XP. */
+    earns: boolean("earns").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    undoneBy: varchar("undone_by", { length: 7 }),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("question_fix_roll").on(t.roll),
+    index("question_fix_question").on(t.questionId),
+  ],
+);
+/** "Something is wrong here", from a student. */
+export const questionReports = pgTable(
+  "question_reports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    reason: text("reason", {
+      enum: ["answer", "question", "figure", "topic", "other"],
+    }).notNull(),
+    note: varchar("note", { length: 500 }).notNull(),
+    /** Fixed, or kept because nothing was wrong. */
+    state: text("state", { enum: ["open", "fixed", "kept"] })
+      .default("open")
+      .notNull(),
+    fixId: uuid("fix_id").references(() => questionFixes.id),
+    closedBy: varchar("closed_by", { length: 7 }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Why the question was right after all. */
+    reply: varchar("reply", { length: 500 }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    uniqueIndex("question_report_open")
+      .on(t.questionId, t.roll)
+      .where(sql`${t.state} = 'open'`),
+    index("question_report_roll").on(t.roll),
+    check(
+      "question_report_closed",
+      sql`(${t.state} = 'open') = (${t.closedAt} is null) and (${t.state} = 'fixed') = (${t.fixId} is not null)`,
+    ),
+  ],
+);
+/** How it went the last time a student tried a question. */
+export const questionTries = pgTable(
+  "question_tries",
+  {
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    right: boolean("right").notNull(),
+    triedAt: timestamp("tried_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roll, t.questionId] })],
+);
+/** One question of a mock test. `got` stays empty until it is marked. */
+export type MockItem = {
+  id: string;
+  outOf: number;
+  answer: string | null;
+  got: number | null;
+};
+export const mockTests = pgTable(
+  "mock_tests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    courseCode: varchar("course_code", { length: 24 })
+      .notNull()
+      .references(() => curriculum.code),
+    title: varchar("title", { length: 120 }).notNull(),
+    items: jsonb("items").$type<MockItem[]>().notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("mock_test_roll").on(t.roll, t.startedAt)],
 );
 export const pushSubscriptions = pgTable(
   "push_subscriptions",

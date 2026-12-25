@@ -10,7 +10,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import QuestionForm, { type Topic } from "@/components/questions/question-form";
+import QuestionText from "@/components/questions/question-text";
 import {
+  saveQuestion,
   setQuestionState,
   showAnswer,
   type Answer,
@@ -18,9 +21,6 @@ import {
 import type { QuestionState, QuestionView } from "@/lib/questions/data";
 import { letter } from "@/lib/questions/letter";
 import { cn } from "@/lib/utils";
-import type { Topic } from "./bank";
-import MathText from "./math-text";
-import QuestionForm from "./question-form";
 
 /** One question in the side panel: read it, see its answer, then decide. */
 export default function QuestionPanel({
@@ -65,10 +65,19 @@ export default function QuestionPanel({
         </SheetHeader>
         <div className="px-6 pb-6">
           <QuestionForm
-            course={course}
             topics={topics}
-            id={id}
-            answer={answer}
+            texts={answer}
+            years
+            save={({ topicKey, question, figures }) =>
+              saveQuestion({
+                id,
+                version: answer.version,
+                course,
+                topicKey,
+                question,
+                figures,
+              })
+            }
             onDone={onClose}
           />
         </div>
@@ -79,13 +88,19 @@ export default function QuestionPanel({
     <>
       <SheetHeader>
         <SheetTitle>
-          {question.kind === "choice" ? "Pick one" : "Work out a number"}
+          {
+            {
+              choice: "Pick one",
+              number: "Work out a number",
+              written: "Written answer",
+            }[question.kind]
+          }
         </SheetTitle>
         <SheetDescription>{about}</SheetDescription>
       </SheetHeader>
       <div className="flex flex-col gap-6 px-6 pb-6">
         <div className="text-base wrap-anywhere">
-          <MathText pieces={question.body} />
+          <QuestionText pieces={question.body} />
         </div>
         {question.choices && (
           <ol className="border-line divide-line divide-y border-y text-base">
@@ -101,7 +116,7 @@ export default function QuestionPanel({
                 >
                   <span className="text-muted-foreground">{letter(i)}</span>
                   <span className="wrap-anywhere">
-                    <MathText pieces={choice} />
+                    <QuestionText pieces={choice} />
                     {right && <span className="sr-only">, the answer</span>}
                   </span>
                   {right && (
@@ -126,9 +141,9 @@ export default function QuestionPanel({
                 </span>
               </p>
             )}
-            <h3 className="text-section">Why</h3>
+            <h3 className="text-section">Solution</h3>
             <div className="text-base wrap-anywhere">
-              <MathText pieces={answer.drawn} />
+              <QuestionText pieces={answer.drawn} />
             </div>
           </section>
         ) : (
@@ -136,12 +151,6 @@ export default function QuestionPanel({
             <Button disabled={action.pending} onClick={() => reveal()}>
               Show the answer
             </Button>
-            {!question.seen && (
-              <p className="text-muted-foreground text-sm">
-                Championships that use this question won’t rank you once you
-                have seen its answer.
-              </p>
-            )}
           </div>
         )}
         <ActionError error={action.error} />

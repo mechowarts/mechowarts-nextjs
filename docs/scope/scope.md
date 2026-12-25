@@ -47,6 +47,7 @@ Students earn XP for focus, learned topics, a higher CGPA and a weekly online te
   - [x] Leagues for each series and the department (AC-13, AC-14, AC-15, AC-16)
   - [x] Question bank with questions for 2-2 (AC-5, AC-12)
   - [x] All semesters, results and CGPA (AC-20, AC-21)
+  - [x] Question bank for every student as a beta: practice, mock tests, reports and fixes (AC-22, AC-23, AC-24, AC-25, AC-26, AC-27)
   - [ ] Weekly championship, from the paper to the results (AC-6, AC-7, AC-8, AC-9, AC-10, AC-11)
   - [ ] Badges, notifications, guides and hints (AC-17, AC-18, AC-19)
 - [ ] Verify it: `/check verify XP, leagues, badges and the weekly championship`

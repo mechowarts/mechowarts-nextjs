@@ -20,6 +20,7 @@ vi.mock("@/lib/questions/actions", () => ({
   setQuestionState: vi.fn(async () => ({ ok: true })),
   showAnswer: vi.fn(),
 }));
+vi.mock("@/lib/questions/community", () => ({ previewQuestion: vi.fn() }));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -64,6 +65,7 @@ it("checks a question only after its answer is open, then opens the next", async
       unit: null,
       explanation: "Count.",
       askedIn: [],
+      figures: [],
       drawn: ["Count."],
     },
   });

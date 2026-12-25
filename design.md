@@ -117,7 +117,9 @@ Profile is not in the list, because your own picture opens it. It holds your det
 - **Focus days:** seven squares for the last seven days. There is no penalty or warning for a missed day. On wide screens they sit beside the plan at the top of Today.
 - **League table:** place, picture, name with one short line, and this week's XP. The student's own row has the `selected` background. A small heading marks who is moving up, staying or moving down. List only students who earned XP this week, so nobody is shown with a zero.
 - **Class row:** time, course name, code and room, then the teachers.
-- **Question list:** one row for each question, with its formulas drawn, its topic and the years it was asked. Answers are never in the list. A row opens a side panel, where seeing the answer is its own step, because it takes that person out of the ranking.
+- **Question list:** one row for each question, with its formulas drawn, its topic and the years it was asked. Answers are never in the list. A row opens a side panel, where seeing the answer is its own step.
+- **Question to practise:** where it was asked in one quiet line, the question at reading size, then one button. The solution opens below it, never beside it. Drawings sit on white in both themes, and open on their own to zoom in.
+- **Running test:** the name, the time left and Finish stay on top while the questions scroll. No guide opens over it.
 - **Dialog and side panel:** one shared height limit, 88% of the screen, with the actions always visible. Full screen on phones.
 - **Select, card, badge and table:** use the shared component in `components/ui/`. Do not style a raw element. For a simple list of options use `Choice`, which also shows its value while the page loads. A lint rule blocks raw selects, custom text sizes and capital letter labels.
 - **Asking first:** use `ConfirmAction` before deleting something, never the browser's own pop up. The button that opens it is plain red text, not a red block.

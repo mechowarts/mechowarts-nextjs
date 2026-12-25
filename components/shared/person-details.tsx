@@ -24,6 +24,10 @@ export default function PersonDetails({ lines }: { lines: PersonLine[] }) {
             {href ? (
               <a
                 href={href}
+                {...(href.startsWith("https:") && {
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                })}
                 className="text-action inline-block hover:underline max-lg:-my-2.5 max-lg:py-2.5"
               >
                 {text}

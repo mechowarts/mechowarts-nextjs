@@ -9,8 +9,8 @@ const text = (name: string, max: number) =>
     .max(max, `${name} is longer than ${max} letters.`);
 
 const shared = {
-  body: text("The question", 2000),
-  explanation: text("The explanation", 4000),
+  body: text("The question", 4000),
+  explanation: text("The solution", 12_000),
   askedIn: z
     .array(z.int("Write years as numbers.").min(2010).max(2100))
     .max(20)
@@ -18,7 +18,20 @@ const shared = {
     .transform((years) => [...new Set(years)].sort()),
 };
 
-/** A question with one right answer that the computer can mark. */
+/** The pictures of a question, as the form sends them. */
+export const figureList = z
+  .array(
+    z.object({
+      name: z.string().regex(/^[a-z\d-]{1,40}$/, "A picture has a wrong name."),
+      id: z.uuid("A picture is missing. Add it again."),
+      alt: text("What a picture shows", 500),
+      width: z.int().min(1).max(5000),
+      height: z.int().min(1).max(5000),
+    }),
+  )
+  .max(8, "A question can have at most 8 pictures.");
+
+/** A question, with one right answer unless students mark it themselves. */
 export const questionInput = z.discriminatedUnion(
   "kind",
   [
@@ -51,8 +64,9 @@ export const questionInput = z.discriminatedUnion(
         .nullish()
         .transform((unit) => unit || null),
     }),
+    z.object({ kind: z.literal("written"), ...shared }),
   ],
-  "Choose a kind: choice or number.",
+  "Choose a kind of question.",
 );
 export type QuestionInput = z.output<typeof questionInput>;
 

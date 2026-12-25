@@ -35,7 +35,13 @@ it("has a guide of up to four steps for every page in the menu", () => {
   const names = [...places, profilePlace].flatMap(({ label, tabs }) =>
     tabs.length ? tabs.map((tab) => tab.label) : [label],
   );
-  for (const name of [...names, "Course", "Open notes", "Chat"]) {
+  for (const name of [
+    ...names,
+    "Course",
+    "One question",
+    "Open notes",
+    "Chat",
+  ]) {
     expect(guides[name]?.length, name).toBeGreaterThan(0);
     expect(guides[name].length, name).toBeLessThanOrEqual(4);
   }
@@ -47,6 +53,11 @@ it("names the guide and picks a hint from the address", () => {
   expect(guideName("/dashboard/theories?course=EEE+2297")).toBe("Course");
   expect(guideName("/dashboard/notes?course=EEE+2297")).toBe("Notes");
   expect(guideName("/dashboard/notes?note=1")).toBe("Open notes");
+  const bank = "/dashboard/questions?course=EEE+2297";
+  expect(guideName(bank + "&view=mistakes")).toBe("Question bank");
+  expect(guideName(bank + "&topic=a&n=2")).toBe("One question");
+  // Nothing may cover a test while its time runs.
+  expect(guides[guideName("/dashboard/questions?test=1")]).toBeUndefined();
   expect(guideName("/dashboard/schedule/exam-schedule?board=test")).toBe(
     "Class tests",
   );

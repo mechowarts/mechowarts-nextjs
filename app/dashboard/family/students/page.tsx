@@ -10,6 +10,7 @@ import {
   type ProfileFieldRow,
 } from "@/lib/student-profile-data";
 import { visibleDetails } from "@/lib/student-profile";
+import { contactLink } from "@/lib/contact-links";
 import { loadLevels } from "@/lib/xp/data";
 import PersonCard from "@/components/shared/person-card";
 import PersonDetails from "@/components/shared/person-details";
@@ -90,6 +91,7 @@ export default async function FamilyStudentsPage() {
                           icon: profileIcons[field.key],
                           label: field.label,
                           text: field.value,
+                          href: contactLink(field.key, field.value),
                         })),
                         {
                           icon: ChevronsUp,

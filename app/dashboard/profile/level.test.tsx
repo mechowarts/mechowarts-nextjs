@@ -7,7 +7,7 @@ import Level from "./level";
 afterEach(cleanup);
 const xp = (
   total: number,
-  week = { focus: 0, steady: 0, topic: 0, cgpa: 0 },
+  week = { focus: 0, steady: 0, topic: 0, cgpa: 0, report: 0, fix: 0 },
 ) => ({
   total,
   week,
@@ -16,7 +16,16 @@ const xp = (
 
 it("shows the level, what is left, and only the sources that earned", () => {
   render(
-    <Level xp={xp(6240, { focus: 1240, steady: 0, topic: 20, cgpa: 2140 })} />,
+    <Level
+      xp={xp(6240, {
+        focus: 1240,
+        steady: 0,
+        topic: 20,
+        cgpa: 2140,
+        report: 0,
+        fix: 0,
+      })}
+    />,
   );
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
     "Level 11",

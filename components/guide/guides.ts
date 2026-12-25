@@ -127,6 +127,30 @@ export const guides: Record<string, GuideStep[]> = {
       text: "The timer keeps going while you use other pages.",
     },
   ],
+  "Question bank": [
+    {
+      target: '[data-guide="practise"]',
+      title: "Practise one at a time",
+      text: "Answer, then see the solution. You go on from where you stopped.",
+    },
+    {
+      target: '[data-guide="take-test"]',
+      title: "Or test yourself",
+      text: "A quick test, a written one, or a whole past paper, against the clock.",
+    },
+    {
+      target: '[data-guide="question-views"]',
+      title: "Help make it right",
+      text: "Mistakes lists what students reported. Fix one and you earn XP.",
+    },
+  ],
+  "One question": [
+    {
+      target: '[data-guide="report"]',
+      title: "Does it look wrong?",
+      text: "Say what is wrong. Another student looks at it, and you earn XP once it is fixed.",
+    },
+  ],
   Leagues: [
     {
       target: '[data-guide="league"]',
@@ -136,7 +160,7 @@ export const guides: Record<string, GuideStep[]> = {
     {
       target: '[data-guide="league-view"]',
       title: "Your series, or everyone",
-      text: "The department table compares focus time across all series.",
+      text: "The department table compares every series on the same things.",
     },
   ],
   Stats: [
@@ -339,6 +363,8 @@ const hints: Record<string, string[]> = {
     "One finished session is enough for a focus day.",
     "The timer keeps going while you use other pages.",
     "A quiet week never moves you down a league.",
+    "Found a wrong answer in the question bank? Report it and earn XP.",
+    "A quick test has ten questions and takes fifteen minutes.",
   ],
   Calendar: [
     "You count as present unless you mark yourself absent.",
@@ -360,6 +386,13 @@ export function guideName(address: string) {
   const { place, tab, params } = locate(address);
   if (tab?.label === "Notes")
     return params.get("note") ? "Open notes" : "Notes";
+  // Nothing should pop up over a test while its time runs.
+  if (tab?.label === "Question bank" && params.get("test")) return "Test";
+  if (
+    tab?.label === "Question bank" &&
+    (params.get("n") || params.get("question"))
+  )
+    return "One question";
   if (place?.label === "Courses" && params.get("course")) return "Course";
   return tab?.label ?? place?.label ?? "";
 }

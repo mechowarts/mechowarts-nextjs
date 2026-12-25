@@ -253,3 +253,27 @@ it("tells the owner of a note to check a payment, and the buyer the answer", () 
     "Nadia did not find transaction ID BLP4X7K2QM",
   );
 });
+
+it("tells a student how their report about a question ended", () => {
+  const now = at("2026-12-26", "10:00");
+  const report = {
+    id: "r1",
+    questionId: "q1",
+    course: "Signals",
+    state: "fixed" as const,
+    reply: null,
+    at: now - 1000,
+  };
+  const [fixed] = feed(null, now, { reports: [report] });
+  expect(fixed).toMatchObject({
+    kind: "question",
+    title: "Your report was right",
+    href: "/dashboard/questions?question=q1",
+  });
+  expect(fixed.body).toContain("15 XP");
+  const [kept] = feed(null, now, {
+    reports: [{ ...report, state: "kept", reply: "See page 40." }],
+  });
+  expect(kept.title).toBe("The question you reported is right");
+  expect(kept.body).toContain("See page 40.");
+});

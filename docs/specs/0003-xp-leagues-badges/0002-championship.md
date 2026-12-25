@@ -1,5 +1,7 @@
 # Question bank and weekly championship
 
+> **Waits.** The [question beta](./0006-question-beta.md) comes first. It opened the bank to every student, so the parts here about who has seen a question need a new answer before this is built.
+
 ## Summary
 
 Every Friday from 8 PM to 10 PM, each active semester has one online test made from questions about its next exams. The computer marks it. This part covers **AC-5** to **AC-12**.

@@ -17,6 +17,7 @@ import {
 import { groupsOverlap } from "@/lib/schedule/groups";
 import { courseHref } from "@/lib/schedule/machines";
 import { noteHref, NOTES } from "@/lib/notes/words";
+import { questionHref, REPORT_XP } from "@/lib/questions/marking";
 import { visibleTests } from "@/lib/schedule/overview";
 import type { PrivateMark, SemesterData } from "@/lib/schedule/types";
 import type { PushNotificationPayload } from "./model";
@@ -31,6 +32,7 @@ export const KEEP_DAYS = {
   chat: 7,
   schedule: 14,
   note: 14,
+  question: 14,
   test: 21,
 };
 
@@ -49,7 +51,7 @@ export type NoteAction =
 export type Note = {
   /** Stays the same for the same event, so it can be read or cleared once. */
   key: string;
-  kind: "class" | "test" | "schedule" | "chat" | "note";
+  kind: "class" | "test" | "schedule" | "chat" | "note" | "question";
   title: string;
   body: string;
   href: string;
@@ -80,6 +82,16 @@ export type SaleNote = {
   at: number;
 };
 
+/** A report about a question that somebody has answered. */
+export type ReportNote = {
+  id: string;
+  questionId: string;
+  course: string;
+  state: "fixed" | "kept";
+  reply: string | null;
+  at: number;
+};
+
 /**
  * Works out a student's notifications from the schedule and chat, so they are
  * always as current as the pages they point to. `states` holds what the
@@ -90,6 +102,7 @@ export function buildFeed({
   roll,
   chats,
   sales = [],
+  reports = [],
   states,
   now,
 }: {
@@ -97,6 +110,7 @@ export function buildFeed({
   roll: string;
   chats: ChatNote[];
   sales?: SaleNote[];
+  reports?: ReportNote[];
   states: ReadonlyMap<string, boolean>;
   now: number;
 }): Note[] {
@@ -107,6 +121,7 @@ export function buildFeed({
     ...(data ? publishedNotes(data) : []),
     ...chats.map(chatNote),
     ...sales.map(saleNote),
+    ...reports.map(reportNote),
   ]
     .filter(
       (note) =>
@@ -283,5 +298,29 @@ function saleNote(sale: SaleNote): Draft {
     href,
     at,
     action: { type: "open", label },
+  };
+}
+
+function reportNote({
+  id,
+  questionId,
+  course,
+  state,
+  reply,
+  at,
+}: ReportNote): Draft {
+  const fixed = state === "fixed";
+  return {
+    key: `question:${id}:${state}`,
+    kind: "question",
+    title: fixed
+      ? "Your report was right"
+      : "The question you reported is right",
+    body: fixed
+      ? `A question on ${course} is fixed. A fixed report earns ${REPORT_XP} XP, up to five a day.`
+      : `${course}. ${reply ?? "Someone checked it."}`,
+    href: questionHref(questionId),
+    at,
+    action: { type: "open", label: "See it" },
   };
 }

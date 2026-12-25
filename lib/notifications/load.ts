@@ -9,16 +9,18 @@ import type { ScheduleAccess } from "@/lib/schedule/access";
 import { getSemesterOptions, loadSemesterData } from "@/lib/schedule/queries";
 import { studentDirectory } from "@/lib/student-directory";
 import { purchaseNews } from "@/lib/notes/data";
+import { reportNews } from "@/lib/questions/practice";
 import { buildFeed, KEEP_DAYS, type ChatNote, type SaleNote } from "./feed";
 import { chatNotification } from "./model";
 
 /** Everything the notification menu shows for the signed in student. */
 export async function loadNotifications(access: ScheduleAccess) {
   const roll = access.studentId.slice("student:".length);
-  const [data, chats, sales, states] = await Promise.all([
+  const [data, chats, sales, reports, states] = await Promise.all([
     loadActiveSemester(access),
     loadChats(roll),
     loadSales(roll),
+    reportNews(roll, new Date(Date.now() - KEEP_DAYS.question * 86_400_000)),
     getScheduleDb()
       .select({
         key: notificationStates.key,
@@ -35,6 +37,7 @@ export async function loadNotifications(access: ScheduleAccess) {
       roll,
       chats,
       sales,
+      reports,
       states: new Map(states.map((row) => [row.key, row.cleared])),
       now,
     }),

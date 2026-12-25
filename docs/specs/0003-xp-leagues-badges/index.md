@@ -17,6 +17,7 @@ Students earn XP (points that never reset) for a higher CGPA, focused study, lea
 | [0003 Leagues](./0003-leagues.md)             | Series leagues, moving up and down, and the department league |
 | [0004 Badges](./0004-badges.md)               | The twelve badges and when each is earned                     |
 | [0005 Results and CGPA](./0005-results.md)    | All eight semesters, adding results, and what a rise earns    |
+| [0006 Question beta](./0006-question-beta.md) | Practice, mock tests, reports and fixes for every student     |
 
 **Shared contract**. Every part follows these rules:
 
@@ -25,7 +26,7 @@ Students earn XP (points that never reset) for a higher CGPA, focused study, lea
 - A day is a day in Dhaka. A week runs from Saturday to Friday, as `weekStartFor` already does.
 - There is no scheduled job. `settleDue()` finishes anything overdue when someone next opens the app. It closes championships first, then leagues.
 - Settling is safe to repeat. Two people opening the app at the same second get one result.
-- Total XP never goes down.
+- Total XP never goes down. The one exception is a fix to a question that a manager undoes.
 
 ## Requirements
 
@@ -42,7 +43,7 @@ XP and levels
 
 - **AC-1**: A finished focus minute earns 1 XP, up to 120 a day. Four focus days in a week earn 50 more. A topic earns 10 the first time it is learned, and never again.
 - **AC-2**: Class marks and attendance never earn or lose XP. Only a higher CGPA does, under **AC-21**.
-- **AC-3**: Total XP never goes down, even after a student unticks a topic or a semester is archived.
+- **AC-3**: Total XP never goes down, even after a student unticks a topic or a semester is archived. Only undoing a fix takes back what it paid.
 - **AC-4**: Profile shows the level, the XP left to the next level, and where this week's XP came from. Going from level `n` to the next takes `100 × n` XP.
 
 Championship
@@ -61,12 +62,21 @@ Leagues
 - **AC-13**: Each series has three leagues, Aluminium, Steel and Titanium. Everyone starts in Aluminium. The table shows names and this week's XP.
 - **AC-14**: When a week ends, the top fifth of each league moves up and the bottom fifth moves down. A student with no XP that week stays where they are.
 - **AC-15**: Topics do not count in a league, because students tick them for themselves.
-- **AC-16**: A department league ranks students of every series together on focus minutes alone.
+- **AC-16**: A department league ranks students of every series together on focus minutes, and on mistakes found and fixed in the question bank.
 
 Results
 
 - **AC-20**: Courses shows all eight semesters. Once a semester is over, a student can add and change their grades, and sees the GPA of that semester and their CGPA. Nobody else can see them.
 - **AC-21**: A semester that raises the CGPA earns 2,000 to 3,000 XP, more than anything else. It is paid once for each semester, is never taken back, and does not count in a league.
+
+Question beta
+
+- **AC-22**: Every student can practise the questions of any course by topic, by past paper or in order, with formulas, circuits, tables and code drawn as in the paper.
+- **AC-23**: No answer or solution reaches the browser before the student has tried the question or finished the test.
+- **AC-24**: A student can take a quick test, a written test or a whole past paper against the clock. Answers survive a reload, and the test counts even if they never press Finish.
+- **AC-25**: Any student can report a question, and any other student can fix it or answer why it is right. Nobody can close what only they reported.
+- **AC-26**: A report that leads to a fix earns 15 XP and the fix earns 30, five of each a day at most.
+- **AC-27**: Every fix keeps what was there before, and whoever looks after the course can undo it.
 
 Badges and design
 
@@ -100,7 +110,7 @@ A Postgres view (a saved query that acts like a table) turns focus sessions, lea
 | `semester_results`       | roll, level                  | a student                  | Results      |
 | `xp_daily` (view)        | roll, day, source, amount    | reads the tables above     | XP           |
 
-`question_images` is a small extra table that arrives with pictures, in build step 6.
+`question_figures`, `question_fixes`, `question_tries` and `mock_tests` belong to the question beta. [0006](./0006-question-beta.md) lists their fields.
 
 **API surface**: server actions in `lib/xp`, `lib/championship`, `lib/leagues` and `lib/badges`, all behind `getScheduleAccess()`. Each part lists its own.
 
@@ -108,7 +118,7 @@ A Postgres view (a saved query that acts like a table) turns focus sessions, lea
 
 | Place    | Tabs                                                                                  |
 | -------- | ------------------------------------------------------------------------------------- |
-| Practice | Focus timer, Championship, Leagues, Stats                                             |
+| Practice | Focus timer, Question bank, Championship, Leagues, Stats                              |
 | Profile  | My profile gains the level and badges. Managers also get Questions                    |
 | Bell     | Championship open, results ready, moved league, new badge. No message for a new level |
 | Today    | One row under the classes of the day on a championship Friday. Nothing else           |
@@ -126,7 +136,7 @@ The list on Stats called "Series this week" moves to Leagues, so there is one ra
 - A championship has one entry for each student and one paper for each semester and day.
 - Nothing settles twice.
 
-**Security model**: XP and league places are visible inside the app to signed in, approved students. Badges, topic progress, marks and wrong answers stay private to the student. Questions and answers are for managers only until a championship closes. Each part has the details.
+**Security model**: XP and league places are visible inside the app to signed in, approved students. Badges, topic progress, marks and wrong answers stay private to the student. Every student can open the question bank. The answer comes after an attempt. Each part has the details.
 
 **Configuration required**: none. No new service, key or scheduled job.
 
@@ -141,8 +151,9 @@ Each step ends with something a student or manager can use.
 3. **Done.** Add the question tables and the Questions page: add, import, check, retire, with formulas. Satisfies **AC-5**
 4. **Done.** Draft the first 50 questions for each of the five theories of 2-2 in a private file, and import them. Nobody has to check them first. Satisfies **AC-5**, **AC-12**
    - **Added.** Show all eight semesters on Courses, take the results, work out the CGPA, and pay for a rise. Satisfies **AC-20**, **AC-21**
-5. Add the championship: draw the paper, take the test, close, mark, show results, and feed the XP into the leagues. Satisfies **AC-6**, **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-12**
-6. Add pictures in questions, reports from students, and marking again after a correction. Satisfies **AC-5**, **AC-11**
+   - **Added.** Open the bank to every student as a beta: practice, mock tests, pictures, reports and fixes, with questions from the past papers of every semester. Satisfies **AC-22** to **AC-27**
+5. **Waits until the beta has shown that the answers can be trusted.** Add the championship: draw the paper, take the test, close, mark, show results, and feed the XP into the leagues. Satisfies **AC-6**, **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-12**
+6. Add marking again after a correction. Pictures and reports came with the beta. Satisfies **AC-5**, **AC-11**
 7. Add the badges on Profile. Satisfies **AC-17**
 8. Add the notifications, the Friday row on Today, and the guides and hints, then check every new page. Satisfies **AC-18**, **AC-19**
 
@@ -170,9 +181,10 @@ Steps 3 and 4 can start beside step 2, because writing good questions is the slo
 
 ## Follow-up
 
-- [ ] Daily practice from the question bank, which would let Today's button say "Practise convolution".
+- [ ] Let Today's button say "Practise convolution", now that practice exists.
+- [ ] Decide how the championship stays fair when everyone can practise its questions (**AC-10** no longer works as written).
 - [ ] More shared activities for the department league, such as a general quiz or series against series.
-- [ ] Papers for the other seven semesters.
+- [ ] Papers for Physics, Mathematics I and English of 1-1, and for the semesters after 2-2.
 - [ ] Ask the students who typed the question analyses before using their work, and credit them.
 - [ ] Phone alerts at opening time, if the hosting plan allows a scheduled job.
 

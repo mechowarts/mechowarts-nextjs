@@ -47,6 +47,7 @@ export const places: Place[] = [
     icon: Target,
     tabs: [
       { label: "Focus timer", href: "/dashboard/pomodoro" },
+      { label: "Question bank", href: "/dashboard/questions" },
       { label: "Leagues", href: "/dashboard/leagues" },
       { label: "Stats", href: "/dashboard/pomodoro/stats" },
     ],

@@ -59,6 +59,7 @@ export function topicsOf(course: Pick<QuestionCourse, "syllabus">) {
   );
   return all.map(({ key, text, title }) => ({
     key,
+    chapter: title,
     text: all.some((topic) => topic.key !== key && topic.text === text)
       ? `${title}: ${text}`
       : text,
@@ -86,6 +87,7 @@ export async function listQuestions(
   course: QuestionCourse,
   state: QuestionState,
   roll: string,
+  most: number,
 ) {
   const rows = await getScheduleDb()
     .select({
@@ -97,6 +99,7 @@ export async function listQuestions(
       askedIn: questions.askedIn,
       body: questions.body,
       choices: questions.choices,
+      figures: questions.figures,
       seen: questionSeen.seenAt,
     })
     .from(questions)
@@ -110,13 +113,14 @@ export async function listQuestions(
     .where(
       and(eq(questions.courseCode, course.code), eq(questions.state, state)),
     )
-    .orderBy(desc(questions.createdAt), asc(questions.id));
+    .orderBy(desc(questions.createdAt), asc(questions.id))
+    .limit(most);
   const topics = new Map(topicsOf(course).map((t) => [t.key, t.text]));
-  return rows.map(({ topicKey, body, choices, seen, ...row }) => ({
+  return rows.map(({ topicKey, body, choices, figures, seen, ...row }) => ({
     ...row,
     topic: (topicKey && topics.get(topicKey)) || null,
-    body: drawFormulas(body),
-    choices: choices?.map(drawFormulas) ?? null,
+    body: drawFormulas(body, figures),
+    choices: choices?.map((choice) => drawFormulas(choice, figures)) ?? null,
     seen: !!seen,
   }));
 }

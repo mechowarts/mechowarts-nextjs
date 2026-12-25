@@ -21,7 +21,7 @@ export async function loadXp(roll: string, now = new Date()) {
     .from(xpDaily)
     .where(eq(xpDaily.roll, roll))
     .groupBy(xpDaily.source);
-  const week = { focus: 0, steady: 0, topic: 0, cgpa: 0 };
+  const week = { focus: 0, steady: 0, topic: 0, cgpa: 0, report: 0, fix: 0 };
   let total = 0;
   for (const row of rows) {
     week[row.source] = row.week;

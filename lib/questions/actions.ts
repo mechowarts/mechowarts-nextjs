@@ -3,29 +3,32 @@ import { and, eq, inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { questions, questionSeen } from "@/db/schema";
 import type { ScheduleAccess } from "@/lib/schedule/access";
-import { ActionError, errorCode, runAction } from "@/lib/schedule/run-action";
+import { ActionError, runAction } from "@/lib/schedule/run-action";
+import {
+  changeQuestion,
+  columns,
+  DUPLICATE,
+  holdQuestion,
+  managed,
+  readable,
+  readQuestion,
+  rollOf,
+  sayDuplicate,
+  STALE,
+  type Tx,
+} from "./change";
 import {
   questionCourses,
   topicsOf,
   type QuestionCourse,
   type QuestionState,
 } from "./data";
-import { drawFormulas, formulaIssue } from "./formulas";
-import { questionInput, readRow, type QuestionInput } from "./schema";
+import { drawFormulas } from "./formulas";
+import { readRow } from "./schema";
 
 const MOST_ROWS = 300;
-const STALE =
-  "Someone else changed this question. Reload the page and try again.";
 
-const DUPLICATE = "This question is already in the bank.";
-
-const rollOf = (access: ScheduleAccess) => access.studentId.slice(8);
-
-type Tx = Parameters<
-  Parameters<ReturnType<typeof getScheduleDb>["transaction"]>[0]
->[0];
-
-/** The student can no longer be ranked in a championship with these. */
+/** Remembers who has looked at the answer. */
 function markSeen(
   db: Pick<Tx, "insert">,
   access: ScheduleAccess,
@@ -39,9 +42,7 @@ function markSeen(
 }
 
 async function managedCourse(access: ScheduleAccess, code: string, tx?: Tx) {
-  const course = (await questionCourses(access, tx)).find(
-    (c) => c.code === code,
-  );
+  const course = await managed(access, code, tx);
   if (!course)
     throw new ActionError("You can’t manage questions of this course.");
   return course;
@@ -49,35 +50,9 @@ async function managedCourse(access: ScheduleAccess, code: string, tx?: Tx) {
 
 /** Reads a question of a course this person manages, and holds it. */
 async function lockQuestion(tx: Tx, access: ScheduleAccess, id: string) {
-  const [question] = await tx
-    .select()
-    .from(questions)
-    .where(eq(questions.id, id))
-    .for("update");
-  if (!question) throw new ActionError("That question was not found.");
+  const question = await holdQuestion(tx, id);
   await managedCourse(access, question.courseCode, tx);
   return question;
-}
-
-function readable(question: QuestionInput) {
-  const texts = [
-    question.body,
-    question.explanation,
-    ...(question.kind === "choice" ? question.choices : []),
-  ];
-  return texts.map(formulaIssue).find(Boolean);
-}
-
-/** Every answer column, so changing the kind leaves nothing behind. */
-function columns(question: QuestionInput) {
-  const none = {
-    choices: null,
-    answerIndex: null,
-    answerValue: null,
-    tolerancePercent: null,
-    unit: null,
-  };
-  return { ...none, ...question };
 }
 
 export async function saveQuestion(input: {
@@ -86,19 +61,17 @@ export async function saveQuestion(input: {
   course: string;
   topicKey: string | null;
   question: unknown;
+  figures?: unknown;
 }) {
   return runAction(async (access) => {
-    const read = questionInput.safeParse(input.question);
-    if (!read.success) throw new ActionError(read.error.issues[0].message);
-    const issue = readable(read.data);
-    if (issue) throw new ActionError(issue);
+    const { question, figures } = await readQuestion(input);
     const course = await managedCourse(access, input.course);
     const topicKey = input.topicKey || null;
     if (topicKey && !topicsOf(course).some((t) => t.key === topicKey))
       throw new ActionError("Choose a topic of this course.");
     await getScheduleDb()
       .transaction(async (tx) => {
-        const values = { ...columns(read.data), topicKey };
+        const values = { ...columns(question), topicKey, figures };
         const id = input.id;
         if (!id) {
           const [row] = await tx
@@ -118,24 +91,10 @@ export async function saveQuestion(input: {
           current.courseCode !== course.code
         )
           throw new ActionError(STALE, true);
-        await tx
-          .update(questions)
-          .set({
-            ...values,
-            // A changed question needs another look.
-            state: "draft",
-            checkedBy: null,
-            checkedAt: null,
-            updatedAt: new Date(),
-            version: current.version + 1,
-          })
-          .where(eq(questions.id, id));
+        await changeQuestion(tx, rollOf(access), current, values, null);
         await markSeen(tx, access, [id]);
       })
-      .catch((error) => {
-        if (errorCode(error) === "23505") throw new ActionError(DUPLICATE);
-        throw error;
-      });
+      .catch(sayDuplicate);
     return undefined;
   });
 }
@@ -197,7 +156,8 @@ export async function showAnswer(id: string) {
         unit: question.unit,
         explanation: question.explanation,
         askedIn: question.askedIn,
-        drawn: drawFormulas(question.explanation),
+        figures: question.figures,
+        drawn: drawFormulas(question.explanation, question.figures),
       };
     }),
   );

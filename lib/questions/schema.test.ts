@@ -50,7 +50,7 @@ it.each([
   [{ ...choice, options: ["1", "2", "3"] }, "Give exactly four options."],
   [{ ...choice, options: ["1", "1", "2", "3"] }, "Two options are the same."],
   [{ ...choice, answer: "E" }, "Pick the right option."],
-  [{ ...choice, explanation: undefined }, "The explanation is missing."],
+  [{ ...choice, explanation: undefined }, "The solution is missing."],
   [{ ...number, answer: "five" }, "The answer must be a number."],
   [{ ...number, answer: "" }, "The answer must be a number."],
   [{ ...number, tolerance: 50 }, "The tolerance must be from 0 to 20%."],

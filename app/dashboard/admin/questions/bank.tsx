@@ -7,6 +7,8 @@ import Choice from "@/components/shared/choice";
 import EmptyNote from "@/components/shared/empty-note";
 import FilterPills from "@/components/shared/filter-pills";
 import PageHeader from "@/components/shared/page-header";
+import QuestionForm, { type Topic } from "@/components/questions/question-form";
+import QuestionText from "@/components/questions/question-text";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -15,14 +17,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { saveQuestion } from "@/lib/questions/actions";
 import type { QuestionState, QuestionView } from "@/lib/questions/data";
 import { cn } from "@/lib/utils";
 import ImportQuestions from "./import";
-import MathText from "./math-text";
-import QuestionForm from "./question-form";
 import QuestionPanel from "./question-panel";
-
-export type Topic = { key: string; text: string };
 
 const states: [QuestionState, string][] = [
   ["draft", "New"],
@@ -80,9 +79,10 @@ export default function QuestionBank({
   const [loading, start] = useTransition();
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<"one" | "many" | null>(null);
-  const show = (code: string, next?: QuestionState) => {
+  const show = (code: string, next?: QuestionState, most?: number) => {
     const query = new URLSearchParams({ course: code });
     if (next) query.set("state", next);
+    if (most) query.set("most", String(most));
     start(() => router.push("/dashboard/admin/questions?" + query));
   };
   const index = questions.findIndex((question) => question.id === open);
@@ -101,7 +101,7 @@ export default function QuestionBank({
       />
       <PageHeader
         title={title(count)}
-        detail="A championship can use every question that isn’t retired. It needs at least 10 for the coming exams."
+        detail="Students practise on every question that isn’t retired. They report mistakes and fix them together."
         actions={
           <div className="flex flex-wrap gap-2" data-guide="add-questions">
             <Button variant="outline" onClick={() => setAdding("many")}>
@@ -125,30 +125,42 @@ export default function QuestionBank({
           }))}
         />
         {questions.length ? (
-          <ul
-            aria-busy={loading}
-            className={cn(
-              "border-line divide-line divide-y border-y",
-              loading && "opacity-60",
+          <>
+            <ul
+              aria-busy={loading}
+              className={cn(
+                "border-line divide-line divide-y border-y",
+                loading && "opacity-60",
+              )}
+            >
+              {questions.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(item.id)}
+                    className="hover:bg-muted flex w-full flex-col gap-1 px-2 py-3 text-left"
+                  >
+                    <span className="line-clamp-3 w-full text-base wrap-anywhere [&_.katex-display]:my-1! [&_.katex-display]:text-left! [&_.katex-display>.katex]:text-left!">
+                      <QuestionText pieces={item.body} />
+                    </span>
+                    <span className="text-muted-foreground text-sm">
+                      {about(item)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {count[state] > questions.length && (
+              <Button
+                variant="outline"
+                className="self-start"
+                disabled={loading}
+                onClick={() => show(course, state, questions.length + 60)}
+              >
+                Show more
+              </Button>
             )}
-          >
-            {questions.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => setOpen(item.id)}
-                  className="hover:bg-muted flex w-full flex-col gap-1 px-2 py-3 text-left"
-                >
-                  <span className="line-clamp-3 w-full text-base wrap-anywhere [&_.katex-display]:my-1! [&_.katex-display]:text-left! [&_.katex-display>.katex]:text-left!">
-                    <MathText pieces={item.body} />
-                  </span>
-                  <span className="text-muted-foreground text-sm">
-                    {about(item)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          </>
         ) : (
           <EmptyNote title={empty[state].title}>{empty[state].text}</EmptyNote>
         )}
@@ -177,8 +189,7 @@ export default function QuestionBank({
               {adding === "many" ? "Import questions" : "Add a question"}
             </SheetTitle>
             <SheetDescription>
-              {course}. Championships that use what you add won’t rank you,
-              because you know the answers.
+              {course}. Students can practise on what you add right away.
             </SheetDescription>
           </SheetHeader>
           <div className="px-6 pb-6">
@@ -194,8 +205,11 @@ export default function QuestionBank({
             ) : (
               adding && (
                 <QuestionForm
-                  course={course}
                   topics={topics}
+                  years
+                  save={({ topicKey, question, figures }) =>
+                    saveQuestion({ course, topicKey, question, figures })
+                  }
                   onDone={() => {
                     setAdding(null);
                     show(course, "draft");
