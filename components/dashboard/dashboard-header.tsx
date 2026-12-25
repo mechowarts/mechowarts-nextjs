@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/popover";
 import type { StudentProfile } from "@/lib/student-session";
 import { cn } from "@/lib/utils";
+import { openToGuests } from "@/lib/guest-rules";
 import { profilePlace, tabHref, type Place, type Tab } from "./places";
 
 /**
@@ -28,6 +29,7 @@ export default function DashboardHeader({
   tab,
   params,
   can,
+  guest = false,
   profile,
   navigating,
   onNavigate,
@@ -36,6 +38,7 @@ export default function DashboardHeader({
   tab: Tab | undefined;
   params: URLSearchParams;
   can: Record<NonNullable<Tab["only"]>, boolean>;
+  guest?: boolean;
   profile: StudentProfile | null;
   /** Another page is loading, so this page's tools no longer apply. */
   navigating: boolean;
@@ -44,7 +47,11 @@ export default function DashboardHeader({
   const [open, setOpen] = useState(false);
   const chat = place?.href === "/dashboard/chat";
   const own = place === profilePlace;
-  const tabs = place?.tabs.filter((item) => !item.only || can[item.only]) ?? [];
+  const tabs =
+    place?.tabs.filter(
+      (item) =>
+        (!item.only || can[item.only]) && (!guest || openToGuests(item.href)),
+    ) ?? [];
   const many = tabs.length > 1;
   const name = place?.label ?? "Mechowarts";
 
@@ -124,7 +131,10 @@ export default function DashboardHeader({
         )}
       </div>
       <TopBarToolsSlot hidden={navigating} />
-      <div className="flex shrink-0 items-center lg:gap-1">
+      <div
+        hidden={guest}
+        className={cn("flex shrink-0 items-center lg:gap-1", guest && "hidden")}
+      >
         <Button
           asChild
           variant="ghost"
@@ -141,7 +151,7 @@ export default function DashboardHeader({
             <MessageSquare className="size-5" aria-hidden />
           </Link>
         </Button>
-        <NotificationMenu onNavigate={onNavigate} />
+        {!guest && <NotificationMenu onNavigate={onNavigate} />}
         <Link
           href={profilePlace.href}
           onNavigate={() => onNavigate(profilePlace.href)}

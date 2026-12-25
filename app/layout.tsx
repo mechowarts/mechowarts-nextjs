@@ -1,5 +1,6 @@
 import { ThemeProvider } from "next-themes";
 import { siteUrl } from "@/lib/site";
+import { guestMode } from "@/lib/guest-rules";
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import {
@@ -63,6 +64,13 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const app = (
+    <>
+      {children}
+      <ServiceWorkerManager />
+      <RenderNudge />
+    </>
+  );
   return (
     <html
       lang="en"
@@ -83,11 +91,7 @@ export default function RootLayout({
           defaultTheme="light"
           disableTransitionOnChange
         >
-          <ClerkProvider>
-            {children}
-            <ServiceWorkerManager />
-            <RenderNudge />
-          </ClerkProvider>
+          {guestMode() ? app : <ClerkProvider>{app}</ClerkProvider>}
         </ThemeProvider>
       </body>
     </html>

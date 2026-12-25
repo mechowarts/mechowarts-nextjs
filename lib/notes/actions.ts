@@ -1,4 +1,5 @@
 "use server";
+import { guestMode, NOT_FOR_GUESTS } from "@/lib/guest-rules";
 import { and, count, eq, gt, inArray, max } from "drizzle-orm";
 import { z } from "zod";
 import { getScheduleDb } from "@/db";
@@ -57,6 +58,7 @@ export async function courseExtras(code: string) {
 /** Adds a note, or changes its details. Pages come later, one by one. */
 export async function saveNote(input: { id?: string; note: NoteInput }) {
   return runAction(async (access) => {
+    if (guestMode()) throw new ActionError(NOT_FOR_GUESTS);
     const { kind, course, links, ...note } = checked(noteInput, input.note);
     const roll = rollOf(access);
     if (kind === "paid" && !vaultReady())

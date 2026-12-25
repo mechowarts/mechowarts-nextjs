@@ -8,13 +8,18 @@ import Brand from "@/components/shared/brand";
 import { Button } from "@/components/ui/button";
 import type { StudentProfile } from "@/lib/student-session";
 import { cn } from "@/lib/utils";
+import { openToGuests } from "@/lib/guest-rules";
 import { places, profilePlace } from "./places";
 
 type MenuProps = {
   /** The label of the place on screen. */
   current: string | undefined;
   onNavigate: (href: string) => void;
+  guest?: boolean;
 };
+
+const shown = (guest?: boolean) =>
+  places.filter((place) => !guest || openToGuests(place.href));
 
 const chosen = "bg-selected text-action font-semibold";
 
@@ -22,6 +27,7 @@ const chosen = "bg-selected text-action font-semibold";
 export default function DashboardSidebar({
   current,
   onNavigate,
+  guest,
   profile,
   collapsed,
   onToggleCollapse,
@@ -80,7 +86,7 @@ export default function DashboardSidebar({
       </div>
       <nav aria-label="Main menu" className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
-          {places.map(({ label, href, icon: Icon }) => {
+          {shown(guest).map(({ label, href, icon: Icon }) => {
             const active = label === current;
             return (
               <Link
@@ -103,7 +109,7 @@ export default function DashboardSidebar({
             );
           })}
         </div>
-        <div className="border-line border-t p-3">
+        <div className={cn("border-line border-t p-3", guest && "hidden")}>
           <Link
             href={profilePlace.href}
             onNavigate={() => onNavigate(profilePlace.href)}
@@ -142,13 +148,16 @@ export default function DashboardSidebar({
 }
 
 /** The same places along the bottom of phones and tablets. */
-export function TabBar({ current, onNavigate }: MenuProps) {
+export function TabBar({ current, onNavigate, guest }: MenuProps) {
   return (
     <nav
       aria-label="Main menu"
-      className="border-line bg-sheet z-40 grid shrink-0 grid-cols-5 gap-1 border-t p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
+      className={cn(
+        "border-line bg-sheet z-40 grid shrink-0 gap-1 border-t p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden",
+        guest ? "grid-cols-4" : "grid-cols-5",
+      )}
     >
-      {places.map(({ label, href, icon: Icon }) => {
+      {shown(guest).map(({ label, href, icon: Icon }) => {
         const active = label === current;
         return (
           <Link

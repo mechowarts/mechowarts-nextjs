@@ -19,9 +19,11 @@ import {
 } from "@/db/schema";
 import { getStudentSession } from "@/lib/student-session";
 import { studentRoll } from "@/lib/student-directory";
+import { guestMode } from "@/lib/guest-rules";
 import { GROUP, type ChatMessage } from "./model";
 
 export async function viewer() {
+  if (guestMode()) throw new Error("Chat is closed to guests.");
   const session = await getStudentSession();
   if (!session?.allowed || session.pendingApproval || !session.profile)
     throw new Error("Chat is unavailable.");

@@ -1,3 +1,4 @@
+import { guestMode } from "./guest-rules";
 import { getRollSession } from "./roll-session";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
@@ -58,6 +59,7 @@ async function clerkAccount(userId: string | null | undefined) {
 }
 
 export const getStudentSession = cache(async () => {
+  if (guestMode()) return getRollSession();
   const { isAuthenticated, sessionId, userId } = await auth();
   if (!isAuthenticated) return getRollSession();
 
@@ -67,6 +69,7 @@ export const getStudentSession = cache(async () => {
 
 export const requireStudent = cache(async () => {
   const session = await getStudentSession();
+  if (!session && guestMode()) redirect("/sign-in");
   if (!session) return (await auth()).redirectToSignIn();
   if (!session.allowed) redirect("/sign-in");
 });

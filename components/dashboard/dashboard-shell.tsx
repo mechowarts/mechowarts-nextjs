@@ -17,6 +17,7 @@ import type { StudentProfile } from "@/lib/student-session";
 import { cn } from "@/lib/utils";
 import DashboardHeader from "./dashboard-header";
 import DashboardSidebar, { TabBar } from "./dashboard-sidebar";
+import GuestBar from "./guest-bar";
 import { locate, type Tab } from "./places";
 import { SIDEBAR_COOKIE } from "./sidebar-cookie";
 
@@ -34,12 +35,15 @@ export default function DashboardShell({
   children,
   profile,
   can,
+  guest = false,
   defaultCollapsed = false,
 }: Readonly<{
   children: ReactNode;
   profile: StudentProfile | null;
   /** Which pages this student may open besides the usual ones. */
   can: Record<NonNullable<Tab["only"]>, boolean>;
+  /** The guest copy: made-up people, and only some of the pages. */
+  guest?: boolean;
   defaultCollapsed?: boolean;
 }>) {
   const pathname = usePathname();
@@ -77,16 +81,19 @@ export default function DashboardShell({
         current={place?.label}
         onNavigate={onNavigate}
         profile={profile}
+        guest={guest}
         collapsed={collapsed}
         onToggleCollapse={toggleCollapse}
       />
       <TopBarProvider>
         <div className="flex min-w-0 flex-1 flex-col">
+          {guest && <GuestBar />}
           <DashboardHeader
             place={place}
             tab={tab}
             params={params}
             can={can}
+            guest={guest}
             profile={profile}
             navigating={navigating}
             onNavigate={onNavigate}
@@ -114,7 +121,11 @@ export default function DashboardShell({
             )}
             <ToolbarProvider>{children}</ToolbarProvider>
           </main>
-          <BottomTabs current={place?.label} onNavigate={onNavigate} />
+          <BottomTabs
+            current={place?.label}
+            onNavigate={onNavigate}
+            guest={guest}
+          />
         </div>
       </TopBarProvider>
       <PageGuide key={guide} name={guide} ready={!navigating} />

@@ -3,6 +3,7 @@ import { clerkClient, type User } from "@clerk/nextjs/server";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { rollAccounts } from "@/db/schema";
+import { guestMode } from "@/lib/guest-rules";
 import {
   STUDENT_EMAIL_REGEX,
   type StudentProfile,
@@ -33,6 +34,7 @@ function clerkStudent(user: User) {
 }
 
 export async function verifiedClerkStudent(roll: string) {
+  if (guestMode()) return undefined;
   const client = await clerkClient();
   const result = await client.users.getUserList({
     emailAddress: [roll + "@student.ruet.ac.bd"],
@@ -55,7 +57,11 @@ export async function approvedRoll(roll: string) {
 
 const PAGE = 100;
 // Returns everyone loaded so far, marked incomplete, if Clerk stops responding.
-async function loadClerkStudents() {
+async function loadClerkStudents(): Promise<{
+  students: NonNullable<ReturnType<typeof clerkStudent>>[];
+  incomplete: boolean;
+}> {
+  if (guestMode()) return { students: [], incomplete: false };
   try {
     const client = await clerkClient();
     const page = (offset: number) =>

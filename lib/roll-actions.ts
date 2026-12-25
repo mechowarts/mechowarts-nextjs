@@ -20,6 +20,7 @@ import {
   matchesPassword,
   rollPattern,
 } from "./roll-credentials";
+import { guestMode, NOT_FOR_GUESTS } from "./guest-rules";
 import { rollCookie } from "./roll-session";
 import { verifiedClerkStudent } from "./student-directory";
 
@@ -44,6 +45,7 @@ export async function rollLogin(
   _previous: string,
   form: FormData,
 ): Promise<string> {
+  if (guestMode()) return NOT_FOR_GUESTS;
   const roll = String(form.get("roll") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const fullName = String(form.get("fullName") ?? "").trim();
@@ -162,6 +164,7 @@ export interface RollLookup {
 // and sees their short name and photo. Return nothing else here, and never a
 // name that is still unapproved, except to the browser that registered it.
 export async function lookupRoll(roll: string): Promise<RollLookup | null> {
+  if (guestMode()) return null;
   if (typeof roll !== "string" || !rollPattern.test(roll)) return null;
   const db = getScheduleDb();
   const [[account], [configured]] = await Promise.all([
