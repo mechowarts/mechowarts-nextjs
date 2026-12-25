@@ -31,23 +31,34 @@ export default function MachineSheet({ machine }: { machine: Machine }) {
       data-guide="machine"
       className="blueprint @container min-w-0 rounded-sm"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3">
-        <h2 id="machine-title" className="text-section text-ink">
-          Your {machine.level} {Drawing ? "machine" : "courses"}
-        </h2>
-        <p className="text-muted-foreground text-sm tabular-nums">
-          {[machine.topics, machine.labs]
-            .map((sum, i) => sum.total && count(sum, i ? "labs" : "topics"))
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-      {Drawing && (
-        <div className="mx-auto max-w-xl px-4 pb-3">
-          <Drawing progress={progress} active={active} onPoint={setActive} />
+      {/* The drawing stays in view while the parts scroll under it, unless the
+          screen is too short to show both. The offset cancels the padding of
+          the page, which would let rows peek out above it. */}
+      <div
+        className={cn(
+          "bg-page border-line rounded-t-sm border-b",
+          Drawing &&
+            "z-10 [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:-top-6",
+        )}
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3">
+          <h2 id="machine-title" className="text-section text-ink">
+            Your {machine.level} {Drawing ? "machine" : "courses"}
+          </h2>
+          <p className="text-muted-foreground text-sm tabular-nums">
+            {[machine.topics, machine.labs]
+              .map((sum, i) => sum.total && count(sum, i ? "labs" : "topics"))
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
         </div>
-      )}
-      <ul className="border-line border-t">
+        {Drawing && (
+          <div className="mx-auto max-w-xl px-4 pb-3">
+            <Drawing progress={progress} active={active} onPoint={setActive} />
+          </div>
+        )}
+      </div>
+      <ul>
         {machine.rows.map((row) => (
           <li key={row.id} className="border-line border-t first:border-t-0">
             <Link
@@ -60,7 +71,7 @@ export default function MachineSheet({ machine }: { machine: Machine }) {
               onFocus={() => setActive(row.number)}
               onBlur={() => setActive(null)}
               className={cn(
-                "group flex min-h-11 items-start gap-2 px-4 py-2 transition-colors focus-visible:-outline-offset-2",
+                "group flex min-h-11 scroll-mt-84 items-start gap-2 px-4 py-2 transition-colors focus-visible:-outline-offset-2",
                 active !== null && active === row.number && "bg-steel",
               )}
             >
