@@ -13,7 +13,13 @@ const FIRST_PLACES = 20;
 
 type Source = (typeof xpDaily.$inferSelect)["source"];
 /** Topics and lessons are left out, because students mark them themselves. */
-const SERIES_SOURCES: Source[] = ["focus", "steady", "report", "fix"];
+const SERIES_SOURCES: Source[] = [
+  "focus",
+  "steady",
+  "championship",
+  "report",
+  "fix",
+];
 /** What means the same in every year. Add shared activities here. */
 const SHARED_SOURCES: Source[] = ["focus", "report", "fix"];
 

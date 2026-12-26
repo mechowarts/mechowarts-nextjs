@@ -738,6 +738,25 @@ export const lessonSteps = pgTable(
   ],
 );
 /**
+ * A finished lesson that a student went over again. It comes back three times,
+ * each a longer while after the last one. Rows are never changed.
+ */
+export const lessonReviews = pgTable(
+  "lesson_reviews",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    lesson: varchar("lesson", { length: 80 }).notNull(),
+    round: integer("round").notNull(),
+    doneOn: date("done_on")
+      .default(sql`((now() at time zone 'Asia/Dhaka')::date)`)
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roll, t.lesson, t.round] }),
+    check("lesson_review_round", sql`${t.round} between 1 and 3`),
+  ],
+);
+/**
  * Every point of XP, counted from the real records. Days are in Dhaka and a
  * week starts on Saturday. Always filter it by roll.
  */
@@ -745,7 +764,16 @@ export const xpDaily = pgView("xp_daily", {
   roll: varchar("roll", { length: 7 }).notNull(),
   day: date("day").notNull(),
   source: text("source", {
-    enum: ["focus", "steady", "topic", "lesson", "cgpa", "report", "fix"],
+    enum: [
+      "focus",
+      "steady",
+      "topic",
+      "lesson",
+      "championship",
+      "cgpa",
+      "report",
+      "fix",
+    ],
   }).notNull(),
   amount: integer("amount").notNull(),
 }).as(sql`
@@ -765,6 +793,12 @@ export const xpDaily = pgView("xp_daily", {
   union all
   select roll, earned_on, 'lesson', sum(case step when 'watch' then 10 else 20 end)::int
   from lesson_steps group by 1, 2
+  union all
+  select roll, done_on, 'lesson', 5 * count(*)::int from lesson_reviews group by 1, 2
+  union all
+  select e.roll, c.day, 'championship', e.xp
+  from championship_entries e join championships c on c.id = e.championship_id
+  where e.xp > 0
   union all
   select roll, earned_on, 'cgpa', xp from semester_results where xp > 0
   union all
@@ -1011,6 +1045,99 @@ export const mockTests = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [index("mock_test_roll").on(t.roll, t.startedAt)],
+);
+/**
+ * The test of one series on one Friday evening. It is written when the first
+ * student starts, so everyone gets the same questions. `level` and `topics`
+ * are copies, because XP must outlive the semester.
+ */
+export const championships = pgTable(
+  "championships",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    seriesCode: varchar("series_code", { length: 2 })
+      .notNull()
+      .references(() => series.code),
+    level: varchar("level", { length: 3 }).notNull(),
+    day: date("day").notNull(),
+    opensAt: timestamp("opens_at", { withTimezone: true }).notNull(),
+    closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+    /** What it covers. No topics means the whole course. */
+    covers: jsonb("covers")
+      .$type<{ course: string; topics: string[] }[]>()
+      .notNull(),
+    /** When it was marked. Nothing counts before that. */
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("championship_once").on(t.seriesCode, t.day),
+    check("championship_times", sql`${t.closesAt} > ${t.opensAt}`),
+  ],
+);
+export const championshipQuestions = pgTable(
+  "championship_questions",
+  {
+    championshipId: uuid("championship_id")
+      .notNull()
+      .references(() => championships.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id),
+    /** The version it was marked with. A later one means the answer changed. */
+    version: integer("version"),
+    /** The question was wrong, so everyone gets the mark. */
+    everyoneRight: boolean("everyone_right").default(false).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.championshipId, t.position] }),
+    unique("championship_question_once").on(t.championshipId, t.questionId),
+    index("championship_question").on(t.questionId),
+  ],
+);
+export const championshipEntries = pgTable(
+  "championship_entries",
+  {
+    championshipId: uuid("championship_id")
+      .notNull()
+      .references(() => championships.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    /** What they answered, by the id of the question. */
+    answers: jsonb("answers")
+      .$type<Record<string, string>>()
+      .default({})
+      .notNull(),
+    /** The rest is empty until the championship is marked. */
+    marks: integer("marks"),
+    place: integer("place"),
+    /** Marking again after a correction never makes this lower. */
+    xp: integer("xp"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.championshipId, t.roll] }),
+    index("championship_entry_roll").on(t.roll),
+    check(
+      "championship_entry_marked",
+      sql`(${t.marks} is null) = (${t.xp} is null) and (${t.place} is null or ${t.marks} is not null) and coalesce(${t.xp}, 0) >= 0`,
+    ),
+  ],
+);
+/** A badge, by its name in `lib/badges`. Given once and never taken away. */
+export const studentBadges = pgTable(
+  "student_badges",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    badge: varchar("badge", { length: 30 }).notNull(),
+    earnedAt: timestamp("earned_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roll, t.badge] })],
 );
 export const pushSubscriptions = pgTable(
   "push_subscriptions",

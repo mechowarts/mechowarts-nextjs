@@ -26,6 +26,7 @@ export async function loadXp(roll: string, now = new Date()) {
     steady: 0,
     topic: 0,
     lesson: 0,
+    championship: 0,
     cgpa: 0,
     report: 0,
     fix: 0,
