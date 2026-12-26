@@ -6,6 +6,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { saveAnswers } from "@/lib/championship/actions";
+import { saveMockAnswers } from "@/lib/questions/mock";
 import type { ActionResult } from "@/lib/schedule/types";
 import { serverTime } from "@/lib/use-server-time";
 
@@ -14,31 +16,41 @@ const RETRY_MS = 4000;
 /** When the connection breaks off, a request can hang and never fail. */
 const LONGEST_MS = 10_000;
 const KEY = "answers:";
+const LATE = "late:";
 
+/** A paper on this device. It ends with the roll of whose it is. */
+export type PaperId =
+  `test ${string} ${string}` | `championship ${string} ${string}`;
 /** What was given, by the number of the question. An empty one is taken back. */
 export type Given = [n: number, answer: string][];
 /** Everything the server has of a paper, and its time. */
 type Saved = { now: number; answers: Given };
+/**
+ * What the server doesn't have yet: the answer, and before it what stood there
+ * since the server was last heard. That tells whose answer is newer.
+ */
+type Waiting = Map<number, [answer: string, ...before: string[]]>;
 
 type View = {
   answers: ReadonlyMap<number, string>;
   /** The server can't be reached. */
   stuck: boolean;
-  /** Nothing more is taken: what the server said, and how many came too late. */
-  closed: { reason: string; lost: number } | null;
+  /** Nothing more is taken, and what the server said. */
+  closed: string | null;
+  /** How many answers came too late. */
+  late: number;
 };
 
 /** Answers that never left the device, also after a reload or in another tab. */
-function readUnsent(id: string): Given {
+function readUnsent(id: string): Waiting {
   try {
-    const kept = JSON.parse(localStorage.getItem(KEY + id) ?? "[]");
-    return Array.isArray(kept) ? kept : [];
+    return new Map(JSON.parse(localStorage.getItem(KEY + id) ?? "[]"));
   } catch {
-    return [];
+    return new Map();
   }
 }
 /** Whether the browser keeps them. Some don't. */
-function keepUnsent(id: string, unsent: ReadonlyMap<number, string>) {
+function keepUnsent(id: string, unsent: Waiting) {
   try {
     if (unsent.size)
       localStorage.setItem(KEY + id, JSON.stringify([...unsent]));
@@ -49,6 +61,20 @@ function keepUnsent(id: string, unsent: ReadonlyMap<number, string>) {
   }
 }
 
+/** The result says it too, whenever it is opened. */
+function readLate(id: string) {
+  try {
+    return Number(localStorage.getItem(LATE + id));
+  } catch {
+    return 0;
+  }
+}
+function keepLate(id: string, late: number) {
+  try {
+    localStorage.setItem(LATE + id, String(late));
+  } catch {}
+}
+
 /** What the server says, or nothing when it can't be reached. */
 const reach = <T>(request: Promise<T>) =>
   Promise.race([
@@ -57,14 +83,26 @@ const reach = <T>(request: Promise<T>) =>
   ]).catch(() => null);
 
 /** One paper, for as long as this tab is open. */
-function newPaper(id: string) {
-  /** What the server doesn't have yet, the same in every tab. */
-  let waiting = new Map(readUnsent(id));
+function newPaper(id: PaperId) {
+  const [kind, name, roll] = id.split(" ");
+  const save = (answers: Given): Promise<ActionResult<Saved>> =>
+    kind === "test"
+      ? saveMockAnswers({ id: name, answers })
+      : saveAnswers({ day: name, roll, answers });
+  /** The same in every tab. */
+  let waiting = readUnsent(id);
   let shared = true;
   const watching = new Set<() => void>();
-  let view: View = { answers: new Map(), stuck: false, closed: null };
+  let view: View = {
+    answers: new Map(),
+    stuck: false,
+    closed: null,
+    late: readLate(id),
+  };
   /** The server's time when `view` was last right. */
   let knownAt = -Infinity;
+  /** The server was heard, and nothing waited since. */
+  let inStep = false;
   let sending: Promise<boolean> | undefined;
 
   function show(change: Partial<View>) {
@@ -73,38 +111,50 @@ function newPaper(id: string) {
   }
   /** Another tab may have kept or sent some meanwhile. */
   function readWaiting() {
-    if (shared) waiting = new Map(readUnsent(id));
+    if (shared) waiting = readUnsent(id);
   }
+  const unsent = (): Given => [...waiting].map(([n, [answer]]) => [n, answer]);
   function arrived(batch: Given) {
     readWaiting();
     // One that changed again meanwhile goes with the next batch.
     for (const [n, answer] of batch)
-      if (waiting.get(n) === answer) waiting.delete(n);
+      if (waiting.get(n)?.[0] === answer) waiting.delete(n);
     shared = keepUnsent(id, waiting);
   }
-  function close(reason = "") {
-    const lost = waiting.size;
+  /** What another device sent meanwhile stays, and the old one here goes. */
+  function dropOlder(batch: Given, saved: Given) {
+    const theirs = new Map(saved);
+    arrived(
+      batch.filter(([n]) => !waiting.get(n)?.includes(theirs.get(n) ?? "")),
+    );
+  }
+  function close(reason = "The time is up.") {
+    const late = waiting.size || view.late;
+    if (waiting.size) keepLate(id, late);
     waiting.clear();
     keepUnsent(id, waiting);
-    show({ closed: { reason, lost }, stuck: false });
+    show({ closed: reason, late, stuck: false });
   }
 
-  type Save = (answers: Given) => Promise<ActionResult<Saved>>;
   /** Whether everything arrived. */
-  async function sendAll(save: Save) {
+  async function sendAll() {
     do {
       readWaiting();
-      const batch = [...waiting];
-      const result = await reach(save(batch));
+      const batch = unsent();
+      // What had to wait is only sent after looking at what the server has.
+      const result = await reach(save(inStep ? batch : []));
       if (result?.ok && result.data) {
-        arrived(batch);
         const { now, answers } = result.data;
+        if (inStep) arrived(batch);
+        else dropOlder(batch, answers);
+        inStep = true;
         knownAt = serverTime(now);
-        show({ answers: new Map([...answers, ...waiting]), stuck: false });
+        show({ answers: new Map([...answers, ...unsent()]), stuck: false });
       } else if (result?.stale) {
         close(result.error);
         return false;
       } else {
+        inStep = false;
         show({ stuck: true });
         return false;
       }
@@ -124,22 +174,25 @@ function newPaper(id: string) {
       if (newer) knownAt = serverTime(now);
       readWaiting();
       const answers = newer ? saved : view.answers;
-      view = { ...view, answers: new Map([...answers, ...waiting]) };
+      view = { ...view, answers: new Map([...answers, ...unsent()]) };
     },
     /** Another tab kept or sent an answer. */
     look() {
       readWaiting();
-      show({ answers: new Map([...view.answers, ...waiting]) });
+      show({ answers: new Map([...view.answers, ...unsent()]) });
     },
     /** Sends what waits, one batch after another so an old one can't be last. */
-    send(save: Save) {
+    send() {
       if (view.closed) return Promise.resolve(false);
-      sending ??= sendAll(save).finally(() => (sending = undefined));
+      sending ??= sendAll().finally(() => (sending = undefined));
       return sending;
     },
     answer(n: number, value: string) {
+      // A box that was still being typed in saves when its page goes.
+      if (view.closed) return;
       readWaiting();
-      waiting.set(n, value);
+      const before = waiting.get(n) ?? [view.answers.get(n) ?? ""];
+      waiting.set(n, [value, ...before.filter((old) => old !== value)]);
       shared = keepUnsent(id, waiting);
       knownAt = serverTime(knownAt);
       show({ answers: new Map(view.answers).set(n, value) });
@@ -149,7 +202,7 @@ function newPaper(id: string) {
       await sending;
       if (view.closed) return null;
       readWaiting();
-      const rest = [...waiting];
+      const rest = unsent();
       const result = await reach(hand(rest));
       if (result?.ok) {
         arrived(rest);
@@ -165,13 +218,41 @@ function newPaper(id: string) {
  * The papers this tab has opened. Without them, coming back to a running paper
  * would show it as the router remembers it: as it was when it was first opened.
  */
-export const papers = new Map<string, ReturnType<typeof newPaper>>();
+export const papers = new Map<PaperId, ReturnType<typeof newPaper>>();
 
-function open(id: string, saved: Given, now: number) {
+function paperOf(id: PaperId) {
   const paper = papers.get(id) ?? newPaper(id);
   papers.set(id, paper);
+  return paper;
+}
+function open(id: PaperId, saved: Given, now: number) {
+  const paper = paperOf(id);
   paper.read(saved, now);
   return paper;
+}
+
+/** Sends what waits here of this student's papers, whether one is open or not. */
+export function sendWaiting(roll: string) {
+  let kept: string[] = [];
+  try {
+    kept = Object.keys(localStorage);
+  } catch {}
+  for (const key of kept)
+    if (key.startsWith(KEY) && key.endsWith(" " + roll))
+      void paperOf(key.slice(KEY.length) as PaperId).send();
+}
+
+/** How many answers of a paper came too late to count. */
+export function useLate(id: PaperId) {
+  // The server has no tab to remember anything for.
+  const [paper] = useState(() =>
+    typeof window === "undefined" ? null : paperOf(id),
+  );
+  return useSyncExternalStore(
+    paper?.watch ?? (() => () => {}),
+    () => paper?.see().late ?? 0,
+    () => 0,
+  );
 }
 
 /**
@@ -182,31 +263,33 @@ export default function useAnswers({
   id,
   saved,
   now,
-  save,
   finish,
 }: {
-  /** Nobody else and no other test may have the same one. */
-  id: string;
+  id: PaperId;
   /** The answers in the page, and the server's time when it was written. */
   saved: Given;
   now: number;
-  save: (answers: Given) => Promise<ActionResult<Saved>>;
   finish: (rest: Given) => Promise<ActionResult<unknown>>;
 }) {
   const [first] = useState(() => ({
-    view: { answers: new Map(saved), stuck: false, closed: null } as View,
+    view: {
+      answers: new Map(saved),
+      stuck: false,
+      closed: null,
+      late: 0,
+    } as View,
     // The server has no tab to remember anything for.
     paper: typeof window === "undefined" ? null : open(id, saved, now),
   }));
   const { paper } = first;
-  const { answers, stuck, closed } = useSyncExternalStore(
+  const { answers, stuck, closed, late } = useSyncExternalStore(
     paper?.watch ?? (() => () => {}),
     paper?.see ?? (() => first.view),
     () => first.view,
   );
   const [handing, setHanding] = useState(false);
   const [refused, setRefused] = useState<{ why: string | null } | null>(null);
-  const send = () => paper!.send(save);
+  const send = () => paper!.send();
 
   const ask = useEffectEvent(() => void send());
   useEffect(() => {
@@ -239,6 +322,7 @@ export default function useAnswers({
     answers,
     stuck,
     closed,
+    late,
     handing,
     /** One line about what went wrong, for as long as it is true. */
     note: stuck

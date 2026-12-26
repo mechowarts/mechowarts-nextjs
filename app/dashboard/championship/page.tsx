@@ -35,6 +35,7 @@ import {
 } from "@/lib/schedule/dates";
 import { requireStudent } from "@/lib/student-session";
 import { ordinal } from "@/lib/leagues/rules";
+import LateAnswers from "../questions/late-answers";
 import Paper from "./paper";
 import RefreshAt from "./refresh-at";
 import Results from "./results";
@@ -134,6 +135,7 @@ async function ThisWeek({ access }: { access: ScheduleAccess }) {
           title="Results at 10 PM"
           detail={`You answered ${next.answered} of ${next.count} questions. You see your mark, your place and every solution when the championship closes.`}
         />
+        <LateAnswers id={`championship ${next.friday} ${roll}`} />
         <RefreshAt at={next.closesAt + GRACE + 1000} serverNow={next.now} />
       </>
     );

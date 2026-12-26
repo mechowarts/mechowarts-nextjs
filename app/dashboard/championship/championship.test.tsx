@@ -20,6 +20,7 @@ import {
 import { HELD, timesOf } from "@/lib/championship/rules";
 import { settleDue } from "@/lib/championship/settle";
 import { serverClock } from "@/lib/use-server-time";
+import SendWaiting from "../questions/send-waiting";
 import { papers } from "../questions/use-answers";
 import ChampionshipPage from "./page";
 import Paper from "./paper";
@@ -114,6 +115,7 @@ it("starts once, however often they press", async () => {
   expect(startChampionship).toHaveBeenCalledTimes(1);
 });
 
+const roll = "2408901";
 const choice = (n: number, answer: string | null = null): PaperQuestion => ({
   n,
   kind: "choice",
@@ -125,7 +127,7 @@ const choice = (n: number, answer: string | null = null): PaperQuestion => ({
 const paper = (questions: PaperQuestion[], seconds = 1500) => (
   <Paper
     day={friday}
-    roll="2408901"
+    roll={roll}
     now={opensAt}
     endsAt={opensAt + seconds * 1000}
     closesAt={closesAt}
@@ -137,6 +139,12 @@ const pick = (n: number, name: string) =>
   within(screen.getAllByRole("listitem")[n - 1]).getByRole("radio", {
     name: new RegExp(name),
   });
+/** What an earlier page could not send. */
+const keep = (kept: [n: number, answers: string[]][], whose = roll) =>
+  localStorage.setItem(
+    "answers:championship 2027-01-01 " + whose,
+    JSON.stringify(kept),
+  );
 const lastSent = () => vi.mocked(saveAnswers).mock.lastCall?.[0].answers;
 const handIn = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(button("Hand in"));
@@ -155,6 +163,7 @@ it("saves each answer at once and says how many are empty", async () => {
   await user.click(pick(2, "Blue"));
   expect(saveAnswers).toHaveBeenLastCalledWith({
     day: friday,
+    roll,
     answers: [[2, "2"]],
   });
   expect(screen.getByText(/^2 of 3 answered/)).toBeTruthy();
@@ -163,7 +172,11 @@ it("saves each answer at once and says how many are empty", async () => {
   expect(dialog.textContent).toContain("1 of 3 questions is empty.");
   expect(submitChampionship).not.toHaveBeenCalled();
   await user.click(within(dialog).getByRole("button", { name: "Hand in" }));
-  expect(submitChampionship).toHaveBeenCalledWith({ day: friday, answers: [] });
+  expect(submitChampionship).toHaveBeenCalledWith({
+    day: friday,
+    roll,
+    answers: [],
+  });
   await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
 });
 
@@ -176,7 +189,7 @@ it("keeps answers without a connection and sends them again by itself", async ()
   await user.click(pick(2, "White"));
   expect(screen.getByRole("status").textContent).toContain("No connection.");
   expect(pick(1, "Green")).toHaveProperty("checked", true);
-  expect(localStorage.getItem(KEPT)).toContain('[2,"3"]');
+  expect(localStorage.getItem(KEPT)).toContain('[2,["3"');
 
   online();
   await act(() => vi.advanceTimersByTimeAsync(4100));
@@ -189,12 +202,7 @@ it("keeps answers without a connection and sends them again by itself", async ()
 });
 
 it("brings back what a reload would lose, but not for someone else", async () => {
-  const keep = (roll: string) =>
-    localStorage.setItem(
-      "answers:championship 2027-01-01 " + roll,
-      JSON.stringify([[2, "2"]]),
-    );
-  keep("2408901");
+  keep([[2, ["2", ""]]]);
   render(paper([choice(1), choice(2)]));
   await act(async () => {});
   expect(pick(2, "Blue")).toHaveProperty("checked", true);
@@ -203,7 +211,7 @@ it("brings back what a reload would lose, but not for someone else", async () =>
   cleanup();
   papers.clear();
   server.clear();
-  keep("2408902");
+  keep([[2, ["2", ""]]], "2408902");
   render(paper([choice(1), choice(2)]));
   await act(async () => {});
   expect(pick(2, "Blue")).toHaveProperty("checked", false);
@@ -237,11 +245,86 @@ it("takes over what another device or another tab answered", async () => {
 
   // Another tab without a connection leaves its answer in the browser.
   offline();
-  localStorage.setItem(KEPT, JSON.stringify([[2, "0"]]));
+  keep([[2, ["0", ""]]]);
   act(
     () => void window.dispatchEvent(new StorageEvent("storage", { key: KEPT })),
   );
   expect(pick(2, "Red")).toHaveProperty("checked", true);
+});
+
+it("keeps a newer answer of another device", async () => {
+  // The server was last seen with these: 1 empty, 2 with "0", 3 with "0".
+  server.set(1, "3");
+  server.set(2, "0");
+  server.set(3, "2");
+  keep([
+    [1, ["1", ""]],
+    [2, ["1", "0"]],
+    // The first of the two arrived, but nobody heard that it did.
+    [3, ["1", "2", "0"]],
+  ]);
+  render(paper([choice(1), choice(2, "0"), choice(3, "0")]));
+  await vi.waitFor(() => expect(localStorage.getItem(KEPT)).toBeNull());
+  expect([...server]).toEqual([
+    [1, "3"],
+    [2, "1"],
+    [3, "1"],
+  ]);
+  expect(pick(1, "White")).toHaveProperty("checked", true);
+});
+
+it("sends what waits from any page, but never for someone else", async () => {
+  vi.useFakeTimers();
+  offline();
+  keep([[2, ["2", ""]]]);
+  keep([[1, ["1", ""]]], "2408902");
+  render(<SendWaiting roll={roll} />);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(server.size).toBe(0);
+  expect(localStorage.getItem(KEPT)).toContain('[2,["2"');
+  online();
+  act(() => void window.dispatchEvent(new Event("online")));
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect([...server]).toEqual([[2, "2"]]);
+  expect(saveAnswers).toHaveBeenLastCalledWith({
+    day: friday,
+    roll,
+    answers: [[2, "2"]],
+  });
+  expect(Object.keys(localStorage)).toEqual([
+    "answers:championship 2027-01-01 2408902",
+  ]);
+});
+
+it("forgets what came too late, and the page says how many", async () => {
+  mocks.now = opensAt + minutes(40);
+  vi.mocked(loadChampionship).mockResolvedValue({
+    ...times,
+    now: mocks.now,
+    state: "done",
+    count: 20,
+    answered: 18,
+    submitted: false,
+  });
+  vi.mocked(saveAnswers).mockImplementation(async ({ answers }) =>
+    answers.length
+      ? { ok: false, error: "The time is up.", stale: true }
+      : { ok: true, data: { now: mocks.now, answers: [] } },
+  );
+  keep([
+    [1, ["1", ""]],
+    [2, ["2", ""]],
+  ]);
+  await open();
+  render(<SendWaiting roll={roll} />);
+  const LATE = "2 answers from this device came too late and do not count.";
+  expect(await screen.findByText(LATE)).toBeTruthy();
+  expect(localStorage.getItem(KEPT)).toBeNull();
+  // Also after a reload.
+  cleanup();
+  papers.clear();
+  await open();
+  expect(screen.getByText(LATE)).toBeTruthy();
 });
 
 it("hands in together with what was still on its way", async () => {
@@ -253,6 +336,7 @@ it("hands in together with what was still on its way", async () => {
   await handIn(user);
   expect(submitChampionship).toHaveBeenCalledWith({
     day: friday,
+    roll,
     answers: [[1, "0"]],
   });
   expect(localStorage.getItem(KEPT)).toBeNull();
@@ -293,10 +377,12 @@ it.each(["The time is up.", "You have handed in your answers already."])(
     vi.mocked(saveAnswers).mockResolvedValue({ ok: false, error, stale: true });
     await user.click(pick(1, "Red"));
     expect(title()).toBe("Results at 10 PM");
-    expect(document.body.textContent).toContain(
-      error + " 1 answer from this page does not count.",
+    expect(document.body.textContent).toContain(error);
+    screen.getByText(
+      "1 answer from this device came too late and does not count.",
     );
     expect(localStorage.getItem(KEPT)).toBeNull();
+    await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
   },
 );
 

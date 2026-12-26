@@ -1,4 +1,4 @@
-import type { MockItem } from "@/db/schema";
+import type { MockItem, PaperRef } from "@/db/schema";
 import type { Piece } from "./formulas";
 
 /** What one answered report pays. The view `xp_daily` agrees with these. */
@@ -190,23 +190,28 @@ export const total = (items: Pick<MockItem, "got" | "outOf">[]) => ({
 export const examName = (exam: "final" | "ct") =>
   exam === "final" ? "Semester final" : "Class tests";
 
+type Asked = { papers?: PaperRef[]; askedIn?: number[] };
+
 /**
- * "Final 2019, 6(b)" for each paper it was in, then the years nobody knows more
- * about.
+ * The exams a question was in, newest first and finals before class tests. Of
+ * some, nobody knows more than the year.
  */
-export const askedWhere = ({
-  papers = [],
-  askedIn = [],
-}: {
-  papers?: { year: number; exam: "final" | "ct"; part: string }[];
-  askedIn?: number[];
-}) => [
-  ...papers.map(({ year, exam, part }) =>
-    [exam === "final" ? `Final ${year}` : `Class test ${year}`, part]
+export const examsOf = ({ papers = [], askedIn = [] }: Asked) =>
+  [
+    ...papers,
+    ...askedIn
+      .filter((year) => !papers.some((paper) => paper.year === year))
+      .map((year) => ({ year, exam: null, part: "" })),
+  ].sort(
+    (a, b) =>
+      b.year - a.year || Number(a.exam === "ct") - Number(b.exam === "ct"),
+  );
+
+/** "Final 2019, 6(b)" for each exam it was in, or only the year. */
+export const askedWhere = (question: Asked) =>
+  examsOf(question).map(({ year, exam, part }) =>
+    [exam && (exam === "final" ? "Final" : "Class test"), year]
       .filter(Boolean)
-      .join(", "),
-  ),
-  ...askedIn
-    .filter((year) => !papers.some((paper) => paper.year === year))
-    .map(String),
-];
+      .join(" ")
+      .concat(part && ", " + part),
+  );

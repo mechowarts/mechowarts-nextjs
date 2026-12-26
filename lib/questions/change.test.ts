@@ -262,8 +262,9 @@ it("imports written questions, and shows which rows are left out", async () => {
     { id, code: "EEE 2297", body: "Why is it laminated?" },
   ]);
   const row = { kind: "written", explanation: "Because.", marks: 3 };
+  const papers = [{ exam: "ct", year: 2023, part: "CT 1" }];
   const rows = [
-    { ...row, question: "What is slip?", askedIn: [2023] },
+    { ...row, question: "What is slip?", askedIn: [2021], papers },
     { ...row, question: "WHY is it laminated" },
     { ...row, question: "what is slip" },
     { ...row, question: "Old one", askedIn: [1998] },
@@ -308,6 +309,6 @@ it("imports written questions, and shows which rows are left out", async () => {
     ],
   });
   expect(added(questions)).toMatchObject([
-    [{ kind: "written", marks: 3, askedIn: [2023], body: "What is slip?" }],
+    [{ marks: 3, askedIn: [2021, 2023], papers, body: "What is slip?" }],
   ]);
 });

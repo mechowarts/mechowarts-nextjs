@@ -39,7 +39,7 @@ Until it opens, the page shows the topics it will cover, worked out by the same 
 
 - One attempt, 25 minutes, or until 10 PM if that comes first. Someone starting after 9:35 PM is told how long they have before they start.
 - The server decides the time. Each answer is saved when it is given. Saves are refused 5 seconds after the end.
-- Without a connection, the page keeps the answers, says so quietly and sends them again by itself. A reload returns to the same place. When handing in does not get through, it says so and waits for the student to try again.
+- Without a connection, the page keeps the answers, says so quietly and sends them again by itself. Every other page of the dashboard sends them too, but only those of the student who is signed in, and never over a newer answer from another device. What comes after the end is dropped, and the results say how many answers that were. A reload returns to the same place. When handing in does not get through, it says so and waits for the student to try again.
 - A second tab or device continues the same attempt. The page asks the server for everything that is saved when it opens, when the connection is back and when a phone wakes up, because Back can show an old copy of the page. Tabs of one browser share the answers that are still waiting.
 - When an attempt ended somewhere else, the page says why, and how many answers from it do not count.
 - Handing in asks first and says how many questions are empty. From then on it is done on Today too. After that the page says "Results at 10 PM" and shows no mark, so nobody can pass answers on.

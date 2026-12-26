@@ -1,13 +1,14 @@
 import { Check } from "lucide-react";
 import Gist from "@/app/dashboard/questions/gist";
 import type { LessonQuestion } from "@/lib/lessons/data";
+import { examsOf } from "@/lib/questions/marking";
 
 type Exam = "ct" | "final";
 
 /** Where a question of one kind of exam was asked, and what it was worth. */
 const about = ({ papers, marks }: LessonQuestion, exam: Exam) =>
   [
-    papers
+    examsOf({ papers })
       .filter((paper) => paper.exam === exam)
       .map(({ year, part }) =>
         exam === "ct" ? `${part}, ${year}` : `${year}, question ${part}`,

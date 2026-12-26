@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -236,6 +237,10 @@ it("ends with an answer on paper that students mark themselves", async () => {
   });
   press("Next: past questions");
   expect(screen.getByText("The past questions")).toBeTruthy();
+  // It starts at its top, although the button was at the end of the last one.
+  expect(shown.at(-1)).toBe(
+    screen.getByRole("list", { name: "Steps of this lesson" }),
+  );
 });
 
 it("says what was learned, and leads on to the next lesson", async () => {
@@ -309,7 +314,7 @@ it("builds three circuits, and saves them again when the network fails", async (
   const problem = await screen.findByRole("alert");
   expect(problem.textContent).toMatch(/could not reach/);
   // It is below the lesson, where nobody would look.
-  expect(shown.at(-1)?.contains(problem)).toBe(true);
+  await waitFor(() => expect(shown.at(-1)?.contains(problem)).toBe(true));
   press("Save it again");
   await result();
   expect(finishStep).toHaveBeenLastCalledWith({

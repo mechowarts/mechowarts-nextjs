@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TrendingUp } from "lucide-react";
-import { toast } from "sonner";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import Choice from "@/components/shared/choice";
-import NoticeToast from "@/components/shared/notice-toast";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -29,24 +26,39 @@ type Props = { level: string; courses: GradeCourse[]; saved?: Grades };
 
 export default function ResultSheet(props: Props) {
   const [open, setOpen] = useState(false);
+  const [earned, setEarned] = useState(0);
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button
-          variant="outline"
-          data-guide="add-results"
-          aria-label={
-            (props.saved ? "Change results of " : "Add results of ") +
-            props.level
-          }
-        >
-          {props.saved ? "Change" : "Add results"}
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="right" className="w-full sm:max-w-xl">
-        <ResultForm {...props} close={() => setOpen(false)} />
-      </SheetContent>
-    </Sheet>
+    <>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger asChild>
+          <Button
+            variant="outline"
+            data-guide="add-results"
+            className="justify-self-end sm:col-start-4"
+            aria-label={
+              (props.saved ? "Change results of " : "Add results of ") +
+              props.level
+            }
+          >
+            {props.saved ? "Change" : "Add results"}
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="right" className="w-full sm:max-w-xl">
+          <ResultForm
+            {...props}
+            onSaved={(xp) => {
+              setEarned(xp);
+              setOpen(false);
+            }}
+          />
+        </SheetContent>
+      </Sheet>
+      {/* Here and not in a toast, which would cover the new CGPA. */}
+      <p role="status" className="col-span-full text-base empty:hidden">
+        {!!earned &&
+          `You earned ${earned.toLocaleString("en-US")} XP for your CGPA.`}
+      </p>
+    </>
   );
 }
 
@@ -56,8 +68,8 @@ function ResultForm({
   level,
   courses,
   saved = {},
-  close,
-}: Props & { close: () => void }) {
+  onSaved,
+}: Props & { onSaved: (earned: number) => void }) {
   const action = useScheduleAction();
   const [chosen, setChosen] = useState(saved);
   const optional = courses.filter((course) => course.elective);
@@ -87,11 +99,7 @@ function ResultForm({
       return setTries(tries + 1);
     await action.run(
       () => saveResult({ level, grades: own }),
-      (data) => {
-        close();
-        // The page shows the CGPA itself.
-        if (data?.earned) announce(data.earned);
-      },
+      (data) => onSaved(data?.earned ?? 0),
     );
   }
 
@@ -171,15 +179,4 @@ function ResultForm({
       </div>
     </>
   );
-}
-
-function announce(earned: number) {
-  toast.custom((id) => (
-    <NoticeToast
-      icon={TrendingUp}
-      title={`You earned ${earned.toLocaleString("en-US")} XP`}
-      body="That is for your CGPA."
-      onDismiss={() => toast.dismiss(id)}
-    />
-  ));
 }

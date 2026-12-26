@@ -15,7 +15,7 @@ import type { Figure, PaperRef } from "@/db/schema";
 import { previewQuestion } from "@/lib/questions/community";
 import type { Drawn } from "@/lib/questions/formulas";
 import { letter } from "@/lib/questions/letter";
-import { askedWhere, manageHref } from "@/lib/questions/marking";
+import { askedWhere, examsOf, manageHref } from "@/lib/questions/marking";
 import type { ExamsInput } from "@/lib/questions/schema";
 import type { ActionResult } from "@/lib/schedule/types";
 import { counted } from "@/lib/schedule/names";
@@ -63,13 +63,13 @@ type Exam = {
   part: string;
 };
 
-function examsOf({ papers = [], askedIn = [] }: Partial<QuestionTexts>) {
-  const years = askedIn.filter((year) => !papers.some((p) => p.year === year));
-  return [
-    ...papers,
-    ...years.map((year) => ({ exam: "" as const, year, part: "" })),
-  ].map((exam, key): Exam => ({ ...exam, key, year: String(exam.year) }));
-}
+const typedExams = (texts: Partial<QuestionTexts>) =>
+  examsOf(texts).map(({ exam, year, part }, key): Exam => ({
+    key,
+    exam: exam ?? "",
+    year: String(year),
+    part,
+  }));
 
 /** Write a question, or change one whose answer is already open. In a sheet. */
 export default function QuestionForm({
@@ -101,7 +101,7 @@ export default function QuestionForm({
   const action = useScheduleAction();
   const [kind, setKind] = useState<Kind>(texts?.kind ?? "choice");
   const [figures, setFigures] = useState(texts?.figures ?? []);
-  const [exams, setExams] = useState(() => examsOf(texts ?? {}));
+  const [exams, setExams] = useState(() => typedExams(texts ?? {}));
   const [preview, setPreview] = useState<Drawn>();
   const [drawing, setDrawing] = useState(false);
   /** What somebody else saved while this was being written. */

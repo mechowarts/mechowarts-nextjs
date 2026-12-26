@@ -610,6 +610,7 @@ export async function loadMock(access: ScheduleAccess, id: string) {
   );
   return {
     id,
+    roll: mock.roll,
     title: mock.title,
     courseCode: mock.courseCode,
     over,

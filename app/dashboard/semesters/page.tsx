@@ -71,19 +71,17 @@ export default async function SemestersPage() {
                   {over ? "No results yet" : null}
                 </span>
               )}
-              <span className="flex justify-end sm:col-start-4">
-                {over ? (
-                  <ResultSheet
-                    level={level}
-                    courses={list}
-                    saved={grades.get(level)}
-                  />
-                ) : (
-                  <span className="text-muted-foreground text-sm">
-                    {level === current ? "Current" : "Later"}
-                  </span>
-                )}
-              </span>
+              {over ? (
+                <ResultSheet
+                  level={level}
+                  courses={list}
+                  saved={grades.get(level)}
+                />
+              ) : (
+                <span className="text-muted-foreground justify-self-end text-sm sm:col-start-4">
+                  {level === current ? "Current" : "Later"}
+                </span>
+              )}
             </li>
           );
         })}

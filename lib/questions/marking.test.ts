@@ -159,7 +159,16 @@ it("says where a question was asked, and leaves empty filters out", () => {
       ],
       askedIn: [2017, 2019, 2022],
     }),
-  ).toEqual(["Final 2019, 6(b)", "Class test 2022", "2017"]);
+  ).toEqual(["Class test 2022", "Final 2019, 6(b)", "2017"]);
+  const papers = [
+    { year: 2022, exam: "ct" as const, part: "CT 1" },
+    { year: 2022, exam: "final" as const, part: "" },
+  ];
+  expect(askedWhere({ papers, askedIn: [2022, 2024] })).toEqual([
+    "2024",
+    "Final 2022",
+    "Class test 2022, CT 1",
+  ]);
   expect(questionsHref({ course: "EEE 2297", topic: undefined, n: 2 })).toBe(
     "/dashboard/questions?course=EEE+2297&n=2",
   );

@@ -36,7 +36,10 @@ const example = (course: string, topic?: string) =>
         options: ["3", "4", "5", "6"],
         answer: "B",
         explanation: "Two and two make four.",
-        askedIn: [2019, 2023],
+        papers: [
+          { exam: "final", year: 2023, part: "6(b)" },
+          { exam: "ct", year: 2022, part: "CT 1 Q2" },
+        ],
       },
       {
         course,

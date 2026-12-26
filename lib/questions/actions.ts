@@ -294,6 +294,7 @@ export async function importQuestions(input: {
       good.push({
         ...columns(row.question),
         marks: row.marks,
+        papers: row.papers,
         topicKey,
         courseCode: row.course,
         writtenBy: rollOf(access),

@@ -47,6 +47,8 @@ export async function startChampionship() {
 
 const sent = z.object({
   day: z.iso.date(),
+  /** Whose answers they are. The page may be older than who is signed in. */
+  roll: z.string(),
   /** By the place in their own paper. An empty answer takes it back. */
   answers: z
     .array(z.tuple([z.int().min(1).max(PAPER_SIZE), z.string().trim().max(60)]))
@@ -73,6 +75,8 @@ async function keepAnswers(
   if (!read.success) throw new ActionError("That answer is too long.");
   const { day, answers } = read.data;
   const roll = rollOf(access);
+  if (read.data.roll !== roll)
+    throw new ActionError("Somebody else is signed in now.");
   const db = getScheduleDb();
   const [entry] = await db
     .select({

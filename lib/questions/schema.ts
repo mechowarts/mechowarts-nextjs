@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PaperRef } from "@/db/schema";
 import { optionOf } from "./letter";
 
 /** The first and last exam year a question can have. */
@@ -35,20 +36,31 @@ const marks = z
   .multipleOf(0.5, MARKS)
   .nullish();
 
+const PAPERS =
+  'Write each exam as { "exam": "final", "year": 2023, "part": "6(b)" }.';
+const PART = "Write the question number as text, such as 6(b).";
+
 /** The exams a question was in, one row each, and what it was worth. */
 export const examsInput = z
   .object({
     papers: z
       .array(
-        z.object({
-          /** Nothing when only the year is known. */
-          exam: z.enum(["final", "ct"], "Choose the exam.").nullable(),
-          year,
-          part: z
-            .string()
-            .trim()
-            .max(40, "The question number is longer than 40 letters."),
-        }),
+        z.object(
+          {
+            /** Nothing when only the year is known. */
+            exam: z
+              .enum(["final", "ct"], "The exam must be “final” or “ct”.")
+              .nullable(),
+            year,
+            part: z
+              .string(PART)
+              .trim()
+              .max(40, "The question number is longer than 40 letters.")
+              .default(""),
+          },
+          PAPERS,
+        ),
+        PAPERS,
       )
       .max(20, "Give at most 20 exams.")
       .refine(
@@ -139,6 +151,7 @@ const importRow = z.object(
     explanation: z.unknown().optional(),
     marks,
     askedIn: z.unknown().optional(),
+    papers: z.unknown().optional(),
   },
   "This row is not a question.",
 );
@@ -147,6 +160,7 @@ export type ImportRow = {
   course: string;
   topic: string | null;
   marks: number | null;
+  papers: PaperRef[];
   question: QuestionInput;
 };
 
@@ -193,10 +207,20 @@ export function readRow(row: unknown, course: string): ImportRow | string {
     askedIn: data.askedIn ?? undefined,
   });
   if (!question.success) return question.error.issues[0].message;
+  const exams = examsInput.safeParse({
+    papers: data.papers ?? [],
+    marks: data.marks,
+  });
+  if (!exams.success) return exams.error.issues[0].message;
+  const { papers, askedIn, marks } = exams.data;
   return {
     course: data.course?.trim() || course,
     topic: data.topic?.trim() || null,
-    marks: data.marks ?? null,
-    question: question.data,
+    marks,
+    papers,
+    question: {
+      ...question.data,
+      askedIn: once([...question.data.askedIn, ...askedIn]),
+    },
   };
 }

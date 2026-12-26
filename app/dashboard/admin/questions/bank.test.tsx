@@ -235,7 +235,7 @@ it("changes the exams a question was in, and its marks", async () => {
   vi.mocked(saveQuestion).mockResolvedValue({ ok: true });
   render(bank([question("one", "First")]));
   await user.click(button(/First/));
-  expect(screen.getByText(/Final 2019, 6\(b\) · 2023$/)).toBeTruthy();
+  expect(screen.getByText(/2023 · Final 2019, 6\(b\)$/)).toBeTruthy();
   await user.click(button("Show the answer"));
   await user.click(button("Edit"));
   // Only the year is known of the second one.

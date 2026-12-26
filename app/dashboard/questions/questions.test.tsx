@@ -45,6 +45,7 @@ vi.mock("@/lib/questions/community", () => ({
   keepQuestion: vi.fn(async () => ({ ok: true })),
   previewQuestion: vi.fn(),
 }));
+vi.mock("@/lib/championship/actions", () => ({}));
 vi.mock("@/lib/questions/mock", () => ({
   saveMockAnswers: vi.fn(),
   finishMock: vi.fn(async () => ({ ok: true })),
@@ -226,6 +227,7 @@ it("answers a report, or opens the question to fix it", async () => {
 
 const test: Mock = {
   id: "t1",
+  roll: "2408901",
   title: "Quick test",
   courseCode: "EEE 2297",
   over: false,
@@ -300,6 +302,31 @@ it("keeps answers without a connection and sends them by itself", async () => {
   expect(note()).toBe("");
 });
 
+it("says before finishing who marks it, and when", async () => {
+  const user = userEvent.setup();
+  const [quick, own] = test.questions;
+  const asked = async (questions: Mock["questions"]) => {
+    cleanup();
+    papers.clear();
+    render(<TestPaper test={{ ...test, questions }} />);
+    await user.click(button("Finish"));
+    return screen.getByRole("alertdialog").textContent;
+  };
+  const done = { ...quick, answer: "2" };
+  server.set(1, "2");
+  expect(await asked([done])).toContain("You see your marks and the solutions");
+  expect(await asked([own])).toContain("mark your written answers yourself");
+  expect(await asked([{ ...done, held: true }])).toContain("at 10 PM");
+});
+
+it("says in the result which answers came too late", () => {
+  localStorage.setItem("late:test t1 2408901", "2");
+  render(<TestResult test={{ ...test, over: true }} />);
+  expect(document.body.textContent).toContain(
+    "2 answers from this device came too late",
+  );
+});
+
 it("hands the paper in once when the time runs out", async () => {
   vi.useFakeTimers();
   render(<TestPaper test={{ ...test, endsAt: 2000 }} />);
@@ -336,7 +363,9 @@ it("lets a student give themselves marks, in halves", async () => {
       }}
     />,
   );
-  expect(screen.getByRole("heading", { name: "0 out of 5" })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Mark your answers" }),
+  ).toBeTruthy();
   await user.click(screen.getByRole("combobox", { name: "Your marks" }));
   await user.click(screen.getByRole("option", { name: "3.5 out of 4" }));
   expect(markOwnAnswer).toHaveBeenCalledWith({

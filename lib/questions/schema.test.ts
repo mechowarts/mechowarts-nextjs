@@ -35,6 +35,7 @@ it("reads a written question, with its marks", () => {
     course: "x",
     topic: "Torque",
     marks: 7.5,
+    papers: [],
     question: {
       kind: "written",
       body: "Derive the torque equation.",
@@ -53,6 +54,7 @@ it("reads a choice question written by hand", () => {
     course: "EEE 2297",
     topic: null,
     marks: null,
+    papers: [],
     question: {
       kind: "choice",
       body: "What is $2+2$?",
@@ -60,6 +62,29 @@ it("reads a choice question written by hand", () => {
       answerIndex: 1,
       explanation: "Count.",
       askedIn: [2019, 2023],
+    },
+  });
+});
+
+it("reads the exams of a question in a file", () => {
+  const papers = [
+    { exam: "ct", year: 2024, part: " CT 2 Q1(a) " },
+    { exam: "final", year: 2019 },
+    { exam: null, year: 2016 },
+  ];
+  expect(readRow({ ...written, papers, askedIn: [2023, 2019] }, "x")).toEqual({
+    course: "x",
+    topic: null,
+    marks: null,
+    papers: [
+      { exam: "ct", year: 2024, part: "CT 2 Q1(a)" },
+      { exam: "final", year: 2019, part: "" },
+    ],
+    question: {
+      kind: "written",
+      body: written.question,
+      explanation: written.explanation,
+      askedIn: [2016, 2019, 2023, 2024],
     },
   });
 });
@@ -104,6 +129,22 @@ it.each([
     { ...written, askedIn: Array.from({ length: 21 }, (_, i) => 2010 + i) },
     "Give at most 20 years.",
   ],
+  [
+    { ...written, papers: [{ exam: "midterm", year: 2023 }] },
+    "The exam must be “final” or “ct”.",
+  ],
+  [
+    { ...written, papers: [{ exam: "ct", year: 1998 }] },
+    "Exam years go from 2010 to 2100.",
+  ],
+  [
+    { ...written, papers: [{ exam: "ct", year: 2023, part: 6 }] },
+    "Write the question number as text, such as 6(b).",
+  ],
+  ...["Final 2023", ["Final 2023"]].map((papers): [object, string] => [
+    { ...written, papers },
+    'Write each exam as { "exam": "final", "year": 2023, "part": "6(b)" }.',
+  ]),
   [{ ...written, course: 2205 }, "Write the course as its code."],
   [{ ...written, topic: 3 }, "Write the topic as its name."],
   [{ ...number, unit: 3 }, "Write the unit as a word, such as V."],

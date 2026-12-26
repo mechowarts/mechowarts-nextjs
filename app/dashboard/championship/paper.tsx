@@ -6,12 +6,13 @@ import QuestionText from "@/components/questions/question-text";
 import ConfirmAction from "@/components/shared/confirm-action";
 import PageHeader from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { saveAnswers, submitChampionship } from "@/lib/championship/actions";
+import { submitChampionship } from "@/lib/championship/actions";
 import type { PaperQuestion } from "@/lib/championship/data";
 import { GRACE } from "@/lib/championship/rules";
+import LateAnswers from "../questions/late-answers";
 import { Options } from "../questions/question-card";
 import { isUnread, NumberField, TestBar } from "../questions/test-paper";
-import useAnswers from "../questions/use-answers";
+import useAnswers, { type PaperId } from "../questions/use-answers";
 import useTimeLeft from "../questions/use-time-left";
 import RefreshAt from "./refresh-at";
 
@@ -33,13 +34,13 @@ export default function Paper({
   questions: PaperQuestion[];
 }) {
   const router = useRouter();
-  const { answers, stuck, closed, handing, note, urgent, ...paper } =
+  const id: PaperId = `championship ${day} ${roll}`;
+  const { answers, stuck, closed, late, handing, note, urgent, ...paper } =
     useAnswers({
-      id: `championship ${day} ${roll}`,
+      id,
       saved: questions.map(({ n, answer }) => [n, answer ?? ""]),
       now,
-      save: (answers) => saveAnswers({ day, answers }),
-      finish: (answers) => submitChampionship({ day, answers }),
+      finish: (answers) => submitChampionship({ day, roll, answers }),
     });
   const left = useTimeLeft(endsAt, now);
   const over = left <= 0;
@@ -52,14 +53,13 @@ export default function Paper({
     const timer = setTimeout(() => void end(), 1000);
     return () => clearTimeout(timer);
   }, [over, stuck]);
-  // The page of the server says the rest, unless some answers were lost.
-  const handedIn = !!closed && !closed.lost;
+  // The page of the server says the rest.
   useEffect(() => {
-    if (!handedIn) return;
+    if (!closed) return;
     // Next is still busy with the action itself here.
     const timer = setTimeout(() => router.refresh());
     return () => clearTimeout(timer);
-  }, [handedIn, router]);
+  }, [closed, router]);
 
   if (closed || over)
     return (
@@ -68,13 +68,14 @@ export default function Paper({
           eyebrow={over ? "Your time is up" : "Your answers are in"}
           title="Results at 10 PM"
           detail={
-            closed?.lost
-              ? `${closed.reason} ${closed.lost === 1 ? "1 answer from this page does" : closed.lost + " answers from this page do"} not count.`
+            closed && late
+              ? closed
               : stuck
                 ? "There is no connection. The page keeps trying to send your last answers."
                 : "Your answers are saved."
           }
         />
+        <LateAnswers id={id} />
         <RefreshAt at={closesAt + GRACE + 1000} serverNow={now} />
       </>
     );

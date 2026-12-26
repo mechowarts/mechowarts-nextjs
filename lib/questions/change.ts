@@ -14,6 +14,7 @@ import type { ScheduleAccess } from "@/lib/schedule/access";
 import { ActionError, errorCode } from "@/lib/schedule/run-action";
 import { questionCourses } from "./data";
 import { figuresIn, formulaIssue } from "./formulas";
+import { examsOf } from "./marking";
 import { figureList, questionInput, type QuestionInput } from "./schema";
 
 export type Tx = Parameters<
@@ -125,13 +126,16 @@ export function contentOf(row: QuestionContent): QuestionContent {
   };
 }
 
-/** The database can hand back the keys of an object in another order. */
+/**
+ * The database can hand back the keys of an object in another order, and the
+ * form shows the exams newest first.
+ */
 function print(content: QuestionContent) {
   const { figures, papers, ...rest } = contentOf(content);
   return JSON.stringify([
     rest,
     figures.map((f) => [f.name, f.id, f.alt]),
-    papers?.map((p) => [p.year, p.exam, p.part]),
+    papers && examsOf({ papers }).map((p) => [p.year, p.exam, p.part]),
   ]);
 }
 

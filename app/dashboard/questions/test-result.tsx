@@ -15,6 +15,7 @@ import type {
   Solution,
 } from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
+import LateAnswers from "./late-answers";
 import { About, NumberAnswer, Options } from "./question-card";
 import { FixNotice, ReportAnswer, ReportMistake } from "./report";
 import SaveButton from "./save-button";
@@ -27,18 +28,21 @@ export default function TestResult({ test }: { test: Mock }) {
       <PageHeader
         eyebrow={test.title}
         title={
-          marks
-            ? `${marks.got} out of ${marks.outOf}`
-            : "Your marks come at 10 PM"
+          !marks
+            ? "Your marks come at 10 PM"
+            : marks.left === test.questions.length
+              ? "Mark your answers"
+              : `${marks.got} out of ${marks.outOf}`
         }
         detail={
           !marks
             ? "Tonight’s championship covers this course. When it is over, you see your marks and the solutions here."
             : marks.left
-              ? `Read the solutions and mark your own answers. ${marks.left} left.`
+              ? `Read each solution and give your answer its marks. ${marks.left} left.`
               : "Read the solutions of the ones that went wrong. A new test brings them back."
         }
       />
+      <LateAnswers id={`test ${test.id} ${test.roll}`} />
       <ol className="divide-line border-line grid grid-cols-1 divide-y border-y">
         {test.questions.map((question, i) => (
           <SolvedQuestion

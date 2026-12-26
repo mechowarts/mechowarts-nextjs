@@ -711,6 +711,8 @@ function Tests({ rows }: { rows: MockRow[] }) {
               <span className="text-action font-semibold">Still open</span>
             ) : !marks ? (
               <span className="text-muted-foreground">Marks at 10 PM</span>
+            ) : marks.left === count ? (
+              <span className="text-muted-foreground">Mark your answers</span>
             ) : (
               <>
                 <span className="block font-semibold">

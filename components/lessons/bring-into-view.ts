@@ -16,11 +16,13 @@ export function bringIntoView(element: Element | null) {
 export const ABOVE_TABS = "scroll-mb-24 lg:scroll-mb-8";
 
 /**
- * For a place below the lesson, which fills a laptop screen. It comes into view
- * as soon as there is something new in it.
+ * For a place that is out of sight when it matters, because a lesson fills the
+ * screen. It comes into view as soon as there is something new in it.
  */
 export function useInView(news: unknown) {
-  const ref = useRef<HTMLDivElement & HTMLParagraphElement>(null);
+  const ref = useRef<HTMLDivElement & HTMLParagraphElement & HTMLOListElement>(
+    null,
+  );
   useEffect(() => {
     if (news) bringIntoView(ref.current);
   }, [news]);

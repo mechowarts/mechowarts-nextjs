@@ -251,7 +251,7 @@ export default function QuestionBank({
                       {about(
                         item,
                         item.askedIn.length
-                          ? ["asked in " + item.askedIn.join(", ")]
+                          ? ["asked in " + item.askedIn.toReversed().join(", ")]
                           : [],
                       )}
                     </span>

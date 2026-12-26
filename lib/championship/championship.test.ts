@@ -293,8 +293,8 @@ it("sends no answer, solution or original order before it closes", async () => {
   const sent = [
     await loadChampionship(access()),
     await startChampionship(),
-    await saveAnswers({ day: friday, answers: [[1, "0"]] }),
-    await submitChampionship({ day: friday, answers: [] }),
+    await saveAnswers({ day: friday, roll, answers: [[1, "0"]] }),
+    await submitChampionship({ day: friday, roll, answers: [] }),
   ];
   written();
   sent.push(await loadChampionship(access()));
@@ -375,7 +375,7 @@ it("writes one paper for the series, also when two start together", async () => 
 
 it("keeps an answer that arrives at 25:03, and refuses it at 25:10", async () => {
   written(entry(opensAt));
-  const input = { day: friday, answers: [[1, "0"]] } as const;
+  const input = { day: friday, roll, answers: [[1, "0"]] } as const;
   const save = (after: number) => {
     mocks.now = opensAt + minutes(25) + after;
     return saveAnswers({ ...input, answers: [[1, "0"]] });
@@ -401,6 +401,7 @@ it("saves the original option, and takes an emptied answer back", async () => {
   );
   await saveAnswers({
     day: friday,
+    roll,
     answers: [
       [4, "1"],
       [5, ""],
@@ -431,7 +432,7 @@ it("says everything that is saved, as it stands on their own paper", async () =>
   );
   expect(shown).toHaveLength(1);
   // Another tab or device asks without an answer of its own.
-  expect(await saveAnswers({ day: friday, answers: [] })).toEqual({
+  expect(await saveAnswers({ day: friday, roll, answers: [] })).toEqual({
     ok: true,
     data: { now: mocks.now, answers: shown },
   });
@@ -471,14 +472,27 @@ it.each([
 ])("refuses the answer %j", async (answers, error) => {
   written(entry(opensAt));
   expect(
-    await saveAnswers({ day: friday, answers: answers as [number, string][] }),
+    await saveAnswers({
+      day: friday,
+      roll: "2408901",
+      answers: answers as [number, string][],
+    }),
   ).toMatchObject({ ok: false, error });
+  expect(run("update championship_entries")).toEqual([]);
+});
+
+it("never takes the answers of someone who was signed in before", async () => {
+  written(entry(opensAt));
+  mocks.now = opensAt;
+  expect(
+    await saveAnswers({ day: friday, roll: "2408902", answers: [[1, "0"]] }),
+  ).toMatchObject({ ok: false, error: "Somebody else is signed in now." });
   expect(run("update championship_entries")).toEqual([]);
 });
 
 it("keeps nothing more once it is handed in, or was never started", async () => {
   written(entry(opensAt, { submittedAt: new Date(opensAt) }));
-  const save = () => saveAnswers({ day: friday, answers: [[1, "0"]] });
+  const save = () => saveAnswers({ day: friday, roll, answers: [[1, "0"]] });
   expect(await save()).toMatchObject({
     error: "You have handed in your answers already.",
     stale: true,

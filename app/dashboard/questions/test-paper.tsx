@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { countdown, notANumber, readNumber } from "@/lib/questions/marking";
-import { finishMock, saveMockAnswers } from "@/lib/questions/mock";
+import { finishMock } from "@/lib/questions/mock";
 import type { Mock } from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
 import { Options } from "./question-card";
@@ -78,10 +78,9 @@ export default function TestPaper({ test }: { test: Mock }) {
   const { id, now, endsAt } = test;
   const { answers, stuck, closed, handing, note, urgent, ...paper } =
     useAnswers({
-      id: "test " + id,
+      id: `test ${id} ${test.roll}`,
       saved: test.questions.map(({ n, answer }) => [n, answer ?? ""]),
       now,
-      save: (answers) => saveMockAnswers({ id, answers }),
       finish: (answers) => finishMock(id, answers),
     });
   const left = useTimeLeft(endsAt, now);
@@ -105,6 +104,11 @@ export default function TestPaper({ test }: { test: Mock }) {
   const unread = marked.filter(
     (q) => q.kind === "number" && isUnread(given(q), q.unit),
   ).length;
+  const next = test.questions.some((q) => q.held)
+    ? "Tonight’s championship covers this course, so your marks and the solutions come at 10 PM."
+    : marked.length < test.questions.length
+      ? "You see the solutions next, and mark your written answers yourself."
+      : "You see your marks and the solutions next.";
   return (
     <>
       <TestBar title={test.title} left={left} note={note} urgent={urgent}>
@@ -121,8 +125,7 @@ export default function TestPaper({ test }: { test: Mock }) {
                   : `${unread} answers can’t be read as a number.`),
             ]
               .filter(Boolean)
-              .join(" ") || "You see your marks and the solutions next.") +
-            " You can’t go back after this."
+              .join(" ") || next) + " You can’t go back after this."
           }
           confirm="Finish"
           onConfirm={() => void paper.handIn()}

@@ -3,7 +3,7 @@ const IS_DEV = new URL(self.location.href).searchParams.has("dev");
 const IS_SAFARI =
   /safari/i.test(self.navigator.userAgent) &&
   !/chrome|chromium|android/i.test(self.navigator.userAgent);
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `mechowarts-static-${VERSION}`;
 const OFFLINE_URL = "/offline";
 const OFFLINE_ASSETS = [

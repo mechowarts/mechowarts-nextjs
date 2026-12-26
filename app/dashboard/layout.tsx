@@ -11,6 +11,7 @@ import { studentRoll } from "@/lib/student-directory";
 import { activeTimer } from "@/lib/focus/data";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { guestMode } from "@/lib/guest-rules";
+import SendWaiting from "./questions/send-waiting";
 
 export const metadata = {
   title: { template: "%s | Mechowarts", default: "Mechowarts" },
@@ -49,6 +50,7 @@ export default async function DashboardLayout({
       defaultCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "1"}
     >
       {!guestMode() && <Presence />}
+      {access && <SendWaiting roll={access.studentId.slice(8)} />}
       <Toaster />
       {children}
       {timer && <FocusClock initial={timer} />}

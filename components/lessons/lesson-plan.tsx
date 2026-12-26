@@ -76,6 +76,9 @@ export default function LessonPlan({
   /** What was just finished, what it paid, and the topics it completed. */
   const [news, setNews] = useState<Finished & { step: Step }>();
   const result = useInView(news);
+  /** The step they went to. It starts at its top, also from a button below. */
+  const [opened, setOpened] = useState<Place>();
+  const steps = useInView(opened);
   /** What the server did not get, so that nobody has to do it twice. */
   const [unsaved, setUnsaved] = useState<() => void>();
   const action = useScheduleAction();
@@ -96,6 +99,7 @@ export default function LessonPlan({
   };
   const open = (place: Place) => {
     setAt(place);
+    setOpened(place);
     setNews(undefined);
   };
   const finished = news?.step === at;
@@ -104,9 +108,10 @@ export default function LessonPlan({
   return (
     <div className="lesson grid grid-cols-1 gap-6">
       <ol
+        ref={steps}
         data-guide="lesson-steps"
         aria-label="Steps of this lesson"
-        className="border-line flex border-b sm:gap-1"
+        className="border-line flex scroll-mt-4 border-b sm:gap-1"
       >
         {plan.map((place, i) => (
           // All of them fit on a phone, with the name below the number.

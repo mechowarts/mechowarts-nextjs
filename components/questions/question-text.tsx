@@ -48,7 +48,8 @@ export default function QuestionText({ pieces }: { pieces: Piece[] }) {
           className={
             piece.block
               ? "relative block overflow-x-auto overflow-y-hidden py-1 [&_.katex-display]:my-2"
-              : undefined
+              : // On a phone it can take two lines, and fractions would touch.
+                "[&_.katex-base:has(.mfrac,.mtable,.op-limits)]:my-1"
           }
           dangerouslySetInnerHTML={{ __html: piece.html }}
         />

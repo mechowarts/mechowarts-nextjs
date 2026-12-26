@@ -5,6 +5,7 @@ import { FEWEST_PLAYERS } from "@/lib/championship/marks";
 import { formatShortDate } from "@/lib/schedule/dates";
 import { cn } from "@/lib/utils";
 import { ordinal } from "@/lib/leagues/rules";
+import LateAnswers from "../questions/late-answers";
 import { ReportMistake } from "../questions/report";
 import SaveButton from "../questions/save-button";
 import { SolvedQuestion } from "../questions/test-result";
@@ -46,6 +47,7 @@ export default function Results({
             : took
         }
       />
+      {own && <LateAnswers id={`championship ${day} ${roll}`} />}
       {!!correct?.changed && (
         <MarkAgain championship={id} changed={correct.changed} />
       )}

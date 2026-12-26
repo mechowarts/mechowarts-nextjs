@@ -36,7 +36,7 @@ These follow Chorcha, which lets students read a paper before taking it, filter 
 | Written    | 3, 5 or 8 written questions with their own marks (4 if unknown) | 2.5 minutes a mark, up to 3 hours |
 | Past paper | Every question of one semester final                            | 2.5 minutes a mark, up to 3 hours |
 
-New questions come first, then the ones that went wrong. A student has one running test at a time. The server decides the time. Each answer is saved when it is given, and is refused 5 seconds after the end. Without a connection the answers wait on the device, and coming back to a running test shows the newest ones, as in the championship. While a championship covers the course, a finished test says that its marks come at 10 PM. A test that ran out is marked when it is next opened. Students give their own marks for written answers, in halves. Nobody else sees a test, and it earns no XP, because students mark part of it themselves.
+New questions come first, then the ones that went wrong. A student has one running test at a time. The server decides the time. Each answer is saved when it is given, and is refused 5 seconds after the end. Without a connection the answers wait on the device until any page of the dashboard can send them, and coming back to a running test shows the newest ones, as in the championship. While a championship covers the course, a finished test says that its marks come at 10 PM. A test that ran out is marked when it is next opened. Students give their own marks for written answers, in halves. Nobody else sees a test, and it earns no XP, because students mark part of it themselves.
 
 ## Reports and fixes
 

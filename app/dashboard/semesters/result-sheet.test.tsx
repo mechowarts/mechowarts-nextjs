@@ -62,6 +62,16 @@ it("goes to the grade that is missing, and is quiet once it is there", async () 
   });
 });
 
+it("says in the list what it paid", async () => {
+  saveResult.mockResolvedValue({ ok: true, data: { earned: 2540 } });
+  render(
+    <ResultSheet level="4-1" courses={[course("A")]} saved={{ A: "A" }} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Change results/ }));
+  await save();
+  expect(await screen.findByText(/You earned 2,540 XP/)).toBeTruthy();
+});
+
 it("asks for the optional course too", async () => {
   render(
     <ResultSheet
