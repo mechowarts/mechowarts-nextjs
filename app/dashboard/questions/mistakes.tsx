@@ -1,27 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import QuestionText from "@/components/questions/question-text";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import ConfirmAction from "@/components/shared/confirm-action";
 import { Button } from "@/components/ui/button";
 import { undoFix } from "@/lib/questions/community";
-import type { Piece } from "@/lib/questions/formulas";
-import { questionHref, reasons, type Reason } from "@/lib/questions/marking";
+import { reasons, type Reason } from "@/lib/questions/marking";
 import type { Mistakes } from "@/lib/questions/practice";
-
-/** The start of a question, as a link to all of it. */
-function Gist({ id, body }: { id: string; body: Piece[] }) {
-  return (
-    <Link
-      href={questionHref(id)}
-      className="line-clamp-2 text-base wrap-anywhere after:absolute after:inset-0 [&_.katex-display]:my-0! [&_.katex-display]:text-left!"
-    >
-      <QuestionText pieces={body} />
-    </Link>
-  );
-}
+import Gist from "./gist";
 
 /** What students reported in their semester, and what was fixed lately. */
 export default function MistakeList({ open, fixes }: Mistakes) {

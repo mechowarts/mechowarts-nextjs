@@ -6,6 +6,9 @@ export const FIX_XP = 30;
 /** How many of each still pay in one day. */
 export const PAID_A_DAY = 5;
 
+/** How many questions one page has when reading them all. */
+export const MOST_READ = 20;
+
 export const QUESTIONS = "/dashboard/questions";
 export const questionHref = (id: string) => `${QUESTIONS}?question=${id}`;
 export const testHref = (id: string) => `${QUESTIONS}?test=${id}`;

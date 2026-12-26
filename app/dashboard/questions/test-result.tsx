@@ -10,6 +10,7 @@ import type { Mock } from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
 import { About, NumberAnswer, Options } from "./question-card";
 import { FixNotice, ReportMistake } from "./report";
+import SaveButton from "./save-button";
 
 /** A finished test: the marks, and the solution of every question. */
 export default function TestResult({ test }: { test: Mock }) {
@@ -75,7 +76,10 @@ export default function TestResult({ test }: { test: Mock }) {
               </details>
             )}
             <FixNotice question={question} />
-            <ReportMistake question={question} />
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+              <ReportMistake question={question} />
+              <SaveButton question={question} />
+            </div>
           </li>
         ))}
       </ol>

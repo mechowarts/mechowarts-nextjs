@@ -6,9 +6,11 @@ import {
   desc,
   eq,
   gt,
+  ilike,
   inArray,
   isNotNull,
   ne,
+  or,
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
@@ -19,6 +21,7 @@ import {
   questionFixes,
   questionReports,
   questions,
+  questionSaves,
   questionTries,
 } from "@/db/schema";
 import type { ScheduleAccess } from "@/lib/schedule/access";
@@ -82,6 +85,9 @@ export async function courseQuestions(access: ScheduleAccess, code: string) {
         topicKey: questions.topicKey,
         papers: questions.papers,
         right: questionTries.right,
+        triedAt: questionTries.triedAt,
+        saved: questionSaves.saved,
+        savedAt: questionSaves.changedAt,
       })
       .from(questions)
       .leftJoin(
@@ -89,6 +95,13 @@ export async function courseQuestions(access: ScheduleAccess, code: string) {
         and(
           eq(questionTries.questionId, questions.id),
           eq(questionTries.roll, rollOf(access)),
+        ),
+      )
+      .leftJoin(
+        questionSaves,
+        and(
+          eq(questionSaves.questionId, questions.id),
+          eq(questionSaves.roll, rollOf(access)),
         ),
       )
       .where(and(eq(questions.courseCode, code), inUse))
@@ -142,6 +155,40 @@ export function inPaper(rows: Row[], paper: string) {
     .sort((a, b) => part(a)!.localeCompare(part(b)!, "en", { numeric: true }));
 }
 
+/** The two kinds a student can choose: marked for them, or by them. */
+export const isQuick = (row: Pick<Row, "kind">) => row.kind !== "written";
+
+/**
+ * The questions of one list. What was wrong or saved when the list was opened
+ * (`since`) stays in it, so its numbers don't move while someone works on it.
+ */
+export function pickRows(
+  rows: Row[],
+  topics: { key: string }[],
+  {
+    topic,
+    paper,
+    view,
+    since = NaN,
+  }: { topic?: string; paper?: string; view?: string; since?: number },
+) {
+  if (paper) return inPaper(rows, paper);
+  if (topic === "other") {
+    const known = new Set(topics.map(({ key }) => key));
+    return rows.filter((row) => !row.topicKey || !known.has(row.topicKey));
+  }
+  if (topic) {
+    const chosen = topics.find(({ key }) => topicId(key) === topic);
+    return rows.filter((row) => chosen && row.topicKey === chosen.key);
+  }
+  const after = (at: Date | null) => !!at && at.getTime() > since;
+  if (view === "wrong")
+    return rows.filter((row) => row.right === false || after(row.triedAt));
+  if (view === "saved")
+    return rows.filter((row) => row.saved || after(row.savedAt));
+  return rows;
+}
+
 const topicName = (course: { syllabus: string }, key: string | null) =>
   topicsOf(course)
     .find((topic) => topic.key === key)
@@ -182,6 +229,7 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
           syllabus: curriculum.syllabus,
         },
         right: questionTries.right,
+        saved: questionSaves.saved,
       })
       .from(questions)
       .innerJoin(curriculum, eq(curriculum.code, questions.courseCode))
@@ -190,6 +238,13 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
         and(
           eq(questionTries.questionId, questions.id),
           eq(questionTries.roll, roll),
+        ),
+      )
+      .leftJoin(
+        questionSaves,
+        and(
+          eq(questionSaves.questionId, questions.id),
+          eq(questionSaves.roll, roll),
         ),
       )
       .where(inArray(questions.id, ids)),
@@ -213,7 +268,7 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
   return ids.flatMap((id) => {
     const row = byId.get(id);
     if (!row) return [];
-    const { question, course, right } = row;
+    const { question, course, right, saved } = row;
     return [
       {
         row: question,
@@ -236,6 +291,7 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
             ) ?? null,
           /** How it went last time. Nothing when it was never tried. */
           right,
+          saved: !!saved,
           reports: reports
             .filter((report) => report.questionId === id)
             .map(({ roll: by, reason, note }) => ({
@@ -262,6 +318,10 @@ export async function loadQuestion(access: ScheduleAccess, id: string) {
   return view && open.has(view.course.code) ? view : null;
 }
 
+/** Several questions to read, in the order of `ids`. */
+export const loadQuestions = async (access: ScheduleAccess, ids: string[]) =>
+  (await questionViews(access, ids)).map(({ view }) => view);
+
 /** The start of a text without its marks, for one line in a list. */
 export const gist = (pieces: Piece[]): Piece[] =>
   pieces.filter(
@@ -271,6 +331,74 @@ export const gist = (pieces: Piece[]): Piece[] =>
       "bold" in piece ||
       ("code" in piece && !piece.block),
   );
+
+const MOST_FOUND = 50;
+
+/**
+ * Questions they may open that have all the words, in their text or in the name
+ * of their topic. Those of `course` come first.
+ */
+export async function searchQuestions(
+  access: ScheduleAccess,
+  text: string,
+  course: string,
+) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  if (!words.length) return { found: [], more: false };
+  const db = getScheduleDb();
+  const codes = [...(await openCourses(access))];
+  const courses = await db
+    .select({ code: curriculum.code, syllabus: curriculum.syllabus })
+    .from(curriculum)
+    .where(inArray(curriculum.code, codes));
+  const names = new Map(
+    courses.flatMap((course) =>
+      topicsOf(course).map(({ key, text }) => [key, text.replace(/\.$/, "")]),
+    ),
+  );
+  const keys = [...names]
+    .filter(([, name]) =>
+      words.every((word) => name.toLowerCase().includes(word)),
+    )
+    .map(([key]) => key);
+  const rows = await db
+    .select({
+      id: questions.id,
+      body: questions.body,
+      topicKey: questions.topicKey,
+      course: curriculum.title,
+    })
+    .from(questions)
+    .innerJoin(curriculum, eq(curriculum.code, questions.courseCode))
+    .where(
+      and(
+        inUse,
+        inArray(questions.courseCode, codes),
+        or(
+          and(
+            ...words.map((word) =>
+              ilike(questions.body, `%${word.replace(/[\\%_]/g, "\\$&")}%`),
+            ),
+          ),
+          inArray(questions.topicKey, keys),
+        ),
+      ),
+    )
+    .orderBy(
+      desc(sql`${questions.courseCode} = ${course}`),
+      desc(sql`jsonb_array_length(${questions.papers})`),
+      asc(questions.id),
+    )
+    .limit(MOST_FOUND + 1);
+  return {
+    found: rows.slice(0, MOST_FOUND).map(({ body, topicKey, ...row }) => ({
+      ...row,
+      topic: names.get(topicKey ?? "") ?? null,
+      body: gist(drawFormulas(body)),
+    })),
+    more: rows.length > MOST_FOUND,
+  };
+}
 
 async function names() {
   const people = new Map(

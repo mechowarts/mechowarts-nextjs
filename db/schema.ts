@@ -947,6 +947,24 @@ export const questionTries = pgTable(
   },
   (t) => [primaryKey({ columns: [t.roll, t.questionId] })],
 );
+/**
+ * What a student saved to come back to. A question that was taken off the list
+ * keeps its row, so a list that is open doesn't shift under them.
+ */
+export const questionSaves = pgTable(
+  "question_saves",
+  {
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    roll: varchar("roll", { length: 7 }).notNull(),
+    saved: boolean("saved").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roll, t.questionId] })],
+);
 /** One question of a mock test. `got` stays empty until it is marked. */
 export type MockItem = {
   id: string;

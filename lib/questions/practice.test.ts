@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { inPaper, paperId, papersOf, topicId } from "./practice";
+import { inPaper, paperId, papersOf, pickRows, topicId } from "./practice";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ getScheduleDb: vi.fn() }));
@@ -10,7 +10,16 @@ const row = (
   id: string,
   papers: { year: number; exam: "final" | "ct"; part: string }[],
   right: boolean | null = null,
-) => ({ id, kind: "written" as const, topicKey: null, papers, right });
+) => ({
+  id,
+  kind: "written" as const,
+  topicKey: null as string | null,
+  papers,
+  right,
+  triedAt: null as Date | null,
+  saved: null as boolean | null,
+  savedAt: null as Date | null,
+});
 const rows = [
   row("a", [{ year: 2019, exam: "final", part: "10(a)" }], false),
   row("b", [
@@ -43,4 +52,38 @@ it("tells two topics with the same words apart", () => {
   const key = "a26744c0259a6a72c46d5ca23898c3badd66fa3e";
   expect(topicId(key + "-0")).toBe("a26744c0-0");
   expect(topicId(key + "-1")).not.toBe(topicId(key + "-0"));
+});
+
+const ids = (list: { id: string }[]) => list.map(({ id }) => id).join("");
+
+it("keeps a list as it was while someone works on it", () => {
+  const since = 1000;
+  const list = [
+    { ...row("a", [], false), triedAt: new Date(500) },
+    { ...row("b", [], true), triedAt: new Date(500) },
+    // Wrong when the list was opened, right since then.
+    { ...row("c", [], true), triedAt: new Date(2000) },
+    { ...row("d", []), saved: true, savedAt: new Date(500) },
+    { ...row("e", []), saved: false, savedAt: new Date(500) },
+    // Taken off the list while it was open.
+    { ...row("f", []), saved: false, savedAt: new Date(2000) },
+  ];
+  expect(ids(pickRows(list, [], { view: "wrong", since }))).toBe("ac");
+  expect(ids(pickRows(list, [], { view: "saved", since }))).toBe("df");
+  // Opened again later, or without a time.
+  expect(ids(pickRows(list, [], { view: "wrong", since: 3000 }))).toBe("a");
+  expect(ids(pickRows(list, [], { view: "saved" }))).toBe("d");
+});
+
+it("finds a topic, and what belongs to none", () => {
+  const key = "a26744c0259a6a72c46d5ca23898c3badd66fa3e-0";
+  const list = [
+    { ...row("a", []), topicKey: key },
+    row("b", []),
+    { ...row("c", []), topicKey: "gone-0" },
+  ];
+  expect(ids(pickRows(list, [{ key }], { topic: topicId(key) }))).toBe("a");
+  expect(ids(pickRows(list, [{ key }], { topic: "other" }))).toBe("bc");
+  expect(ids(pickRows(list, [{ key }], { topic: "nothing" }))).toBe("");
+  expect(ids(pickRows(list, [{ key }], { view: "all" }))).toBe("abc");
 });

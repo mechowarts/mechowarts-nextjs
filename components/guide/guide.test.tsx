@@ -39,6 +39,7 @@ it("has a guide of up to four steps for every page in the menu", () => {
     ...names,
     "Course",
     "One question",
+    "Reading questions",
     "Open notes",
     "Chat",
   ]) {
@@ -56,6 +57,7 @@ it("names the guide and picks a hint from the address", () => {
   const bank = "/dashboard/questions?course=EEE+2297";
   expect(guideName(bank + "&view=mistakes")).toBe("Question bank");
   expect(guideName(bank + "&topic=a&n=2")).toBe("One question");
+  expect(guideName(bank + "&topic=a&read=1")).toBe("Reading questions");
   // Nothing may cover a test while its time runs.
   expect(guides[guideName("/dashboard/questions?test=1")]).toBeUndefined();
   expect(guideName("/dashboard/schedule/exam-schedule?board=test")).toBe(

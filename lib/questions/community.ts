@@ -1,5 +1,5 @@
 "use server";
-import { and, count, eq, gte, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getScheduleDb } from "@/db";
 import {
@@ -7,6 +7,7 @@ import {
   questionFixes,
   questionReports,
   questions,
+  questionSaves,
   questionTries,
 } from "@/db/schema";
 import { ActionError, runAction } from "@/lib/schedule/run-action";
@@ -23,8 +24,8 @@ import {
 } from "./change";
 import { topicsOf } from "./data";
 import { drawFormulas } from "./formulas";
-import { isRight, readNumber } from "./marking";
-import { solutionOf } from "./practice";
+import { isRight, MOST_READ, readNumber } from "./marking";
+import { solutionOf, type Solution } from "./practice";
 import { openCourses } from "./semester";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 
@@ -88,6 +89,37 @@ export async function rateQuestion(input: { id: string; right: boolean }) {
     if (question.kind !== "written")
       throw new ActionError("This question is marked for you.");
     await remember(rollOf(access), question.id, input.right === true);
+    return undefined;
+  });
+}
+
+/** Opens solutions for someone who only reads. That is not an attempt. */
+export async function openSolutions(ids: string[]) {
+  return runAction(async (access) => {
+    const wanted = read(z.array(questionId).min(1).max(MOST_READ), ids);
+    const rows = await getScheduleDb()
+      .select()
+      .from(questions)
+      .where(inArray(questions.id, wanted));
+    const open = await openCourses(access);
+    return rows
+      .filter((row) => open.has(row.courseCode))
+      .map((row): [string, Solution] => [row.id, solutionOf(row)]);
+  });
+}
+
+/** Keeps a question to come back to, or takes it off that list. */
+export async function saveQuestion(input: { id: string; saved: boolean }) {
+  return runAction(async (access) => {
+    const { id } = await findQuestion(access, input.id);
+    const saved = input.saved === true;
+    await getScheduleDb()
+      .insert(questionSaves)
+      .values({ questionId: id, roll: rollOf(access), saved })
+      .onConflictDoUpdate({
+        target: [questionSaves.roll, questionSaves.questionId],
+        set: { saved, changedAt: sql`now()` },
+      });
     return undefined;
   });
 }

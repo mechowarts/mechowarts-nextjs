@@ -79,7 +79,7 @@ Five places, with the same names everywhere. A sidebar on desktop and a bar at t
 | -------- | ----------------------------------------------------------------------------------- |
 | Today    | The next thing to do, classes today, the machine, focus days                        |
 | Courses  | Theories, Sessionals, Notes and All semesters, with a page for each course and note |
-| Practice | The focus timer, leagues and stats                                                  |
+| Practice | The focus timer, the question bank, leagues and stats                               |
 | Calendar | The class routine and all exams                                                     |
 | People   | Students, teachers and staff                                                        |
 
@@ -119,6 +119,7 @@ Profile is not in the list, because your own picture opens it. It holds your det
 - **Class row:** time, course name, code and room, then the teachers.
 - **Question list:** one row for each question, with its formulas drawn, its topic and the years it was asked. Answers are never in the list. A row opens a side panel, where seeing the answer is its own step.
 - **Question to practise:** where it was asked in one quiet line, the question at reading size, then one button. The solution opens below it, never beside it. Drawings sit on white in both themes, and open on their own to zoom in.
+- **Questions to read:** the whole paper or topic under each other, numbered, with one button that stays on top to open or close every solution. Each question keeps its own small buttons below it: solution, save, report.
 - **Running test:** the name, the time left and Finish stay on top while the questions scroll. No guide opens over it.
 - **Dialog and side panel:** one shared height limit, 88% of the screen, with the actions always visible. Full screen on phones.
 - **Select, card, badge and table:** use the shared component in `components/ui/`. Do not style a raw element. For a simple list of options use `Choice`, which also shows its value while the page loads. A lint rule blocks raw selects, custom text sizes and capital letter labels.

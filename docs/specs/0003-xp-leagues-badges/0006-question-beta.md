@@ -2,7 +2,7 @@
 
 ## Summary
 
-Every student can practise the questions of past papers, take mock tests, report a mistake and fix what others reported. Finding and fixing mistakes earns XP. Nobody has to check the bank first: students do it together while they use it. This part covers **AC-22** to **AC-27**.
+Every student can practise the questions of past papers, take mock tests, report a mistake and fix what others reported. Finding and fixing mistakes earns XP. Nobody has to check the bank first: students do it together while they use it. This part covers **AC-22** to **AC-29**.
 
 It comes before the championship. A championship needs answers that can be trusted, and this is how they get there.
 
@@ -16,7 +16,17 @@ It comes before the championship. A championship needs answers that can be trust
 
 ## Practice
 
-Questions are practised by topic, by past paper, or through the whole course, one at a time. The most asked ones of a topic come first. The number is in the address, so a reload stays in place, and a list opens at its first new question. The answer and solution are sent only after an attempt. `question_tries` keeps how the last attempt went, for that student alone.
+Questions are practised by topic, by past paper, or through the whole course, one at a time. The most asked ones of a topic come first. The number is in the address, so a reload stays in place, and a list opens at its first new question. The answer and solution are sent only after an attempt, or when a student who is reading asks for them. `question_tries` keeps how the last attempt went, for that student alone.
+
+## Reading, saving and searching
+
+- **Read them all** puts a whole topic, paper or course on one page, 20 questions at a time. Solutions are closed at first. They open one by one or all at once, and opening them there is not an attempt.
+- Both ways can show only quick or only written questions, each with its count.
+- **Saved** keeps questions to come back to, and **To try again** collects the ones that went wrong. Both are on the page of their course, for that student alone.
+- Such a list gets shorter while someone works on it. The address holds the time it was opened (`since`), and what left the list after that still shows, so its numbers stay the same.
+- **Search** looks through every course of their semester, in the text of a question and the name of its topic. Every word has to be there. The course that was open comes first, and it shows 50 at most.
+
+These follow Chorcha, which lets students read a paper before taking it, filter by kind, and bookmark questions.
 
 ## Mock tests
 
@@ -58,6 +68,7 @@ Both count in the series league and the department league.
 | `question_reports` | `question_id`, `roll`, `reason`, `note`, `state` (open, fixed, kept), `fix_id`, `closed_by`, `closed_at`, `reply`      |
 | `question_fixes`   | `question_id`, `roll`, `version`, `before`, `note`, `earns`, `undone_by`, `undone_at`                                  |
 | `question_tries`   | `question_id`, `roll`, `right`, `tried_at`                                                                             |
+| `question_saves`   | `question_id`, `roll`, `saved`, `changed_at`                                                                           |
 | `mock_tests`       | `roll`, `course_code`, `title`, `items` (question, marks, answer, marks given), `started_at`, `ends_at`, `finished_at` |
 
 `question_reports` here replaces the one planned in [0002](./0002-championship.md). `question_figures` replaces `question_images`.
@@ -70,6 +81,7 @@ Both count in the series league and the department league.
 - The page of a question or of a running test holds no answer.
 - Several answers saved at the same moment are all kept.
 - Nobody can open or answer another student's test.
+- Getting a question right in To try again doesn't move the next one into its place.
 
 ## Rationale
 

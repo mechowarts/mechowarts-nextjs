@@ -1,14 +1,18 @@
+import Form from "next/form";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search as SearchIcon } from "lucide-react";
 import EmptyNote from "@/components/shared/empty-note";
 import ListRow, { ListSection } from "@/components/shared/list-row";
 import PageHeader from "@/components/shared/page-header";
 import ProgressTrack from "@/components/shared/progress-track";
 import ViewLinks from "@/components/shared/view-links";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   examName,
   FIX_XP,
+  MOST_READ,
+  QUESTIONS,
   questionsHref,
   REPORT_XP,
   testHref,
@@ -18,13 +22,17 @@ import {
   countMistakes,
   courseQuestions,
   inPaper,
+  isQuick,
   listMocks,
   loadMistakes,
   loadMock,
   loadQuestion,
+  loadQuestions,
   paperId,
   papersOf,
+  pickRows,
   practiceCourses,
+  searchQuestions,
   topicId,
   type MockRow,
 } from "@/lib/questions/practice";
@@ -32,8 +40,10 @@ import { getScheduleAccess, type ScheduleAccess } from "@/lib/schedule/access";
 import { formatShortDate, todayInDhaka } from "@/lib/schedule/dates";
 import { requireStudent } from "@/lib/student-session";
 import CoursePicker from "./course-picker";
+import Gist from "./gist";
 import MistakeList from "./mistakes";
 import QuestionCard from "./question-card";
+import ReadList from "./read-list";
 import StartTest from "./start-test";
 import TestPaper from "./test-paper";
 import TestResult from "./test-result";
@@ -45,7 +55,14 @@ type Params = {
   view?: string;
   topic?: string;
   paper?: string;
+  /** Which one, when they come one at a time. */
   n?: string;
+  /** Which page, when all of them are read under each other. */
+  read?: string;
+  kind?: string;
+  /** When a list was opened that gets shorter while it is worked on. */
+  since?: string;
+  q?: string;
   question?: string;
   test?: string;
 };
@@ -67,7 +84,13 @@ export default async function QuestionsPage({
         <Test access={access} id={params.test} />
       ) : params.question ? (
         <OneQuestion access={access} id={params.question} />
-      ) : params.topic || params.paper || params.view === "all" ? (
+      ) : params.q?.trim() ? (
+        <Found
+          access={access}
+          course={params.course}
+          text={params.q.trim().slice(0, 80)}
+        />
+      ) : params.topic || params.paper || lists[params.view ?? ""] ? (
         <Practice access={access} params={params} />
       ) : (
         <Bank access={access} params={params} />
@@ -75,6 +98,13 @@ export default async function QuestionsPage({
     </div>
   );
 }
+
+/** Lists that are not a topic or a paper. */
+const lists: Record<string, string | undefined> = {
+  all: "All questions",
+  wrong: "Questions to try again",
+  saved: "Saved questions",
+};
 
 function Back({ href, children }: { href: string; children: string }) {
   return (
@@ -140,42 +170,79 @@ async function OneQuestion({
   );
 }
 
-/** One question after another, from a topic, a paper or a whole course. */
+/** One question after another, or all of them to read. */
 async function Practice({
   access,
-  params: { course = "", topic, paper, n },
+  params: { course = "", topic, paper, view, n, read, kind, since },
 }: {
   access: ScheduleAccess;
   params: Params;
 }) {
   const { title, topics, rows } = await courseQuestions(access, course);
   const chosen = topics.find((t) => topicId(t.key) === topic);
-  const known = new Set(topics.map((t) => t.key));
-  const list = paper
-    ? inPaper(rows, paper)
-    : topic === "other"
-      ? rows.filter((row) => !row.topicKey || !known.has(row.topicKey))
-      : topic
-        ? rows.filter((row) => chosen && row.topicKey === chosen.key)
-        : rows;
-  if (!list.length) return <Gone />;
-  const step = (to: number) =>
-    questionsHref({
-      course,
-      topic,
-      paper,
-      view: topic || paper ? undefined : "all",
-      n: to + 1,
-    });
-  const at = Math.min(list.length, Math.max(1, Math.trunc(Number(n)) || 1)) - 1;
-  const question = await loadQuestion(access, list[at].id);
-  if (!question) return <Gone />;
-  const page = paper && papersOf(rows).find((p) => paperId(p) === paper);
-  const name = page
-    ? `${examName(page.exam)} ${page.year}`
+  const every = pickRows(rows, topics, {
+    topic,
+    paper,
+    view,
+    since: Number(since ?? NaN),
+  });
+  const quick = every.filter(isQuick);
+  const written = every.filter((row) => !isQuick(row));
+  // A kind that isn't there shows all of them.
+  const only =
+    kind === "quick" && quick.length
+      ? kind
+      : kind === "written" && written.length
+        ? kind
+        : undefined;
+  const list = only === "quick" ? quick : only ? written : every;
+  if (!list.length)
+    return topic || paper || view === "all" ? (
+      <Gone />
+    ) : (
+      <EmptyNote
+        level="h1"
+        title={
+          view === "saved" ? "Nothing saved here" : "Nothing left to try again"
+        }
+        action={
+          <Button asChild>
+            <Link href={questionsHref({ course })}>{title}</Link>
+          </Button>
+        }
+      >
+        {view === "saved"
+          ? "Save a question from its page, and it waits for you here."
+          : "Questions you get wrong wait for you here."}
+      </EmptyNote>
+    );
+  const here = (more: Record<string, string | number | undefined>) =>
+    questionsHref({ course, topic, paper, view, since, kind: only, ...more });
+  const step = (to: number) => here({ n: to + 1 });
+  const whole = (value: string | undefined, most: number) =>
+    Math.min(most, Math.max(1, Math.trunc(Number(value)) || 1)) - 1;
+  const pages = Math.ceil(list.length / MOST_READ);
+  const page = whole(read, pages);
+  const at = whole(n, list.length);
+  const from = page * MOST_READ;
+  const shown = await loadQuestions(
+    access,
+    (read ? list.slice(from, from + MOST_READ) : [list[at]]).map(
+      ({ id }) => id,
+    ),
+  );
+  if (!shown.length) return <Gone />;
+  const source = paper && papersOf(rows).find((p) => paperId(p) === paper);
+  const name = source
+    ? `${examName(source.exam)} ${source.year}`
     : topic === "other"
       ? "Other questions"
-      : (chosen?.text.replace(/\.$/, "") ?? "All questions");
+      : (chosen?.text.replace(/\.$/, "") ?? lists[view ?? "all"]!);
+  const sorts = [
+    { label: "All", count: every.length, value: undefined },
+    { label: "Quick", count: quick.length, value: "quick" },
+    { label: "Written", count: written.length, value: "written" },
+  ];
   return (
     <>
       <div className="grid gap-4">
@@ -184,38 +251,169 @@ async function Practice({
         </Back>
         <div className="flex items-end justify-between gap-6">
           <h1 className="text-section min-w-0 wrap-anywhere">{name}</h1>
-          <p className="text-muted-foreground shrink-0 text-base tabular-nums">
-            {at + 1} of {list.length}
-          </p>
+          {!read && (
+            <p className="text-muted-foreground shrink-0 text-base tabular-nums">
+              {at + 1} of {list.length}
+            </p>
+          )}
         </div>
-        <ProgressTrack plain done={at + 1} total={list.length} />
+        {!read && <ProgressTrack plain done={at + 1} total={list.length} />}
+        <div className="flex flex-wrap justify-between gap-x-6 gap-y-3">
+          <ViewLinks
+            label="How to go through them"
+            guide="read-all"
+            links={[
+              {
+                label: "One at a time",
+                href: here({ n: read ? from + 1 : at + 1 }),
+                open: !read,
+              },
+              {
+                label: "Read them all",
+                href: here({
+                  read: read ? page + 1 : Math.floor(at / MOST_READ) + 1,
+                }),
+                open: !!read,
+              },
+            ]}
+          />
+          {!!quick.length && !!written.length && (
+            <ViewLinks
+              label="Kind of question"
+              links={sorts.map(({ label, count, value }) => ({
+                label: label + " " + count,
+                href: here({ kind: value, ...(read ? { read: 1 } : { n: 1 }) }),
+                open: only === value,
+              }))}
+            />
+          )}
+        </div>
       </div>
-      <QuestionCard
-        key={question.id + question.version}
-        question={question}
-        next={at + 1 < list.length ? step(at + 1) : undefined}
+      {read ? (
+        <>
+          <ReadList
+            key={[name, only, page].join()}
+            questions={shown}
+            first={from + 1}
+            total={list.length}
+          />
+          <Steps
+            back={page > 0 && here({ read: page })}
+            next={page + 1 < pages && here({ read: page + 2 })}
+          />
+        </>
+      ) : (
+        <>
+          <QuestionCard
+            key={shown[0].id + shown[0].version}
+            question={shown[0]}
+            next={at + 1 < list.length ? step(at + 1) : undefined}
+          />
+          <Steps
+            back={at > 0 && step(at - 1)}
+            next={at + 1 < list.length && step(at + 1)}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+function Steps({ back, next }: { back: string | false; next: string | false }) {
+  if (!back && !next) return null;
+  return (
+    <nav
+      aria-label="Questions"
+      className="border-line flex justify-between gap-4 border-t pt-4"
+    >
+      {back ? (
+        <Button asChild variant="ghost">
+          <Link href={back}>
+            <ArrowLeft aria-hidden /> Previous
+          </Link>
+        </Button>
+      ) : (
+        <span />
+      )}
+      {next && (
+        <Button asChild variant="ghost">
+          <Link href={next}>
+            Next <ArrowRight aria-hidden />
+          </Link>
+        </Button>
+      )}
+    </nav>
+  );
+}
+
+function SearchBox({ course, text }: { course?: string; text?: string }) {
+  return (
+    <Form
+      action={QUESTIONS}
+      role="search"
+      className="relative w-full sm:w-72"
+      data-guide="search-questions"
+    >
+      {course && <input type="hidden" name="course" value={course} />}
+      <SearchIcon
+        aria-hidden
+        className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
       />
-      <nav
-        aria-label="Questions"
-        className="border-line flex justify-between gap-4 border-t pt-4"
-      >
-        {at > 0 ? (
-          <Button asChild variant="ghost">
-            <Link href={step(at - 1)}>
-              <ArrowLeft aria-hidden /> Previous
-            </Link>
-          </Button>
-        ) : (
-          <span />
-        )}
-        {at + 1 < list.length && (
-          <Button asChild variant="ghost">
-            <Link href={step(at + 1)}>
-              Next <ArrowRight aria-hidden />
-            </Link>
-          </Button>
-        )}
-      </nav>
+      <Input
+        key={text}
+        type="search"
+        name="q"
+        defaultValue={text}
+        aria-label="Search all questions"
+        placeholder="Search all questions"
+        enterKeyHint="search"
+        maxLength={80}
+        className="pl-9"
+      />
+    </Form>
+  );
+}
+
+async function Found({
+  access,
+  course = "",
+  text,
+}: {
+  access: ScheduleAccess;
+  course?: string;
+  text: string;
+}) {
+  const { found, more } = await searchQuestions(access, text, course);
+  return (
+    <>
+      <div className="grid gap-4">
+        <Back href={questionsHref({ course })}>Question bank</Back>
+        <h1 className="text-section">
+          {found.length
+            ? (more ? "The first " : "") + many(found.length)
+            : "Nothing found"}
+        </h1>
+        <SearchBox course={course} text={text} />
+      </div>
+      {found.length ? (
+        <ul className="border-line divide-line divide-y border-y">
+          {found.map(({ id, body, course, topic }) => (
+            <li
+              key={id}
+              className="hover:bg-muted relative grid grid-cols-1 gap-1 py-4 lg:px-2"
+            >
+              <Gist id={id} body={body} />
+              <p className="text-muted-foreground text-sm wrap-anywhere">
+                {[course, topic].filter(Boolean).join(" · ")}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground max-w-prose text-base">
+          Try fewer words, or the name of a topic.
+        </p>
+      )}
     </>
   );
 }
@@ -250,9 +448,12 @@ async function Bank({
   ]);
   const papers = papersOf(rows);
   const tried = rows.filter((row) => row.right !== null).length;
-  const quick = rows.filter((row) => row.kind !== "written").length;
+  const quick = rows.filter(isQuick).length;
+  const wrongs = pickRows(rows, topics, { view: "wrong" });
+  const saved = pickRows(rows, topics, { view: "saved" });
+  const since = openedNow();
   const known = new Set(topics.map((topic) => topic.key));
-  const lists = [
+  const parts = [
     ...topics.map(({ key, text, chapter }) => ({
       id: topicId(key),
       name: text.replace(/\.$/, ""),
@@ -268,7 +469,10 @@ async function Bank({
   ].filter((topic) => topic.rows.length);
   return (
     <>
-      <CoursePicker courses={courses} course={code} view={view} />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <CoursePicker courses={courses} course={code} view={view} />
+        <SearchBox course={code} />
+      </div>
       <PageHeader
         eyebrow="Beta"
         title={`${rows.length} questions on ${course.title}`}
@@ -341,10 +545,30 @@ async function Bank({
           }))}
         />
       </div>
+      {!view && !!(wrongs.length + saved.length) && (
+        <ListSection title="Yours">
+          {!!wrongs.length && (
+            <ListRow
+              href={questionsHref({ course: code, view: "wrong", since, n: 1 })}
+              title="To try again"
+              detail="Questions you got wrong"
+              aside={many(wrongs.length)}
+            />
+          )}
+          {!!saved.length && (
+            <ListRow
+              href={questionsHref({ course: code, view: "saved", since, n: 1 })}
+              title="Saved"
+              detail="Questions you kept to come back to"
+              aside={many(saved.length)}
+            />
+          )}
+        </ListSection>
+      )}
       {!view &&
-        [...new Set(lists.map((topic) => topic.chapter))].map((chapter) => (
+        [...new Set(parts.map((topic) => topic.chapter))].map((chapter) => (
           <ListSection key={chapter} title={chapter}>
-            {lists
+            {parts
               .filter((topic) => topic.chapter === chapter)
               .map((topic) => (
                 <ListRow
@@ -400,6 +624,8 @@ const goOn = (rows: { right: boolean | null }[]) =>
     0,
     rows.findIndex((row) => row.right === null),
   ) + 1;
+
+const openedNow = () => Date.now();
 
 const many = (count: number) =>
   count === 1 ? "1 question" : count + " questions";

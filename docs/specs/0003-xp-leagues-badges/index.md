@@ -77,6 +77,8 @@ Question beta
 - **AC-25**: Any student can report a question, and any other student can fix it or answer why it is right. Nobody can close what only they reported.
 - **AC-26**: A report that leads to a fix earns 15 XP and the fix earns 30, five of each a day at most.
 - **AC-27**: Every fix keeps what was there before, and whoever looks after the course can undo it.
+- **AC-28**: A student can read a whole topic, paper or course on one page, with the solutions closed until they ask, and can show only quick or only written questions.
+- **AC-29**: A student can save questions, find the ones they got wrong again, and search the courses of their semester by the words of a question or its topic.
 
 Badges and design
 

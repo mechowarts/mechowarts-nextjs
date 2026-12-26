@@ -14,6 +14,7 @@ import { letter } from "@/lib/questions/letter";
 import type { PracticeQuestion, Solution } from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
 import { FixNotice, ReportMistake } from "./report";
+import SaveButton from "./save-button";
 
 /** What it is about, what it is worth and where it was asked. */
 export function About({ question }: { question: PracticeQuestion }) {
@@ -270,7 +271,10 @@ export default function QuestionCard({
           </p>
         )
       )}
-      <ReportMistake question={question} />
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        <ReportMistake question={question} />
+        <SaveButton question={question} />
+      </div>
     </article>
   );
 }

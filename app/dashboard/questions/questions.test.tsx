@@ -5,8 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   keepQuestion,
   openFix,
+  openSolutions,
   rateQuestion,
   reportQuestion,
+  saveQuestion,
   tryQuestion,
 } from "@/lib/questions/community";
 import {
@@ -16,6 +18,7 @@ import {
 } from "@/lib/questions/mock";
 import type { Mock, PracticeQuestion } from "@/lib/questions/practice";
 import QuestionCard from "./question-card";
+import ReadList from "./read-list";
 import TestPaper from "./test-paper";
 import TestResult from "./test-result";
 
@@ -24,6 +27,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/questions/community", () => ({
   tryQuestion: vi.fn(),
+  openSolutions: vi.fn(),
+  saveQuestion: vi.fn(async () => ({ ok: true })),
   rateQuestion: vi.fn(async () => ({ ok: true })),
   reportQuestion: vi.fn(async () => ({ ok: true })),
   openFix: vi.fn(),
@@ -59,6 +64,7 @@ const question: PracticeQuestion = {
   body: ["What is it?"],
   choices: [["Red"], ["Green"], ["Blue"], ["White"]],
   right: null,
+  saved: false,
   reports: [],
 };
 const solution = {
@@ -274,4 +280,39 @@ it("lets a student give themselves marks, in halves", async () => {
     question: "w1",
     got: 3.5,
   });
+});
+
+it("opens solutions while reading, and asks for each only once", async () => {
+  const user = userEvent.setup();
+  const two = [question, written];
+  vi.mocked(openSolutions).mockImplementation(async (ids) => ({
+    ok: true,
+    data: ids.map((id) => [id, { ...solution, solution: ["Of " + id] }]),
+  }));
+  render(<ReadList questions={two} first={21} total={22} />);
+  expect(screen.getByText("21 to 22 of 22")).toBeTruthy();
+  const first = within(screen.getByRole("listitem", { name: "Question 21" }));
+  await user.click(first.getByRole("button", { name: "Show solution" }));
+  expect(openSolutions).toHaveBeenLastCalledWith(["q1"]);
+  expect(screen.getByText("Of q1")).toBeTruthy();
+  expect(screen.queryByText("Of w1")).toBeNull();
+  await user.click(button("Show all solutions"));
+  expect(openSolutions).toHaveBeenLastCalledWith(["w1"]);
+  expect(screen.getByText("Of w1")).toBeTruthy();
+  expect(tryQuestion).not.toHaveBeenCalled();
+  await user.click(button("Hide all solutions"));
+  expect(screen.queryByText("Of q1")).toBeNull();
+  await user.click(button("Show all solutions"));
+  expect(openSolutions).toHaveBeenCalledTimes(2);
+});
+
+it("saves a question and takes it off again", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<QuestionCard question={question} />);
+  await user.click(button("Save"));
+  expect(saveQuestion).toHaveBeenLastCalledWith({ id: "q1", saved: true });
+  rerender(<QuestionCard question={{ ...question, saved: true }} />);
+  expect(button("Saved").getAttribute("aria-pressed")).toBe("true");
+  await user.click(button("Saved"));
+  expect(saveQuestion).toHaveBeenLastCalledWith({ id: "q1", saved: false });
 });
