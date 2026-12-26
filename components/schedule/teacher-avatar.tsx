@@ -1,8 +1,9 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { initials } from "@/lib/initials";
+import { isRuetPhoto } from "@/lib/ruet-photo";
 import { cn } from "@/lib/utils";
 import { UserRound } from "lucide-react";
-import RuetPhoto, { isRuetPhoto } from "./ruet-photo";
+import RuetPhoto from "./ruet-photo";
 
 const sizes = {
   xs: "size-5",

@@ -4,10 +4,6 @@ import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-/** Where pictures from RUET are. `next.config.ts` allows the same places. */
-export const isRuetPhoto = (src: string) =>
-  /^https:\/\/www\.(mte\.)?ruet\.ac\.bd\/public\/storage\/profile\//.test(src);
-
 /**
  * A picture from the RUET website, up to 2 MB there and a few KB here. It loads
  * when it comes into view, and `children` is shown until then.
