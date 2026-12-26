@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Check, Coffee, Timer } from "lucide-react";
 import { toast } from "sonner";
-import NoticeToast from "@/components/shared/notice-toast";
+import NoticeToast, { slideIn } from "@/components/shared/notice-toast";
 import { Button } from "@/components/ui/button";
 import { playChime } from "@/lib/focus/chime";
 import { countdown } from "@/lib/focus/format";
@@ -88,7 +88,7 @@ export default function FocusClock({ initial }: { initial: FocusSnapshot }) {
     const dismiss = () => useFocus.setState({ finished: null });
     // The timer page tells the student itself, so only hide the message there.
     let hidden = false;
-    toast.custom(
+    slideIn(
       () => (
         <NoticeToast
           icon={finished === "focus" ? Check : Timer}

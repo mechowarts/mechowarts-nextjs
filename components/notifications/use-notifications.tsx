@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Bell, CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 import type { NotificationFeed } from "@/app/api/notifications/route";
-import NoticeToast from "@/components/shared/notice-toast";
+import NoticeToast, { slideIn } from "@/components/shared/notice-toast";
 import { Button } from "@/components/ui/button";
 import { useChatRead } from "@/lib/chat/read";
 import { updateNotifications } from "@/lib/notifications/actions";
@@ -172,7 +172,7 @@ export function useNotifications({
 
   function show(note: Note) {
     const id = toastId(note);
-    toast.custom(
+    slideIn(
       () => (
         <NoticeToast
           icon={noteIcons[note.kind]}
@@ -208,7 +208,7 @@ export function useNotifications({
     );
     if (news.length <= MOST_TOASTS) return news.reverse().forEach(show);
     const id = "several";
-    toast.custom(
+    slideIn(
       () => (
         <NoticeToast
           icon={Bell}
@@ -265,7 +265,7 @@ export function useNotifications({
 
 function showError(message: string) {
   const id = "notification-error";
-  toast.custom(
+  slideIn(
     () => (
       <NoticeToast
         icon={CircleAlert}

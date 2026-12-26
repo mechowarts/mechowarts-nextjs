@@ -1,10 +1,20 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { X, type LucideIcon } from "lucide-react";
+import { toast, type ExternalToast } from "sonner";
 import { Button } from "@/components/ui/button";
 
-/** The one look for every message that slides in. Show it with `toast.custom`. */
+/**
+ * Slides a `NoticeToast` in. The Toaster is deaf for a moment while its own
+ * list changes, and an effect that runs in the same update would call into
+ * nothing. So this waits until that update is done.
+ */
+export function slideIn(notice: () => ReactElement, options: ExternalToast) {
+  queueMicrotask(() => toast.custom(notice, options));
+}
+
+/** The one look for every message that slides in. Show it with `slideIn`. */
 export default function NoticeToast({
   icon: Icon,
   title,

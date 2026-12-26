@@ -27,7 +27,7 @@ const COME_BACK = `{
 export default function OfflinePage() {
   return (
     <main className="bg-page flex min-h-dvh flex-col items-start justify-center gap-6 px-5 sm:items-center">
-      <div className="w-full max-w-md">
+      <div className="flex w-full max-w-md flex-col gap-5">
         <Brand />
         <EmptyNote
           level="h1"

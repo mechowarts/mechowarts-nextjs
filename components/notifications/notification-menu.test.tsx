@@ -282,6 +282,22 @@ it("shows the tabs of a new role at once", async () => {
   expect(server.refresh).toHaveBeenCalledTimes(1);
 });
 
+it("shows what arrives while another toast is leaving", async () => {
+  open();
+  await bell("Notifications, 1 unread");
+  arrive(message);
+  await screen.findByText("New message from Farhana");
+  // Both changes land in one update, and the Toaster is deaf during its own.
+  await act(async () => {
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => (run(), 0));
+    notes = [{ ...message, key: "exam:new", title: "New", chat: undefined }];
+    window.dispatchEvent(new Event(NOTIFICATION_EVENT));
+    toast.dismiss("chat:" + message.chat!.thread);
+    await new Promise((done) => setTimeout(done, 50));
+  });
+  expect(await screen.findByText("New")).toBeTruthy();
+});
+
 it("shows one toast when several arrive together", async () => {
   const user = open();
   await bell("Notifications, 1 unread");
