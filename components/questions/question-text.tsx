@@ -78,9 +78,15 @@ export default function QuestionText({ pieces }: { pieces: Piece[] }) {
   });
 }
 
+/** A number, with its unit or up to another one, reads badly on two lines. */
+const isNumber = ([only, ...rest]: Piece[]) =>
+  !rest.length &&
+  typeof only === "string" &&
+  only.length <= 16 &&
+  /^[^\p{L}\d]*\d/u.test(only);
+
 function Table({ rows, head }: { rows: Piece[][][]; head: boolean }) {
   const [first, ...rest] = rows;
-  const cell = "border-line border px-3 py-1.5 text-left align-top";
   const line = (row: Piece[][], heading = false) =>
     row.map((pieces, i) => {
       const Cell = heading ? "th" : "td";
@@ -88,15 +94,20 @@ function Table({ rows, head }: { rows: Piece[][][]; head: boolean }) {
         <Cell
           key={i}
           scope={heading ? "col" : undefined}
-          className={cn(cell, heading && "bg-muted font-semibold")}
+          className={cn(
+            "border-line border px-2 py-1.5 text-left align-top sm:px-3",
+            heading && "bg-muted font-semibold",
+            isNumber(pieces) && "*:whitespace-nowrap",
+          )}
         >
           <QuestionText pieces={pieces} />
         </Cell>
       );
     });
   return (
-    <div className="relative my-3 overflow-x-auto">
-      <table className="w-max max-w-none border-collapse tabular-nums">
+    // Text wraps between words, and what is still too wide scrolls.
+    <div className="relative my-3 overflow-x-auto wrap-normal">
+      <table className="border-collapse tabular-nums [&_.katex]:whitespace-nowrap">
         {head && (
           <thead>
             <tr>{line(first, true)}</tr>

@@ -9,6 +9,7 @@ import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { HELD } from "@/lib/championship/rules";
 import { rateQuestion, tryQuestion } from "@/lib/questions/community";
 import { letter } from "@/lib/questions/letter";
 import type { PracticeQuestion, Solution } from "@/lib/questions/practice";
@@ -39,7 +40,7 @@ export function Options({
   right,
   onPick,
 }: {
-  question: PracticeQuestion;
+  question: Pick<PracticeQuestion, "id" | "choices">;
   picked: number | null;
   /** The right one, once it may be shown. */
   right?: number | null;
@@ -122,10 +123,14 @@ export default function QuestionCard({
   const action = useScheduleAction();
   const [picked, setPicked] = useState<number | null>(null);
   const [typed, setTyped] = useState("");
-  const [result, setResult] = useState<Solution & { right: boolean | null }>();
+  const [checked, setChecked] = useState<
+    Solution & { right: boolean | null; version: number }
+  >();
   const [rated, setRated] = useState<boolean>();
   const field = useId();
-  const { id, kind, unit } = question;
+  const { id, kind, unit, held, version } = question;
+  // A solution from before somebody's fix is not the solution any more.
+  const result = checked?.version === version ? checked : undefined;
 
   const check = () =>
     void action.run(
@@ -141,7 +146,7 @@ export default function QuestionCard({
                 ? typed
                 : null,
         }),
-      setResult,
+      (data) => data && setChecked({ ...data, version }),
     );
   const rate = (right: boolean) =>
     void action.run(
@@ -168,10 +173,10 @@ export default function QuestionCard({
             question={question}
             picked={picked}
             right={result?.answerIndex}
-            onPick={result ? undefined : setPicked}
+            onPick={result || held ? undefined : setPicked}
           />
         )}
-        {kind === "number" && (
+        {kind === "number" && !held && (
           <div className="grid max-w-xs gap-2">
             <Label htmlFor={field}>
               Your answer{unit ? ", in " + unit : ""}
@@ -187,7 +192,10 @@ export default function QuestionCard({
             />
           </div>
         )}
-        {!result && (
+        {held && !result && (
+          <p className="text-muted-foreground text-base">{HELD}</p>
+        )}
+        {!result && !held && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               disabled={
@@ -262,7 +270,7 @@ export default function QuestionCard({
       )}
       <ActionError error={action.error} />
       {/* What others wrote may give the answer away. */}
-      {alone || result ? (
+      {alone || checked ? (
         <FixNotice question={question} />
       ) : (
         question.reports.some((report) => !report.mine) && (

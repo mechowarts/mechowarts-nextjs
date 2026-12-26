@@ -8,6 +8,7 @@ import {
   questionTries,
   type MockItem,
 } from "@/db/schema";
+import { heldQuestions } from "@/lib/championship/held";
 import { ActionError, runAction } from "@/lib/schedule/run-action";
 import { rollOf, type Tx } from "./change";
 import { examName, isRight } from "./marking";
@@ -184,6 +185,7 @@ export async function finishMock(id: string) {
           answerIndex: questions.answerIndex,
           answerValue: questions.answerValue,
           tolerancePercent: questions.tolerancePercent,
+          unit: questions.unit,
         })
         .from(questions)
         .where(
@@ -201,9 +203,15 @@ export async function finishMock(id: string) {
         .update(mockTests)
         .set({ items, finishedAt: new Date() })
         .where(eq(mockTests.id, id));
-      // Only what was answered counts as tried.
+      // Only what was answered counts as tried. A question of a championship
+      // that is open doesn't: "To try again" would say how it went.
+      const held = await heldQuestions(
+        items.map((item) => item.id),
+        tx,
+      );
       const tried = items.filter(
-        (item) => item.got !== null && item.answer !== null,
+        (item) =>
+          item.got !== null && item.answer !== null && !held.has(item.id),
       );
       if (tried.length)
         await tx

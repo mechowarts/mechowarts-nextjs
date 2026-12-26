@@ -6,10 +6,24 @@ import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SheetClose } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { importQuestions } from "@/lib/questions/actions";
+import { importQuestions, type ImportProblem } from "@/lib/questions/actions";
+import { manageHref } from "@/lib/questions/marking";
 
-type Report = { good: number; problems: { row: number; problem: string }[] };
+type Report = { good: number; problems: ImportProblem[] };
+
+/** What fits in one request, with some room for how it is sent. */
+const MOST_BYTES = 4_000_000;
+
+/** Why a file can't be opened here, before a big one is read. */
+function refuse({ name, type, size }: File) {
+  if (!/\.(json|txt)$/i.test(name) && !/json|^text\//.test(type))
+    return `“${name}” is not a JSON file. Choose one whose name ends in .json.`;
+  if (size > MOST_BYTES) return tooBig(size);
+}
+const tooBig = (size: number) =>
+  `This is ${(size / 1e6).toFixed(1)} MB, and 4 MB is the most that can be sent at once. Split it into smaller files.`;
 
 const example = (course: string, topic?: string) =>
   JSON.stringify(
@@ -32,6 +46,15 @@ const example = (course: string, topic?: string) =>
         unit: "V",
         tolerance: 2,
         explanation: "$V = IR = 0.5 \\times 10 = 5$ V.",
+      },
+      {
+        course,
+        kind: "written",
+        question: "Why is a transformer core laminated?",
+        marks: 3,
+        explanation:
+          "Thin sheets with varnish between them make the paths of eddy currents short, so less power is lost as heat.",
+        askedIn: [2023],
       },
     ],
     null,
@@ -62,6 +85,16 @@ export default function ImportQuestions({
     setReport(undefined);
     action.setError(null);
   };
+  async function open(file: File) {
+    const problem = refuse(file);
+    // A picture with the wrong name has bytes that no text has.
+    const read = problem ? "" : await file.text();
+    if (problem || read.includes("\0"))
+      action.setError({
+        message: problem ?? `“${file.name}” has no text in it.`,
+      });
+    else change(read);
+  }
   function send(save: boolean) {
     let rows: unknown;
     try {
@@ -72,6 +105,8 @@ export default function ImportQuestions({
       });
       return;
     }
+    const size = new Blob([JSON.stringify(rows)]).size;
+    if (size > MOST_BYTES) return action.setError({ message: tooBig(size) });
     void action.run(
       () => importQuestions({ course, rows, save }),
       (data) => (save ? onDone() : setReport(data)),
@@ -88,7 +123,9 @@ export default function ImportQuestions({
           accept=".json,application/json"
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) void file.text().then(change);
+            // Choosing the same file again, once it is corrected, reads it too.
+            event.target.value = "";
+            if (file) void open(file);
           }}
         />
       </div>
@@ -124,10 +161,29 @@ export default function ImportQuestions({
                 {plural(report.problems.length)} will be left out:
               </p>
               <ul className="border-line divide-line divide-y border-y text-sm">
-                {report.problems.map(({ row, problem }) => (
+                {report.problems.map(({ row, text, problem, twin }) => (
                   <li key={row} className="flex gap-3 py-2 wrap-anywhere">
                     <span className="shrink-0 tabular-nums">No. {row}</span>
-                    {problem}
+                    <span className="grid gap-1">
+                      {text && <span>“{text}”</span>}
+                      <span className="text-muted-foreground">
+                        {problem}{" "}
+                        {twin && (
+                          <a
+                            href={manageHref({ question: twin })}
+                            target="_blank"
+                            rel="noopener"
+                            className="text-action underline"
+                          >
+                            See it
+                            <span className="sr-only">
+                              {" "}
+                              (opens in a new tab)
+                            </span>
+                          </a>
+                        )}
+                      </span>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -135,17 +191,21 @@ export default function ImportQuestions({
           )}
         </section>
       )}
-      <Button
-        className="self-start"
-        disabled={action.pending || !text.trim() || report?.good === 0}
-        onClick={() => send(!!report)}
-      >
-        {action.pending
-          ? "One moment…"
-          : report?.good
-            ? `Add ${plural(report.good)}`
-            : "Check the file"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={action.pending || !text.trim() || report?.good === 0}
+          onClick={() => send(!!report)}
+        >
+          {action.pending
+            ? "One moment…"
+            : report?.good
+              ? `Add ${plural(report.good)}`
+              : "Check the file"}
+        </Button>
+        <SheetClose asChild>
+          <Button variant="ghost">Cancel</Button>
+        </SheetClose>
+      </div>
     </div>
   );
 }

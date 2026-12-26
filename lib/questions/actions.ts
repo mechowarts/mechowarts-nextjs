@@ -1,13 +1,12 @@
 "use server";
 import { and, eq, inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import { questions, questionSeen } from "@/db/schema";
+import { questionReports, questions, questionSeen } from "@/db/schema";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { ActionError, runAction } from "@/lib/schedule/run-action";
 import {
   changeQuestion,
   columns,
-  DUPLICATE,
   holdQuestion,
   managed,
   readable,
@@ -17,14 +16,10 @@ import {
   STALE,
   type Tx,
 } from "./change";
-import {
-  questionCourses,
-  topicsOf,
-  type QuestionCourse,
-  type QuestionState,
-} from "./data";
-import { drawFormulas } from "./formulas";
-import { readRow } from "./schema";
+import { questionCourses, topicsOf, type QuestionState } from "./data";
+import { drawQuestion } from "./formulas";
+import { TAKEN_OUT } from "./marking";
+import { readRow, sameText, startOf } from "./schema";
 
 const MOST_ROWS = 300;
 
@@ -55,6 +50,26 @@ async function lockQuestion(tx: Tx, access: ScheduleAccess, id: string) {
   return question;
 }
 
+const place = (code: string, body: string) => code + " " + sameText(body);
+
+/** The questions of some courses, to find the same one again by its text. */
+async function inBank(codes: string[]) {
+  if (!codes.length) return new Map<string, string>();
+  const rows = await getScheduleDb()
+    .select({
+      id: questions.id,
+      code: questions.courseCode,
+      body: questions.body,
+    })
+    .from(questions)
+    .where(inArray(questions.courseCode, codes));
+  return new Map(rows.map((q) => [place(q.code, q.body), q.id]));
+}
+
+/**
+ * Adds a question, or changes one. A new one that is in the bank already is
+ * not added: `twin` is the one that is there.
+ */
 export async function saveQuestion(input: {
   id?: string;
   version?: number;
@@ -62,6 +77,8 @@ export async function saveQuestion(input: {
   topicKey: string | null;
   question: unknown;
   figures?: unknown;
+  /** The reports that this change answers. The others stay open. */
+  answers?: string[];
 }) {
   return runAction(async (access) => {
     const { question, figures } = await readQuestion(input);
@@ -69,6 +86,12 @@ export async function saveQuestion(input: {
     const topicKey = input.topicKey || null;
     if (topicKey && !topicsOf(course).some((t) => t.key === topicKey))
       throw new ActionError("Choose a topic of this course.");
+    if (!input.id) {
+      const twin = (await inBank([course.code])).get(
+        place(course.code, question.body),
+      );
+      if (twin) return { twin };
+    }
     await getScheduleDb()
       .transaction(async (tx) => {
         const values = { ...columns(question), topicKey, figures };
@@ -91,7 +114,9 @@ export async function saveQuestion(input: {
           current.courseCode !== course.code
         )
           throw new ActionError(STALE, true);
-        await changeQuestion(tx, rollOf(access), current, values, null);
+        await changeQuestion(tx, rollOf(access), current, values, {
+          answers: Array.isArray(input.answers) ? input.answers : [],
+        });
         await markSeen(tx, access, [id]);
       })
       .catch(sayDuplicate);
@@ -133,6 +158,22 @@ export async function setQuestionState(input: {
           version: current.version + 1,
         })
         .where(eq(questions.id, input.id));
+      // Nobody can fix it any more, so whoever reported it hears that.
+      if (input.state === "retired")
+        await tx
+          .update(questionReports)
+          .set({
+            state: "kept",
+            reply: TAKEN_OUT,
+            closedBy: rollOf(access),
+            closedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(questionReports.questionId, input.id),
+              eq(questionReports.state, "open"),
+            ),
+          );
     });
     return undefined;
   });
@@ -157,7 +198,7 @@ export async function showAnswer(id: string) {
         explanation: question.explanation,
         askedIn: question.askedIn,
         figures: question.figures,
-        drawn: drawFormulas(question.explanation, question.figures),
+        drawn: drawQuestion(question),
       };
     }),
   );
@@ -166,7 +207,13 @@ export type Answer = NonNullable<
   Awaited<ReturnType<typeof showAnswer>>["data"]
 >;
 
-const same = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
+/** A row that is left out, and the question in the bank it is the same as. */
+export type ImportProblem = {
+  row: number;
+  text: string;
+  problem: string;
+  twin?: string;
+};
 
 /** Says what a file would add, and adds the good rows when `save` is set. */
 export async function importQuestions(input: {
@@ -179,63 +226,49 @@ export async function importQuestions(input: {
       throw new ActionError("There are no questions in this file.");
     if (input.rows.length > MOST_ROWS)
       throw new ActionError(`Import at most ${MOST_ROWS} questions at a time.`);
-    const managed = new Map<
-      string,
-      { course: QuestionCourse; topics: Map<string, string> }
-    >(
+    /** The topics of every course they look after, by name. */
+    const managed = new Map(
       (await questionCourses(access)).map((course) => [
         course.code,
-        {
-          course,
-          topics: new Map(topicsOf(course).map((t) => [same(t.text), t.key])),
-        },
+        new Map(topicsOf(course).map((t) => [sameText(t.text), t.key])),
       ]),
     );
     const read = input.rows.map((row) => readRow(row, input.course));
     const codes = read.flatMap((row) =>
       typeof row !== "string" && managed.has(row.course) ? [row.course] : [],
     );
-    const inBank = new Set(
-      codes.length
-        ? (
-            await getScheduleDb()
-              .select({ code: questions.courseCode, body: questions.body })
-              .from(questions)
-              .where(inArray(questions.courseCode, [...new Set(codes)]))
-          ).map((q) => q.code + " " + q.body)
-        : [],
-    );
-    const inFile = new Set<string>();
+    const bank = await inBank([...new Set(codes)]);
+    const inFile = new Map<string, number>();
     const now = Date.now();
     const good: (typeof questions.$inferInsert)[] = [];
-    const problems: { row: number; problem: string }[] = [];
+    const problems: ImportProblem[] = [];
     read.forEach((row, i) => {
-      const place =
-        typeof row === "string" ? undefined : managed.get(row.course);
-      const topicKey =
-        typeof row !== "string" && row.topic
-          ? place?.topics.get(same(row.topic))
-          : null;
-      const problem =
-        typeof row === "string"
-          ? row
-          : !place
-            ? `You can’t manage questions of ${row.course}.`
-            : topicKey === undefined
-              ? `${row.course} has no topic called “${row.topic}”.`
-              : (readable(row.question) ??
-                (inBank.has(row.course + " " + row.question.body)
-                  ? DUPLICATE
-                  : inFile.has(row.course + " " + row.question.body)
-                    ? "This question is in the file twice."
-                    : undefined));
-      if (problem || typeof row === "string") {
-        problems.push({ row: i + 1, problem: problem ?? "" });
-        return;
-      }
-      inFile.add(row.course + " " + row.question.body);
+      const leaveOut = (problem: string, twin?: string) =>
+        problems.push({
+          row: i + 1,
+          text: startOf((input.rows as unknown[])[i]),
+          problem,
+          twin,
+        });
+      if (typeof row === "string") return leaveOut(row);
+      const topics = managed.get(row.course);
+      if (!topics)
+        return leaveOut(`You can’t manage questions of ${row.course}.`);
+      const topicKey = row.topic ? topics.get(sameText(row.topic)) : null;
+      if (topicKey === undefined)
+        return leaveOut(`${row.course} has no topic called “${row.topic}”.`);
+      const issue = readable(row.question);
+      if (issue) return leaveOut(issue);
+      const key = place(row.course, row.question.body);
+      const twin = bank.get(key);
+      if (twin) return leaveOut("This question is already in the bank.", twin);
+      const earlier = inFile.get(key);
+      if (earlier)
+        return leaveOut(`This is the same question as No. ${earlier}.`);
+      inFile.set(key, i + 1);
       good.push({
         ...columns(row.question),
+        marks: row.marks,
         topicKey,
         courseCode: row.course,
         writtenBy: rollOf(access),

@@ -190,3 +190,19 @@ function issue(parts: Part[]): string | undefined {
 
 /** What can't be shown in a text, or nothing. */
 export const formulaIssue = (text: string) => issue(read(text));
+
+/** A whole question, drawn. */
+export const drawQuestion = (question: {
+  body: string;
+  choices?: string[] | null;
+  explanation: string;
+  figures: Figure[];
+}) => {
+  const draw = (text: string) => drawFormulas(text, question.figures);
+  return {
+    body: draw(question.body),
+    choices: question.choices?.map(draw) ?? null,
+    solution: draw(question.explanation),
+  };
+};
+export type Drawn = ReturnType<typeof drawQuestion>;

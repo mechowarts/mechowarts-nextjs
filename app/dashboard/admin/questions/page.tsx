@@ -1,22 +1,38 @@
+import Link from "next/link";
 import NoAccess from "@/components/dashboard/no-access";
 import EmptyNote from "@/components/shared/empty-note";
+import { Button } from "@/components/ui/button";
 import { requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
+import { questionCourses, topicsOf } from "@/lib/questions/data";
 import {
-  countQuestions,
-  listQuestions,
-  questionCourses,
-  topicsOf,
-  type QuestionState,
-} from "@/lib/questions/data";
+  bankQuestions,
+  bankSizes,
+  courseOf,
+  findInBank,
+  type BankList,
+} from "@/lib/questions/manage";
+import { manageHref } from "@/lib/questions/marking";
 import QuestionBank from "./bank";
 
 export const metadata = { title: "Questions" };
 
+type Params = {
+  course?: string;
+  /** The list that is open. */
+  state?: string;
+  topic?: string;
+  kind?: string;
+  q?: string;
+  most?: string;
+  /** A question to open, from a link to it. */
+  question?: string;
+};
+
 export default async function QuestionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ course?: string; state?: string; most?: string }>;
+  searchParams: Promise<Params>;
 }) {
   await requireStudent();
   const access = await getScheduleAccess();
@@ -30,39 +46,86 @@ export default async function QuestionsPage({
     return (
       <EmptyNote level="h1" title="No courses yet">
         Questions belong to the theory courses of your series. They appear here
-        once a semester is set up.
+        once a semester has started.
       </EmptyNote>
     );
-  const counts = await countQuestions(courses.map((c) => c.code));
-  const course =
-    courses.find((c) => c.code === asked.course) ??
-    courses.find((c) => counts.some((row) => row.code === c.code)) ??
-    courses[0];
-  const count = { draft: 0, checked: 0, retired: 0 };
-  for (const row of counts)
-    if (row.code === course.code) count[row.state] = row.count;
-  const state: QuestionState =
-    asked.state && asked.state in count
-      ? (asked.state as QuestionState)
-      : count.draft
-        ? "draft"
-        : "checked";
-  const questions = await listQuestions(
-    course,
-    state,
-    access.studentId.slice(8),
-    // Drawing hundreds of formulas at once makes a slow page.
-    Math.min(600, Math.max(60, Number(asked.most) || 60)),
-  );
+  const [sizes, linked] = await Promise.all([
+    bankSizes(courses.map((c) => c.code)),
+    asked.question ? courseOf(asked.question) : null,
+  ]);
+  const code = asked.question ? linked : asked.course;
+  const course = code
+    ? courses.find((c) => c.code === code)
+    : // Where there is something to do, or something at all.
+      (courses.find((c) =>
+        sizes.some((s) => s.code === c.code && s.reported),
+      ) ??
+      courses.find((c) => sizes.some((s) => s.code === c.code)) ??
+      courses[0]);
+  if (!course || (asked.question && !linked))
+    return (
+      <EmptyNote
+        level="h1"
+        title={
+          code ? `You don’t look after ${code}` : "That question was not found"
+        }
+        action={
+          <Button asChild>
+            <Link href={manageHref({})}>See your questions</Link>
+          </Button>
+        }
+      >
+        {code
+          ? "You can change the questions of the theory courses your series has had."
+          : "The link may be old, or part of it is missing."}
+      </EmptyNote>
+    );
+  const filters = {
+    topic: asked.topic,
+    kind: asked.kind,
+    text: asked.q?.trim().slice(0, 80),
+  };
+  const { ready, topics, lists } = await findInBank(course, filters);
+  const names = Object.keys(lists) as BankList[];
+  const list =
+    names.find((name) =>
+      asked.question
+        ? name !== "reported" && lists[name].includes(asked.question)
+        : name === asked.state,
+    ) ??
+    names.find((name) => lists[name].length) ??
+    "draft";
+  // Drawing hundreds of formulas at once makes a slow page.
+  const most = Math.min(600, Math.max(60, Number(asked.most) || 60));
+  const [questions, [opened]] = await Promise.all([
+    bankQuestions(access, course, lists[list].slice(0, most)),
+    bankQuestions(access, course, asked.question ? [asked.question] : []),
+  ]);
   return (
     <QuestionBank
-      key={course.code + state}
-      courses={courses.map(({ code, title }) => ({ code, title }))}
+      key={course.code + (asked.question ?? "")}
+      courses={courses.map(({ code, title, level }) => ({
+        code,
+        title,
+        level,
+      }))}
       course={course.code}
       topics={topicsOf(course)}
-      count={count}
-      state={state}
+      used={topics}
+      ready={ready}
+      count={{
+        reported: lists.reported.length,
+        draft: lists.draft.length,
+        checked: lists.checked.length,
+        retired: lists.retired.length,
+      }}
+      list={list}
+      filters={filters}
       questions={questions}
+      opened={opened}
+      reported={sizes
+        .filter((size) => size.reported)
+        .map(({ code, title, reported }) => ({ code, title, count: reported }))}
     />
   );
 }

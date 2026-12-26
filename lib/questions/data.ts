@@ -1,22 +1,17 @@
 import "server-only";
-import { and, asc, count, eq, inArray, desc } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, ne } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import {
-  courses,
-  curriculum,
-  questions,
-  questionSeen,
-  semesters,
-} from "@/db/schema";
+import { courses, curriculum, questions, semesters } from "@/db/schema";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { splitSyllabus } from "@/lib/schedule/syllabus";
-import { drawFormulas } from "./formulas";
 
 export type QuestionState = (typeof questions.$inferSelect)["state"];
 
 /**
  * Theory courses whose questions this person may handle: all of them for the
- * administrator, or the ones their series has had.
+ * administrator, or the ones their series has had. A representative can add any
+ * code to a semester, so it only counts in the semester where the curriculum
+ * has it, and not while that semester is a draft.
  */
 export async function questionCourses(
   access: ScheduleAccess,
@@ -41,7 +36,19 @@ export async function questionCourses(
     .select({ code: courses.code })
     .from(courses)
     .innerJoin(semesters, eq(semesters.id, courses.semesterId))
-    .where(inArray(semesters.seriesCode, access.contentSeries));
+    .innerJoin(
+      curriculum,
+      and(
+        eq(curriculum.code, courses.code),
+        eq(curriculum.level, semesters.level),
+      ),
+    )
+    .where(
+      and(
+        inArray(semesters.seriesCode, access.contentSeries),
+        ne(semesters.state, "draft"),
+      ),
+    );
   return db
     .select(fields)
     .from(curriculum)
@@ -66,62 +73,14 @@ export function topicsOf(course: Pick<QuestionCourse, "syllabus">) {
   }));
 }
 
-export async function countQuestions(codes: string[]) {
-  if (!codes.length) return [];
-  return getScheduleDb()
-    .select({
-      code: questions.courseCode,
-      state: questions.state,
-      count: count(),
-    })
-    .from(questions)
-    .where(inArray(questions.courseCode, codes))
-    .groupBy(questions.courseCode, questions.state);
-}
+/** The words of a search. */
+export const wordsIn = (text: string) =>
+  text.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
 
-/**
- * The questions of one course, ready to show. Answers and explanations are
- * never part of this: opening one is a separate step that is written down.
- */
-export async function listQuestions(
-  course: QuestionCourse,
-  state: QuestionState,
-  roll: string,
-  most: number,
-) {
-  const rows = await getScheduleDb()
-    .select({
-      id: questions.id,
-      version: questions.version,
-      kind: questions.kind,
-      state: questions.state,
-      topicKey: questions.topicKey,
-      askedIn: questions.askedIn,
-      body: questions.body,
-      choices: questions.choices,
-      figures: questions.figures,
-      seen: questionSeen.seenAt,
-    })
-    .from(questions)
-    .leftJoin(
-      questionSeen,
-      and(
-        eq(questionSeen.questionId, questions.id),
-        eq(questionSeen.roll, roll),
-      ),
-    )
-    .where(
-      and(eq(questions.courseCode, course.code), eq(questions.state, state)),
-    )
-    .orderBy(desc(questions.createdAt), asc(questions.id))
-    .limit(most);
-  const topics = new Map(topicsOf(course).map((t) => [t.key, t.text]));
-  return rows.map(({ topicKey, body, choices, figures, seen, ...row }) => ({
-    ...row,
-    topic: (topicKey && topics.get(topicKey)) || null,
-    body: drawFormulas(body, figures),
-    choices: choices?.map((choice) => drawFormulas(choice, figures)) ?? null,
-    seen: !!seen,
-  }));
-}
-export type QuestionView = Awaited<ReturnType<typeof listQuestions>>[number];
+/** Questions that have all the words. */
+export const hasWords = (words: string[]) =>
+  and(
+    ...words.map((word) =>
+      ilike(questions.body, `%${word.replace(/[\\%_]/g, "\\$&")}%`),
+    ),
+  );

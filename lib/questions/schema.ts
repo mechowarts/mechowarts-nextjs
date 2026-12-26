@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { optionOf } from "./letter";
 
+/** The first and last exam year a question can have. */
+const YEARS = [2010, 2100] as const;
+const YEAR = `Exam years go from ${YEARS[0]} to ${YEARS[1]}.`;
+const SIZE = "The size of a picture is wrong. Add it again.";
+const MARKS = "Marks go from 0.5 to 100, in halves.";
+
 const text = (name: string, max: number) =>
   z
     .string(`${name} is missing.`)
@@ -12,8 +18,11 @@ const shared = {
   body: text("The question", 4000),
   explanation: text("The solution", 12_000),
   askedIn: z
-    .array(z.int("Write years as numbers.").min(2010).max(2100))
-    .max(20)
+    .array(
+      z.int("Write years as numbers.").min(YEARS[0], YEAR).max(YEARS[1], YEAR),
+      "Write years as a list, such as [2019, 2023].",
+    )
+    .max(20, "Give at most 20 years.")
     .default([])
     .transform((years) => [...new Set(years)].sort()),
 };
@@ -22,12 +31,15 @@ const shared = {
 export const figureList = z
   .array(
     z.object({
-      name: z.string().regex(/^[a-z\d-]{1,40}$/, "A picture has a wrong name."),
+      name: z
+        .string("A picture has no name.")
+        .regex(/^[a-z\d-]{1,40}$/, "A picture has a wrong name."),
       id: z.uuid("A picture is missing. Add it again."),
       alt: text("What a picture shows", 500),
-      width: z.int().min(1).max(5000),
-      height: z.int().min(1).max(5000),
+      width: z.int(SIZE).min(1, SIZE).max(5000, SIZE),
+      height: z.int(SIZE).min(1, SIZE).max(5000, SIZE),
     }),
+    "The pictures could not be read. Add them again.",
   )
   .max(8, "A question can have at most 8 pictures.");
 
@@ -58,7 +70,7 @@ export const questionInput = z.discriminatedUnion(
         .max(20, "The tolerance must be from 0 to 20%.")
         .default(2),
       unit: z
-        .string()
+        .string("Write the unit as a word, such as V.")
         .trim()
         .max(20, "The unit is longer than 20 letters.")
         .nullish()
@@ -73,18 +85,24 @@ export type QuestionInput = z.output<typeof questionInput>;
 /** One question in an import file, in the words a person would write. */
 const importRow = z.object(
   {
-    course: z.string().optional(),
-    topic: z.string().nullish(),
-    kind: z.enum(["choice", "number"], "Choose a kind: choice or number."),
+    course: z.string("Write the course as its code.").optional(),
+    topic: z.string("Write the topic as its name.").nullish(),
+    kind: z.enum(
+      ["choice", "number", "written"],
+      "Choose a kind: choice, number or written.",
+    ),
     question: z.unknown().optional(),
     options: z.unknown().optional(),
-    answer: z.union(
-      [z.string(), z.number()],
-      "The answer is missing. Use A, B, C or D, or a number.",
-    ),
+    answer: z.unknown().optional(),
     tolerance: z.unknown().optional(),
     unit: z.unknown().optional(),
     explanation: z.unknown().optional(),
+    marks: z
+      .number(MARKS)
+      .min(0.5, MARKS)
+      .max(100, MARKS)
+      .multipleOf(0.5, MARKS)
+      .nullish(),
     askedIn: z.unknown().optional(),
   },
   "This row is not a question.",
@@ -93,23 +111,45 @@ const importRow = z.object(
 export type ImportRow = {
   course: string;
   topic: string | null;
+  marks: number | null;
   question: QuestionInput;
 };
+
+/** The start of a row's text, to find it by in the file. */
+export function startOf(row: unknown) {
+  const { question } = Object(row) as { question?: unknown };
+  if (typeof question !== "string") return "";
+  const line = question.replace(/\s+/g, " ").trim();
+  return line.length > 80 ? line.slice(0, 79).trimEnd() + "…" : line;
+}
+
+/** Texts that differ only in capitals, spaces or the end mark are the same. */
+export const sameText = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[\s.?!:;,।]+$/, "")
+    .trim();
 
 /** The question in a row, or what is wrong with it. */
 export function readRow(row: unknown, course: string): ImportRow | string {
   const read = importRow.safeParse(row);
   if (!read.success) return read.error.issues[0].message;
   const { data } = read;
+  const { answer } = data;
+  if (
+    data.kind !== "written" &&
+    typeof answer !== "string" &&
+    typeof answer !== "number"
+  )
+    return "The answer is missing. Use A, B, C or D, or a number.";
   const question = questionInput.safeParse({
     kind: data.kind,
     body: data.question,
     choices: data.options,
-    answerIndex: optionOf(data.answer),
+    answerIndex: optionOf(answer),
     answerValue:
-      typeof data.answer === "string" && data.answer.trim()
-        ? Number(data.answer)
-        : data.answer,
+      typeof answer === "string" && answer.trim() ? Number(answer) : answer,
     tolerancePercent: data.tolerance ?? undefined,
     unit: data.unit,
     explanation: data.explanation,
@@ -119,6 +159,7 @@ export function readRow(row: unknown, course: string): ImportRow | string {
   return {
     course: data.course?.trim() || course,
     topic: data.topic?.trim() || null,
+    marks: data.marks ?? null,
     question: question.data,
   };
 }

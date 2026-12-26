@@ -32,6 +32,7 @@ import {
   papersOf,
   pickRows,
   practiceCourses,
+  runningMock,
   searchQuestions,
   topicId,
   type MockRow,
@@ -44,11 +45,12 @@ import Gist from "./gist";
 import MistakeList from "./mistakes";
 import QuestionCard from "./question-card";
 import ReadList from "./read-list";
+import RunningTest from "./running-test";
 import StartTest from "./start-test";
 import TestPaper from "./test-paper";
 import TestResult from "./test-result";
 
-export const metadata = { title: "Questions" };
+export const metadata = { title: "Question bank" };
 
 type Params = {
   course?: string;
@@ -78,8 +80,10 @@ export default async function QuestionsPage({
     searchParams,
   ]);
   if (!access) return null;
+  const running = params.test ? null : await runningMock(access);
   return (
     <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
+      {running && <RunningTest key={running.id} {...running} />}
       {params.test ? (
         <Test access={access} id={params.test} />
       ) : params.question ? (
@@ -165,7 +169,7 @@ async function OneQuestion({
         {question.course.title}
       </Back>
       <h1 className="sr-only">Question</h1>
-      <QuestionCard key={id + question.version} question={question} alone />
+      <QuestionCard key={id} question={question} alone />
     </>
   );
 }
@@ -237,7 +241,9 @@ async function Practice({
     ? `${examName(source.exam)} ${source.year}`
     : topic === "other"
       ? "Other questions"
-      : (chosen?.text.replace(/\.$/, "") ?? lists[view ?? "all"]!);
+      : topic?.includes(",")
+        ? "For the championship"
+        : (chosen?.text.replace(/\.$/, "") ?? lists[view ?? "all"]!);
   const sorts = [
     { label: "All", count: every.length, value: undefined },
     { label: "Quick", count: quick.length, value: "quick" },
@@ -305,7 +311,7 @@ async function Practice({
       ) : (
         <>
           <QuestionCard
-            key={shown[0].id + shown[0].version}
+            key={shown[0].id}
             question={shown[0]}
             next={at + 1 < list.length ? step(at + 1) : undefined}
           />
@@ -518,7 +524,7 @@ async function Bank({
           </>
         }
       />
-      <div className="no-scrollbar -mx-4.5 overflow-x-auto px-4.5 whitespace-nowrap lg:mx-0 lg:px-0">
+      <div className="no-scrollbar -mx-4.5 overflow-x-auto px-4.5 whitespace-nowrap *:w-max lg:mx-0 lg:px-0">
         <ViewLinks
           label="Question bank"
           guide="question-views"

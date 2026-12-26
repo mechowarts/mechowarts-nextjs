@@ -924,7 +924,9 @@ export type QuestionContent = Pick<
   | "unit"
   | "explanation"
   | "figures"
->;
+> &
+  // Fixes from before December 2026 were kept without these.
+  Partial<Pick<typeof questions.$inferSelect, "askedIn" | "papers" | "marks">>;
 /** Every change to a question that was in use, and what it was before. */
 export const questionFixes = pgTable(
   "question_fixes",

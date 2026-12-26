@@ -7,6 +7,7 @@ import QuestionText from "@/components/questions/question-text";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import { Button } from "@/components/ui/button";
+import { HELD } from "@/lib/championship/rules";
 import { openSolutions } from "@/lib/questions/community";
 import { questionHref } from "@/lib/questions/marking";
 import type { PracticeQuestion, Solution } from "@/lib/questions/practice";
@@ -70,7 +71,7 @@ export default function ReadList({
       <ActionError error={action.error} />
       <ol className="divide-line border-line grid grid-cols-1 divide-y border-b">
         {questions.map((question, i) => {
-          const { id, kind, body } = question;
+          const { id, kind, body, held } = question;
           const solution = open.has(id) ? solutions.get(id) : undefined;
           return (
             <li
@@ -120,16 +121,22 @@ export default function ReadList({
                 </section>
               )}
               <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-                <Button
-                  variant="ghost"
-                  className="-ml-3"
-                  aria-expanded={!!solution}
-                  disabled={action.pending}
-                  onClick={() => (solution ? hide([id]) : show([id]))}
-                >
-                  {solution ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-                  {solution ? "Hide solution" : "Show solution"}
-                </Button>
+                {held ? (
+                  <p className="text-muted-foreground w-full text-base">
+                    {HELD}
+                  </p>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    className="-ml-3"
+                    aria-expanded={!!solution}
+                    disabled={action.pending}
+                    onClick={() => (solution ? hide([id]) : show([id]))}
+                  >
+                    {solution ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                    {solution ? "Hide solution" : "Show solution"}
+                  </Button>
+                )}
                 <SaveButton question={question} />
                 <ReportMistake question={question} />
               </div>

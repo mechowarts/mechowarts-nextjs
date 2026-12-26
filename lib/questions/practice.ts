@@ -5,10 +5,11 @@ import {
   count,
   desc,
   eq,
+  exists,
   gt,
-  ilike,
   inArray,
   isNotNull,
+  isNull,
   ne,
   or,
   sql,
@@ -24,13 +25,16 @@ import {
   questionSaves,
   questionTries,
 } from "@/db/schema";
+import { heldQuestions } from "@/lib/championship/held";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { studentDirectory } from "@/lib/student-directory";
 import { rollOf } from "./change";
-import { questionCourses, topicsOf } from "./data";
-import { drawFormulas, type Piece } from "./formulas";
-import { askedWhere, isRight, total } from "./marking";
+import { hasWords, questionCourses, topicsOf, wordsIn } from "./data";
+import { drawFormulas } from "./formulas";
+import { askedWhere, gist, isRight, total } from "./marking";
 import { openCourses, practiceLevel } from "./semester";
+
+export { gist };
 
 const inUse = ne(questions.state, "retired");
 
@@ -178,8 +182,12 @@ export function pickRows(
     return rows.filter((row) => !row.topicKey || !known.has(row.topicKey));
   }
   if (topic) {
-    const chosen = topics.find(({ key }) => topicId(key) === topic);
-    return rows.filter((row) => chosen && row.topicKey === chosen.key);
+    // The championship page asks for several at once.
+    const ids = topic.split(",");
+    const chosen = new Set<string | null>(
+      topics.map(({ key }) => key).filter((key) => ids.includes(topicId(key))),
+    );
+    return rows.filter((row) => chosen.has(row.topicKey));
   }
   const after = (at: Date | null) => !!at && at.getTime() > since;
   if (view === "wrong")
@@ -219,7 +227,7 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
   if (!ids.length) return [];
   const db = getScheduleDb();
   const roll = rollOf(access);
-  const [rows, reports] = await Promise.all([
+  const [rows, reports, held] = await Promise.all([
     db
       .select({
         question: questions,
@@ -263,6 +271,7 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
         ),
       )
       .orderBy(asc(questionReports.createdAt)),
+    heldQuestions(ids),
   ]);
   const byId = new Map(rows.map((row) => [row.question.id, row]));
   return ids.flatMap((id) => {
@@ -292,8 +301,12 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
           /** How it went last time. Nothing when it was never tried. */
           right,
           saved: !!saved,
+          /** It is in a championship right now, so its solution stays closed. */
+          held: held.has(id),
           reports: reports
             .filter((report) => report.questionId === id)
+            // What others wrote may give the answer away.
+            .filter((report) => report.roll === roll || !held.has(id))
             .map(({ roll: by, reason, note }) => ({
               reason,
               note,
@@ -322,16 +335,6 @@ export async function loadQuestion(access: ScheduleAccess, id: string) {
 export const loadQuestions = async (access: ScheduleAccess, ids: string[]) =>
   (await questionViews(access, ids)).map(({ view }) => view);
 
-/** The start of a text without its marks, for one line in a list. */
-export const gist = (pieces: Piece[]): Piece[] =>
-  pieces.filter(
-    (piece) =>
-      typeof piece === "string" ||
-      "html" in piece ||
-      "bold" in piece ||
-      ("code" in piece && !piece.block),
-  );
-
 const MOST_FOUND = 50;
 
 /**
@@ -343,7 +346,7 @@ export async function searchQuestions(
   text: string,
   course: string,
 ) {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  const words = wordsIn(text);
   if (!words.length) return { found: [], more: false };
   const db = getScheduleDb();
   const codes = [...(await openCourses(access))];
@@ -374,14 +377,7 @@ export async function searchQuestions(
       and(
         inUse,
         inArray(questions.courseCode, codes),
-        or(
-          and(
-            ...words.map((word) =>
-              ilike(questions.body, `%${word.replace(/[\\%_]/g, "\\$&")}%`),
-            ),
-          ),
-          inArray(questions.topicKey, keys),
-        ),
+        or(hasWords(words), inArray(questions.topicKey, keys)),
       ),
     )
     .orderBy(
@@ -400,7 +396,8 @@ export async function searchQuestions(
   };
 }
 
-async function names() {
+/** Finds the name of a roll number. */
+export async function names() {
   const people = new Map(
     (await studentDirectory()).people.map((p) => [p.roll, p.name]),
   );
@@ -423,17 +420,31 @@ export const countMistakes = async (access: ScheduleAccess) =>
       .where(
         and(
           eq(questionReports.state, "open"),
+          inUse,
           inArray(questions.courseCode, [...(await openCourses(access))]),
         ),
       )
   )[0].count;
 
-/** Reported questions they may open, and what was fixed lately. */
+/**
+ * Reported questions they may open, and what was fixed lately. A change that
+ * nobody asked for is only here for someone who could take it back.
+ */
 export async function loadMistakes(access: ScheduleAccess) {
   const db = getScheduleDb();
   const roll = rollOf(access);
-  const codes = [...(await openCourses(access))];
-  const [open, fixes, name, managed] = await Promise.all([
+  const [codes, managed] = await Promise.all([
+    openCourses(access).then((all) => [...all]),
+    questionCourses(access),
+  ]);
+  const own = new Set(managed.map((course) => course.code));
+  const isFix = sql<boolean>`(${questionFixes.note} is not null or ${questionFixes.earns} or ${exists(
+    db
+      .select({ id: questionReports.id })
+      .from(questionReports)
+      .where(eq(questionReports.fixId, questionFixes.id)),
+  )})`;
+  const [open, fixes, name] = await Promise.all([
     db
       .select({
         id: questions.id,
@@ -449,6 +460,7 @@ export async function loadMistakes(access: ScheduleAccess) {
       .where(
         and(
           eq(questionReports.state, "open"),
+          inUse,
           inArray(questions.courseCode, codes),
         ),
       )
@@ -466,17 +478,24 @@ export async function loadMistakes(access: ScheduleAccess) {
         note: questionFixes.note,
         undone: isNotNull(questionFixes.undoneAt).mapWith(Boolean),
         latest: sql<boolean>`${questionFixes.version} = ${questions.version}`,
+        /** It answered a report, or says what was wrong. */
+        fixed: isFix,
       })
       .from(questionFixes)
       .innerJoin(questions, eq(questions.id, questionFixes.questionId))
       .innerJoin(curriculum, eq(curriculum.code, questions.courseCode))
-      .where(inArray(questions.courseCode, codes))
+      .where(
+        and(
+          inUse,
+          inArray(questions.courseCode, codes),
+          or(isFix, inArray(questions.courseCode, [...own])),
+        ),
+      )
       .orderBy(desc(questionFixes.createdAt))
       .limit(LATEST),
     names(),
-    questionCourses(access),
   ]);
-  const own = new Set(managed.map((course) => course.code));
+  const held = await heldQuestions(fixes.map((fix) => fix.questionId));
   return {
     open: open.map(({ body, ...row }) => ({
       ...row,
@@ -486,7 +505,13 @@ export async function loadMistakes(access: ScheduleAccess) {
       ...row,
       body: gist(drawFormulas(body)),
       by: name(roll),
-      canUndo: latest && !row.undone && own.has(courseCode),
+      // What was changed may give the answer away.
+      note: held.has(row.questionId) ? null : row.note,
+      canUndo:
+        latest &&
+        !row.undone &&
+        own.has(courseCode) &&
+        !held.has(row.questionId),
     })),
   };
 }
@@ -509,14 +534,42 @@ export async function listMocks(access: ScheduleAccess) {
     .orderBy(desc(mockTests.startedAt))
     .limit(50);
   const now = new Date();
+  const held = await heldQuestions([
+    ...new Set(rows.flatMap(({ items }) => items.map(({ id }) => id))),
+  ]);
   return rows.map(({ items, endsAt, finishedAt, ...row }) => ({
     ...row,
     count: items.length,
     running: !finishedAt && endsAt > now,
-    marks: total(items),
+    marks: total(items.filter(({ id }) => !held.has(id))),
   }));
 }
 export type MockRow = Awaited<ReturnType<typeof listMocks>>[number];
+
+/** The test whose time is running, if there is one. */
+export async function runningMock(access: ScheduleAccess) {
+  const now = Date.now();
+  const [mock] = await getScheduleDb()
+    .select({
+      id: mockTests.id,
+      title: mockTests.title,
+      endsAt: mockTests.endsAt,
+    })
+    .from(mockTests)
+    .where(
+      and(
+        eq(mockTests.roll, rollOf(access)),
+        isNull(mockTests.finishedAt),
+        gt(mockTests.endsAt, new Date(now)),
+      ),
+    );
+  if (!mock) return null;
+  const { endsAt, ...rest } = mock;
+  return {
+    ...rest,
+    secondsLeft: Math.round((endsAt.getTime() - now) / 1000),
+  };
+}
 
 /**
  * A student's own mock test. Answers and solutions are only part of it once
@@ -535,6 +588,9 @@ export async function loadMock(access: ScheduleAccess, id: string) {
     access,
     mock.items.map((item) => item.id),
   );
+  const held = new Set(
+    found.filter(({ view }) => view.held).map(({ row }) => row.id),
+  );
   return {
     id,
     title: mock.title,
@@ -543,16 +599,18 @@ export async function loadMock(access: ScheduleAccess, id: string) {
     /** It ran out of time and still has to be marked. */
     unmarked: over && !mock.finishedAt,
     secondsLeft: Math.max(0, Math.round((mock.endsAt.getTime() - now) / 1000)),
-    marks: total(mock.items),
+    marks: total(mock.items.filter((item) => !held.has(item.id))),
     questions: found.map(({ row, view }) => {
       const item = mock.items.find((item) => item.id === row.id)!;
+      // Tonight's championship keeps its marks and solutions closed.
+      const open = over && !view.held;
       return {
         ...view,
         outOf: item.outOf,
         answer: item.answer,
-        got: over ? item.got : null,
-        correct: over ? isRight(row, item.answer) : null,
-        solution: over ? solutionOf(row) : null,
+        got: open ? item.got : null,
+        correct: open ? isRight(row, item.answer) : null,
+        solution: open ? solutionOf(row) : null,
       };
     }),
   };

@@ -9,10 +9,13 @@ import FilterPills from "@/components/shared/filter-pills";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SheetClose } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import type { Figure } from "@/db/schema";
-import { previewQuestion, type Preview } from "@/lib/questions/community";
+import { previewQuestion } from "@/lib/questions/community";
+import type { Drawn } from "@/lib/questions/formulas";
 import { letter } from "@/lib/questions/letter";
+import { manageHref } from "@/lib/questions/marking";
 import type { ActionResult } from "@/lib/schedule/types";
 import QuestionText from "./question-text";
 
@@ -20,6 +23,8 @@ export type Topic = { key: string; text: string };
 type Kind = "choice" | "number" | "written";
 /** The plain texts of a question that already exists. */
 export type QuestionTexts = {
+  version: number;
+  drawn: Drawn;
   topicKey: string | null;
   kind: Kind;
   body: string;
@@ -42,13 +47,14 @@ export type QuestionDraft = {
 const numberOr = (value: string) => (value.trim() ? Number(value) : undefined);
 const MOST_FIGURES = 8;
 
-/** Write a question, or change one whose answer is already open. */
+/** Write a question, or change one whose answer is already open. In a sheet. */
 export default function QuestionForm({
   topics,
   texts,
   years,
   submit: label = "Save question",
   save,
+  reload,
   onDone,
   children,
 }: {
@@ -57,7 +63,13 @@ export default function QuestionForm({
   /** Whether to ask for the years it was in an exam. */
   years?: boolean;
   submit?: string;
-  save: (draft: QuestionDraft) => Promise<ActionResult<undefined>>;
+  /** `version` is the one this person has seen. */
+  save: (
+    draft: QuestionDraft,
+    version: number,
+  ) => Promise<ActionResult<{ twin: string } | undefined>>;
+  /** Reads the question again when somebody else changed it meanwhile. */
+  reload?: () => Promise<ActionResult<QuestionTexts>>;
   onDone: () => void;
   /** More fields, above the button. */
   children?: ReactNode;
@@ -65,7 +77,11 @@ export default function QuestionForm({
   const action = useScheduleAction();
   const [kind, setKind] = useState<Kind>(texts?.kind ?? "choice");
   const [figures, setFigures] = useState(texts?.figures ?? []);
-  const [preview, setPreview] = useState<Preview>();
+  const [preview, setPreview] = useState<Drawn>();
+  const [drawing, setDrawing] = useState(false);
+  /** What somebody else saved while this was being written. */
+  const [theirs, setTheirs] = useState<QuestionTexts>();
+  const [twin, setTwin] = useState<string>();
   const form = useRef<HTMLFormElement>(null);
   const body = useRef<HTMLTextAreaElement>(null);
   const field = useId();
@@ -94,10 +110,48 @@ export default function QuestionForm({
       },
     };
   }
-  const show = () => {
+  async function show() {
     const { question, figures } = draft(new FormData(form.current!));
-    void action.run(() => previewQuestion({ question, figures }), setPreview);
-  };
+    action.setError(null);
+    setDrawing(true);
+    // Not through `run`: that loads the page again, and a page that has a newer
+    // version of this question would close the form.
+    const result = await previewQuestion({ question, figures }).catch(() => ({
+      ok: false,
+      error: "This could not be drawn. Check your connection.",
+      data: undefined,
+    }));
+    setDrawing(false);
+    if (result.ok) setPreview(result.data);
+    else action.setError({ message: result.error ?? "This can’t be drawn." });
+  }
+  async function send(next: QuestionDraft) {
+    let stale = false;
+    setTwin(undefined);
+    const saved = await action.run(async () => {
+      const result = await save(
+        next,
+        theirs?.version ?? texts?.version ?? 0,
+      ).then(({ data, ...rest }): ActionResult<undefined> => {
+        if (!data?.twin) return rest;
+        setTwin(data.twin);
+        return { ok: false, error: "This question is already in the bank." };
+      });
+      stale = !!result.stale;
+      return result;
+    }, onDone);
+    if (saved || !stale || !reload) return;
+    const latest = await reload().catch(() => undefined);
+    if (latest?.data) {
+      setTheirs(latest.data);
+      action.setError(null);
+    } else
+      action.setError({
+        message:
+          (latest?.error ?? "Somebody changed this question meanwhile.") +
+          " What you typed is still here.",
+      });
+  }
 
   return (
     <form
@@ -106,8 +160,7 @@ export default function QuestionForm({
       onChange={() => setPreview(undefined)}
       onSubmit={(event) => {
         event.preventDefault();
-        const next = draft(new FormData(event.currentTarget));
-        void action.run(() => save(next), onDone);
+        void send(draft(new FormData(event.currentTarget)));
       }}
     >
       <FilterPills
@@ -260,26 +313,57 @@ export default function QuestionForm({
           aria-label="Preview"
           className="border-line flex flex-col gap-4 border-y py-4 text-base wrap-anywhere"
         >
-          <div>
-            <QuestionText pieces={preview.body} />
-          </div>
-          {preview.choices && (
-            <ol className="grid gap-2">
-              {preview.choices.map((choice, i) => (
-                <li key={i}>
-                  <span className="text-muted-foreground">{letter(i)} </span>
-                  <QuestionText pieces={choice} />
-                </li>
-              ))}
-            </ol>
-          )}
-          <h3 className="text-section">Solution</h3>
-          <div>
-            <QuestionText pieces={preview.solution} />
-          </div>
+          <DrawnQuestion drawn={preview} />
         </section>
       )}
-      <ActionError error={action.error} />
+      {theirs && (
+        <section
+          role="alert"
+          className="border-line grid grid-cols-1 gap-2 border-y py-4 text-base"
+        >
+          <h3 className="font-semibold">
+            Somebody changed this question meanwhile
+          </h3>
+          <p>
+            What you typed is still here. If you save now, it replaces their
+            version.
+          </p>
+          <details>
+            <summary className="text-action min-h-11 cursor-pointer py-2">
+              See their version
+            </summary>
+            <div className="flex flex-col gap-4 pt-2 wrap-anywhere">
+              <DrawnQuestion drawn={theirs.drawn} />
+              <p className="text-muted-foreground text-sm">
+                {[
+                  answerOf(theirs),
+                  topics.find((topic) => topic.key === theirs.topicKey)?.text ??
+                    "Any topic",
+                  theirs.askedIn?.length &&
+                    "Asked in " + theirs.askedIn.join(", "),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+          </details>
+        </section>
+      )}
+      {/* Their version is on its way. */}
+      <ActionError
+        error={reload && action.error?.stale ? null : action.error}
+      />
+      {twin && (
+        <a
+          href={manageHref({ question: twin })}
+          target="_blank"
+          rel="noopener"
+          className="text-action -mt-3 text-base underline"
+        >
+          See the one in the bank
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button disabled={action.pending}>
           {action.pending ? "One moment…" : label}
@@ -287,13 +371,47 @@ export default function QuestionForm({
         <Button
           type="button"
           variant="outline"
-          disabled={action.pending}
-          onClick={show}
+          disabled={action.pending || drawing}
+          onClick={() => void show()}
         >
-          Preview
+          {drawing ? "One moment…" : "Preview"}
         </Button>
+        <SheetClose asChild>
+          <Button variant="ghost">Cancel</Button>
+        </SheetClose>
       </div>
     </form>
+  );
+}
+
+/** The right answer in a few words. */
+const answerOf = ({ kind, answerIndex, answerValue, unit }: QuestionTexts) =>
+  kind === "choice"
+    ? "Answer " + letter(answerIndex ?? 0)
+    : kind === "number" &&
+      "Answer " + [answerValue, unit].filter((v) => v !== null).join(" ");
+
+function DrawnQuestion({ drawn }: { drawn: Drawn }) {
+  return (
+    <>
+      <div>
+        <QuestionText pieces={drawn.body} />
+      </div>
+      {drawn.choices && (
+        <ol className="grid gap-2">
+          {drawn.choices.map((choice, i) => (
+            <li key={i}>
+              <span className="text-muted-foreground">{letter(i)} </span>
+              <QuestionText pieces={choice} />
+            </li>
+          ))}
+        </ol>
+      )}
+      <h3 className="text-section">Solution</h3>
+      <div>
+        <QuestionText pieces={drawn.solution} />
+      </div>
+    </>
   );
 }
 

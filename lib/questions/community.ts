@@ -10,6 +10,8 @@ import {
   questionSaves,
   questionTries,
 } from "@/db/schema";
+import { heldQuestions, refuseHeld } from "@/lib/championship/held";
+import { HELD } from "@/lib/championship/rules";
 import { ActionError, runAction } from "@/lib/schedule/run-action";
 import {
   changeQuestion,
@@ -23,8 +25,8 @@ import {
   type Tx,
 } from "./change";
 import { topicsOf } from "./data";
-import { drawFormulas } from "./formulas";
-import { isRight, MOST_READ, readNumber } from "./marking";
+import { drawQuestion } from "./formulas";
+import { isRight, MOST_READ, notANumber, readNumber } from "./marking";
 import { solutionOf, type Solution } from "./practice";
 import { openCourses } from "./semester";
 import type { ScheduleAccess } from "@/lib/schedule/access";
@@ -72,10 +74,14 @@ export async function tryQuestion(input: {
       z.string().max(60, "That answer is too long.").nullable(),
       input.answer,
     );
-    if (question.kind === "number" && readNumber(answer ?? "") === null)
-      throw new ActionError("Write a number, such as 0.25 or 2.5e-3.");
+    if (
+      question.kind === "number" &&
+      readNumber(answer ?? "", question.unit) === null
+    )
+      throw new ActionError(notANumber(question.unit));
     if (question.kind === "choice" && !/^[0-3]$/.test(answer ?? ""))
       throw new ActionError("Pick one of the four.");
+    await refuseHeld(question.id);
     const right = isRight(question, answer);
     if (right !== null) await remember(rollOf(access), question.id, right);
     return { right, ...solutionOf(question) };
@@ -102,8 +108,10 @@ export async function openSolutions(ids: string[]) {
       .from(questions)
       .where(inArray(questions.id, wanted));
     const open = await openCourses(access);
+    const held = await heldQuestions(wanted);
+    if (held.size === wanted.length) throw new ActionError(HELD);
     return rows
-      .filter((row) => open.has(row.courseCode))
+      .filter((row) => open.has(row.courseCode) && !held.has(row.id))
       .map((row): [string, Solution] => [row.id, solutionOf(row)]);
   });
 }
@@ -141,7 +149,8 @@ export async function reportQuestion(input: z.input<typeof report>) {
   return runAction(async (access) => {
     const { id, reason, note } = read(report, input);
     const roll = rollOf(access);
-    await findQuestion(access, id);
+    if ((await findQuestion(access, id)).state === "retired")
+      throw new ActionError("This question was already taken out of the bank.");
     const [{ open }] = await getScheduleDb()
       .select({ open: count() })
       .from(questionReports)
@@ -178,7 +187,7 @@ async function openToFix(tx: Tx, id: string, roll: string) {
   throw new ActionError(
     reports.length
       ? "Someone else has to look at what you reported."
-      : "Nobody is waiting for a fix here any more. Reload the page.",
+      : "Nobody is waiting for a fix here any more.",
     !reports.length,
   );
 }
@@ -187,6 +196,7 @@ async function openToFix(tx: Tx, id: string, roll: string) {
 export async function openFix(id: string) {
   return runAction(async (access) => {
     const question = await findQuestion(access, id);
+    await refuseHeld(id);
     const db = getScheduleDb();
     await db.transaction((tx) => openToFix(tx, id, rollOf(access)));
     const [course] = await db
@@ -205,6 +215,7 @@ export async function openFix(id: string) {
       unit: question.unit,
       explanation: question.explanation,
       figures: question.figures,
+      drawn: drawQuestion(question),
       topics: topicsOf(course),
     };
   });
@@ -271,7 +282,7 @@ export async function fixQuestion(input: {
             topicKey,
             figures,
           },
-          note,
+          { note, answers: "all" },
         );
       })
       .catch(sayDuplicate);
@@ -329,10 +340,7 @@ export async function undoFix(id: string) {
         .from(questionFixes)
         .where(eq(questionFixes.id, fixId));
       if (fix.undoneAt || fix.version !== current.version)
-        throw new ActionError(
-          "This question has changed since. Reload the page.",
-          true,
-        );
+        throw new ActionError("This question has changed since.", true);
       await tx
         .update(questions)
         .set({
@@ -365,16 +373,6 @@ export async function previewQuestion(input: {
 }) {
   return runAction(async () => {
     const { question, figures } = await readQuestion(input);
-    return {
-      body: drawFormulas(question.body, figures),
-      choices:
-        question.kind === "choice"
-          ? question.choices.map((choice) => drawFormulas(choice, figures))
-          : null,
-      solution: drawFormulas(question.explanation, figures),
-    };
+    return drawQuestion({ choices: null, ...question, figures });
   });
 }
-export type Preview = NonNullable<
-  Awaited<ReturnType<typeof previewQuestion>>["data"]
->;

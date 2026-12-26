@@ -2,6 +2,8 @@
 
 import { useId, useState } from "react";
 import { Flag, Wrench } from "lucide-react";
+import FormSheet from "@/components/questions/form-sheet";
+import KeepForm from "@/components/questions/keep-form";
 import QuestionForm from "@/components/questions/question-form";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
@@ -11,17 +13,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Sheet,
-  SheetContent,
+  SheetClose,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import {
   fixQuestion,
-  keepQuestion,
   openFix,
   reportQuestion,
   type FixTexts,
@@ -47,8 +46,11 @@ export function ReportMistake({ question }: { question: PracticeQuestion }) {
       </p>
     );
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
+    <FormSheet
+      open={open}
+      onOpenChange={setOpen}
+      className="sm:max-w-lg"
+      trigger={
         <Button
           variant="ghost"
           data-guide="report"
@@ -56,60 +58,63 @@ export function ReportMistake({ question }: { question: PracticeQuestion }) {
         >
           <Flag aria-hidden /> Report a mistake
         </Button>
-      </SheetTrigger>
-      <SheetContent className="overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Report a mistake</SheetTitle>
-          <SheetDescription>
-            Another student looks at it. You earn {REPORT_XP} XP once it is
-            fixed.
-          </SheetDescription>
-        </SheetHeader>
-        <form
-          className="flex flex-col gap-6 px-6 pb-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const note = String(new FormData(event.currentTarget).get("note"));
-            void action.run(
-              () =>
-                reportQuestion({
-                  id: question.id,
-                  reason: reason as Reason,
-                  note,
-                }),
-              () => setOpen(false),
-            );
-          }}
-        >
-          <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor={field + "reason"}>What is wrong?</Label>
-            <Choice
-              id={field + "reason"}
-              label="What is wrong"
-              value={reason}
-              onChange={setReason}
-              options={Object.entries(reasons)}
-              className="w-full"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor={field + "note"}>What should it be?</Label>
-            <Textarea
-              id={field + "note"}
-              name="note"
-              required
-              minLength={5}
-              maxLength={500}
-              placeholder="The current should be 2 A. The 4 Ω is in parallel."
-            />
-          </div>
-          <ActionError error={action.error} />
-          <Button disabled={action.pending} className="self-start">
+      }
+    >
+      <SheetHeader>
+        <SheetTitle>Report a mistake</SheetTitle>
+        <SheetDescription>
+          Another student looks at it. You earn {REPORT_XP} XP once it is fixed.
+        </SheetDescription>
+      </SheetHeader>
+      <form
+        className="flex flex-col gap-6 px-6 pb-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const note = String(new FormData(event.currentTarget).get("note"));
+          void action.run(
+            () =>
+              reportQuestion({
+                id: question.id,
+                reason: reason as Reason,
+                note,
+              }),
+            () => setOpen(false),
+          );
+        }}
+      >
+        <div className="grid grid-cols-1 gap-2">
+          <Label htmlFor={field + "reason"}>What is wrong?</Label>
+          <Choice
+            id={field + "reason"}
+            label="What is wrong"
+            value={reason}
+            onChange={setReason}
+            options={Object.entries(reasons)}
+            className="w-full"
+          />
+        </div>
+        <div className="grid grid-cols-1 gap-2">
+          <Label htmlFor={field + "note"}>What should it be?</Label>
+          <Textarea
+            id={field + "note"}
+            name="note"
+            required
+            minLength={5}
+            maxLength={500}
+            placeholder="The current should be 2 A. The 4 Ω is in parallel."
+          />
+        </div>
+        <ActionError error={action.error} />
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={action.pending}>
             {action.pending ? "Sending…" : "Send report"}
           </Button>
-        </form>
-      </SheetContent>
-    </Sheet>
+          <SheetClose asChild>
+            <Button variant="ghost">Cancel</Button>
+          </SheetClose>
+        </div>
+      </form>
+    </FormSheet>
   );
 }
 
@@ -117,7 +122,8 @@ export function ReportMistake({ question }: { question: PracticeQuestion }) {
 export function FixNotice({ question }: { question: PracticeQuestion }) {
   const [open, setOpen] = useState(false);
   const reports = question.reports.filter((report) => !report.mine);
-  if (!reports.length) return null;
+  // Someone may be writing a fix while another one is saved.
+  if (!reports.length && !open) return null;
   return (
     <section
       aria-label="Reported mistakes"
@@ -136,25 +142,27 @@ export function FixNotice({ question }: { question: PracticeQuestion }) {
           </li>
         ))}
       </ul>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger asChild>
+      <FormSheet
+        open={open}
+        onOpenChange={setOpen}
+        className="sm:max-w-2xl"
+        trigger={
           <Button variant="outline" className="justify-self-start">
             <Wrench aria-hidden /> Look into it
           </Button>
-        </SheetTrigger>
-        <SheetContent className="overflow-y-auto sm:max-w-2xl">
-          <SheetHeader>
-            <SheetTitle>Look into it</SheetTitle>
-            <SheetDescription>
-              Everyone sees your change right away. You earn {FIX_XP} XP for a
-              fix.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="px-6 pb-6">
-            <Fix id={question.id} onDone={() => setOpen(false)} />
-          </div>
-        </SheetContent>
-      </Sheet>
+        }
+      >
+        <SheetHeader>
+          <SheetTitle>Look into it</SheetTitle>
+          <SheetDescription>
+            Everyone sees your change right away. You earn {FIX_XP} XP for a
+            fix.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="px-6 pb-6">
+          <Fix id={question.id} onDone={() => setOpen(false)} />
+        </div>
+      </FormSheet>
     </section>
   );
 }
@@ -176,43 +184,17 @@ function Fix({ id, onDone }: { id: string; onDone: () => void }) {
         ]}
       />
       {way === "keep" ? (
-        <form
-          className="flex flex-col gap-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const reply = String(
-              new FormData(event.currentTarget).get("reply"),
-            );
-            void action.run(() => keepQuestion({ id, reply }), onDone);
-          }}
-        >
-          <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor={field + "reply"}>Why is it right?</Label>
-            <Textarea
-              id={field + "reply"}
-              name="reply"
-              required
-              minLength={10}
-              maxLength={500}
-            />
-            <p className="text-muted-foreground text-sm">
-              Whoever reported it gets this answer. No XP for this one.
-            </p>
-          </div>
-          <ActionError error={action.error} />
-          <Button disabled={action.pending} className="self-start">
-            {action.pending ? "Sending…" : "Send answer"}
-          </Button>
-        </form>
+        <KeepForm id={id} onDone={onDone} />
       ) : texts ? (
         <QuestionForm
           topics={texts.topics}
           texts={texts}
           submit="Save the fix"
-          save={({ topicKey, question, figures, form }) =>
+          reload={() => openFix(id)}
+          save={({ topicKey, question, figures, form }, version) =>
             fixQuestion({
               id,
-              version: texts.version,
+              version,
               topicKey,
               question,
               figures,

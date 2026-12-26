@@ -25,7 +25,11 @@ const nextConfig: NextConfig = {
     ];
   },
   // Short, browser-local reuse for repeat navigations. Mutations refresh the router.
-  experimental: { staleTimes: { dynamic: 60, static: 60 } },
+  experimental: {
+    staleTimes: { dynamic: 60, static: 60 },
+    // An import of questions can be large. Vercel stops at 4.5 MB.
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   async redirects() {
     return [
       {

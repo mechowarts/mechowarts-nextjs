@@ -9,6 +9,7 @@ import {
   type Figure,
   type QuestionContent,
 } from "@/db/schema";
+import { refuseHeld } from "@/lib/championship/held";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { ActionError, errorCode } from "@/lib/schedule/run-action";
 import { questionCourses } from "./data";
@@ -21,7 +22,7 @@ export type Tx = Parameters<
 type Question = typeof questions.$inferSelect;
 
 export const STALE =
-  "Someone else changed this question. Reload the page and try again.";
+  "Somebody changed this question meanwhile. What you typed is still here. Load the latest, check it and save again.";
 export const DUPLICATE = "This question is already in the bank.";
 
 export const rollOf = (access: ScheduleAccess) => access.studentId.slice(8);
@@ -31,7 +32,10 @@ export async function managed(access: ScheduleAccess, code: string, tx?: Tx) {
   return (await questionCourses(access, tx)).find((c) => c.code === code);
 }
 
-/** Reads a question and holds it until the transaction ends. */
+/**
+ * Reads a question and holds it until the transaction ends. Not while it is in
+ * a championship: nobody changes it or sees its answer then.
+ */
 export async function holdQuestion(tx: Tx, id: string) {
   const [question] = await tx
     .select()
@@ -39,6 +43,7 @@ export async function holdQuestion(tx: Tx, id: string) {
     .where(eq(questions.id, id))
     .for("update");
   if (!question) throw new ActionError("That question was not found.");
+  await refuseHeld(id, tx);
   return question;
 }
 
@@ -108,31 +113,38 @@ export function contentOf(row: QuestionContent): QuestionContent {
     unit: row.unit,
     explanation: row.explanation,
     figures: row.figures,
+    askedIn: row.askedIn,
+    papers: row.papers,
+    marks: row.marks,
   };
 }
 
-/** The database can hand back the keys of a figure in another order. */
+/** The database can hand back the keys of an object in another order. */
 function print(content: QuestionContent) {
-  const { figures, ...rest } = contentOf(content);
-  return JSON.stringify([rest, figures.map((f) => [f.name, f.id, f.alt])]);
+  const { figures, papers, ...rest } = contentOf(content);
+  return JSON.stringify([
+    rest,
+    figures.map((f) => [f.name, f.id, f.alt]),
+    papers?.map((p) => [p.year, p.exam, p.part]),
+  ]);
 }
 
-/** Changes a question, keeps what it was, and answers the reports about it. */
+/**
+ * Changes a question and keeps what it was. Only the reports in `answers` are
+ * closed, so nobody answers one they never saw.
+ */
 export async function changeQuestion(
   tx: Tx,
   roll: string,
   current: Question,
-  next: QuestionContent & { askedIn?: number[] },
-  note: string | null,
+  next: QuestionContent,
+  { note = null, answers }: { note?: string | null; answers: string[] | "all" },
 ) {
   const before = contentOf(current);
-  const years =
-    next.askedIn && next.askedIn.join() !== current.askedIn.join()
-      ? next.askedIn
-      : undefined;
-  if (print(before) === print(next) && !years)
+  const after = contentOf({ ...before, ...next });
+  if (print(before) === print(after))
     throw new ActionError("Nothing has changed yet.");
-  const reports = await tx
+  const open = await tx
     .select({ id: questionReports.id, roll: questionReports.roll })
     .from(questionReports)
     .where(
@@ -141,14 +153,17 @@ export async function changeQuestion(
         eq(questionReports.state, "open"),
       ),
     );
+  const reports =
+    answers === "all"
+      ? open
+      : open.filter((report) => answers.includes(report.id));
   const version = current.version + 1;
   await tx
     .update(questions)
     .set({
-      ...contentOf(next),
-      ...(years && { askedIn: years }),
-      // A changed question needs another look.
-      state: "draft",
+      ...after,
+      // A changed question needs another look, but a retired one stays out.
+      state: current.state === "retired" ? "retired" : "draft",
       checkedBy: null,
       checkedAt: null,
       updatedAt: new Date(),

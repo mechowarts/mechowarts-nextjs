@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import QuestionText from "@/components/questions/question-text";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
@@ -8,16 +15,54 @@ import ConfirmAction from "@/components/shared/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { countdown, notANumber, readNumber } from "@/lib/questions/marking";
 import { finishMock, saveMockAnswer } from "@/lib/questions/mock";
 import type { Mock } from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
 import { Options } from "./question-card";
+import useTimeLeft from "./use-time-left";
 
-const clock = (seconds: number) =>
-  [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .filter((part, i) => i || part)
-    .map((part, i) => (i ? String(part).padStart(2, "0") : part))
-    .join(":");
+/** Something was typed, but it is no number, so it would get no marks. */
+export const isUnread = (typed: string, unit: string | null) =>
+  !!typed.trim() && readNumber(typed, unit) === null;
+
+/** Stays on top while the questions scroll: the name, the time and Finish. */
+export function TestBar({
+  title,
+  left,
+  note,
+  children,
+}: {
+  title: string;
+  left: number;
+  /** Something quiet to know, such as a lost connection. */
+  note?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="bg-background border-line sticky -top-6 z-10 -mx-4.5 border-b px-4.5 py-3 lg:mx-0 lg:px-0">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="truncate text-base font-semibold">{title}</h1>
+          <p
+            role="timer"
+            className={cn(
+              "text-title tabular-nums",
+              left < 60 && "text-destructive",
+            )}
+          >
+            <span className="sr-only">Time left: </span>
+            {countdown(left)}
+          </p>
+        </div>
+        {children}
+      </div>
+      <p role="status" className="text-muted-foreground text-sm">
+        {note}
+      </p>
+    </div>
+  );
+}
 
 /** A test that is running: every question, and the time that is left. */
 export default function TestPaper({ test }: { test: Mock }) {
@@ -26,7 +71,7 @@ export default function TestPaper({ test }: { test: Mock }) {
     () => new Map(test.questions.map(({ id, answer }) => [id, answer ?? ""])),
   );
   const [unsaved, setUnsaved] = useState(0);
-  const [left, setLeft] = useState(test.secondsLeft);
+  const left = useTimeLeft(test.secondsLeft);
   const sent = useRef(false);
   const last = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -38,15 +83,6 @@ export default function TestPaper({ test }: { test: Mock }) {
     });
   const handIn = useEffectEvent(() => void finish());
   const over = left <= 0;
-  useEffect(() => {
-    // The clock of the phone may change, but this one only goes forward.
-    const end = performance.now() + test.secondsLeft * 1000;
-    const timer = setInterval(
-      () => setLeft(Math.max(0, Math.round((end - performance.now()) / 1000))),
-      1000,
-    );
-    return () => clearInterval(timer);
-  }, [test.secondsLeft]);
   useEffect(() => {
     if (!over || sent.current) return;
     sent.current = true;
@@ -67,29 +103,27 @@ export default function TestPaper({ test }: { test: Mock }) {
   const marked = test.questions.filter((q) => q.kind !== "written");
   const answered = marked.filter((q) => answers.get(q.id)).length;
   const missing = marked.length - answered;
+  const unread = marked.filter(
+    (q) => q.kind === "number" && isUnread(answers.get(q.id) ?? "", q.unit),
+  ).length;
   return (
     <>
-      <div className="bg-background border-line sticky -top-6 z-10 -mx-4.5 flex items-center justify-between gap-4 border-b px-4.5 py-3 lg:mx-0 lg:px-0">
-        <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold">{test.title}</h1>
-          <p
-            role="timer"
-            className={cn(
-              "text-title tabular-nums",
-              left < 60 && "text-destructive",
-            )}
-          >
-            <span className="sr-only">Time left: </span>
-            {clock(left)}
-          </p>
-        </div>
+      <TestBar title={test.title} left={left}>
         <ConfirmAction
           tone="default"
           title="Finish the test?"
           description={
-            missing
-              ? `${missing} of ${marked.length} questions have no answer yet. You can’t go back after this.`
-              : "You see your marks and the solutions next. You can’t go back after this."
+            ([
+              missing &&
+                `${missing} of ${marked.length} questions have no answer yet.`,
+              unread &&
+                (unread === 1
+                  ? "1 answer can’t be read as a number."
+                  : `${unread} answers can’t be read as a number.`),
+            ]
+              .filter(Boolean)
+              .join(" ") || "You see your marks and the solutions next.") +
+            " You can’t go back after this."
           }
           confirm="Finish"
           onConfirm={() => void finish()}
@@ -98,7 +132,7 @@ export default function TestPaper({ test }: { test: Mock }) {
             {action.pending ? "Marking…" : "Finish"}
           </Button>
         </ConfirmAction>
-      </div>
+      </TestBar>
       <ActionError error={action.error} />
       {!!unsaved && (
         <p role="alert" className="text-destructive text-base">
@@ -144,7 +178,7 @@ export default function TestPaper({ test }: { test: Mock }) {
   );
 }
 
-function NumberField({
+export function NumberField({
   unit,
   value,
   onSave,
@@ -161,17 +195,30 @@ function NumberField({
     const timer = setTimeout(() => onSave(typed), 800);
     return () => clearTimeout(timer);
   });
+  // Not while they type: "-" and "2.5e" are on their way to a number.
+  const unread = typed === value && isUnread(typed, unit);
   return (
     <div className="grid max-w-xs gap-2">
       <Label htmlFor={field}>Your answer{unit ? ", in " + unit : ""}</Label>
       <Input
         id={field}
         value={typed}
+        aria-invalid={unread}
+        aria-describedby={unread ? field + "unread" : undefined}
         autoComplete="off"
         maxLength={60}
         onChange={(event) => setTyped(event.target.value)}
         onBlur={() => typed !== value && onSave(typed)}
       />
+      {unread && (
+        <p
+          id={field + "unread"}
+          role="alert"
+          className="text-destructive text-sm"
+        >
+          {notANumber(unit)}
+        </p>
+      )}
     </div>
   );
 }

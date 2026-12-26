@@ -1,12 +1,19 @@
 "use client";
 
+import type { ReactNode } from "react";
 import QuestionText from "@/components/questions/question-text";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import Choice from "@/components/shared/choice";
 import PageHeader from "@/components/shared/page-header";
+import { HELD } from "@/lib/championship/rules";
+import { readNumber } from "@/lib/questions/marking";
 import { markOwnAnswer } from "@/lib/questions/mock";
-import type { Mock } from "@/lib/questions/practice";
+import type {
+  Mock,
+  PracticeQuestion,
+  Solution,
+} from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
 import { About, NumberAnswer, Options } from "./question-card";
 import { FixNotice, ReportMistake } from "./report";
@@ -28,73 +35,106 @@ export default function TestResult({ test }: { test: Mock }) {
       />
       <ol className="divide-line border-line grid grid-cols-1 divide-y border-y">
         {test.questions.map((question, i) => (
-          <li
+          <SolvedQuestion
             key={question.id}
-            className="grid max-w-[48rem] grid-cols-1 gap-4 py-8"
+            number={i + 1}
+            question={question}
+            mark={<Marks test={test.id} question={question} />}
           >
-            <div className="flex items-baseline justify-between gap-4">
-              <h2 className="text-section">Question {i + 1}</h2>
-              <Marks test={test.id} question={question} />
-            </div>
-            <About question={question} />
-            <div className="text-lg wrap-anywhere">
-              <QuestionText pieces={question.body} />
-            </div>
-            {question.kind === "choice" && (
-              <Options
-                question={question}
-                picked={
-                  question.answer === null ? null : Number(question.answer)
-                }
-                right={question.solution?.answerIndex}
-              />
-            )}
-            {question.kind === "number" && (
-              <p className="text-base">
-                {question.answer === null
-                  ? "You left it empty."
-                  : "You wrote " + question.answer + "."}
-              </p>
-            )}
-            {question.solution && (
-              <details
-                // The ones to learn from are open already.
-                open={question.correct === false || undefined}
-                className="group"
-              >
-                <summary className="text-action min-h-11 cursor-pointer py-2 text-base">
-                  Solution
-                </summary>
-                <div className="grid grid-cols-1 gap-4 pt-2 text-base wrap-anywhere">
-                  {question.kind === "number" && (
-                    <NumberAnswer solution={question.solution} />
-                  )}
-                  <div>
-                    <QuestionText pieces={question.solution.solution} />
-                  </div>
-                </div>
-              </details>
-            )}
-            <FixNotice question={question} />
-            <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-              <ReportMistake question={question} />
-              <SaveButton question={question} />
-            </div>
-          </li>
+            <ReportMistake question={question} />
+            <SaveButton question={question} />
+          </SolvedQuestion>
         ))}
       </ol>
     </>
   );
 }
 
+/** A question of a test that is over: their answer, the right one, and why. */
+export function SolvedQuestion({
+  number,
+  question,
+  mark,
+  children,
+}: {
+  number: number;
+  question: PracticeQuestion & {
+    /** Nothing at all for someone who did not take the test. */
+    answer?: string | null;
+    correct: boolean | null;
+    solution: Solution | null;
+  };
+  mark: ReactNode;
+  /** The buttons below it. */
+  children: ReactNode;
+}) {
+  const { kind, unit, answer, correct, solution } = question;
+  return (
+    <li className="grid max-w-[48rem] grid-cols-1 gap-4 py-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-section">Question {number}</h2>
+        {mark}
+      </div>
+      <About question={question} />
+      <div className="text-lg wrap-anywhere">
+        <QuestionText pieces={question.body} />
+      </div>
+      {kind === "choice" && (
+        <Options
+          question={question}
+          picked={answer ? Number(answer) : null}
+          right={solution?.answerIndex}
+        />
+      )}
+      {kind === "number" && answer !== undefined && (
+        <p className="text-base">
+          {answer === null
+            ? "You left it empty."
+            : readNumber(answer, unit) === null
+              ? `You wrote “${answer}”, which can’t be read as a number.`
+              : "You wrote " + answer + "."}
+        </p>
+      )}
+      {question.held && (
+        <p className="text-muted-foreground text-base">{HELD}</p>
+      )}
+      {solution && (
+        <details
+          // The ones to learn from are open already.
+          open={correct === false || undefined}
+          className="group"
+        >
+          <summary className="text-action min-h-11 cursor-pointer py-2 text-base">
+            Solution
+          </summary>
+          <div className="grid grid-cols-1 gap-4 pt-2 text-base wrap-anywhere">
+            {kind === "number" && <NumberAnswer solution={solution} />}
+            <div>
+              <QuestionText pieces={solution.solution} />
+            </div>
+          </div>
+        </details>
+      )}
+      <FixNotice question={question} />
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        {children}
+      </div>
+    </li>
+  );
+}
+
 function Marks({
   test,
-  question: { id, kind, got, outOf },
+  question: { id, kind, got, outOf, held },
 }: {
   test: string;
   question: Mock["questions"][number];
 }) {
   const action = useScheduleAction();
+  if (held)
+    return (
+      <p className="text-muted-foreground shrink-0 text-base">Mark at 10 PM</p>
+    );
   if (kind !== "written")
     return (
       <p

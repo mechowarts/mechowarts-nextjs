@@ -86,4 +86,14 @@ it("finds a topic, and what belongs to none", () => {
   expect(ids(pickRows(list, [{ key }], { topic: "other" }))).toBe("bc");
   expect(ids(pickRows(list, [{ key }], { topic: "nothing" }))).toBe("");
   expect(ids(pickRows(list, [{ key }], { view: "all" }))).toBe("abc");
+  // A championship is about several topics at once.
+  const two = [{ key }, { key: "b26744c0-0" }];
+  const both = two.map(({ key }) => topicId(key)).join(",");
+  expect(
+    ids(
+      pickRows([...list, { ...row("d", []), topicKey: two[1].key }], two, {
+        topic: both,
+      }),
+    ),
+  ).toBe("ad");
 });

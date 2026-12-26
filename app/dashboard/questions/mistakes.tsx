@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import ConfirmAction from "@/components/shared/confirm-action";
@@ -47,26 +48,39 @@ export default function MistakeList({ open, fixes }: Mistakes) {
           </p>
         )}
       </section>
-      {!!fixes.length && (
-        <section
-          aria-labelledby="fixed-mistakes"
-          className="grid grid-cols-1 gap-3"
-        >
-          <h2 id="fixed-mistakes" className="text-section">
-            Fixed lately
-          </h2>
-          <ul className="border-line divide-line divide-y border-y">
-            {fixes.map((fix) => (
-              <Fixed key={fix.id} fix={fix} />
-            ))}
-          </ul>
-        </section>
-      )}
+      <Changes
+        title="Fixed lately"
+        changes={fixes.filter((fix) => fix.fixed)}
+      />
+      {/* Only for whoever looks after the course, who can undo them. */}
+      <Changes
+        title="Changed lately"
+        changes={fixes.filter((fix) => !fix.fixed)}
+      />
     </>
   );
 }
 
-function Fixed({ fix }: { fix: Mistakes["fixes"][number] }) {
+type Change = Mistakes["fixes"][number];
+
+function Changes({ title, changes }: { title: string; changes: Change[] }) {
+  const heading = useId();
+  if (!changes.length) return null;
+  return (
+    <section aria-labelledby={heading} className="grid grid-cols-1 gap-3">
+      <h2 id={heading} className="text-section">
+        {title}
+      </h2>
+      <ul className="border-line divide-line divide-y border-y">
+        {changes.map((change) => (
+          <Changed key={change.id} change={change} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Changed({ change: fix }: { change: Change }) {
   const action = useScheduleAction();
   return (
     <li className="hover:bg-muted relative flex items-center gap-4 py-4 lg:px-2">
@@ -80,8 +94,12 @@ function Fixed({ fix }: { fix: Mistakes["fixes"][number] }) {
       </div>
       {fix.canUndo && (
         <ConfirmAction
-          title="Undo this fix?"
-          description="The question goes back to what it was, and the fix earns no XP. The report opens again."
+          title={fix.fixed ? "Undo this fix?" : "Undo this change?"}
+          description={
+            fix.fixed
+              ? "The question goes back to what it was, and the fix earns no XP. A report that it answered opens again."
+              : "The question goes back to what it was."
+          }
           confirm="Undo"
           onConfirm={() => void action.run(() => undoFix(fix.id))}
         >

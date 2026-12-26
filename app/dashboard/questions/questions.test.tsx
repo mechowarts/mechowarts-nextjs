@@ -17,8 +17,10 @@ import {
   saveMockAnswer,
 } from "@/lib/questions/mock";
 import type { Mock, PracticeQuestion } from "@/lib/questions/practice";
+import MistakeList from "./mistakes";
 import QuestionCard from "./question-card";
 import ReadList from "./read-list";
+import RunningTest from "./running-test";
 import TestPaper from "./test-paper";
 import TestResult from "./test-result";
 
@@ -65,6 +67,7 @@ const question: PracticeQuestion = {
   choices: [["Red"], ["Green"], ["Blue"], ["White"]],
   right: null,
   saved: false,
+  held: false,
   reports: [],
 };
 const solution = {
@@ -169,6 +172,7 @@ it("answers a report, or opens the question to fix it", async () => {
       unit: null,
       explanation: "The sky.",
       figures: [],
+      drawn: { body: ["What is it?"], choices: null, solution: ["The sky."] },
       topics: [{ key: "k", text: "Convolution", chapter: "One" }],
     },
   });
@@ -315,4 +319,91 @@ it("saves a question and takes it off again", async () => {
   expect(button("Saved").getAttribute("aria-pressed")).toBe("true");
   await user.click(button("Saved"));
   expect(saveQuestion).toHaveBeenLastCalledWith({ id: "q1", saved: false });
+});
+
+const number = {
+  ...test.questions[0],
+  id: "n1",
+  kind: "number" as const,
+  choices: null,
+  unit: "µF",
+};
+
+it("says at once when a number can’t be read", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  render(<TestPaper test={{ ...test, questions: [number] }} />);
+  const box = screen.getByLabelText("Your answer, in µF");
+  await user.type(box, "0.21144 mF");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Write only the number, in µF",
+  );
+  await user.click(button("Finish"));
+  expect(screen.getByText(/1 answer can’t be read/)).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await user.clear(box);
+  await user.type(box, "২১১.৪৪ µF");
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("reminds of a test whose time is running", async () => {
+  vi.useFakeTimers();
+  render(<RunningTest id="t1" title="Quick test" secondsLeft={65} />);
+  expect(document.body.textContent).toContain("1:05");
+  expect(screen.getByRole("link").getAttribute("href")).toBe(
+    "/dashboard/questions?test=t1",
+  );
+  await act(() => vi.advanceTimersByTimeAsync(66_000));
+  expect(screen.getByRole("link").textContent).toBe("See your marks");
+});
+
+it("keeps fixed mistakes and other changes apart", () => {
+  const fix = {
+    id: "f1",
+    questionId: "q1",
+    body: ["Fixed one"],
+    course: "Signals",
+    note: "The sign",
+    undone: false,
+    fixed: true,
+    by: "Niloy",
+    canUndo: false,
+  };
+  const { rerender } = render(<MistakeList open={[]} fixes={[fix]} />);
+  expect(screen.queryByText("Changed lately")).toBeNull();
+  rerender(
+    <MistakeList
+      open={[]}
+      fixes={[
+        fix,
+        { ...fix, id: "f2", body: ["Changed one"], note: null, fixed: false },
+      ]}
+    />,
+  );
+  const changed = within(
+    screen.getByRole("region", { name: "Changed lately" }),
+  );
+  expect(changed.getByText("Changed one")).toBeTruthy();
+  expect(changed.queryByText("Fixed one")).toBeNull();
+});
+
+it("keeps a fix that is being written when the question changes", async () => {
+  const user = userEvent.setup();
+  const reported = {
+    ...question,
+    reports: [{ reason: "answer" as const, note: "It is C.", mine: false }],
+  };
+  const { rerender } = render(<QuestionCard question={reported} alone />);
+  await user.click(button("Look into it"));
+  await user.click(screen.getByText("It is right as it is"));
+  await user.type(screen.getByLabelText("Why is it right?"), "The book");
+  // Another student was faster.
+  rerender(<QuestionCard question={{ ...question, version: 2 }} alone />);
+  expect(screen.getByLabelText("Why is it right?")).toHaveProperty(
+    "value",
+    "The book",
+  );
 });

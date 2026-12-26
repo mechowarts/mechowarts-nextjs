@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { questionInput, readRow } from "./schema";
+import {
+  figureList,
+  questionInput,
+  readRow,
+  sameText,
+  startOf,
+} from "./schema";
 
 const choice = {
   kind: "choice",
@@ -15,11 +21,37 @@ const number = {
   answer: 5,
   explanation: "Ohm.",
 };
+const written = {
+  kind: "written",
+  question: "Derive the torque equation.",
+  explanation: "Start from $P = T\\omega$.",
+};
+
+it("reads a written question, with its marks", () => {
+  expect(
+    readRow({ ...written, marks: 7.5, topic: "Torque", askedIn: [2023] }, "x"),
+  ).toEqual({
+    course: "x",
+    topic: "Torque",
+    marks: 7.5,
+    question: {
+      kind: "written",
+      body: "Derive the torque equation.",
+      explanation: "Start from $P = T\\omega$.",
+      askedIn: [2023],
+    },
+  });
+  // An answer beside it is not needed, and does no harm.
+  expect(readRow({ ...written, answer: null }, "x")).toMatchObject({
+    marks: null,
+  });
+});
 
 it("reads a choice question written by hand", () => {
   expect(readRow(choice, "EEE 2297")).toEqual({
     course: "EEE 2297",
     topic: null,
+    marks: null,
     question: {
       kind: "choice",
       body: "What is $2+2$?",
@@ -45,12 +77,34 @@ it("reads a number, with 2% of tolerance unless it says otherwise", () => {
 
 it.each([
   ["not a question", "This row is not a question."],
-  [{ ...choice, kind: "essay" }, "Choose a kind: choice or number."],
+  [{ ...choice, kind: "essay" }, "Choose a kind: choice, number or written."],
   [{ ...choice, question: " " }, "The question is missing."],
   [{ ...choice, options: ["1", "2", "3"] }, "Give exactly four options."],
   [{ ...choice, options: ["1", "1", "2", "3"] }, "Two options are the same."],
   [{ ...choice, answer: "E" }, "Pick the right option."],
   [{ ...choice, explanation: undefined }, "The solution is missing."],
+  [
+    { ...choice, answer: undefined },
+    "The answer is missing. Use A, B, C or D, or a number.",
+  ],
+  [{ ...written, explanation: " " }, "The solution is missing."],
+  [{ ...written, marks: 0 }, "Marks go from 0.5 to 100, in halves."],
+  [{ ...written, marks: 7.3 }, "Marks go from 0.5 to 100, in halves."],
+  [{ ...written, marks: "seven" }, "Marks go from 0.5 to 100, in halves."],
+  [{ ...written, askedIn: [1998] }, "Exam years go from 2010 to 2100."],
+  [{ ...written, askedIn: [20233] }, "Exam years go from 2010 to 2100."],
+  [{ ...written, askedIn: ["soon"] }, "Write years as numbers."],
+  [
+    { ...written, askedIn: 2023 },
+    "Write years as a list, such as [2019, 2023].",
+  ],
+  [
+    { ...written, askedIn: Array.from({ length: 21 }, (_, i) => 2010 + i) },
+    "Give at most 20 years.",
+  ],
+  [{ ...written, course: 2205 }, "Write the course as its code."],
+  [{ ...written, topic: 3 }, "Write the topic as its name."],
+  [{ ...number, unit: 3 }, "Write the unit as a word, such as V."],
   [{ ...number, answer: "five" }, "The answer must be a number."],
   [{ ...number, answer: "" }, "The answer must be a number."],
   [{ ...number, tolerance: 50 }, "The tolerance must be from 0 to 20%."],
@@ -69,4 +123,44 @@ it("keeps only the fields of the chosen kind", () => {
   });
   expect(read).not.toHaveProperty("choices");
   expect(read).not.toHaveProperty("state");
+});
+
+it("says what is wrong with a picture in plain words", () => {
+  const figure = {
+    name: "picture-1",
+    id: "3f0c7d1e-1111-4222-8333-444455556666",
+    alt: "A circuit",
+    width: 100,
+    height: 100,
+  };
+  const problem = (more: object) =>
+    figureList.safeParse([{ ...figure, ...more }]).error?.issues[0].message;
+  expect(problem({})).toBeUndefined();
+  for (const more of [
+    { name: undefined },
+    { name: "A b" },
+    { id: "x" },
+    { alt: "" },
+    { width: 0 },
+    { height: 9000 },
+    { width: "wide" },
+  ])
+    expect(problem(more)).not.toMatch(/invalid|expected|too (small|big)/i);
+  expect(figureList.safeParse(null).error?.issues[0].message).toBe(
+    "The pictures could not be read. Add them again.",
+  );
+});
+
+it("knows a question again without its capitals, spaces and end mark", () => {
+  expect(sameText("  What is  Ohm’s law ?\n")).toBe(
+    sameText("what is ohm’s law"),
+  );
+  expect(sameText("What is $2+2$?")).not.toBe(sameText("What is $2-2$?"));
+});
+
+it("shows the start of a row", () => {
+  expect(startOf({ question: "Find\n V." })).toBe("Find V.");
+  expect(startOf({ question: "a ".repeat(200) })).toHaveLength(80);
+  for (const row of [null, 3, "text", {}, { question: 5 }])
+    expect(startOf(row)).toBe("");
 });
