@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { utcMilliseconds as at } from "@/lib/schedule/dates";
 import { buildFeed } from "./feed";
-import type { News } from "./news";
+import { ROLE_NEWS, type News } from "./news";
 
 const now = at("2026-12-27", "10:00");
 const feed = (news: News) =>
@@ -186,9 +186,26 @@ describe("news that was written down", () => {
     expect(told({ labGroup: "second" }, "2408031")).toHaveLength(1);
   });
 
+  it("only offers to open what is still there", () => {
+    const test = { subject: "test:t", lastDay: null };
+    const board = "/dashboard/schedule/exam-schedule?board=test";
+    expect(told({ ...test, href: board + "&open=t" })).toMatchObject([
+      { action: { label: "See test" } },
+    ]);
+    expect(told({ ...test, href: board })).toMatchObject([
+      { action: { label: "See class tests" } },
+    ]);
+  });
+
   it("tells the owner that their note is gone", () => {
     expect(told({ subject: "note:n", lastDay: null })).toMatchObject([
-      { kind: "note", action: { label: "See your notes" } },
+      { kind: "note", action: { label: "See notes" } },
+    ]);
+  });
+
+  it("tells somebody that they lost a role, so that their tabs change", () => {
+    expect(told({ subject: "role:cr:24", lastDay: null })).toMatchObject([
+      { key: ROLE_NEWS + "n1", kind: "work", action: { label: "See profile" } },
     ]);
   });
 });

@@ -39,6 +39,7 @@ import { dueLessons } from "@/lib/lessons/reviews";
 import { countReports } from "@/lib/questions/manage";
 import { reportNews } from "@/lib/questions/practice";
 import { addDays, todayInDhaka } from "@/lib/schedule/dates";
+import { groupOf } from "@/lib/schedule/groups";
 import { buildFeed, KEEP_DAYS, type ChatNote, type SaleNote } from "./feed";
 import { chatNotification } from "./model";
 import type { News } from "./news";
@@ -159,6 +160,8 @@ async function loadTold(series: string, roll: string): Promise<News["told"]> {
     .where(
       and(
         or(inArray(bellNews.semesterId, current), eq(bellNews.roll, roll)),
+        // The newest may only be for the other half.
+        or(isNull(bellNews.labGroup), eq(bellNews.labGroup, groupOf(roll))),
         gt(bellNews.createdAt, daysAgo(KEEP_DAYS.schedule)),
       ),
     )

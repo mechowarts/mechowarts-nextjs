@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import {
   deleteCalendarChangeAction,
   publishSectionAction,
+  saveClassTestAction,
 } from "@/lib/schedule/actions";
+import { savedTest } from "@/lib/schedule/class-tests";
 import type {
   SemesterData,
   Vacation,
@@ -42,6 +44,24 @@ export default function ClassRoutineActions({
   } | null>(null);
   const action = useScheduleAction(String(data.semester.version));
   const [published, setPublished] = useState(false);
+  function restore({ cancelled: id }: RoutineGridEntry) {
+    const base = {
+      semesterId: data.semester.id,
+      seriesCode,
+      expectedVersion: data.semester.version,
+    };
+    const test = data.classTests.find((test) => test.id === id);
+    void action.run(() =>
+      test
+        ? saveClassTestAction({
+            ...savedTest(test),
+            ...base,
+            state: "confirmed",
+            cancellationNotice: null,
+          })
+        : deleteCalendarChangeAction({ ...base, id: id! }),
+    );
+  }
   return (
     <>
       <ToolbarActions>
@@ -99,16 +119,7 @@ export default function ClassRoutineActions({
             from,
           })
         }
-        onRestore={(id) =>
-          void action.run(() =>
-            deleteCalendarChangeAction({
-              id,
-              semesterId: data.semester.id,
-              seriesCode,
-              expectedVersion: data.semester.version,
-            }),
-          )
-        }
+        onRestore={restore}
         onAdd={(day, firstPeriod) => setEditor({ day, firstPeriod })}
       />
       {editor && (

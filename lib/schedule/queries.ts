@@ -507,13 +507,24 @@ export async function loadSemesterData(
   return { ...data, classTests: chronologicalTests(data) };
 }
 
-/** The class tests of a semester that somebody has saved a mark for. */
-export async function getMarkedTests(semesterId: string) {
-  const rows = await getScheduleDb()
-    .selectDistinct({ id: privateResults.classTestId })
+/** The class tests and exams of a semester that somebody saved a mark for. */
+export async function getMarked(semesterId: string) {
+  const db = getScheduleDb();
+  const rows = await db
+    .select({ id: privateResults.classTestId })
     .from(privateResults)
     .innerJoin(classTests, eq(classTests.id, privateResults.classTestId))
-    .where(inArray(classTests.courseId, semesterCourseIds(semesterId)));
+    .where(inArray(classTests.courseId, semesterCourseIds(semesterId)))
+    .union(
+      db
+        .select({ id: privateFinalResults.finalExamId })
+        .from(privateFinalResults)
+        .innerJoin(
+          finalExams,
+          eq(finalExams.id, privateFinalResults.finalExamId),
+        )
+        .where(inArray(finalExams.courseId, semesterCourseIds(semesterId))),
+    );
   return new Set(rows.map(({ id }) => id));
 }
 

@@ -135,11 +135,11 @@ export function ResourceRow({
   function remove({ remove, pending }: Controls, named: boolean) {
     return (
       <ConfirmAction
-        title={"Remove this " + kind + "?"}
+        title={"Delete this " + kind + "?"}
         description={
-          "“" + title + "” will be removed from this course for everyone."
+          "“" + title + "” will be deleted from this course for everyone."
         }
-        confirm={"Remove " + kind}
+        confirm={"Delete " + kind}
         onConfirm={remove}
       >
         <Button

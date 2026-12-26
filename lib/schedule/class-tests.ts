@@ -144,6 +144,8 @@ export function classTestChoices(
   week: string,
   day: ScheduleDayName,
   quiz = false,
+  /** Teachers with this many tests are left out. */
+  most = TESTS_PER_TEACHER,
 ) {
   const counts = testCounts(data.classTests);
   return buildWeekEntries(week, data)
@@ -161,7 +163,7 @@ export function classTestChoices(
           (t) =>
             (t.id === entry.teacherAssignmentId ||
               t.id === entry.secondTeacherAssignmentId) &&
-            (quiz || (counts.get(t.id) ?? 0) < TESTS_PER_TEACHER),
+            (quiz || (counts.get(t.id) ?? 0) < most),
         )
         .map((teacher) => ({ entry, teacher }));
     });

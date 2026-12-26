@@ -104,7 +104,7 @@ export function matchesFilters(
   return (
     (!filters.kind || e.kind === filters.kind) &&
     (!filters.course || e.courseId === filters.course) &&
-    (!filters.teacher || e.teacherName.split(" / ").includes(filters.teacher))
+    (!filters.teacher || e.teacherNames.includes(filters.teacher))
   );
 }
 
@@ -134,9 +134,7 @@ export function classTestSlot(
     );
   const meeting =
     (teacher &&
-      matches.find((e) =>
-        e.teacherName.split(" / ").includes(teacher.teacherName),
-      )) ||
+      matches.find((e) => e.teacherNames.includes(teacher.teacherName))) ||
     matches[0];
   const date = requested ?? meeting?.date ?? days[0];
   return date ? { date, meeting } : null;

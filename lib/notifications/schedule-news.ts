@@ -7,11 +7,13 @@ import {
   isDateString,
   weekStartFor,
 } from "@/lib/schedule/dates";
-import { labLabels } from "@/lib/schedule/groups";
+import { alternatingLab, labLabels } from "@/lib/schedule/groups";
+import { labGroups, plannedFinals } from "@/lib/schedule/lab-finals";
+import { listed } from "@/lib/schedule/names";
 import {
   buildRoutineBaseEntries,
-  cancelledEntries,
   entryTimes,
+  usualClass,
   weeklyTemplateEntries,
 } from "@/lib/schedule/routine";
 import type {
@@ -37,8 +39,8 @@ export type Slot = {
   teacher?: string;
   /** The half of the series it is for. Empty means everyone. */
   half?: "first" | "second" | null;
-  /** The place it has on the weekly timetable. */
-  usual?: boolean;
+  /** How the halves take turns in a lab, so it is for both of them. */
+  turns?: string | null;
   /** Cancelled, and why. */
   off?: boolean;
   reason?: string | null;
@@ -50,8 +52,12 @@ export type Change = {
   subject: string;
   /** The subject it had until now. */
   formerly?: string;
+  /** Everything of its kind that is there now. */
+  present?: string[];
   was: State | null;
   now: State | null;
+  /** Where a class belongs in this week, whatever was changed before. */
+  usual?: Slot | null;
   href: string;
 };
 
@@ -66,17 +72,38 @@ export function scheduleChanges(
   if (after.semester.state !== "active") return [];
   const changes = [
     ...(before.semester.routinePublishedAt
-      ? [...classChanges(before, after), ...vacationChanges(before, after)]
+      ? [
+          ...classChanges(before, after),
+          // They also change when their class does, or a vacation.
+          ...compare(finalItems(before), finalItems(after), "lab-finals"),
+          ...vacationChanges(before, after),
+        ]
       : []),
-    ...testChanges(before, after),
-    ...examChanges(before, after),
+    ...compare(testItems(before), testItems(after), "test"),
+    ...compare(examItems(before), examItems(after), "final"),
   ];
   return changes.filter(({ was, now }) => !same(was, now));
 }
 
-/** The row for the bell, or null when it is no news for anyone. */
+/**
+ * How students know it from before this change. Most look at the bell once a
+ * day, so a second change on one day starts where the first one did, and a
+ * class always has its usual place.
+ */
+export const knownState = (
+  { usual, was }: Change,
+  /** Where the last news about it started. */
+  last: State | null,
+  today: boolean,
+): State | null => usual ?? (today ? (last ?? was) : (was ?? last));
+
+/**
+ * The row for the bell, or null when it is no news for anyone. `base` is what
+ * students know: how it was before the last changes, not between them.
+ */
 export function newsRow(
-  { subject, was, now, href }: Change,
+  { subject, was, now, usual, href }: Change,
+  base: State | null,
   today: string,
 ): {
   subject: string;
@@ -87,51 +114,77 @@ export function newsRow(
   lastDay: string | null;
   was: State | null;
 } | null {
-  const text = same(was, now) ? null : words(was, now);
-  if (!text) return null;
-  const days = [was, now].flatMap((state) => {
-    const day = state && ("name" in state ? state.end : state.day);
-    return day && isDateString(day) ? [day] : [];
-  });
-  // Whoever knows the old day needs the news until that one is over too.
-  const lastDay = days.sort().at(-1) ?? null;
+  const states = [base, was, now].flatMap((state) => state ?? []);
+  // Whoever knows an old day needs the news until that one is over too.
+  const lastDay =
+    states
+      .map((state) => ("name" in state ? state.end : state.day))
+      .filter(isDateString)
+      .sort()
+      .at(-1) ?? null;
   if (lastDay && lastDay < today) return null;
-  const halves = [was, now].flatMap((state) =>
-    state && "what" in state ? [state.half ?? null] : [],
+  const halves = new Set(
+    states.map((state) => ("what" in state && state.half) || null),
   );
+  const labGroup = halves.size === 1 ? [...halves][0] : null;
+  // What is back where it was is only different from the last change.
+  const back = same(base, now);
+  const from = back ? was : base;
+  const text =
+    states[0] && "name" in states[0]
+      ? vacationWords(
+          from as Vacation | null,
+          was as Vacation | null,
+          now as Vacation | null,
+        )
+      : slotWords({
+          base: base as Slot | null,
+          from: from as Slot | null,
+          was: was as Slot | null,
+          now: now as Slot | null,
+          back,
+          usual: !!usual,
+          both: !labGroup,
+        });
+  if (!text) return null;
   const [title, body] = text;
-  return {
-    subject,
-    title,
-    body,
-    href,
-    labGroup: halves.every((half) => half === halves[0])
-      ? (halves[0] ?? null)
-      : null,
-    lastDay,
-    was,
-  };
+  return { subject, title, body, href, labGroup, lastDay, was: base };
 }
 
-const FACTS = ["what", "day", "start", "end", "room", "teacher", "half", "off"];
+const FACTS = [
+  "what",
+  "day",
+  "start",
+  "end",
+  "room",
+  "teacher",
+  "half",
+  "turns",
+  "off",
+];
 
-function same(a: State | null, b: State | null) {
+export function same(a: State | null, b: State | null) {
   if (!a || !b) return a === b;
   const fact = (state: State, key: string) =>
     (state as Record<string, unknown>)[key] || null;
   return FACTS.every((key) => fact(a, key) === fact(b, key));
 }
 
-/** Pairs what is there before and after by its subject. */
-function compare(
-  before: Map<string, Slot>,
-  after: Map<string, Slot>,
-  href: (subject: string, gone: boolean) => string,
-): Change[] {
-  return [...new Set([...before.keys(), ...after.keys()])].map((subject) => {
-    const was = before.get(subject) ?? null;
-    const now = after.get(subject) ?? null;
-    return { subject, was, now, href: href(subject, !now) };
+/** What students can see, by its subject, and where each is shown. */
+type Items = Map<string, { slot: Slot; href: string }>;
+
+/** Pairs what is there before and after. What is gone comes first. */
+function compare(before: Items, after: Items, board: string): Change[] {
+  const present = [...after.keys()];
+  return [...new Set([...before.keys(), ...present])].map((subject) => {
+    const [was, now] = [before.get(subject), after.get(subject)];
+    return {
+      subject,
+      present,
+      was: was?.slot ?? null,
+      now: now?.slot ?? null,
+      href: now?.href ?? EXAMS + board,
+    };
   });
 }
 
@@ -141,9 +194,9 @@ export const dayHref = (day: string) => `${CALENDAR}?view=day&week=${day}`;
 
 function classChanges(before: SemesterData, after: SemesterData): Change[] {
   const weekly = compare(
-    weeklySlots(before),
-    weeklySlots(after),
-    () => EXAMS + "classes",
+    weeklyItems(before),
+    weeklyItems(after),
+    "classes",
   ).filter(({ was, now }) => !same(was, now));
   // Taking a class off the timetable also removes what was changed about it.
   if (weekly.length) return weekly;
@@ -159,10 +212,18 @@ function classChanges(before: SemesterData, after: SemesterData): Change[] {
   return [...subjects].flatMap((subject): Change[] => {
     const was = classSlot(before, subject);
     // An extra class that is gone was cancelled.
-    const now =
-      classSlot(after, subject) ??
-      (was && subject.startsWith("extra:") ? { ...was, off: true } : null);
-    return now ? [{ subject, was, now, href: dayHref(now.day) }] : [];
+    const now = classSlot(after, subject) ?? (was && { ...was, off: true });
+    if (!now) return [];
+    return [
+      {
+        subject,
+        present: after.calendarChanges.map(classSubject),
+        was,
+        now,
+        usual: usualSlot(after, subject),
+        href: dayHref(now.day),
+      },
+    ];
   });
 }
 
@@ -179,33 +240,46 @@ function classSubject(row: CalendarChangeView) {
     : "extra:" + row.id;
 }
 
-function classSlot(data: SemesterData, subject: string): Slot | null {
-  const [, meeting, ownWeek] = subject.split(":");
-  const change = data.calendarChanges.find(
-    (row) => row.action === "add" && classSubject(row) === subject,
-  );
-  const moved = change && (change.targetDate ?? change.weekStartDate);
-  const week = moved ? weekStartFor(moved) : ownWeek;
-  if (!week) return null;
-  const entry = [
-    ...buildRoutineBaseEntries(week, data),
-    ...cancelledEntries(week, data, []),
-  ].find((entry) =>
-    change
-      ? entry.key === "change:" + change.id
-      : entry.source === "weekly" && entry.weeklyMeetingId === meeting,
-  );
-  if (!entry) return null;
-  const slot = slotOf(entry, entry.date);
-  return ownWeek ? slot : { ...slot, what: "Extra " + slot.what };
+function usualSlot(data: SemesterData, subject: string): Slot | null {
+  const [, meeting, week] = subject.split(":");
+  const entry = week ? usualClass(data, meeting, week) : null;
+  return entry && slotOf(entry, entry.date);
 }
 
-function weeklySlots(data: SemesterData) {
+function classSlot(data: SemesterData, subject: string): Slot | null {
+  const rows = data.calendarChanges.filter(
+    (row) => classSubject(row) === subject,
+  );
+  const change = rows.find(({ action }) => action === "add");
+  const usual = usualSlot(data, subject);
+  if (!change) return usual && { ...usual, off: rows.length > 0 };
+  const day = change.targetDate ?? change.weekStartDate;
+  const entry =
+    day &&
+    buildRoutineBaseEntries(weekStartFor(day), data).find(
+      ({ key }) => key === "change:" + change.id,
+    );
+  if (!entry) return null;
+  const slot = slotOf(entry, entry.date);
+  return usual ? slot : { ...slot, what: "Extra " + slot.what };
+}
+
+function weeklyItems(data: SemesterData): Items {
   return new Map(
-    weeklyTemplateEntries(data).map((entry) => [
-      "weekly:" + entry.weeklyMeetingId,
-      { ...slotOf(entry, entry.day), usual: false },
-    ]),
+    weeklyTemplateEntries(data).map((entry) => {
+      const course = data.courses.find(({ id }) => id === entry.courseId);
+      const turns = alternatingLab(course) || course?.labSwitchAfterWeek;
+      const slot = slotOf(entry, entry.day);
+      return [
+        "weekly:" + entry.weeklyMeetingId,
+        {
+          slot: turns
+            ? { ...slot, half: null, turns: `${slot.half} ${turns}` }
+            : slot,
+          href: EXAMS + "classes",
+        },
+      ];
+    }),
   );
 }
 
@@ -218,54 +292,69 @@ export function className({ courseTitle, kind }: RoutineGridEntry) {
 }
 
 function slotOf(entry: RoutineGridEntry, day: string): Slot {
-  const { start, end } = entryTimes(entry);
   const { labGroup } = entry;
   return {
     what: className(entry),
     day,
-    start,
-    end,
+    ...entryTimes(entry),
     room: entry.room || null,
-    teacher: entry.teacherName,
+    teacher: listed(entry.teacherNames),
     half: labGroup === "first" || labGroup === "second" ? labGroup : null,
-    usual: entry.source === "weekly" && !entry.cancelled,
-    off: !!entry.cancelled,
   };
 }
 
 /* ─────────────────────────── Tests and exams ─────────────────────────── */
 
-function testChanges(before: SemesterData, after: SemesterData) {
-  return compare(testSlots(before), testSlots(after), (subject, gone) =>
-    gone ? EXAMS + "test" : testHref(subject.split(":")[1]),
-  );
+function finalItems(data: SemesterData): Items {
+  const items: Items = new Map();
+  const href = EXAMS + "lab-finals";
+  for (const { courseId, group, entry } of plannedFinals(data))
+    items.set(`lab-final:${courseId}:${group}`, {
+      slot: {
+        ...slotOf(entry, entry.date),
+        what: entry.courseCode + " lab final",
+        teacher: undefined,
+        half: group,
+      },
+      href,
+    });
+  const viva = data.semester.labFinals?.viva;
+  for (const half of viva ? labGroups : [])
+    items.set("viva:" + half, {
+      slot: {
+        what: "Lab viva",
+        day: viva!.date,
+        start: viva![half],
+        end: "",
+        room: viva!.room,
+        half,
+      },
+      href,
+    });
+  return items;
 }
 
-function testSlots(data: SemesterData) {
+function testItems(data: SemesterData): Items {
   return new Map(
-    visibleTests(data).flatMap((test): [string, Slot][] => {
+    visibleTests(data).flatMap((test) => {
       const course = data.courses.find(({ id }) => id === test.courseId);
       const range = classTestTimeRange(test);
       // Until a test has a date and a time there is nothing to tell.
       if (!course || !range || !test.confirmedDate || test.state === "planned")
         return [];
-      return [
-        [
-          "test:" + test.id,
-          {
-            what: testName(course),
-            day: test.confirmedDate,
-            start: range.startTime,
-            end: range.endTime,
-            room: test.room,
-            teacher: course.teachers.find(
-              ({ id }) => id === test.teacherAssignmentId,
-            )?.teacherName,
-            off: test.state === "cancelled",
-            reason: test.cancellationNotice,
-          },
-        ],
-      ];
+      const slot: Slot = {
+        what: testName(course),
+        day: test.confirmedDate,
+        start: range.startTime,
+        end: range.endTime,
+        room: test.room,
+        teacher: course.teachers.find(
+          ({ id }) => id === test.teacherAssignmentId,
+        )?.teacherName,
+        off: test.state === "cancelled",
+        reason: test.cancellationNotice,
+      };
+      return [["test:" + test.id, { slot, href: testHref(test.id) }] as const];
     }),
   );
 }
@@ -277,31 +366,23 @@ export const testHref = (id: string) => `${EXAMS}test&open=${id}`;
 export const testName = (course: Pick<CourseView, "code" | "type">) =>
   course.code + (course.type === "lab" ? " lab quiz" : " class test");
 
-function examChanges(before: SemesterData, after: SemesterData) {
-  const id = (subject: string) =>
-    after.finalExams.find((exam) => "exam:" + exam.courseId === subject)?.id;
-  return compare(
-    examSlots(before),
-    examSlots(after),
-    (subject, gone) => EXAMS + "final" + (gone ? "" : "&open=" + id(subject)),
-  );
-}
-
-function examSlots(data: SemesterData) {
+function examItems(data: SemesterData): Items {
   return new Map(
-    calendarFinals(data, false).map((exam): [string, Slot] => [
-      // A course has one exam, so a new one is the old one on another day.
-      "exam:" + exam.courseId,
-      {
-        what:
-          data.courses.find(({ id }) => id === exam.courseId)!.code +
-          " semester exam",
+    calendarFinals(data, false).map((exam) => {
+      const { code } = data.courses.find(({ id }) => id === exam.courseId)!;
+      const slot: Slot = {
+        what: code + " semester exam",
         day: exam.examDate,
         start: exam.startTime,
         end: exam.endTime,
         room: exam.room,
-      },
-    ]),
+      };
+      // A course has one exam, so a new one is the old one on another day.
+      return [
+        "exam:" + exam.courseId,
+        { slot, href: `${EXAMS}final&open=${exam.id}` },
+      ];
+    }),
   );
 }
 
@@ -316,6 +397,7 @@ function vacationChanges(before: SemesterData, after: SemesterData): Change[] {
     ...(was && now && was.start !== now.start
       ? { formerly: "vacation:" + was.start }
       : {}),
+    present: [...fresh.keys()].map((start) => "vacation:" + start),
     was,
     now,
     href: `${CALENDAR}?week=${(now ?? was)!.start}`,
@@ -351,18 +433,13 @@ const time = formatTime12;
 const place = ({ start, room }: Slot) =>
   `at ${time(start)}` + (room ? " in " + room : "");
 
-function words(was: State | null, now: State | null): [string, string] | null {
-  const any = now ?? was;
-  if (!any) return null;
-  return "name" in any
-    ? vacationWords(was as Vacation | null, now as Vacation | null)
-    : slotWords(was as Slot | null, now as Slot | null);
-}
+type Words = [title: string, body: string] | null;
 
 function vacationWords(
+  from: Vacation | null,
   was: Vacation | null,
   now: Vacation | null,
-): [string, string] | null {
+): Words {
   const span = ({ start, end }: Vacation) =>
     start === end
       ? "on " + dayName(start)
@@ -371,78 +448,93 @@ function vacationWords(
     return (
       was && [was.name + " is cancelled", `There are classes ${span(was)}.`]
     );
-  if (!was) return ["No classes " + span(now), now.name + "."];
-  return [
-    now.name + " has new dates",
-    `There are no classes ${span(now)}, not ${span(was)}.`,
-  ];
+  if (!from) return ["No classes " + span(now), now.name + "."];
+  return [now.name + " has new dates", `There are no classes ${span(now)}.`];
 }
 
 /**
  * Always with the day, so that nobody thinks the whole course is cancelled, and
- * with what it was before when that is no longer true.
+ * with what students know from before when that is no longer true.
  */
-function slotWords(
-  was: Slot | null,
-  now: Slot | null,
-): [string, string] | null {
-  if (!now)
-    return was && !was.off
-      ? [
-          `${was.what} is no longer on ${dayName(was.day)}`,
-          isDateString(was.day)
-            ? "There is no new date yet."
-            : `It was ${place(was)}.`,
-        ]
-      : null;
+function slotWords({
+  base,
+  from,
+  was,
+  now,
+  back,
+  usual,
+  both,
+}: {
+  base: Slot | null;
+  from: Slot | null;
+  was: Slot | null;
+  now: Slot | null;
+  back: boolean;
+  /** One day of a class that is on the weekly timetable. */
+  usual: boolean;
+  /** It is told to everyone, not to one half. */
+  both: boolean;
+}): Words {
+  const moved = (day: string) =>
+    base && base.day !== day ? `, moved from ${dayName(base.day)}` : "";
+  if (!now || now.off) {
+    const it = now ?? was;
+    // Nobody waits for something that was cancelled before.
+    if (!it || !was || was.off) return null;
+    const day = dayName(it.day);
+    return [
+      now
+        ? `${it.what} on ${day} is cancelled`
+        : `${it.what} is no longer on ${day}`,
+      [
+        `It was ${place(it)}${moved(it.day)}.`,
+        // Some have read that it was moved, and that is off too.
+        now && usual && "There is no new day for it.",
+        !now && isDateString(it.day) && "There is no new date yet.",
+        now?.reason,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    ];
+  }
   const it = `${now.what} on ${dayName(now.day)}`;
-  if (now.off)
-    return was && !was.off
-      ? [
-          `${now.what} on ${dayName(was.day)} is cancelled`,
-          `It was ${place(was)}` +
-            (was.day === now.day ? "." : `, moved from ${dayName(now.day)}.`) +
-            (now.reason ? " " + now.reason : ""),
-        ]
-      : null;
   const later = isDateString(now.day) ? "" : " from now on";
-  const here = `It is ${place(now)}`;
-  if (!was)
-    return [
-      `${now.what} is on ${dayName(now.day)}${later}`,
-      here + (now.teacher ? `, with ${now.teacher}.` : "."),
-    ];
-  if (was.off) return [it + " is not cancelled any more", here + "."];
-  if (was.what !== now.what)
-    return [`${it} instead of ${was.what}${later}`, here + "."];
-  if (was.day !== now.day)
-    return [
-      `${now.what} has moved ${now.usual ? "back " : ""}to ${dayName(now.day)}${later}`,
-      `${here}, not on ${dayName(was.day)} at ${time(was.start)}.`,
-    ];
-  const before =
-    was.start !== now.start
-      ? `, not at ${time(was.start)}`
-      : was.room && was.room !== now.room
-        ? `, not in ${was.room}`
-        : "";
-  if (now.usual) return [it + " is as usual again", `${here}${before}.`];
-  if (was.start !== now.start)
-    return [`${it} has a new time${later}`, `${here}${before}.`];
-  if (was.end !== now.end)
-    return [`${it} ends at ${time(now.end)}${later}`, here + "."];
-  if (was.room !== now.room)
-    return [
-      it + (now.room ? " has a new room" + later : " has no room yet"),
-      `${here}${before}.`,
-    ];
-  if (was.half !== now.half)
-    return [
-      `${it} is for ${now.half ? "the " + labLabels[now.half] : "everyone"}${later}`,
-      here + ".",
-    ];
-  return [
-    `${it} has another teacher${later}`,
-    `${here}, with ${now.teacher}, not ${was.teacher}.`,
+  const teacher =
+    now.teacher && now.teacher !== from?.teacher ? ", with " + now.teacher : "";
+  const turns = !!from && !!now.turns && from.turns !== now.turns;
+  const say = (title: string, instead = ""): Words => [
+    title + later,
+    `It is ${place(now)}${teacher}${instead}.` +
+      (both && now.half
+        ? ` The ${labLabels[now.half === "first" ? "second" : "first"]} do not have it.`
+        : "") +
+      (turns ? " The calendar shows the new weeks of each half." : ""),
   ];
+  if (back && usual) return say(it + " is as usual again");
+  if (!from) return say(`${now.what} is on ${dayName(now.day)}`);
+  if (from.off) return say(it + " is not cancelled any more");
+  if (from.what !== now.what)
+    return say(
+      `${it} instead of ${from.what}` +
+        (from.day === now.day ? "" : " on " + dayName(from.day)),
+    );
+  if (from.day !== now.day)
+    return say(
+      `${now.what} has moved ${back ? "back " : ""}to ${dayName(now.day)}`,
+      `, not on ${dayName(from.day)} at ${time(from.start)}`,
+    );
+  if (from.start !== now.start)
+    return say(it + " has a new time", `, not at ${time(from.start)}`);
+  if (from.end !== now.end) return say(`${it} ends at ${time(now.end)}`);
+  if (from.room !== now.room)
+    return say(
+      it + (now.room ? " has a new room" : " has no room yet"),
+      from.room ? ", not in " + from.room : "",
+    );
+  if (from.half !== now.half)
+    return say(
+      `${it} is for ${now.half ? "the " + labLabels[now.half] : "everyone"}`,
+    );
+  if (turns) return say(it + " has new weeks for the two halves");
+  return say(it + " has another teacher", ", not " + from.teacher);
 }

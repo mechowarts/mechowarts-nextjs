@@ -143,8 +143,8 @@ export default function RoutineGrid({
   /** `from` is what was pressed, so that the keyboard can go back to it. */
   onEdit?: (entry: RoutineGridEntry, from?: HTMLElement | null) => void;
   onAdd?: (day: ScheduleDayName, firstPeriod: number) => void;
-  /** Brings back a class that was called off or moved away. */
-  onRestore?: (change: string) => void;
+  /** Brings back a class or a test that was called off or moved away. */
+  onRestore?: (entry: RoutineGridEntry) => void;
 }) {
   const [detail, setDetail] = useState<RoutineGridEntry | null>(null);
   const from = useRef<HTMLElement>(null);
@@ -276,13 +276,13 @@ export default function RoutineGrid({
     const { photos, letters } = courseInfo[entry.courseId] ?? {};
     return (
       <span
-        title={entry.teacherName}
+        title={entry.teacherNames.join(", ")}
         className={cn(
           "flex min-w-0 gap-1 font-semibold",
           roomy ? "flex-col" : "items-center",
         )}
       >
-        {entry.teacherName.split(" / ").map((name, index) => (
+        {entry.teacherNames.map((name, index) => (
           <span
             key={index}
             // Half a day is just as wide as a surname, so the name goes on
@@ -809,13 +809,16 @@ export default function RoutineGrid({
                 <p className="text-base">
                   {detail.movedTo
                     ? `This class was moved to ${detail.movedTo}.`
-                    : "This class was cancelled. It does not count for attendance."}
+                    : detail.kind === "test"
+                      ? "This class test was cancelled. " +
+                        (detail.reason ?? "")
+                      : "This class was cancelled. It does not count for attendance."}
                 </p>
                 {onRestore && (
                   <Button
                     variant="outline"
                     onClick={() => {
-                      onRestore(detail.cancelled!);
+                      onRestore(detail);
                       setDetail(null);
                     }}
                   >
@@ -829,7 +832,7 @@ export default function RoutineGrid({
             )}
             <div className="min-w-0 space-y-1 text-sm">
               <TeacherNames
-                teachers={detail.teacherName.split(" / ").map((name) => ({
+                teachers={detail.teacherNames.map((name) => ({
                   teacherName: name,
                   photo: courseInfo[detail.courseId]?.photos[name],
                 }))}

@@ -1,16 +1,21 @@
 import { teachingWeekStarts } from "./calendar";
-import { addDays, isDateString, isTimeString } from "./dates";
-import { buildWeekEntries } from "./routine";
+import { addDays, isDateString, isTimeString, weekStartFor } from "./dates";
+import { buildWeekEntries, holdsFinal } from "./routine";
 import type { LabFinals, SemesterData } from "./types";
 
 export const labGroups = ["first", "second"] as const;
 
 export function labFinalOptions(data: SemesterData) {
   const weeks = teachingWeekStarts(data);
-  const entries = weeks.flatMap((week, index) =>
+  // A lab that was moved can be in a week without other classes.
+  const moved = data.calendarChanges.flatMap(({ targetDate }) =>
+    targetDate ? [weekStartFor(targetDate)] : [],
+  );
+  const entries = [...new Set([...weeks, ...moved])].flatMap((week) =>
     buildWeekEntries(week, data, weeks).map((entry) => ({
       ...entry,
-      week: index + 1,
+      /** 0 when it is not a teaching week. */
+      week: weeks.indexOf(week) + 1,
     })),
   );
   const lastDay = entries
@@ -49,6 +54,19 @@ export function labFinalOptions(data: SemesterData) {
   };
 }
 
+/** The class that each saved lab final is in, while there is one. */
+export function plannedFinals(data: SemesterData) {
+  const finals = data.semester.labFinals?.finals ?? [];
+  if (!finals.length) return [];
+  const { rows } = labFinalOptions(data);
+  return finals.flatMap((final) => {
+    const entry = rows
+      .find((r) => r.course.id === final.courseId && r.group === final.group)
+      ?.choices.find((e) => holdsFinal(e, final));
+    return entry ? [{ ...final, entry }] : [];
+  });
+}
+
 export function labFinalIssue(
   options: ReturnType<typeof labFinalOptions>,
   plan: LabFinals,
@@ -61,7 +79,7 @@ export function labFinalIssue(
     const row = rows.find(
       (r) => r.course.id === final?.courseId && r.group === final?.group,
     );
-    if (!row || !row.choices.some((e) => e.key === final.slot))
+    if (!row || !row.choices.some((e) => holdsFinal(e, final)))
       return "A selected lab slot is unavailable. Choose another week.";
     const key = final.courseId + "/" + final.group;
     if (used.has(key)) return "Choose one final per lab and group.";

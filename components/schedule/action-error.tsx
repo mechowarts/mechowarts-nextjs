@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import SignInAgain from "@/components/shared/sign-in-again";
 import { Button } from "@/components/ui/button";
 
 import type { ActionErrorState } from "./use-schedule-action";
@@ -33,6 +34,7 @@ export default function ActionError({
             ? "The latest version is loaded. Check it and try again."
             : error.message}
         </p>
+        <SignInAgain message={error.message} />
         {error.stale && !latest ? (
           <Button
             type="button"

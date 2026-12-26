@@ -4,7 +4,7 @@ import { canEditSeries, type ScheduleAccess } from "./access";
 import { getDashboardAccess } from "./dashboard-access";
 import {
   getBusyElsewhere,
-  getMarkedTests,
+  getMarked,
   loadSemesterData,
   getSemesterOptions,
   preloadSemesters,
@@ -100,7 +100,7 @@ export async function getSchedulePageContext(
         )
       : null,
     plans ? getBusyElsewhere(selectedSeries) : undefined,
-    plans && selectedSemester ? getMarkedTests(selectedSemester.id) : undefined,
+    plans && selectedSemester ? getMarked(selectedSemester.id) : undefined,
   ]);
 
   return {
@@ -117,12 +117,16 @@ export async function getSchedulePageContext(
     data: data && {
       ...data,
       elsewhere,
-      classTests: marked
-        ? data.classTests.map((test) => ({
-            ...test,
-            marked: marked.has(test.id),
-          }))
-        : data.classTests,
+      ...(marked && {
+        classTests: data.classTests.map((test) => ({
+          ...test,
+          marked: marked.has(test.id),
+        })),
+        finalExams: data.finalExams.map((exam) => ({
+          ...exam,
+          marked: marked.has(exam.id),
+        })),
+      }),
     },
   };
 }

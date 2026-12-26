@@ -40,6 +40,7 @@ import {
 import { formatDateLabel } from "@/lib/schedule/dates";
 import { counted } from "@/lib/schedule/names";
 import { firstDayRange, semesterSteps } from "@/lib/schedule/semester-rules";
+import { timetableGaps } from "@/lib/schedule/timetable";
 import type { CourseType, SemesterData } from "@/lib/schedule/types";
 
 import { cn } from "@/lib/utils";
@@ -103,6 +104,22 @@ export default function SemesterSetup({
   };
 
   const waiting = data.courses.filter((c) => !c.teachers.length).length;
+  const draft = semester.state === "draft";
+  const missing =
+    !!data.weeklyMeetings.length && timetableGaps(data).join(", ");
+  const steps = draft
+    ? [
+        ...semesterSteps(data),
+        {
+          key: "activate",
+          name: "Activate the semester",
+          done: false,
+          gap: "Students see nothing of a draft.",
+        },
+      ]
+    : archived
+      ? []
+      : semesterSteps(data).filter(({ done }) => !done);
   return (
     <div className="flex flex-col gap-10">
       <datalist id="teachers">
@@ -223,19 +240,13 @@ export default function SemesterSetup({
         </div>
         {!details && <ActionError error={action.error} />}
       </div>
-      {semester.state === "draft" && (
+      {!!steps.length && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-section">Before students can use it</h2>
+          <h2 className="text-section">
+            {draft ? "Before students can use it" : "Still to do"}
+          </h2>
           <ol className="flex flex-col gap-2 text-base">
-            {[
-              ...semesterSteps(data),
-              {
-                key: "activate",
-                name: "Activate the semester",
-                done: false,
-                gap: "Students see nothing of a draft.",
-              },
-            ].map(({ key, name, done, gap }) => (
+            {steps.map(({ key, name, done, gap }) => (
               <li key={key} className="flex gap-2.5">
                 {done ? (
                   <CircleCheck
@@ -253,6 +264,7 @@ export default function SemesterSetup({
                   {gap && key !== "publish" && (
                     <span className="text-muted-foreground block text-sm">
                       {gap}
+                      {key === "timetable" && missing && ` ${missing}.`}
                     </span>
                   )}
                 </span>
@@ -278,7 +290,7 @@ export default function SemesterSetup({
           </div>
           {!archived && (
             <div className="flex flex-wrap items-center gap-3">
-              {added && (
+              {data.courses.some(({ code }) => code === added) && (
                 <p role="status" className="text-primary text-sm">
                   {added} added.
                 </p>
@@ -300,6 +312,9 @@ export default function SemesterSetup({
                     <CourseCard
                       key={course.id}
                       course={course}
+                      marked={[...data.classTests, ...data.finalExams].some(
+                        (item) => item.marked && item.courseId === course.id,
+                      )}
                       semester={semester}
                       directory={directory}
                     />
@@ -316,10 +331,13 @@ export default function SemesterSetup({
 
 function CourseCard({
   course,
+  marked,
   semester,
   directory,
 }: {
   course: SemesterData["courses"][number];
+  /** Students saved marks in it, so it has to stay. */
+  marked: boolean;
   semester: SemesterData["semester"];
   directory: DirectoryEntry[];
 }) {
@@ -460,7 +478,7 @@ function CourseCard({
                 </p>
               </details>
               {!archived && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="outline"
@@ -471,23 +489,30 @@ function CourseCard({
                   >
                     Edit course & syllabus
                   </Button>
-                  <ConfirmAction
-                    title={"Delete " + course.code + "?"}
-                    description="Its classes, class tests, semester exam, slides and books are deleted with it. Students lose their learned topics and attendance in it."
-                    confirm="Delete course"
-                    onConfirm={() =>
-                      void action.run(() => deleteCourseAction(ids))
-                    }
-                  >
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive"
-                      disabled={action.pending}
+                  {marked ? (
+                    <p className="text-muted-foreground">
+                      Students saved marks in this course, so it can’t be
+                      deleted.
+                    </p>
+                  ) : (
+                    <ConfirmAction
+                      title={"Delete " + course.code + "?"}
+                      description="Its classes, class tests, semester exam, slides and books are deleted with it. Students lose their learned topics and attendance in it."
+                      confirm="Delete course"
+                      onConfirm={() =>
+                        void action.run(() => deleteCourseAction(ids))
+                      }
                     >
-                      Delete course
-                    </Button>
-                  </ConfirmAction>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        disabled={action.pending}
+                      >
+                        Delete course
+                      </Button>
+                    </ConfirmAction>
+                  )}
                 </div>
               )}
             </>

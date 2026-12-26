@@ -53,6 +53,13 @@ export default function CalendarEntryLink({
   data: SemesterData;
   entry: Target;
 }) {
+  // Without a day it was never in the calendar.
+  if (
+    "confirmedDate" in entry &&
+    entry.state === "cancelled" &&
+    !entry.confirmedDate
+  )
+    return null;
   const date = calendarDate(data, entry);
   const query = new URLSearchParams({
     series: data.semester.seriesCode,

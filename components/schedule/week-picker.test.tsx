@@ -49,7 +49,7 @@ const entry: RoutineGridEntry = {
   courseId: "course",
   courseCode: "MTE 2101",
   courseTitle: "Thermodynamics",
-  teacherName: "Teacher",
+  teacherNames: ["Teacher"],
   room: "301",
   date: "2026-12-12",
   day: "Sat",
@@ -190,7 +190,9 @@ it("says where a class went, and what changed for one day", async () => {
     "This class was moved to Mon 8:00 AM.",
   );
   await user.click(screen.getByRole("button", { name: "Move it back" }));
-  expect(onRestore).toHaveBeenCalledWith("change");
+  expect(onRestore).toHaveBeenCalledWith(
+    expect.objectContaining({ cancelled: "change" }),
+  );
 });
 
 it("saves selected classes in one batch, excluding tests and future dates", async () => {

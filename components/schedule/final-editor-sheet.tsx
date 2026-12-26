@@ -229,7 +229,7 @@ export default function FinalEditorSheet({
             <Button onClick={save} disabled={action.pending || !examDate}>
               {action.pending ? "Saving…" : "Save " + label.toLowerCase()}
             </Button>
-            {editing && (
+            {editing && !editing.marked && (
               <ConfirmAction
                 title={"Delete this " + label.toLowerCase() + "?"}
                 description="It disappears from everyone’s schedule."

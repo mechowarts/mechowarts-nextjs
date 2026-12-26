@@ -3,7 +3,7 @@
 import CalendarEntryLink from "./calendar-entry-link";
 
 import { useSearchParams } from "next/navigation";
-import { useState, useRef } from "react";
+import { useState, useRef, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ChevronRight, List, Table2 } from "lucide-react";
@@ -263,10 +263,15 @@ function Board({
         </ToolbarActions>
       )}
       {viewMode === "classes" &&
-      !routineData.semester.routinePublishedAt &&
       !editorData &&
-      !seesAll ? (
-        <EmptyBoard board="classes" semester={routineData.semester} />
+      (seesAll
+        ? !routineData.weeklyMeetings.length
+        : !routineData.semester.routinePublishedAt) ? (
+        <EmptyBoard
+          board="classes"
+          semester={routineData.semester}
+          seesAll={seesAll}
+        />
       ) : viewMode === "classes" ? (
         <WeeklyTemplate
           data={editorData ?? routineData}
@@ -281,7 +286,14 @@ function Board({
       ) : list ? (
         <AssessmentList
           board={viewMode}
-          semester={routineData.semester}
+          empty={
+            <EmptyBoard
+              board={viewMode}
+              semester={routineData.semester}
+              seesAll={seesAll}
+              canEdit={!!editorData}
+            />
+          }
           view={view}
           entries={byId}
           open={open}
@@ -294,6 +306,7 @@ function Board({
           key={viewMode}
           data={editorData ?? routineData}
           board={viewMode as "test" | "final"}
+          seesAll={seesAll}
           today={today}
           onView={editorData ? undefined : open}
           onMarks={personal && active ? open : undefined}
@@ -444,7 +457,7 @@ function reveal(node: HTMLElement | null) {
 
 function AssessmentList({
   board,
-  semester,
+  empty,
   view,
   entries,
   open,
@@ -453,7 +466,7 @@ function AssessmentList({
   atPast,
 }: {
   board: Kind;
-  semester: SemesterData["semester"];
+  empty: ReactNode;
   view: ExamViewData;
   entries: Map<string, Entry>;
   open: (kind: Kind, id: string) => void;
@@ -479,7 +492,7 @@ function AssessmentList({
       ? [{ title: "Cancelled", items: view.cancelledTests }]
       : []),
   ].filter((group) => group.items.length);
-  if (!groups.length) return <EmptyBoard board={board} semester={semester} />;
+  if (!groups.length) return empty;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4.5 py-6 lg:px-7.5">
       <div className="mx-auto flex max-w-[70rem] flex-col gap-8">

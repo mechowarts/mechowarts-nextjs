@@ -559,7 +559,7 @@ function SlideEditor({
               </p>
               {(
                 [
-                  [true, `Give ${them} to ${nameOf(teacherId)} too`],
+                  [true, `Give ${them} to ${nameOf(teacherId)} instead`],
                   [false, `Take ${them} off this slide`],
                 ] as const
               ).map(([value, text]) => (

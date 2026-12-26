@@ -64,6 +64,7 @@ import {
   testClashes,
 } from "@/lib/schedule/clashes";
 import { listed } from "@/lib/schedule/names";
+import { holdsFinal } from "@/lib/schedule/routine";
 import { semesterDays } from "@/lib/schedule/semester-rules";
 import {
   LAB_STARTS,
@@ -448,6 +449,11 @@ function EntryFields({
   const once = !weeklyOnly && !!(meeting || change);
   /** A class that is in the weekly timetable stays there, crossed out. */
   const cancels = once && !!(meeting || movedFrom);
+  const finals = (data.semester.labFinals?.finals ?? []).filter((final) =>
+    weeklyOnly
+      ? meeting && final.slot.split(":")[1] === meeting.id
+      : entry && holdsFinal(entry, final),
+  );
   const remove = () => {
     if (!weeklyOnly && meeting && entry) {
       return action.run(
@@ -791,7 +797,9 @@ function EntryFields({
           <ConfirmAction
             title={
               cancels
-                ? "Cancel this class?"
+                ? finals.length
+                  ? "Cancel this lab final?"
+                  : "Cancel this class?"
                 : once
                   ? "Remove this class?"
                   : exam
@@ -799,11 +807,14 @@ function EntryFields({
                     : "Delete this class?"
             }
             description={
-              cancels
+              (finals.length
+                ? `The lab final of ${listed(finals.map(({ group }) => "the " + labLabels[group]))} is in this class. It has no date then, until you choose another week. `
+                : "") +
+              (cancels
                 ? "It stays on the calendar, crossed out, and does not count for attendance. You can bring it back."
                 : weeklyOnly
                   ? "It is removed from every week of the semester."
-                  : "It disappears from everyone’s calendar."
+                  : "It disappears from everyone’s calendar.")
             }
             confirm={cancels ? "Cancel this class" : once ? "Remove" : "Delete"}
             keep="Keep it"

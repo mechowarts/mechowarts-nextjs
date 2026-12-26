@@ -1,4 +1,5 @@
 import { formatDateLabel, timeToMinutes, weekStartFor } from "./dates";
+import { plannedFinals } from "./lab-finals";
 import { listed, nameKey } from "./names";
 import {
   buildWeekEntries,
@@ -38,7 +39,7 @@ function shared(slot: Slot, busy: BusySlot[]) {
 
 const busy = (entry: RoutineGridEntry): BusySlot => ({
   what: entry.courseCode,
-  teachers: entry.teacherName.split(" / "),
+  teachers: entry.teacherNames,
   room: entry.room,
   day: entry.day,
   ...entryTimes(entry),
@@ -103,11 +104,6 @@ export function examClashes(data: SemesterData, slot: Slot & { date: string }) {
 export function plannedBetween(data: SemesterData, start: string, end: string) {
   const code = (id: string | null) =>
     data.courses.find((course) => course.id === id)?.code ?? "a course";
-  const { labFinals } = data.semester;
-  // A slot is the key of a class. A weekly one ends with its day.
-  const dayOf = (slot: string) =>
-    data.calendarChanges.find(({ id }) => slot === "change:" + id)
-      ?.targetDate ?? slot.slice(-10);
   const notes = [
     ...data.classTests.map((test) => ({
       date: test.state === "confirmed" ? test.confirmedDate : null,
@@ -124,11 +120,11 @@ export function plannedBetween(data: SemesterData, start: string, end: string) {
       date: exam.examDate,
       what: "the semester exam of " + code(exam.courseId),
     })),
-    ...(labFinals?.finals ?? []).map((final) => ({
-      date: dayOf(final.slot),
-      what: "the lab final of " + code(final.courseId),
+    ...plannedFinals(data).map(({ entry }) => ({
+      date: entry.date,
+      what: "the lab final of " + entry.courseCode,
     })),
-    { date: labFinals?.viva?.date, what: "the lab viva" },
+    { date: data.semester.labFinals?.viva?.date, what: "the lab viva" },
   ]
     .flatMap(({ date, what }) =>
       date && start <= date && date <= end ? [{ date, what }] : [],

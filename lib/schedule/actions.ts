@@ -38,6 +38,7 @@ import {
 import { rollPattern } from "@/lib/roll-credentials";
 import { approvedRoll, verifiedClerkStudent } from "@/lib/student-directory";
 import { notifySchedulePublished } from "@/lib/notifications/events";
+import { forgetRoleNews, tellRoleTaken } from "@/lib/notifications/role-news";
 import { tellSemester } from "@/lib/notifications/tell";
 
 import { canEditContent, type ScheduleAccess } from "./access";
@@ -522,7 +523,7 @@ export async function createSeriesAction(input: {
     const last = Number(todayInDhaka().slice(2, 4)) + 1;
     if (!/^\d{2}$/.test(code) || Number(code) < 10 || Number(code) > last) {
       throw new ActionError(
-        `Enter the last two digits of the year the series started, from 10 to ${last}.`,
+        `Use the first two digits of the roll numbers, from 10 to ${last}.`,
       );
     }
     const db = getScheduleDb();
@@ -612,6 +613,7 @@ export async function assignRoleAction(
       .insert(studentRoles)
       .values({ ...assignment, assignedBy: access.userId })
       .onConflictDoNothing();
+    await forgetRoleNews(db, assignment);
     return undefined;
   });
 }
@@ -621,16 +623,21 @@ export async function removeRoleAction(
 ): Promise<ActionResult> {
   return runAction(async (access) => {
     requireAdmin(access);
-    const { roll, seriesCode, role } = requireRoleInput(input);
-    await getScheduleDb()
-      .delete(studentRoles)
-      .where(
-        and(
-          eq(studentRoles.roll, roll),
-          eq(studentRoles.seriesCode, seriesCode),
-          eq(studentRoles.role, role),
-        ),
-      );
+    const held = requireRoleInput(input);
+    const { roll, seriesCode, role } = held;
+    await getScheduleDb().transaction(async (tx) => {
+      const removed = await tx
+        .delete(studentRoles)
+        .where(
+          and(
+            eq(studentRoles.roll, roll),
+            eq(studentRoles.seriesCode, seriesCode),
+            eq(studentRoles.role, role),
+          ),
+        )
+        .returning({ roll: studentRoles.roll });
+      if (removed.length) await tellRoleTaken(tx, held);
+    });
     return undefined;
   });
 }
@@ -3185,12 +3192,13 @@ export async function saveLabFinalsAction(input: {
     requireEditor(access, input.seriesCode);
     await getScheduleDb().transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
-      await getSemesterForEdit(
+      const semester = await getSemesterForEdit(
         tx,
         input.semesterId,
         input.seriesCode,
         input.expectedVersion,
       );
+      const tell = await watchSchedule(tx, semester, access);
       const data = await loadSemesterDataFromTx(tx, input.semesterId);
       const issue = labFinalIssue(labFinalOptions(data), input.plan);
       if (issue) throw new ActionError(issue);
@@ -3224,6 +3232,7 @@ export async function saveLabFinalsAction(input: {
           updatedAt: new Date(),
         })
         .where(eq(semesters.id, input.semesterId));
+      await tell();
     });
   });
 }

@@ -1,5 +1,9 @@
 import "server-only";
-import { getScheduleAccess, type ScheduleAccess } from "./access";
+import {
+  getScheduleAccess,
+  noAccessReason,
+  type ScheduleAccess,
+} from "./access";
 import type { ActionResult } from "./types";
 
 /** A problem the person can fix. Its message is shown to them. */
@@ -32,12 +36,7 @@ export async function runAction<T>(
 ): Promise<ActionResult<T>> {
   try {
     const access = await getScheduleAccess();
-    if (!access) {
-      return {
-        ok: false,
-        error: "You need to sign in with a verified RUET student account.",
-      };
-    }
+    if (!access) return { ok: false, error: await noAccessReason() };
     const data = await fn(access);
     return { ok: true, data };
   } catch (error) {

@@ -7,6 +7,7 @@ import { getScheduleDb } from "@/db";
 import { series, studentRoles } from "@/db/schema";
 import { studentDataId } from "@/lib/student-data";
 import { studentRoll } from "@/lib/student-directory";
+import { whyNoAccess } from "@/lib/signed-out";
 import { getStudentSession } from "@/lib/student-session";
 
 import { isScheduleAdminEmail, seriesLabel } from "./config";
@@ -88,6 +89,10 @@ export const getScheduleAccess = cache(
     };
   },
 );
+
+/** What to tell somebody who has no access. */
+export const noAccessReason = async () =>
+  whyNoAccess(await getStudentSession());
 
 export function canEditSeries(access: ScheduleAccess, seriesCode: string) {
   return access.isAdmin || access.editableSeries.includes(seriesCode);

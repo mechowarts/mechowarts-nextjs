@@ -148,7 +148,13 @@ export default function NotificationItem({
             {note.title}
           </Link>
         </p>
-        <p className="text-muted-foreground mt-0.5 line-clamp-3 text-sm leading-relaxed break-words">
+        <p
+          className={cn(
+            "text-muted-foreground mt-0.5 text-sm leading-relaxed break-words",
+            // About money, and after a note is deleted it says so nowhere else.
+            note.kind !== "note" && "line-clamp-3",
+          )}
+        >
           {note.body}
         </p>
         <div className="relative z-10 mt-2 flex w-fit flex-wrap items-center gap-x-3 gap-y-2">

@@ -564,7 +564,7 @@ it("asks what happens to the topics when a slide goes to another teacher", async
   expect(saveLectureSlideAction).toHaveBeenLastCalledWith(
     expect.objectContaining({ topicKeys: ["light"], takeTopics: false }),
   );
-  await user.click(modal.getByLabelText("Give it to Dr. Ahmed too"));
+  await user.click(modal.getByLabelText("Give it to Dr. Ahmed instead"));
   await user.click(save);
   expect(saveLectureSlideAction).toHaveBeenLastCalledWith(
     expect.objectContaining({

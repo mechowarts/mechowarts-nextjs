@@ -2,7 +2,10 @@
 
 import { EmptySlot } from "./empty-slot";
 import { Button } from "@/components/ui/button";
-import { classTestChoices } from "@/lib/schedule/class-tests";
+import {
+  classTestChoices,
+  TESTS_PER_TEACHER,
+} from "@/lib/schedule/class-tests";
 import type { ScheduleDayName, SemesterData } from "@/lib/schedule/types";
 import TeacherAvatar from "./teacher-avatar";
 
@@ -69,8 +72,11 @@ export default function ClassTestPicker({
           })
         ) : (
           <p role="status" className="text-muted-foreground p-3 text-sm">
-            No eligible classes on this day. Teachers with two class tests are
-            excluded.
+            {!data.weeklyMeetings.length
+              ? "The timetable has no classes yet. Fill it first, because a class test takes the place of a class."
+              : classTestChoices(data, week, day, false, Infinity).length
+                ? `Every teacher of this day has ${TESTS_PER_TEACHER} class tests already.`
+                : "There is no class on this day that a test can take."}
           </p>
         );
       }}

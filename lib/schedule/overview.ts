@@ -138,7 +138,7 @@ export function overview(
       time: start,
       end,
       room: e.room,
-      teachers: namedTeachers(e.teacherName, course(e.courseId)?.teachers),
+      teachers: namedTeachers(e.teacherNames, course(e.courseId)?.teachers),
     };
   }
 }

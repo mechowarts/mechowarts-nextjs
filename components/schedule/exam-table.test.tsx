@@ -255,11 +255,28 @@ it("hides earlier weeks without moving their tests into Unscheduled or resetting
       screen.getByRole("button", { name: "Add class test Monday Week 3" }),
     );
     expect(screen.getByRole("status").textContent).toContain(
-      "No eligible classes",
+      "Every teacher of this day has 2 class tests already.",
     );
   } finally {
     HTMLElement.prototype.scrollIntoView = original;
   }
+});
+
+it("says that a class test needs a timetable first", async () => {
+  const user = userEvent.setup();
+  render(
+    <ExamTableView
+      today={firstDay}
+      board="test"
+      data={{ ...data, classTests: [] }}
+    />,
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Add class test Monday Week 3" }),
+  );
+  expect(
+    screen.getByText(/The timetable has no classes yet\. Fill it first/),
+  ).toBeTruthy();
 });
 
 it("publishes with one test and notes who still has fewer than two", async () => {
@@ -996,12 +1013,13 @@ it("counts all rolls as a complete lab and reserves a second slot only for the o
   expect(group.hasAttribute("disabled")).toBe(true);
 });
 
-function student(schedule: SemesterData, now: string) {
+function student(schedule: SemesterData, now: string, seesAll = false) {
   route.board = "test";
   return (
     <ExamActions
       active
-      personal
+      personal={!seesAll}
+      seesAll={seesAll}
       routineData={schedule}
       editorData={null}
       view={buildExamView(schedule, Date.parse(now))}
@@ -1081,11 +1099,16 @@ it("adds a weekend row only when something is scheduled there", () => {
 
 it("tells a student why a board is empty", () => {
   const empty = { ...data, classTests: [], finalExams: [] };
-  const board = (semester: Partial<SemesterData["semester"]>, name: string) => {
+  const board = (
+    semester: Partial<SemesterData["semester"]>,
+    name: string,
+    seesAll = false,
+  ) => {
     cleanup();
     const element = student(
       { ...empty, semester: { ...data.semester, ...semester } },
       "2026-11-20T12:00:00+06:00",
+      seesAll,
     );
     route.board = name;
     render(element);
@@ -1098,6 +1121,17 @@ it("tells a student why a board is empty", () => {
   expect(board({}, "final")).toContain("No semester exam has a date yet");
   expect(screen.queryByText("Show next week")).toBeNull();
   expect(board({}, "classes")).toContain("The timetable is not published yet");
+  // The administrator adds them, but only with editing on.
+  for (const [name, title] of [
+    ["classes", "The timetable has no classes yet"],
+    ["test", "No class test is planned yet"],
+    ["final", "No semester exam has a date yet"],
+  ]) {
+    expect(board({}, name, true)).toContain(title + "Editing is off.");
+    expect(
+      screen.getByRole("link", { name: "Open your profile" }),
+    ).toBeTruthy();
+  }
 });
 
 it("keeps marks away from a test that has not happened, and takes a wrong one back", async () => {

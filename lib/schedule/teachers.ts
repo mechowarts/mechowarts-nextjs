@@ -19,15 +19,12 @@ export const shownNames = (name: string, fullName?: string | null) => ({
 export const shortName = ({ teacherName, shortName }: ShownTeacher) =>
   shortName ?? teacherName;
 
-/** Two teachers who share a class are stored as "One / Two". */
-export function namedTeachers(
-  names: string,
+/** The teachers of a class in the timetable, with their pictures. */
+export const namedTeachers = (
+  names: string[],
   known: ShownTeacher[] = [],
-): ShownTeacher[] {
-  return names
-    .split(" / ")
-    .map(
-      (name) =>
-        known.find((t) => t.teacherName === name) ?? { teacherName: name },
-    );
-}
+): ShownTeacher[] =>
+  names.map(
+    (name) =>
+      known.find((t) => t.teacherName === name) ?? { teacherName: name },
+  );

@@ -111,9 +111,8 @@ export function meetingsConflict(
   return false;
 }
 
-export function timetableIssue(data: SemesterData) {
-  if (!data.weeklyMeetings.length)
-    return "Add classes or labs before publishing the timetable.";
+/** The courses that miss something on the timetable, and what. */
+export function timetableGaps(data: SemesterData) {
   const issues: string[] = [];
   for (const course of data.courses) {
     const slots = data.weeklyMeetings.filter((m) => m.courseId === course.id);
@@ -151,6 +150,13 @@ export function timetableIssue(data: SemesterData) {
           " (one slot for all rolls, or one for each half and a swap week)",
       );
   }
+  return issues;
+}
+
+export function timetableIssue(data: SemesterData) {
+  if (!data.weeklyMeetings.length)
+    return "Add classes or labs before publishing the timetable.";
+  const issues = timetableGaps(data);
   if (issues.length)
     return "Complete the timetable before publishing. " + issues.join(", ");
   const courses = new Map(data.courses.map((c) => [c.id, c]));

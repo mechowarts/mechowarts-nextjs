@@ -61,7 +61,7 @@ export function newsNotes(news: News, roll: string, now: number): Draft[] {
   ];
 }
 
-/** How the key of a new role starts. The menu needs to know about it. */
+/** How the key of a new or lost role starts. The tabs change with it. */
 export const ROLE_NEWS = "role:";
 
 const open = (label: string) => ({ type: "open" as const, label });
@@ -74,8 +74,18 @@ const toldLabels: Record<string, string> = {
   vacation: "See week",
   test: "See test",
   exam: "See exam",
-  note: "See your notes",
+  "lab-final": "See lab finals",
+  viva: "See lab finals",
+  note: "See notes",
+  role: "See profile",
 };
+/** What is gone has no panel to open, only the board it was on. */
+const boardLabels: Record<string, string> = {
+  test: "See class tests",
+  exam: "See exams",
+};
+/** What is not about the schedule. */
+const toldKinds: Record<string, Draft["kind"]> = { note: "note", role: "work" };
 
 function toldNotes({ told = [] }: News, roll: string, now: number): Draft[] {
   const today = todayInDhaka(new Date(now));
@@ -89,13 +99,16 @@ function toldNotes({ told = [] }: News, roll: string, now: number): Draft[] {
       const [about] = subject.split(":");
       return {
         // Every change has a row of its own, so it is unread again.
-        key: "news:" + id,
-        kind: about === "note" ? ("note" as const) : ("schedule" as const),
+        key: (about === "role" ? ROLE_NEWS : "news:") + id,
+        kind: toldKinds[about] ?? "schedule",
         title,
         body,
         href,
         at,
-        action: open(toldLabels[about] ?? "See it"),
+        action: open(
+          (!href.includes("&open=") && boardLabels[about]) ||
+            (toldLabels[about] ?? "See it"),
+        ),
       };
     });
 }

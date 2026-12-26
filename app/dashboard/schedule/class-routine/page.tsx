@@ -286,6 +286,16 @@ export default async function ClassRoutinePage({
       ? plan.viva
       : null;
   const editable = canEdit && !isArchived(context);
+  // Whoever reads everything would get an empty grid and no reason for it.
+  const bare =
+    readsAll &&
+    data &&
+    ![
+      data.weeklyMeetings,
+      data.calendarChanges,
+      data.classTests,
+      data.finalExams,
+    ].some((rows) => rows.length);
   return (
     <WeekOptions
       value={{
@@ -345,8 +355,12 @@ export default async function ClassRoutinePage({
               canEdit={canEdit}
               isAdmin={isAdmin || !!context.access.readsAll}
             />
-          ) : !visible ? (
-            <EmptyBoard board="classes" semester={data.semester} />
+          ) : !visible || (!canEdit && bare) ? (
+            <EmptyBoard
+              board="classes"
+              semester={data.semester}
+              seesAll={readsAll}
+            />
           ) : editable ? (
             <ClassRoutineActions
               key={data.semester.id + date + view}

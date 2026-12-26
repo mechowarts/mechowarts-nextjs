@@ -196,7 +196,7 @@ export function useNotifications({
     ]);
     // What was waiting when the page opened is counted on the bell instead.
     if (!known) return;
-    // Somebody with a new role has more tabs now.
+    // Somebody with a new role has more tabs now, and fewer after losing one.
     if (notes.some(({ key }) => key.startsWith(ROLE_NEWS) && !known.has(key)))
       router.refresh();
     if (menuOpen) return;

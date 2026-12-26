@@ -13,7 +13,7 @@ import {
   endSemesterAction,
   updateSemesterAction,
 } from "@/lib/schedule/actions";
-import type { SemesterData } from "@/lib/schedule/types";
+import type { FinalExamView, SemesterData } from "@/lib/schedule/types";
 
 import NewSemesterButton from "./new-semester-button";
 import { semesterLabel } from "./schedule-pickers";
@@ -142,7 +142,7 @@ it("says what activating a draft does before it happens", async () => {
   });
 });
 
-it("lists what a draft still needs, and only a draft", () => {
+it("lists what a semester still needs, also when it has begun", () => {
   setup(draft, running);
   const steps = screen.getAllByRole("listitem").map((li) => li.textContent);
   expect(steps).toEqual([
@@ -153,8 +153,50 @@ it("lists what a draft still needs, and only a draft", () => {
     "Activate the semesterStudents see nothing of a draft.",
   ]);
   expect(screen.getAllByLabelText("Done")).toHaveLength(1);
-  setup(running);
-  expect(screen.queryByText("Activate the semester")).toBeNull();
+
+  const open = () =>
+    screen.queryAllByRole("listitem").map((li) => li.textContent);
+  setup({ ...draft, semester: { ...draft.semester, state: "active" } });
+  expect(screen.getByRole("heading", { name: "Still to do" })).toBeTruthy();
+  expect(open()).toEqual([
+    "Give every course a teacherNone of its courses has a teacher.",
+    "Fill the timetableIt has no timetable.",
+    "Publish the timetable",
+  ]);
+  const lab = { ...running.courses[0], type: "lab" as const };
+  setup({
+    ...running,
+    courses: [{ ...lab, credits: "0.75" }],
+    weeklyMeetings: [
+      {
+        id: "w",
+        courseId: "a",
+        teacherAssignmentId: "t",
+        day: "Sat",
+        firstPeriod: 1,
+        periodCount: 3,
+        room: "Lab 1",
+      },
+    ],
+  });
+  expect(open()).toEqual([
+    "Fill the timetableIts timetable is not complete. Chem 1127 (one alternating slot with a starting group).",
+  ]);
+  setup({ ...draft, semester: { ...draft.semester, state: "archived" } });
+  expect(open()).toEqual([]);
+});
+
+it("says at once that a course with marks can’t be deleted", async () => {
+  const user = userEvent.setup();
+  const open = async (data: SemesterData) => {
+    setup(data);
+    await user.click(screen.getByRole("button", { name: /Chem 1127/ }));
+    return screen.queryByRole("button", { name: "Delete course" });
+  };
+  expect(await open(running)).toBeTruthy();
+  const exam = { id: "e", courseId: "a", marked: true } as FinalExamView;
+  expect(await open({ ...running, finalExams: [exam] })).toBeNull();
+  expect(screen.getByText(/Students saved marks in this course/)).toBeTruthy();
 });
 
 it("leaves no error behind when the details close", async () => {

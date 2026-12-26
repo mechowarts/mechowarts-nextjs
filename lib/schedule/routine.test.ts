@@ -15,6 +15,8 @@ import {
   weekLabel,
 } from "./calendar";
 import { overviewWeeks, teachingWeekStarts, classTestSlot } from "./calendar";
+import { weekStartFor } from "./dates";
+import { labFinalIssue, labFinalOptions, plannedFinals } from "./lab-finals";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -226,7 +228,7 @@ describe("buildRoutineBaseEntries (AC-2)", () => {
     expect(entries[0]).toMatchObject({
       kind: "class",
       courseCode: "MTE 2101",
-      teacherName: "Dr. Farhana Rahman",
+      teacherNames: ["Dr. Farhana Rahman"],
       room: "Room 301",
       periodCount: 2,
     });
@@ -554,16 +556,17 @@ describe("Shared teaching slots", () => {
     const data = baseData();
     const meeting = data.weeklyMeetings[0];
     meeting.secondTeacherAssignmentId = "t2";
-    expect(buildWeekEntries("2027-01-23", data)[0].teacherName).toBe(
-      "Dr. Farhana Rahman / Md. Shahriar Kabir",
-    );
-    meeting.switchWeek = 7;
-    expect(buildWeekEntries("2027-01-16", data)[0].teacherName).toBe(
+    expect(buildWeekEntries("2027-01-23", data)[0].teacherNames).toEqual([
       "Dr. Farhana Rahman",
-    );
-    expect(buildWeekEntries("2027-01-23", data)[0].teacherName).toBe(
       "Md. Shahriar Kabir",
-    );
+    ]);
+    meeting.switchWeek = 7;
+    expect(buildWeekEntries("2027-01-16", data)[0].teacherNames).toEqual([
+      "Dr. Farhana Rahman",
+    ]);
+    expect(buildWeekEntries("2027-01-23", data)[0].teacherNames).toEqual([
+      "Md. Shahriar Kabir",
+    ]);
     data.calendarChanges = data.weeklyMeetings.map((m) => ({
       id: "remove-" + m.id,
       action: "remove",
@@ -577,12 +580,12 @@ describe("Shared teaching slots", () => {
       day: null,
       room: null,
     }));
-    expect(buildWeekEntries("2027-01-23", data)[0].teacherName).toBe(
+    expect(buildWeekEntries("2027-01-23", data)[0].teacherNames).toEqual([
       "Dr. Farhana Rahman",
-    );
-    expect(buildWeekEntries("2027-01-30", data)[0].teacherName).toBe(
+    ]);
+    expect(buildWeekEntries("2027-01-30", data)[0].teacherNames).toEqual([
       "Md. Shahriar Kabir",
-    );
+    ]);
   });
   it("starts on the first teaching date and preserves each lab group", () => {
     const data = baseData();
@@ -610,12 +613,12 @@ it("pauses teaching and rotations during vacation and extends the semester", () 
   expect(getTeachingWeekSummary(data, "2026-12-26").teachingWeekOrdinal).toBe(
     2,
   );
-  expect(buildWeekEntries("2026-12-26", data)[0].teacherName).toContain(
-    "Farhana",
-  );
-  expect(buildWeekEntries("2027-01-02", data)[0].teacherName).toContain(
-    "Shahriar",
-  );
+  expect(buildWeekEntries("2026-12-26", data)[0].teacherNames).toEqual([
+    "Dr. Farhana Rahman",
+  ]);
+  expect(buildWeekEntries("2027-01-02", data)[0].teacherNames).toEqual([
+    "Md. Shahriar Kabir",
+  ]);
   const weeks = overviewWeeks(data, "semester", "2026-12-12");
   expect(weeks).toHaveLength(14);
   expect(weeks[1].label).toBe("Vacation");
@@ -801,6 +804,18 @@ it("says what changed on a day, and where a moved class went", () => {
   ).toEqual({ changed: "New room, another teacher", old: undefined });
   expect(look({ replacesMeetingId: null }).changed).toBe("Extra class");
 
+  // Another course has its own room and teacher.
+  const other = { courseId: "c2", teacherAssignmentId: "t3", room: "Lab 2" };
+  expect(look({ ...here, ...other, firstPeriod: 1 })).toEqual({
+    changed: "Instead of MTE 2101",
+    old: undefined,
+  });
+  // Its own course did not move to Tuesday with it.
+  const gone = look(other);
+  expect(gone.changed).toBe("Instead of MTE 2101, Sat 8:00 AM");
+  expect(gone.old?.cancelled).toBe("exception");
+  expect(gone.old?.movedTo).toBeUndefined();
+
   // Back at its own time and room, there is no change left.
   const [weekly] = buildWeekEntries("2026-12-12", baseData());
   expect(sameAsWeekly(weekly, change({ ...here, firstPeriod: 1 }))).toBe(true);
@@ -808,6 +823,147 @@ it("says what changed on a day, and where a moved class went", () => {
   expect(
     sameAsWeekly(weekly, change({ ...here, firstPeriod: 1, room: "Lab 9" })),
   ).toBe(false);
+});
+
+it("calls a lab off for the half that does not have it this time", () => {
+  const data = baseData();
+  const lab = data.weeklyMeetings[2];
+  const give = (from: "second" | null, to: "first") => {
+    lab.labGroup = from;
+    data.calendarChanges = [
+      {
+        id: "given",
+        action: "add",
+        weeklyMeetingId: null,
+        replacesMeetingId: lab.id,
+        originalDate: "2026-12-14",
+        targetDate: "2026-12-15",
+        weekStartDate: null,
+        courseId: lab.courseId,
+        teacherAssignmentId: lab.teacherAssignmentId,
+        day: "Tue",
+        firstPeriod: 4,
+        periodCount: 2,
+        room: lab.room,
+        labGroup: to,
+      },
+    ];
+    const entries = buildWeekEntries("2026-12-12", data);
+    return [
+      ...entries.filter(({ changed }) => changed),
+      ...cancelledEntries("2026-12-12", data, entries),
+    ].map(({ labGroup, changed, movedTo }) => [labGroup, changed ?? movedTo]);
+  };
+  expect(give("second", "first")).toEqual([
+    ["first", "Moved from Mon 10:50 AM, for the 1st 30 this time"],
+    ["second", undefined],
+  ]);
+  expect(give(null, "first")).toEqual([
+    ["first", "Moved from Mon 10:50 AM, for the 1st 30 this time"],
+    ["first", "Tue 10:50 AM"],
+    ["second", undefined],
+  ]);
+});
+
+it("keeps a cancelled class test in the calendar, crossed out", () => {
+  const cancelled = {
+    ...confirmedTest,
+    state: "cancelled" as const,
+    cancellationNotice: "The teacher is away.",
+  };
+  const data = baseData({ classTests: [cancelled] });
+  const look = () => {
+    const week = weekStartFor(cancelled.confirmedDate!);
+    const entries = buildWeekEntries(week, data);
+    expect(entries.some(({ kind }) => kind === "test")).toBe(false);
+    return cancelledEntries(week, data, entries);
+  };
+  // The class it had replaced is back, so the test is above the periods.
+  expect(look()).toMatchObject([
+    {
+      key: "test:" + cancelled.id,
+      cancelled: cancelled.id,
+      reason: "The teacher is away.",
+      firstPeriod: 0,
+      startTime: expect.any(String),
+    },
+  ]);
+  data.weeklyMeetings = [];
+  expect(look()).toMatchObject([{ firstPeriod: cancelled.periodStart }]);
+});
+
+describe("a lab final", () => {
+  const slot = "weekly:m3:2026-12-14";
+  const planned = (over: Partial<SemesterData> = {}) => {
+    const data = baseData(over);
+    data.semester.labFinals = {
+      finals: [{ courseId: "c2", group: "first", slot }],
+      viva: null,
+    };
+    return data;
+  };
+  const days = (data: SemesterData) =>
+    [
+      ...buildWeekEntries("2026-12-12", data),
+      ...buildWeekEntries("2027-03-20", data),
+    ].flatMap((entry) => (entry.labFinal ? [entry.date] : []));
+  const move = (targetDate: string) => ({
+    id: "moved",
+    action: "add" as const,
+    weeklyMeetingId: null,
+    replacesMeetingId: "m3",
+    originalDate: "2026-12-14",
+    targetDate,
+    weekStartDate: null,
+    courseId: "c2",
+    teacherAssignmentId: "t3",
+    day: "Tue" as const,
+    firstPeriod: 4,
+    periodCount: 2,
+    room: "Lab 9",
+  });
+
+  it("moves with its class, on one day and on the timetable", () => {
+    expect(days(planned())).toEqual(["2026-12-14"]);
+    const moved = planned({ calendarChanges: [move("2026-12-15")] });
+    expect(days(moved)).toEqual(["2026-12-15"]);
+    expect(plannedFinals(moved)).toMatchObject([{ entry: { room: "Lab 9" } }]);
+    const weekly = planned();
+    weekly.weeklyMeetings[2] = {
+      ...weekly.weeklyMeetings[2],
+      day: "Wed",
+      firstPeriod: 1,
+    };
+    expect(days(weekly)).toEqual(["2026-12-16"]);
+  });
+
+  it("follows into a week after the last classes", () => {
+    const late = planned({ calendarChanges: [move("2027-03-23")] });
+    expect(teachingWeekStarts(late)).not.toContain("2027-03-20");
+    expect(days(late)).toEqual(["2027-03-23"]);
+    expect(plannedFinals(late)).toHaveLength(1);
+    expect(
+      labFinalIssue(labFinalOptions(late), late.semester.labFinals!),
+    ).toBeNull();
+  });
+
+  it("is gone when its class is cancelled", () => {
+    const off = planned({
+      calendarChanges: [
+        {
+          ...move(""),
+          action: "remove",
+          weeklyMeetingId: "m3",
+          replacesMeetingId: null,
+          originalDate: null,
+          targetDate: null,
+          weekStartDate: "2026-12-12",
+        },
+      ],
+    });
+    expect(days(off)).toEqual([]);
+    expect(plannedFinals(off)).toEqual([]);
+  });
 });
 
 it("keeps a moved calendar occurrence independent of later timetable edits", () => {

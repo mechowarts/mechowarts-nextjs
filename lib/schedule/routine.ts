@@ -1,4 +1,4 @@
-import { groupsOverlap, scheduledGroup } from "./groups";
+import { groupsOverlap, labLabels, scheduledGroup } from "./groups";
 import {
   addDays,
   classTestTimeRange,
@@ -17,6 +17,9 @@ import {
 } from "./dates";
 import type {
   CalendarChangeView,
+  ClassTestView,
+  LabFinal,
+  LabGroup,
   RoutineGridEntry,
   ScheduleDayName,
   SemesterData,
@@ -32,11 +35,13 @@ function buildLookups(data: SemesterData) {
       teacherById.set(teacher.id, teacher.teacherName);
     }
   }
-  return { courseById, teacherById };
+  const teacherName = (id: string) => teacherById.get(id) ?? "Teacher not set";
+  return { courseById, teacherName };
 }
+type Lookups = ReturnType<typeof buildLookups>;
 
 function routineClassEntry(
-  { courseById, teacherById }: ReturnType<typeof buildLookups>,
+  { courseById, teacherName }: Lookups,
   courseId: string,
   teacherAssignmentId: string,
   day: ScheduleDayName,
@@ -57,7 +62,7 @@ function routineClassEntry(
     courseCode: course.code,
     courseTitle: course.title,
     teacherAssignmentId,
-    teacherName: teacherById.get(teacherAssignmentId) ?? "Teacher not set",
+    teacherNames: [teacherName(teacherAssignmentId)],
     room,
     day,
     date,
@@ -85,21 +90,70 @@ export function weeklyTemplateEntries(data: SemesterData) {
       "weekly:" + meeting.id,
     );
     if (!entry) return [];
-    const second =
-      meeting.secondTeacherAssignmentId &&
-      lookups.teacherById.get(meeting.secondTeacherAssignmentId);
+    const second = meeting.secondTeacherAssignmentId;
     return [
       {
         ...entry,
         weeklyMeetingId: meeting.id,
-        secondTeacherAssignmentId: meeting.secondTeacherAssignmentId,
+        secondTeacherAssignmentId: second,
         labGroup: meeting.labGroup,
-        teacherName: second
-          ? [entry.teacherName, second].join(" / ")
-          : entry.teacherName,
+        teacherNames: second
+          ? [...entry.teacherNames, lookups.teacherName(second)]
+          : entry.teacherNames,
       },
     ];
   });
+}
+
+/** A weekly class in one week, as the timetable has it. */
+function weeklyEntry(
+  meeting: WeeklyMeetingView,
+  weekStart: string,
+  ordinal: number,
+  lookups: Lookups,
+): RoutineGridEntry | null {
+  const date = addDays(weekStart, DAY_OFFSETS[meeting.day]);
+  const second = meeting.secondTeacherAssignmentId;
+  const switched =
+    second && meeting.switchWeek && ordinal >= meeting.switchWeek;
+  const entry = routineClassEntry(
+    lookups,
+    meeting.courseId,
+    switched ? second : meeting.teacherAssignmentId,
+    meeting.day,
+    date,
+    meeting.firstPeriod,
+    meeting.periodCount,
+    meeting.room,
+    "weekly",
+    `weekly:${meeting.id}:${date}`,
+  );
+  if (!entry) return null;
+  if (second && !meeting.switchWeek) {
+    entry.secondTeacherAssignmentId = second;
+    entry.teacherNames.push(lookups.teacherName(second));
+  }
+  return {
+    ...entry,
+    weeklyMeetingId: meeting.id,
+    labGroup: scheduledGroup(
+      lookups.courseById.get(meeting.courseId),
+      meeting.labGroup,
+      ordinal,
+    ),
+  };
+}
+
+/** Where a class belongs in one week, whatever was changed about it. */
+export function usualClass(
+  data: SemesterData,
+  meetingId: string,
+  weekStart: string,
+) {
+  const meeting = data.weeklyMeetings.find(({ id }) => id === meetingId);
+  if (!meeting) return null;
+  const ordinal = teachingWeekStarts(data).indexOf(weekStart) + 1;
+  return weeklyEntry(meeting, weekStart, ordinal, buildLookups(data));
 }
 
 export function buildRoutineBaseEntries(
@@ -107,41 +161,52 @@ export function buildRoutineBaseEntries(
   data: SemesterData,
   teaching = teachingWeekStarts(data),
 ): RoutineGridEntry[] {
-  const ordinal = teaching.indexOf(weekStart) + 1;
-  // Explicit calendar changes can still occur outside the repeating timetable.
-  return collectEntries(
-    weekStart,
-    ordinal ? data : { ...data, weeklyMeetings: [] },
-    ordinal,
-  );
+  return collectEntries(weekStart, data, teaching);
 }
 
-/** Weekly classes that were called off or moved away, unless something else is there now. */
+const samePlace = (a: RoutineGridEntry, b: RoutineGridEntry) =>
+  a.date === b.date &&
+  groupsOverlap(a.labGroup, b.labGroup) &&
+  periodRangesOverlap(
+    a.firstPeriod,
+    a.periodCount,
+    b.firstPeriod,
+    b.periodCount,
+  );
+
+/**
+ * Weekly classes that were called off or moved away, unless something else is
+ * there now, and cancelled class tests.
+ */
 export function cancelledEntries(
   weekStart: string,
   data: SemesterData,
   entries: RoutineGridEntry[],
   teaching = teachingWeekStarts(data),
 ): RoutineGridEntry[] {
-  return collectEntries(
-    weekStart,
-    data,
-    teaching.indexOf(weekStart) + 1,
-    true,
-  ).filter(
-    (off) =>
-      !entries.some(
-        (entry) =>
-          entry.date === off.date &&
-          groupsOverlap(entry.labGroup, off.labGroup) &&
-          periodRangesOverlap(
-            entry.firstPeriod,
-            entry.periodCount,
-            off.firstPeriod,
-            off.periodCount,
-          ),
-      ),
+  const off = collectEntries(weekStart, data, teaching, true).filter(
+    (entry) => !entries.some((other) => samePlace(entry, other)),
   );
+  for (const test of data.classTests) {
+    if (test.state !== "cancelled") continue;
+    const entry = testEntry(test, weekStart, buildLookups(data));
+    if (!entry) continue;
+    // The class is back in its place, so the test goes above the periods.
+    const taken = [...entries, ...off].some((other) => samePlace(entry, other));
+    const { start, end } = entryTimes(entry);
+    off.push({
+      ...entry,
+      cancelled: test.id,
+      reason: test.cancellationNotice,
+      ...(taken && {
+        firstPeriod: 0,
+        periodCount: 0,
+        startTime: start,
+        endTime: end,
+      }),
+    });
+  }
+  return off;
 }
 
 /** When an entry starts and ends. */
@@ -158,7 +223,7 @@ export function entryTimes(
 }
 
 /** "Mon 8:00 AM", with its date when that is not in the week shown. */
-function moment(date: string, weekStart: string, firstPeriod?: number | null) {
+function moment(date: string, weekStart: string, firstPeriod: number | null) {
   const day = dayNameForDate(date);
   const time = firstPeriod ? formatTime12(periodStartTime(firstPeriod)) : "";
   return weekStartFor(date) === weekStart
@@ -191,54 +256,62 @@ export function sameAsWeekly(
   );
 }
 
-/** What a class that was changed for one day has that the weekly one has not. */
+const isHalf = (group: LabGroup | null | undefined) =>
+  group === "first" || group === "second";
+
+/** What a class that was changed for one day has that the usual one has not. */
 function difference(
   change: CalendarChangeView,
-  weekly: WeeklyMeetingView | undefined,
+  usual: RoutineGridEntry | null,
   weekStart: string,
 ) {
-  if (!weekly || !change.originalDate) return "Extra class";
-  const { originalDate } = change;
+  if (!usual) return "Extra class";
   const moved =
-    originalDate !== changeDate(change) ||
-    weekly.firstPeriod !== change.firstPeriod;
+    usual.date !== changeDate(change) ||
+    usual.firstPeriod !== change.firstPeriod;
+  const place = moment(usual.date, weekStart, usual.firstPeriod);
+  // Another course has its own room and teacher, so they are not news.
+  if (usual.courseId !== change.courseId)
+    return `Instead of ${usual.courseCode}` + (moved ? ", " + place : "");
+  const { labGroup: group } = change;
   const parts = [
-    moved &&
-      "moved from " +
-        moment(
-          originalDate,
-          weekStart,
-          // The timetable may have changed since, and its old time with it.
-          dayNameForDate(originalDate) === weekly.day
-            ? weekly.firstPeriod
-            : null,
-        ),
-    weekly.room !== change.room && "new room",
-    change.teacherAssignmentId !== weekly.teacherAssignmentId &&
-      change.teacherAssignmentId !== weekly.secondTeacherAssignmentId &&
+    moved && "moved from " + place,
+    usual.room !== change.room && "new room",
+    change.teacherAssignmentId !== usual.teacherAssignmentId &&
+      change.teacherAssignmentId !== usual.secondTeacherAssignmentId &&
       "another teacher",
+    (group ?? null) !== (usual.labGroup ?? null) &&
+      group !== "pending" &&
+      `for ${group ? "the " + labLabels[group] : "everyone"} this time`,
   ].filter((part) => part !== false);
   const text = parts.join(", ") || "changed for this day";
   return text[0].toUpperCase() + text.slice(1);
 }
 
-// Counting teaching weeks must not itself depend on teacher rotations.
 function collectEntries(
   weekStart: string,
   data: SemesterData,
-  ordinal: number,
+  /** All teaching weeks. Without them, for counting the weeks themselves. */
+  teaching?: string[],
   /** Only the weekly classes that are off or moved away, instead of the others. */
   calledOff = false,
 ) {
   const lookups = buildLookups(data);
   const entries: RoutineGridEntry[] = [];
   const changes = data.calendarChanges;
+  const ordinalOf = (week: string) => (teaching?.indexOf(week) ?? -1) + 1;
+  const ordinal = ordinalOf(weekStart);
+  // Outside the teaching weeks there are only the classes of one day.
+  const repeats = !teaching || ordinal > 0 || calledOff;
 
-  for (const meeting of data.weeklyMeetings) {
-    const date = addDays(weekStart, DAY_OFFSETS[meeting.day]);
+  for (const meeting of repeats ? data.weeklyMeetings : []) {
+    const entry = weeklyEntry(meeting, weekStart, ordinal, lookups);
     if (
-      date < data.semester.firstTeachingDate ||
-      data.semester.vacations?.some((v) => v.start <= date && date <= v.end)
+      !entry ||
+      entry.date < data.semester.firstTeachingDate ||
+      data.semester.vacations?.some(
+        (v) => v.start <= entry.date && entry.date <= v.end,
+      )
     )
       continue;
     const removed = changes.find(
@@ -255,39 +328,27 @@ function collectEntries(
         weekStartFor(c.originalDate) === weekStart,
     );
     if (!!(moved ?? removed) !== calledOff) continue;
-    const to = moved && changeDate(moved);
-    const second = meeting.secondTeacherAssignmentId;
-    const switched =
-      second && meeting.switchWeek && ordinal >= meeting.switchWeek;
-    const entry = routineClassEntry(
-      lookups,
-      meeting.courseId,
-      switched ? second : meeting.teacherAssignmentId,
-      meeting.day,
-      date,
-      meeting.firstPeriod,
-      meeting.periodCount,
-      meeting.room,
-      "weekly",
-      `weekly:${meeting.id}:${date}`,
-    );
-    if (entry) {
-      if (second && !meeting.switchWeek) {
-        entry.secondTeacherAssignmentId = second;
-        entry.teacherName += " / " + lookups.teacherById.get(second);
-      }
+    if (!calledOff) {
+      entries.push(entry);
+      continue;
+    }
+    // It has moved only for whoever still has it. For the others, the other
+    // half or everybody when another course takes its place, it is off.
+    const to = moved?.courseId === meeting.courseId && changeDate(moved);
+    const split = !entry.labGroup && isHalf(moved?.labGroup);
+    for (const group of split
+      ? (["first", "second"] as const)
+      : [entry.labGroup])
       entries.push({
         ...entry,
-        ...(calledOff && { cancelled: (moved ?? removed)?.id }),
-        ...(to && { movedTo: moment(to, weekStart, moved.firstPeriod) }),
-        weeklyMeetingId: meeting.id,
-        labGroup: scheduledGroup(
-          lookups.courseById.get(meeting.courseId),
-          meeting.labGroup,
-          ordinal,
-        ),
+        key: split ? entry.key + "/" + group : entry.key,
+        labGroup: group,
+        cancelled: (moved ?? removed)?.id,
+        ...(to &&
+          groupsOverlap(group, moved.labGroup) && {
+            movedTo: moment(to, weekStart, moved.firstPeriod),
+          }),
       });
-    }
   }
 
   if (calledOff) return entries;
@@ -335,15 +396,20 @@ function collectEntries(
       `change:${change.id}`,
     );
     if (entry) {
-      entry.changed = difference(
-        change,
-        data.weeklyMeetings.find((m) => m.id === change.replacesMeetingId),
-        weekStart,
+      const from = change.originalDate && weekStartFor(change.originalDate);
+      const meeting = data.weeklyMeetings.find(
+        ({ id }) => id === change.replacesMeetingId,
       );
+      const usual =
+        from && meeting
+          ? weeklyEntry(meeting, from, ordinalOf(from), lookups)
+          : null;
+      entry.changed = difference(change, usual, weekStart);
       if (change.secondTeacherAssignmentId) {
         entry.secondTeacherAssignmentId = change.secondTeacherAssignmentId;
-        entry.teacherName +=
-          " / " + lookups.teacherById.get(change.secondTeacherAssignmentId);
+        entry.teacherNames.push(
+          lookups.teacherName(change.secondTeacherAssignmentId),
+        );
       }
       if (change.originalDate && change.replacesMeetingId) {
         entry.attendanceId = `weekly:${change.replacesMeetingId}:${change.originalDate}/${change.originalDate}`;
@@ -357,7 +423,7 @@ function collectEntries(
   return entries;
 }
 
-function testPeriodRange(test: SemesterData["classTests"][number]) {
+function testPeriodRange(test: ClassTestView) {
   if (test.periodStart !== null && test.periodCount !== null) {
     return { firstPeriod: test.periodStart, periodCount: test.periodCount };
   }
@@ -366,61 +432,74 @@ function testPeriodRange(test: SemesterData["classTests"][number]) {
   return timeRangeToPeriods(range.startTime, range.endTime);
 }
 
+/** A class test in the week shown, once it has a day and a time. */
+function testEntry(
+  test: ClassTestView,
+  weekStart: string,
+  { courseById, teacherName }: Lookups,
+): RoutineGridEntry | null {
+  const date = test.confirmedDate;
+  if (!date || weekStartFor(date) !== weekStart) return null;
+  const day = dayNameForDate(date);
+  const times = classTestTimeRange(test);
+  const course = courseById.get(test.courseId);
+  if (!isSchoolDay(day) || !times || !course) return null;
+  return {
+    key: `test:${test.id}`,
+    kind: "test",
+    source: "test",
+    courseId: test.courseId,
+    courseCode: course.code,
+    courseTitle: course.title,
+    teacherNames: [teacherName(test.teacherAssignmentId)],
+    room: test.room ?? "",
+    day,
+    date,
+    // A test in the break or after P9 has no period and replaces no class.
+    ...(testPeriodRange(test) ?? { firstPeriod: 0, periodCount: 0 }),
+    ...(times.usesCustom && {
+      startTime: times.startTime,
+      endTime: times.endTime,
+    }),
+    topics: test.topics,
+    slideCount: test.slideCount ?? null,
+  };
+}
+
 export function applyTestReplacements(
   baseEntries: RoutineGridEntry[],
   weekStart: string,
   data: SemesterData,
 ): RoutineGridEntry[] {
-  const weekEnd = addDays(weekStart, 6);
-  const { courseById, teacherById } = buildLookups(data);
+  const lookups = buildLookups(data);
   let entries = [...baseEntries];
-
   for (const test of data.classTests) {
-    if (test.state !== "confirmed" || !test.confirmedDate) continue;
-    if (test.confirmedDate < weekStart || test.confirmedDate > weekEnd)
-      continue;
-    const day = dayNameForDate(test.confirmedDate);
-    if (!isSchoolDay(day)) continue;
-    const times = classTestTimeRange(test);
-    const course = courseById.get(test.courseId);
-    if (!times || !course) continue;
-    // A test in the break or after P9 has no period and replaces no class.
-    const range = testPeriodRange(test) ?? { firstPeriod: 0, periodCount: 0 };
-
-    entries = entries.filter((entry) => {
-      if (entry.date !== test.confirmedDate || !range.periodCount) return true;
-      return !periodRangesOverlap(
-        entry.firstPeriod,
-        entry.periodCount,
-        range.firstPeriod,
-        range.periodCount,
-      );
-    });
-
-    entries.push({
-      key: `test:${test.id}`,
-      kind: "test",
-      source: "test",
-      courseId: test.courseId,
-      courseCode: course.code,
-      courseTitle: course.title,
-      teacherName:
-        teacherById.get(test.teacherAssignmentId) ?? "Teacher not set",
-      room: test.room ?? "",
-      day,
-      date: test.confirmedDate,
-      ...range,
-      ...(times.usesCustom && {
-        startTime: times.startTime,
-        endTime: times.endTime,
-      }),
-      topics: test.topics,
-      slideCount: test.slideCount ?? null,
-    });
+    if (test.state !== "confirmed") continue;
+    const entry = testEntry(test, weekStart, lookups);
+    if (!entry) continue;
+    entries = entries.filter((other) => !samePlace(entry, other));
+    entries.push(entry);
   }
-
   return entries;
 }
+
+/** What a lab final is saved with. It stays the same when the class moves. */
+export const finalSlot = (entry: RoutineGridEntry) =>
+  (entry.attendanceId ?? entry.key).split("/")[0];
+
+/** "weekly:<class>:<date>" without the day, which the timetable can change. */
+function slotWeek(slot: string) {
+  const [, id, date] = slot.split(":");
+  return date ? id + ":" + weekStartFor(date) : slot;
+}
+
+/** Whether a lab final takes place in this class. */
+export const holdsFinal = (entry: RoutineGridEntry, final: LabFinal) =>
+  entry.courseId === final.courseId &&
+  (!entry.labGroup || entry.labGroup === final.group) &&
+  // Finals of moved classes were saved with the key of the change before.
+  (entry.key === final.slot ||
+    slotWeek(finalSlot(entry)) === slotWeek(final.slot));
 
 export function buildWeekEntries(
   weekStart: string,
@@ -432,13 +511,7 @@ export function buildWeekEntries(
   const finals = data.semester.labFinals?.finals;
   if (!finals?.length) return entries;
   return entries.map((entry) =>
-    entry.kind === "lab" &&
-    finals.some(
-      (f) =>
-        f.courseId === entry.courseId &&
-        f.slot === entry.key &&
-        (!entry.labGroup || entry.labGroup === f.group),
-    )
+    entry.kind === "lab" && finals.some((final) => holdsFinal(entry, final))
       ? { ...entry, labFinal: true }
       : entry,
   );
@@ -455,7 +528,7 @@ export function teachingWeekStarts(data: SemesterData) {
     const week = addDays(start, i * 7);
     if (
       data.weeklyMeetings.length
-        ? collectEntries(week, data, 0).length > 0
+        ? collectEntries(week, data).length > 0
         : availableDays(data, week).length > 0
     )
       weeks.push(week);

@@ -133,6 +133,8 @@ export interface FinalExamView {
   endTime: string;
   room: string | null;
   syllabus: string | null;
+  /** Somebody saved a mark, so it cannot go. Only its editors are told. */
+  marked?: boolean;
   version: number;
 }
 
@@ -189,8 +191,10 @@ export interface SemesterData {
 
 export interface RoutineGridEntry {
   labFinal?: boolean;
-  /** The calendar change that called it off or moved it away. Only the calendar shows it then. */
+  /** The change that called it off or moved it away, or the cancelled test. Only the calendar shows it then. */
   cancelled?: string;
+  /** Why a class test was cancelled. */
+  reason?: string | null;
   /** Where it went, such as "Tue 10:50 AM", when it was moved. */
   movedTo?: string;
   /** What is not as usual on this day, such as "Moved from Mon 8:00 AM". */
@@ -209,7 +213,7 @@ export interface RoutineGridEntry {
   courseId: string;
   courseCode: string;
   courseTitle: string;
-  teacherName: string;
+  teacherNames: string[];
   room: string;
   labGroup?: LabGroup | null;
   day: ScheduleDayName;

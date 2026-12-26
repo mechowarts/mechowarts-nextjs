@@ -151,6 +151,7 @@ export default function ExamTableView({
   board,
   today = todayInDhaka(),
   onView,
+  seesAll,
   onMarks,
   note,
 }: {
@@ -159,6 +160,8 @@ export default function ExamTableView({
   today?: string;
   /** Opens an entry to read it. Without this the board can be edited. */
   onView?: (kind: "test" | "final", id: string) => void;
+  /** They see what is not published too. */
+  seesAll?: boolean;
   /** Opens an entry for the marks of somebody who also edits it. */
   onMarks?: (kind: "test" | "final", id: string) => void;
   /** A few words under an entry, such as "In 2 days" or a mark. */
@@ -597,7 +600,9 @@ export default function ExamTableView({
   }
 
   if (onView && board && !(finalsBoard ? assessments : tests).length)
-    return <EmptyBoard board={board} semester={data.semester} />;
+    return (
+      <EmptyBoard board={board} semester={data.semester} seesAll={seesAll} />
+    );
 
   return (
     <div

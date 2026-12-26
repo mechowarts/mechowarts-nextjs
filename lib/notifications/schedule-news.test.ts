@@ -5,7 +5,12 @@ import type {
   FinalExamView,
   SemesterData,
 } from "@/lib/schedule/types";
-import { newsRow, scheduleChanges, type State } from "./schedule-news";
+import {
+  knownState,
+  newsRow,
+  scheduleChanges,
+  type State,
+} from "./schedule-news";
 
 const today = "2026-12-27";
 const meeting = {
@@ -121,7 +126,7 @@ function semester({
 }
 const news = (before: object, after: object) =>
   scheduleChanges(semester(before), semester(after)).flatMap(
-    (change) => newsRow(change, today) ?? [],
+    (change) => newsRow(change, knownState(change, null, false), today) ?? [],
   );
 const says = (before: object, after: object) =>
   news(before, after).map(({ title, body }) => title + ". " + body);
@@ -145,30 +150,32 @@ describe("a class", () => {
     ]);
   });
 
-  it("tells about a second change, and about one that was taken back", () => {
+  it("always compares with its usual place, also after a second change", () => {
     const wednesday = {
       ...moved,
       targetDate: "2026-12-30",
       day: "Wed" as const,
     };
     expect(says(changed(moved), changed(wednesday))).toEqual([
-      "Signals class has moved to Wed 30 Dec. It is at 9:40 AM in Room 302, not on Tue 29 Dec at 9:40 AM.",
+      "Signals class has moved to Wed 30 Dec. It is at 9:40 AM in Room 302, not on Mon 28 Dec at 8:00 AM.",
     ]);
+    // Whoever still knows Tuesday has to look until that is over.
+    expect(news(changed(moved), changed(off))[0].lastDay).toBe("2026-12-29");
     expect(says(changed(moved), {})).toEqual([
-      "Signals class has moved back to Mon 28 Dec. It is at 8:00 AM in Room 301, not on Tue 29 Dec at 9:40 AM.",
+      "Signals class on Mon 28 Dec is as usual again. It is at 8:00 AM in Room 301.",
     ]);
   });
 
   it("is cancelled for one day, never as a whole course", () => {
     expect(says({}, changed(off))).toEqual([
-      "Signals class on Mon 28 Dec is cancelled. It was at 8:00 AM in Room 301.",
+      "Signals class on Mon 28 Dec is cancelled. It was at 8:00 AM in Room 301. There is no new day for it.",
     ]);
-    // Some know the day it had moved to, others only the first one.
+    // Some have read that it moved, others know only its usual place.
     expect(says(changed(moved), changed(off))).toEqual([
-      "Signals class on Tue 29 Dec is cancelled. It was at 9:40 AM in Room 302, moved from Mon 28 Dec.",
+      "Signals class on Mon 28 Dec is cancelled. It was at 8:00 AM in Room 301. There is no new day for it.",
     ]);
     expect(says(changed(off), {})).toEqual([
-      "Signals class on Mon 28 Dec is not cancelled any more. It is at 8:00 AM in Room 301.",
+      "Signals class on Mon 28 Dec is as usual again. It is at 8:00 AM in Room 301.",
     ]);
   });
 
@@ -195,9 +202,17 @@ describe("a class", () => {
       "Signals class on Mon 28 Dec has another teacher. It is at 8:00 AM in Room 301, with Dr B, not Dr A.",
     ]);
     expect(says(changed({ ...here, room: "Room 9" }), {})).toEqual([
-      "Signals class on Mon 28 Dec is as usual again. It is at 8:00 AM in Room 301, not in Room 9.",
+      "Signals class on Mon 28 Dec is as usual again. It is at 8:00 AM in Room 301.",
     ]);
     expect(change({})).toEqual([]);
+    // Another course is not the same class with another teacher.
+    const lab = { courseId: "lab", teacherAssignmentId: "t3", room: "Lab 2" };
+    expect(change(lab)).toEqual([
+      "Drives Sessional on Mon 28 Dec instead of Signals class. It is at 8:00 AM in Lab 2, with Dr C.",
+    ]);
+    expect(change({ ...lab, targetDate: "2026-12-29", day: "Tue" })).toEqual([
+      "Drives Sessional on Tue 29 Dec instead of Signals class on Mon 28 Dec. It is at 8:00 AM in Lab 2, with Dr C.",
+    ]);
   });
 
   it("can be an extra one", () => {
@@ -229,8 +244,46 @@ describe("a class", () => {
     ).toMatchObject([
       {
         title: "Extra Drives Sessional on Tue 29 Dec is for the 1st 30",
+        body: "It is at 9:40 AM in Room 302. The 2nd 30 do not have it.",
         labGroup: null,
       },
+    ]);
+  });
+
+  it("tells both halves when a weekly lab is for each in turn", () => {
+    const [, lab] = semester().courses;
+    const weekly = (change: object = {}, course: object = {}) => ({
+      courses: [{ ...lab, ...course }],
+      weeklyMeetings: [
+        {
+          ...meeting,
+          courseId: "lab",
+          teacherAssignmentId: "t3",
+          labGroup: "second",
+          ...change,
+        },
+      ],
+    });
+    const turns = { credits: "0.75" };
+    expect(news(weekly(), weekly({ room: "Lab 9" }))).toMatchObject([
+      { labGroup: "second" },
+    ]);
+    expect(
+      news(weekly({}, turns), weekly({ room: "Lab 9" }, turns)),
+    ).toMatchObject([{ labGroup: null }]);
+    expect(
+      says(weekly({}, turns), weekly({ labGroup: "first" }, turns)),
+    ).toEqual([
+      "Drives Sessional on Mon has new weeks for the two halves from now on. It is at 8:00 AM in Room 301. The calendar shows the new weeks of each half.",
+    ]);
+    // A new room must not hide it.
+    expect(
+      says(
+        weekly({}, turns),
+        weekly({ labGroup: "first", room: "Lab 9" }, turns),
+      ),
+    ).toEqual([
+      "Drives Sessional on Mon has a new room from now on. It is at 8:00 AM in Lab 9, not in Room 301. The calendar shows the new weeks of each half.",
     ]);
   });
 
@@ -292,7 +345,7 @@ describe("a class test", () => {
     expect(news(tests(), {})).toMatchObject([
       {
         title: "EEE 2297 class test is no longer on Mon 4 Jan",
-        body: "There is no new date yet.",
+        body: "It was at 9:40 AM in Room 301. There is no new date yet.",
         href: "/dashboard/schedule/exam-schedule?board=test",
       },
     ]);
@@ -324,7 +377,7 @@ it("tells about the day of a semester exam", () => {
     "EEE 2297 semester exam has moved to Sat 10 Apr. It is at 9:00 AM in Hall 1, not on Tue 6 Apr at 9:00 AM.",
   ]);
   expect(says(exams(), {})).toEqual([
-    "EEE 2297 semester exam is no longer on Tue 6 Apr. There is no new date yet.",
+    "EEE 2297 semester exam is no longer on Tue 6 Apr. It was at 9:00 AM in Hall 1. There is no new date yet.",
   ]);
 });
 
@@ -350,7 +403,7 @@ it("tells about vacations, also when their first day changes", () => {
     { subject: "vacation:2027-01-11", formerly: "vacation:2027-01-10" },
   ]);
   expect(says(vacations(winter), vacations(later))).toEqual([
-    "Winter break has new dates. There are no classes from Mon 11 Jan to Thu 14 Jan, not from Sun 10 Jan to Thu 14 Jan.",
+    "Winter break has new dates. There are no classes from Mon 11 Jan to Thu 14 Jan.",
   ]);
   expect(says(vacations(winter), {})).toEqual([
     "Winter break is cancelled. There are classes from Sun 10 Jan to Thu 14 Jan.",
@@ -360,12 +413,148 @@ it("tells about vacations, also when their first day changes", () => {
   ).toEqual([]);
 });
 
-it("says nothing when something is back where it started", () => {
-  const [{ was, ...change }] = scheduleChanges(
-    semester(),
-    semester({ calendarChanges: [moved] }),
+describe("the lab finals", () => {
+  const labs = {
+    weeklyMeetings: (["first", "second"] as const).map((labGroup, at) => ({
+      ...meeting,
+      id: labGroup,
+      courseId: "lab",
+      teacherAssignmentId: "t3",
+      day: at ? "Tue" : "Mon",
+      labGroup,
+    })),
+  };
+  const plan = (viva: object | null = null, first = "2027-01-04") => ({
+    ...labs,
+    semester: {
+      labFinals: {
+        finals: [
+          { courseId: "lab", group: "first", slot: "weekly:first:" + first },
+          {
+            courseId: "lab",
+            group: "second",
+            slot: "weekly:second:2027-01-05",
+          },
+        ],
+        viva,
+      },
+    },
+  });
+
+  it("tells each half about its own", () => {
+    expect(news(labs, plan())).toMatchObject([
+      {
+        title: "EEE 2288 lab final is on Mon 4 Jan",
+        body: "It is at 8:00 AM in Room 301.",
+        href: "/dashboard/schedule/exam-schedule?board=lab-finals",
+        labGroup: "first",
+      },
+      { title: "EEE 2288 lab final is on Tue 5 Jan", labGroup: "second" },
+    ]);
+    expect(says(plan(), plan(null, "2027-01-11"))).toEqual([
+      "EEE 2288 lab final has moved to Mon 11 Jan. It is at 8:00 AM in Room 301, not on Mon 4 Jan at 8:00 AM.",
+    ]);
+    expect(says(plan(), labs)).toHaveLength(2);
+  });
+
+  it("has a viva with a time for each half", () => {
+    const viva = {
+      date: "2027-04-01",
+      first: "09:00",
+      second: "11:00",
+      room: "Room 9",
+    };
+    expect(news(plan(), plan(viva))).toMatchObject([
+      {
+        title: "Lab viva is on Thu 1 Apr",
+        body: "It is at 9:00 AM in Room 9.",
+        labGroup: "first",
+      },
+      { body: "It is at 11:00 AM in Room 9.", labGroup: "second" },
+    ]);
+    expect(says(plan(viva), plan({ ...viva, second: "12:00" }))).toEqual([
+      "Lab viva on Thu 1 Apr has a new time. It is at 12:00 PM in Room 9, not at 11:00 AM.",
+    ]);
+  });
+
+  it("moves with its class, and is off with it", () => {
+    const change = {
+      ...moved,
+      courseId: "lab",
+      teacherAssignmentId: "t3",
+      replacesMeetingId: "first",
+      originalDate: "2027-01-04",
+      targetDate: "2027-01-06",
+      labGroup: "first" as const,
+    };
+    expect(
+      news(plan(), { ...plan(), calendarChanges: [change] }),
+    ).toMatchObject([
+      { title: "Drives Sessional has moved to Wed 6 Jan" },
+      { title: "EEE 2288 lab final has moved to Wed 6 Jan" },
+    ]);
+    const cancel = {
+      ...off,
+      weeklyMeetingId: "first",
+      weekStartDate: "2027-01-02",
+    };
+    expect(
+      news(plan(), { ...plan(), calendarChanges: [cancel] }),
+    ).toMatchObject([
+      { title: "Drives Sessional on Mon 4 Jan is cancelled" },
+      {
+        title: "EEE 2288 lab final is no longer on Mon 4 Jan",
+        labGroup: "first",
+      },
+    ]);
+  });
+});
+
+describe("several changes of one thing", () => {
+  const tests = (change: object = {}) =>
+    semester({ classTests: [{ ...test, ...change }] });
+  const [{ now: first }] = scheduleChanges(semester(), tests());
+  const [second] = scheduleChanges(
+    tests(),
+    tests({ confirmedDate: "2027-01-05" }),
   );
-  // It comes from the database, which has its own order of keys.
-  const stored = Object.fromEntries(Object.entries(was!).reverse()) as State;
-  expect(newsRow({ ...change, was: stored, now: was }, today)).toBeNull();
+  const [third] = scheduleChanges(
+    tests({ confirmedDate: "2027-01-05" }),
+    tests({ confirmedDate: "2027-01-06" }),
+  );
+
+  it("start where students last knew it", () => {
+    // On one day, most have read only what it was before.
+    expect(
+      newsRow(third, knownState(third, second.was, true), today)?.body,
+    ).toContain("not on Mon 4 Jan");
+    expect(
+      newsRow(third, knownState(third, second.was, false), today)?.body,
+    ).toContain("not on Tue 5 Jan");
+  });
+
+  it("can end where they began", () => {
+    // It comes from the database, which has its own order of keys.
+    const stored = Object.fromEntries(
+      Object.entries(first!).reverse(),
+    ) as State;
+    const [back] = scheduleChanges(
+      tests({ confirmedDate: "2027-01-05" }),
+      tests(),
+    );
+    expect(newsRow(back, stored, today)?.title).toBe(
+      "EEE 2297 class test has moved back to Mon 4 Jan",
+    );
+  });
+
+  it("say where something is that was taken away and added again", () => {
+    const [gone] = scheduleChanges(tests(), semester());
+    const [added] = scheduleChanges(
+      semester(),
+      tests({ id: "again", confirmedDate: "2027-01-06" }),
+    );
+    expect(added).toMatchObject({ was: null, present: ["test:again"] });
+    const row = newsRow(added, knownState(added, gone.was, false), today);
+    expect(row?.title).toBe("EEE 2297 class test has moved to Wed 6 Jan");
+  });
 });

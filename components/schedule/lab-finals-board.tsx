@@ -25,6 +25,7 @@ import {
   labFinalIssue,
   labFinalOptions,
 } from "@/lib/schedule/lab-finals";
+import { finalSlot, holdsFinal } from "@/lib/schedule/routine";
 import { semesterDays, EXAM_HOURS } from "@/lib/schedule/semester-rules";
 import type { LabFinals, LabViva, SemesterData } from "@/lib/schedule/types";
 import ActionError from "./action-error";
@@ -32,6 +33,10 @@ import CalendarEntryLink from "./calendar-entry-link";
 import TeacherNames from "./teacher-names";
 import { useScheduleAction } from "./use-schedule-action";
 import { cn } from "@/lib/utils";
+
+/** "Week 5", or the day of a lab that was moved out of the teaching weeks. */
+const weekName = ({ week, date }: { week: number; date: string }) =>
+  week ? "Week " + week : formatShortDate(date);
 
 const blank: LabViva = { date: "", first: "", second: "", room: "" };
 
@@ -146,7 +151,8 @@ export default function LabFinalsBoard({
                   const current = finals.find(
                     (f) => f.courseId === course.id && f.group === group,
                   );
-                  const slot = choices.find((e) => e.key === current?.slot);
+                  const slot =
+                    current && choices.find((e) => holdsFinal(e, current));
                   return (
                     <div
                       key={group}
@@ -157,7 +163,7 @@ export default function LabFinalsBoard({
                     >
                       {editable ? (
                         <Select
-                          value={slot?.key ?? "none"}
+                          value={slot ? finalSlot(slot) : "none"}
                           disabled={
                             action.pending || (!choices.length && !current)
                           }
@@ -183,7 +189,7 @@ export default function LabFinalsBoard({
                           >
                             <SelectValue>
                               {slot
-                                ? "Week " + slot.week
+                                ? weekName(slot)
                                 : choices.length
                                   ? "Choose week"
                                   : "No class yet"}
@@ -192,18 +198,21 @@ export default function LabFinalsBoard({
                           <SelectContent>
                             <SelectItem value="none">Unscheduled</SelectItem>
                             {choices.map((e) => (
-                              <SelectItem key={e.key} value={e.key}>
-                                Week {e.week} · {formatShortDate(e.date)} ·{" "}
-                                {periodLabel(e.firstPeriod, e.periodCount)} ·{" "}
-                                {e.room}
+                              <SelectItem key={e.key} value={finalSlot(e)}>
+                                {[
+                                  e.week && "Week " + e.week,
+                                  formatShortDate(e.date),
+                                  periodLabel(e.firstPeriod, e.periodCount),
+                                  e.room,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       ) : (
-                        <strong>
-                          {slot ? "Week " + slot.week : "Unscheduled"}
-                        </strong>
+                        <strong>{slot ? weekName(slot) : "Unscheduled"}</strong>
                       )}
                       {slot ? (
                         <>

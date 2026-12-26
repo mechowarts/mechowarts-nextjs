@@ -24,7 +24,7 @@ const entry: RoutineGridEntry = {
   courseId: "course",
   courseCode: "MTE 2101",
   courseTitle: "Thermodynamics",
-  teacherName: "Teacher",
+  teacherNames: ["Teacher"],
   room: "301",
   date: "2026-12-12",
   day: "Sat",

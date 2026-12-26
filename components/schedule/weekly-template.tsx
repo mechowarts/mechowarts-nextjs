@@ -75,7 +75,7 @@ export default function WeeklyTemplate({
   const entries = weeklyTemplateEntries(data);
   const courses = new Map(data.courses.map((course) => [course.id, course]));
   const teachersOf = (entry: RoutineGridEntry) =>
-    namedTeachers(entry.teacherName, courses.get(entry.courseId)?.teachers);
+    namedTeachers(entry.teacherNames, courses.get(entry.courseId)?.teachers);
   const available = data.courses.filter((course) =>
     weeklySlotAvailable(course, data.weeklyMeetings),
   );

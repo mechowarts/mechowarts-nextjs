@@ -75,6 +75,8 @@ it("assigns a role to an approved roll login or a Google student", async () => {
     ok: true,
   });
   expect(state.values).toHaveBeenCalledTimes(2);
+  // What the bell said about losing it is not true any more.
+  expect(state.remove).toHaveBeenCalledTimes(2);
 });
 
 it("refuses unregistered rolls, unknown series and malformed input", async () => {
@@ -93,13 +95,32 @@ it("refuses unregistered rolls, unknown series and malformed input", async () =>
 });
 
 it("lets only the administrator assign or remove roles", async () => {
+  const values = vi.fn();
+  let removed = [{ roll: input.roll }];
+  const remove = vi.fn(() => ({ returning: async () => removed }));
+  const tx = {
+    delete: () => ({ where: remove }),
+    insert: () => ({ values }),
+  };
+  state.transaction.mockImplementation((run) => run(tx));
   expect(await removeRoleAction(input)).toMatchObject({ ok: true });
-  expect(state.remove).toHaveBeenCalledTimes(1);
+  expect(values).toHaveBeenCalledWith(
+    expect.objectContaining({
+      roll: input.roll,
+      subject: "role:cm:24",
+      title: "You are no longer content manager of 24 Series",
+    }),
+  );
+  // Somebody who did not have it any more hears nothing.
+  removed = [];
+  expect(await removeRoleAction(input)).toMatchObject({ ok: true });
+  expect(values).toHaveBeenCalledTimes(1);
+  state.transaction.mockReset();
   state.access.isAdmin = false;
   for (const action of [assignRoleAction, removeRoleAction])
     expect((await action(input)).error).toMatch(/Only the schedule admin/);
   expect(state.values).not.toHaveBeenCalled();
-  expect(state.remove).toHaveBeenCalledTimes(1);
+  expect(remove).toHaveBeenCalledTimes(2);
 });
 
 it("limits content managers to slides, books and topics in their series", async () => {

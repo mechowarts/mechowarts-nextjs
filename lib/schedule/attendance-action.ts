@@ -4,7 +4,7 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { getScheduleDb } from "@/db";
 import { attendance } from "@/db/schema";
-import { getScheduleAccess } from "./access";
+import { getScheduleAccess, noAccessReason } from "./access";
 import { occurrenceId, ownClasses, startedBy } from "./attendance";
 import { getSemesterOptions, loadSemesterData } from "./queries";
 import type { ActionResult } from "./types";
@@ -35,8 +35,9 @@ export async function recordAttendanceBatch(
   input: z.infer<typeof schema>,
 ): Promise<ActionResult> {
   const access = await getScheduleAccess();
+  if (!access) return { ok: false, error: await noAccessReason() };
   const parsed = schema.safeParse(input);
-  if (!access || !access.ownSeriesConfigured || !parsed.success)
+  if (!access.ownSeriesConfigured || !parsed.success)
     return { ok: false, error: "Attendance is unavailable for this account." };
   const { semesterId, classes, present } = parsed.data;
   const semester = (await getSemesterOptions(access.ownSeries, false)).find(
