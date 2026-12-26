@@ -26,11 +26,17 @@ import {
   deleteFinalExamAction,
   saveFinalExamAction,
 } from "@/lib/schedule/actions";
-import { normalizeTime } from "@/lib/schedule/dates";
+import { examClashes } from "@/lib/schedule/clashes";
+import {
+  dayNameForDate,
+  isDateString,
+  normalizeTime,
+} from "@/lib/schedule/dates";
 import { EXAM_HOURS, semesterDays } from "@/lib/schedule/semester-rules";
 import type { FinalExamView, SemesterData } from "@/lib/schedule/types";
 
 import ActionError from "./action-error";
+import ClashNote from "./clash-note";
 import { useScheduleAction } from "./use-schedule-action";
 
 export default function FinalEditorSheet({
@@ -70,7 +76,19 @@ export default function FinalEditorSheet({
     normalizeTime(editing?.endTime) ?? "17:00",
   );
   const [room, setRoom] = useState(editing?.room ?? "");
-  const action = useScheduleAction();
+  const action = useScheduleAction(
+    JSON.stringify([courseId, examDate, startTime, endTime, room]),
+  );
+  const clashes = isDateString(examDate)
+    ? examClashes(data, {
+        teachers: [],
+        room,
+        day: dayNameForDate(examDate),
+        date: examDate,
+        start: startTime,
+        end: endTime,
+      })
+    : [];
   const save = async () => {
     if (!courseId) {
       action.setError({ message: "Choose a course." });
@@ -201,6 +219,7 @@ export default function FinalEditorSheet({
                 </div>
               </div>
 
+              <ClashNote notes={clashes} />
               <ActionError error={action.error} />
             </>
           )}

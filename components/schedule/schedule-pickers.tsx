@@ -4,7 +4,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Choice from "@/components/shared/choice";
 import type { SemesterOption, SeriesOption } from "@/lib/schedule/types";
 
-const stateLabels = {
+/** What a semester is, in every list. */
+export const stateLabels = {
   active: "Current",
   draft: "Draft",
   archived: "Archived",

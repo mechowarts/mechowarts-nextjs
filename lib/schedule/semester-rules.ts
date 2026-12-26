@@ -1,11 +1,14 @@
 import {
   addDays,
+  dayNameForDate,
   formatDateLabel,
   isDateString,
+  isSchoolDay,
   normalizeTime,
   weekStartFor,
 } from "./dates";
 import { teachingWeekStarts } from "./routine";
+import { timetableIssue } from "./timetable";
 import { levels } from "./topics";
 import type { SemesterData, SemesterOption } from "./types";
 
@@ -54,8 +57,13 @@ export function firstDayIssue(
     return `The current semester started on ${formatDateLabel(current)}. The next one can’t start before it.`;
   if (date > max || date < firstDayRange(today).min)
     return "The first day can’t be more than a year away. Check the year.";
+  if (!isSchoolDay(dayNameForDate(date)))
+    return "There are no classes on Thursday and Friday. Choose another first day.";
   return null;
 }
+
+/** The curriculum has at most 3 in one course. */
+export const MOST_CREDITS = 6;
 
 /** Exams come after the classes, and they may take a while. */
 const EXAM_WEEKS = 8;
@@ -102,21 +110,60 @@ export function semesterProgress(data: SemesterData, today: string) {
   return `It is in week ${Math.max(1, week)} of ${weeks}.`;
 }
 
-/** What a semester still needs before students can use it, in sentences. */
-export function semesterGaps(data: SemesterData) {
-  const waiting = data.courses.filter((c) => !c.teachers.length).length;
-  const gaps: string[] = [];
-  if (!data.courses.length) gaps.push("It has no courses.");
-  else if (waiting === data.courses.length)
-    gaps.push("None of its courses has a teacher.");
-  else if (waiting)
-    gaps.push(
-      waiting === 1
-        ? "1 course has no teacher."
-        : `${waiting} courses have no teacher.`,
-    );
-  if (!data.weeklyMeetings.length) gaps.push("It has no timetable.");
-  else if (!data.semester.routinePublishedAt)
-    gaps.push("Its timetable is not published.");
-  return gaps;
+type Step = {
+  key: "courses" | "teachers" | "timetable" | "publish";
+  name: string;
+  done: boolean;
+  /** What is missing, unless an earlier step has to come first. */
+  gap?: string;
+};
+
+/** What a new semester needs, in order. */
+export function semesterSteps(data: SemesterData): Step[] {
+  const { courses, weeklyMeetings: classes, semester } = data;
+  const waiting = courses.filter((c) => !c.teachers.length).length;
+  const published = !!semester.routinePublishedAt;
+  return [
+    {
+      key: "courses",
+      name: "Add the courses",
+      done: !!courses.length,
+      gap: courses.length ? undefined : "It has no courses.",
+    },
+    {
+      key: "teachers",
+      name: "Give every course a teacher",
+      done: !!courses.length && !waiting,
+      gap: !waiting
+        ? undefined
+        : waiting === courses.length
+          ? "None of its courses has a teacher."
+          : waiting === 1
+            ? "1 course has no teacher."
+            : `${waiting} courses have no teacher.`,
+    },
+    {
+      key: "timetable",
+      name: "Fill the timetable",
+      done: !timetableIssue(data),
+      gap: !classes.length
+        ? "It has no timetable."
+        : timetableIssue(data)
+          ? "Its timetable is not complete."
+          : undefined,
+    },
+    {
+      key: "publish",
+      name: "Publish the timetable",
+      done: published,
+      gap:
+        classes.length && !published
+          ? "Its timetable is not published."
+          : undefined,
+    },
+  ];
 }
+
+/** What a semester still needs before students can use it, in sentences. */
+export const semesterGaps = (data: SemesterData) =>
+  semesterSteps(data).flatMap(({ gap }) => gap ?? []);

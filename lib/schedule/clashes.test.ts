@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 
-import { classClashes, plannedBetween, testClashes } from "./clashes";
+import {
+  classClashes,
+  examClashes,
+  plannedBetween,
+  testClashes,
+} from "./clashes";
 import type { SemesterData } from "./types";
 
 const teacher = (id: string, courseId: string, teacherName: string) => ({
@@ -166,15 +171,55 @@ it("names what stays inside a vacation", () => {
       labFinals: {
         finals: [
           { courseId: "b", group: "first", slot: "weekly:m2:2026-11-23" },
+          { courseId: "b", group: "second", slot: "weekly:m3:2026-11-23" },
         ],
         viva: null,
       },
     },
     classTests: [test, { ...test, id: "u", state: "planned" }],
+    finalExams: [
+      {
+        id: "e",
+        courseId: "a",
+        examDate: "2026-11-24",
+        startTime: "14:00",
+        endTime: "17:00",
+        room: null,
+        syllabus: null,
+        version: 1,
+      },
+    ],
   };
   expect(plannedBetween(planned, "2026-11-21", "2026-11-24")).toEqual([
     "MTE 2201 CT 1 on Sun, 22 Nov 2026",
     "the lab final of MTE 2202 on Mon, 23 Nov 2026",
+    "the semester exam of MTE 2201 on Tue, 24 Nov 2026",
   ]);
-  expect(plannedBetween(planned, "2026-11-24", "2026-11-30")).toEqual([]);
+  expect(plannedBetween(planned, "2026-11-25", "2026-11-30")).toEqual([]);
+});
+
+it("says that an exam meets classes, a vacation or a full room", () => {
+  const exam = (date: string, start = "14:00", room = "Hall") =>
+    examClashes(
+      {
+        ...data,
+        semester: {
+          ...data.semester,
+          vacations: [{ name: "Eid", start: "2027-03-01", end: "2027-03-05" }],
+        },
+      },
+      { teachers: [], room, day: "Sun", date, start, end: "17:00" },
+    );
+  const week = "Classes are not over yet. This day is in week 2 of 13.";
+  expect(exam("2026-11-22")).toEqual([week]);
+  expect(exam("2026-11-22", "08:00")).toEqual([
+    week,
+    "MTE 2201 has a class at this time.",
+  ]);
+  expect(exam("2026-11-25")).toEqual([
+    week,
+    "The class test in MTE 1105 of 25 Series has Hall at this time.",
+  ]);
+  expect(exam("2027-02-22")).toEqual([]);
+  expect(exam("2027-03-02")).toEqual(["This day is in the vacation “Eid”."]);
 });

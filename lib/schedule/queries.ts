@@ -48,6 +48,7 @@ import type {
   SeriesOption,
 } from "./types";
 import { seriesLabel } from "./config";
+import { shownNames } from "./teachers";
 
 const photos = new Map(faculty.map((p) => [p.profile, p.photo]));
 function toIso(value: Date | null) {
@@ -135,15 +136,17 @@ export async function getCourseTeachers(courseIds: CourseIds) {
     .select({
       id: teacherAssignments.id,
       courseId: teacherAssignments.courseId,
-      teacherName: teacherAssignments.teacherName,
+      name: teacherAssignments.teacherName,
+      fullName: teachers.fullName,
       profile: teachers.ruetProfile,
     })
     .from(teacherAssignments)
     .leftJoin(teachers, eq(teachers.name, teacherAssignments.teacherName))
     .where(inArray(teacherAssignments.courseId, courseIds))
     .orderBy(asc(teacherAssignments.teacherName));
-  return rows.map(({ profile, ...assignment }) => ({
+  return rows.map(({ name, fullName, profile, ...assignment }) => ({
     ...assignment,
+    ...shownNames(name, fullName),
     photo: photos.get(profile ?? ""),
   }));
 }
@@ -390,6 +393,7 @@ export async function loadSemesterData(
         id: teacher.id,
         courseId: teacher.courseId,
         teacherName: teacher.teacherName,
+        shortName: teacher.shortName,
         photo: teacher.photo,
         topicKeys: assignments
           .filter((row) => row.teacherId === teacher.id)
@@ -404,6 +408,26 @@ export async function loadSemesterData(
           })),
       })),
   }));
+
+  // A test keeps the names of its topics, also of those that are gone. Only
+  // what is still in the syllabus shows.
+  const topicNames = new Map(
+    courseViews.flatMap((course) =>
+      course.chapters.flatMap(({ topics }) =>
+        topics.map(({ key, text }) => [course.id + key, text] as const),
+      ),
+    ),
+  );
+  const testTopics = ({
+    courseId,
+    topicKeys: keys,
+    topics,
+  }: (typeof testRows)[number]) =>
+    keys?.length
+      ? keys
+          .flatMap((key) => topicNames.get(courseId + key) ?? [])
+          .join("; ") || null
+      : topics;
 
   const data: SemesterData = {
     semester,
@@ -436,7 +460,6 @@ export async function loadSemesterData(
       firstPeriod: row.firstPeriod,
       periodCount: row.periodCount,
       room: row.room,
-      createdAt: row.createdAt.toISOString(),
     })),
     classTests: testRows.map((row) => ({
       id: row.id,
@@ -452,7 +475,7 @@ export async function loadSemesterData(
       customStartTime: normalizeTime(row.customStartTime),
       customEndTime: normalizeTime(row.customEndTime),
       room: row.room,
-      topics: row.topics,
+      topics: testTopics(row),
       topicKeys: row.topicKeys ?? [],
       slideCount: row.slideCount ?? null,
       slideIds: row.slideIds,
@@ -484,12 +507,23 @@ export async function loadSemesterData(
   return { ...data, classTests: chronologicalTests(data) };
 }
 
+/** The class tests of a semester that somebody has saved a mark for. */
+export async function getMarkedTests(semesterId: string) {
+  const rows = await getScheduleDb()
+    .selectDistinct({ id: privateResults.classTestId })
+    .from(privateResults)
+    .innerJoin(classTests, eq(classTests.id, privateResults.classTestId))
+    .where(inArray(classTests.courseId, semesterCourseIds(semesterId)));
+  return new Set(rows.map(({ id }) => id));
+}
+
 /** When the other series have their teachers and rooms, to warn about. */
 export async function getBusyElsewhere(
   seriesCode: string,
 ): Promise<BusySlot[]> {
   const db = getScheduleDb();
   const second = alias(teacherAssignments, "second_teacher");
+  const secondTeacher = alias(teachers, "second_teacher_name");
   const others = and(
     eq(semesters.state, "active"),
     ne(semesters.seriesCode, seriesCode),
@@ -499,8 +533,8 @@ export async function getBusyElsewhere(
       .select({
         series: semesters.seriesCode,
         code: courses.code,
-        teacher: teacherAssignments.teacherName,
-        second: second.teacherName,
+        teacher: { name: teachers.name, fullName: teachers.fullName },
+        second: { name: secondTeacher.name, fullName: secondTeacher.fullName },
         room: weeklyMeetings.room,
         day: weeklyMeetings.day,
         firstPeriod: weeklyMeetings.firstPeriod,
@@ -513,13 +547,15 @@ export async function getBusyElsewhere(
         teacherAssignments,
         eq(teacherAssignments.id, weeklyMeetings.teacherAssignmentId),
       )
+      .innerJoin(teachers, eq(teachers.name, teacherAssignments.teacherName))
       .leftJoin(second, eq(second.id, weeklyMeetings.secondTeacherAssignmentId))
+      .leftJoin(secondTeacher, eq(secondTeacher.name, second.teacherName))
       .where(others),
     db
       .select({
         series: semesters.seriesCode,
         code: courses.code,
-        teacher: teacherAssignments.teacherName,
+        teacher: { name: teachers.name, fullName: teachers.fullName },
         test: classTests,
       })
       .from(classTests)
@@ -529,12 +565,20 @@ export async function getBusyElsewhere(
         teacherAssignments,
         eq(teacherAssignments.id, classTests.teacherAssignmentId),
       )
+      .innerJoin(teachers, eq(teachers.name, teacherAssignments.teacherName))
       .where(and(others, eq(classTests.state, "confirmed"))),
   ]);
+  const shown = ({
+    name,
+    fullName,
+  }: {
+    name: string;
+    fullName: string | null;
+  }) => shownNames(name, fullName).teacherName;
   return [
     ...classes.map((row) => ({
       what: `${row.code} of ${row.series} Series`,
-      teachers: [row.teacher, row.second ?? []].flat(),
+      teachers: [row.teacher, row.second ?? []].flat().map(shown),
       room: row.room,
       day: row.day,
       start: periodStartTime(row.firstPeriod),
@@ -545,7 +589,7 @@ export async function getBusyElsewhere(
       if (!times || !test.confirmedDate) return [];
       return {
         what: `The class test in ${code} of ${series} Series`,
-        teachers: [teacher],
+        teachers: [shown(teacher)],
         room: test.room,
         day: dayNameForDate(test.confirmedDate),
         date: test.confirmedDate,

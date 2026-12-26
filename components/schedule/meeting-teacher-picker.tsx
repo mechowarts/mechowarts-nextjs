@@ -27,8 +27,11 @@ export default function MeetingTeacherPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // A paper timetable only has their letters.
   const options = teachers.filter((t) =>
-    t.teacherName.toLowerCase().includes(query.trim().toLowerCase()),
+    `${t.teacherName} ${t.shortName ?? ""}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
   const selected = teachers.find((t) => t.id === value);
   function choose(id: string) {

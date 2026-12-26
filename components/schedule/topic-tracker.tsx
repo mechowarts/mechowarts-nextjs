@@ -143,7 +143,7 @@ export default function TopicTracker({
         );
         return (
           <section key={group[0]}>
-            <div className="border-line flex items-center gap-2 border-b px-2 py-1.5">
+            <div className="border-line flex flex-wrap items-center gap-2 border-b px-2 py-1.5">
               {editor && (
                 <input
                   type="checkbox"
@@ -159,7 +159,9 @@ export default function TopicTracker({
                   onChange={() => toggle(group)}
                 />
               )}
-              <h3 className="flex-1 text-sm font-semibold">{c.title}</h3>
+              <h3 className="min-w-0 flex-[1_1_12rem] text-sm font-semibold">
+                {c.title}
+              </h3>
               {editor
                 ? teacherPicker(group, c.title)
                 : tracked && owners.size === 1 && owner(group[0])}

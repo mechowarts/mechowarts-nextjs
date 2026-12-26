@@ -1158,8 +1158,44 @@ export const pushSubscriptions = pgTable(
   ],
 );
 
-// Notifications are worked out from the schedule and chat. A row here only
-// means the student has read one, or cleared it from the list.
+/**
+ * News that is written down when it happens, because the schedule only knows how
+ * things are now. It is for a semester's students, or for one of them.
+ */
+export const bellNews = pgTable(
+  "bell_news",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    semesterId: uuid("semester_id").references(() => semesters.id, {
+      onDelete: "cascade",
+    }),
+    roll: varchar("roll", { length: 7 }),
+    /** What it is about. The bell shows the newest news of each subject. */
+    subject: varchar("subject", { length: 120 }).notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    href: text("href").notNull(),
+    /** The half of the series it is for. Empty means everyone. */
+    labGroup: labGroup("lab_group"),
+    /** Nobody needs it after this day. */
+    lastDay: date("last_day"),
+    /** How it was before, to notice when somebody puts it back. */
+    was: jsonb("was").$type<
+      import("@/lib/notifications/schedule-news").State
+    >(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    index("bell_news_semester").on(t.semesterId, t.createdAt),
+    index("bell_news_roll").on(t.roll),
+    check("bell_news_for", sql`num_nonnulls(${t.semesterId}, ${t.roll}) = 1`),
+  ],
+);
+
+// Notifications are worked out from the schedule, chat and
+// `bell_news`. A row here only means the student has read one, or cleared it.
 export const notificationStates = pgTable(
   "notification_states",
   {

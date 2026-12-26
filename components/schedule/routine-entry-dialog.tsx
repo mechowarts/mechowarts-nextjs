@@ -2,8 +2,10 @@
 
 import ConfirmAction from "@/components/shared/confirm-action";
 import CalendarEntryLink from "./calendar-entry-link";
+import CancelTest from "./cancel-test";
 
 import { useState } from "react";
+import Link from "next/link";
 
 import Choice from "@/components/shared/choice";
 import { Button } from "@/components/ui/button";
@@ -36,6 +38,9 @@ import {
   DAY_OFFSETS,
   weekStartFor,
   addDays,
+  dayNameForDate,
+  isDateString,
+  isSchoolDay,
   SCHOOL_DAYS,
   PERIOD_START_MINUTES,
   timeRangeToPeriods,
@@ -45,6 +50,7 @@ import {
   periodStartTime,
   validatePeriodSpan,
   formatDateLabel,
+  formatDateRange,
 } from "@/lib/schedule/dates";
 import {
   alternatingLab,
@@ -58,6 +64,7 @@ import {
   testClashes,
 } from "@/lib/schedule/clashes";
 import { listed } from "@/lib/schedule/names";
+import { semesterDays } from "@/lib/schedule/semester-rules";
 import {
   LAB_STARTS,
   LAB_PERIODS,
@@ -96,6 +103,8 @@ type Props = {
     day?: ScheduleDayName;
     firstPeriod?: number;
     courseId?: string;
+    /** The half of the class that is free then. */
+    labGroup?: "first" | "second";
     /** What was pressed, when that is no longer what has the focus. */
     from?: HTMLElement | null;
   };
@@ -246,12 +255,24 @@ function EntryFields({
       firstCourse?.teachers[0]?.id ??
       "",
   );
-  const [day, setDay] = useState<ScheduleDayName>(
+  const firstDay =
     initial.day ??
-      SCHOOL_DAYS.find(
-        (d) => addDays(weekStart, DAY_OFFSETS[d]) >= semester.firstTeachingDate,
-      ) ??
-      "Sat",
+    SCHOOL_DAYS.find(
+      (d) => addDays(weekStart, DAY_OFFSETS[d]) >= semester.firstTeachingDate,
+    ) ??
+    "Sat";
+  const [weekday, setWeekday] = useState<ScheduleDayName>(firstDay);
+  const [targetDate, setTargetDate] = useState(
+    addDays(weekStart, DAY_OFFSETS[firstDay]),
+  );
+  const dayName = weeklyOnly
+    ? weekday
+    : isDateString(targetDate)
+      ? dayNameForDate(targetDate)
+      : "";
+  const day = isSchoolDay(dayName) ? dayName : null;
+  const [{ min: firstDate, max: lastDate }] = useState(() =>
+    semesterDays(data),
   );
   const weeklyLab = weeklyOnly && template === "lab";
   const [firstPeriod, setFirstPeriod] = useState(
@@ -287,9 +308,8 @@ function EntryFields({
     requiredGroup(firstCourse) ??
       (entry
         ? (entry.labGroup ?? null)
-        : weeklyOnly && alternatingLab(firstCourse)
-          ? "second"
-          : "pending"),
+        : (initial.labGroup ??
+          (weeklyOnly && alternatingLab(firstCourse) ? "second" : "pending"))),
   );
   const [room, setRoom] = useState(entry?.room ?? "");
 
@@ -317,7 +337,24 @@ function EntryFields({
     (t) => t.courseId === courseId && t.state === "planned",
   );
   const original = test ?? plans.find((t) => t.id === plan);
-  const action = useScheduleAction();
+  const action = useScheduleAction(
+    JSON.stringify([
+      courseId,
+      teacherId,
+      second,
+      switchWeek,
+      labSwitch,
+      labGroup,
+      weekday,
+      targetDate,
+      firstPeriod,
+      periodCount,
+      room,
+      start,
+      end,
+      selection,
+    ]),
+  );
   const selectedCourse = courses.find((c) => c.id === courseId);
   const teachers = selectedCourse?.teachers ?? [];
   const teacherLabel = (id: string) =>
@@ -325,8 +362,7 @@ function EntryFields({
   const countOptions = PERIOD_OPTIONS.filter((n) =>
     validatePeriodSpan(Number(firstPeriod), n),
   );
-  const targetDate = addDays(weekStart, DAY_OFFSETS[day]);
-  const slot = {
+  const slot = day && {
     teachers: [teacherId, second].flatMap((id) => teacherLabel(id) ?? []),
     room,
     day,
@@ -334,17 +370,19 @@ function EntryFields({
     start: custom ? start : periodStartTime(Number(firstPeriod)),
     end: custom ? end : periodEndTime(Number(firstPeriod), Number(periodCount)),
   };
-  const clashes = !firstPeriod
-    ? []
-    : exam
-      ? testClashes(data, slot, courseId)
-      : classClashes(data, slot, meeting?.id ?? entry?.key);
+  const clashes =
+    !firstPeriod || !slot
+      ? []
+      : exam
+        ? testClashes(data, slot, courseId)
+        : classClashes(data, slot, meeting?.id ?? entry?.key);
   const base = {
     semesterId: semester.id,
     seriesCode: semester.seriesCode,
     expectedVersion: semester.version,
   };
   const save = () => {
+    if (!day) return;
     const values = {
       ...base,
       courseId,
@@ -405,6 +443,11 @@ function EntryFields({
       close,
     );
   };
+  const movedFrom = !weeklyOnly && change?.replacesMeetingId;
+  /** A class of one day, not of every week. */
+  const once = !weeklyOnly && !!(meeting || change);
+  /** A class that is in the weekly timetable stays there, crossed out. */
+  const cancels = once && !!(meeting || movedFrom);
   const remove = () => {
     if (!weeklyOnly && meeting && entry) {
       return action.run(
@@ -419,59 +462,52 @@ function EntryFields({
         close,
       );
     }
-    const fn = meeting
-      ? deleteWeeklyMeetingAction
-      : test
-        ? deleteClassTestAction
-        : deleteCalendarChangeAction;
-    const id = meeting?.id ?? test?.id ?? change?.id;
+    if (change)
+      return action.run(
+        () =>
+          deleteCalendarChangeAction({ ...base, id: change.id, cancel: true }),
+        close,
+      );
+    const fn = meeting ? deleteWeeklyMeetingAction : deleteClassTestAction;
+    const id = meeting?.id ?? test?.id;
     if (id) return action.run(() => fn({ ...base, id }), close);
   };
+  const setUp = `/dashboard/admin/semesters?series=${semester.seriesCode}&semester=${semester.id}`;
   return (
     <div className="space-y-4">
-      {!weeklyOnly && !exam && (
-        <p className="text-muted-foreground text-sm">
-          Only on {formatDateLabel(targetDate)}
-        </p>
-      )}
-      {exam && (
-        <div className="space-y-2">
-          <p>{formatDateLabel(targetDate)}</p>
-          {!test && plans.length > 0 && (
-            <Choice
-              className="w-full"
-              label="Class test"
-              value={plan}
-              options={[
-                ["", "New class test"],
-                ...plans.map(
-                  (t) =>
-                    [
-                      t.id,
-                      "CT " +
-                        t.slotNumber +
-                        " · " +
-                        teacherLabel(t.teacherAssignmentId) +
-                        " · Week " +
-                        (t.plannedWeek ?? "not set"),
-                    ] as const,
-                ),
-              ]}
-              onChange={(id) => {
-                const t = plans.find((t) => t.id === id);
-                setPlan(id);
-                setSelection({
-                  topicKeys: t?.topicKeys ?? [],
-                  slideIds: t?.slideIds ?? [],
-                });
-                if (t) {
-                  setTeacherId(t.teacherAssignmentId);
-                  setRoom(t.room ?? "");
-                }
-              }}
-            />
-          )}
-        </div>
+      {exam && !test && plans.length > 0 && (
+        <Choice
+          className="w-full"
+          label="Class test"
+          value={plan}
+          options={[
+            ["", "New class test"],
+            ...plans.map(
+              (t) =>
+                [
+                  t.id,
+                  "CT " +
+                    t.slotNumber +
+                    " · " +
+                    teacherLabel(t.teacherAssignmentId) +
+                    " · Week " +
+                    (t.plannedWeek ?? "not set"),
+                ] as const,
+            ),
+          ]}
+          onChange={(id) => {
+            const t = plans.find((t) => t.id === id);
+            setPlan(id);
+            setSelection({
+              topicKeys: t?.topicKeys ?? [],
+              slideIds: t?.slideIds ?? [],
+            });
+            if (t) {
+              setTeacherId(t.teacherAssignmentId);
+              setRoom(t.room ?? "");
+            }
+          }}
+        />
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
@@ -488,6 +524,7 @@ function EntryFields({
               setLabSwitch(String(course?.labSwitchAfterWeek ?? ""));
               setLabGroup(
                 requiredGroup(course) ??
+                  initial.labGroup ??
                   (weeklyOnly && alternatingLab(course) ? "second" : "pending"),
               );
               setTeacherId(course?.teachers[0]?.id ?? "");
@@ -562,7 +599,7 @@ function EntryFields({
           labGroup &&
           labGroup !== "pending" && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="lab-switch">Swap slots after teaching week</Label>
+              <Label htmlFor="lab-switch">Swap after teaching week</Label>
               <Input
                 id="lab-switch"
                 type="number"
@@ -572,7 +609,7 @@ function EntryFields({
                 onChange={(event) => setLabSwitch(event.target.value)}
               />
               <p className="text-muted-foreground text-sm">
-                Applies to both groups for this course.
+                Then the two halves change places.
               </p>
             </div>
           )}
@@ -600,21 +637,46 @@ function EntryFields({
         )}
         <div className="space-y-1.5">
           <Label htmlFor="meeting-day">Day</Label>
-          <Select
-            value={day}
-            onValueChange={(value) => setDay(value as ScheduleDayName)}
-          >
-            <SelectTrigger id="meeting-day" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SCHOOL_DAYS.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {item}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {weeklyOnly ? (
+            <Select
+              value={weekday}
+              onValueChange={(value) => setWeekday(value as ScheduleDayName)}
+            >
+              <SelectTrigger id="meeting-day" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SCHOOL_DAYS.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {item}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <>
+              <Input
+                id="meeting-day"
+                type="date"
+                min={firstDate}
+                max={lastDate}
+                value={targetDate}
+                onChange={(event) => setTargetDate(event.target.value)}
+                aria-describedby="meeting-day-note"
+              />
+              <p
+                id="meeting-day-note"
+                className="text-muted-foreground text-sm"
+                role="status"
+              >
+                {day
+                  ? (exam ? "" : "Only on ") + formatDateLabel(targetDate)
+                  : dayName
+                    ? "There are no classes on Thursday and Friday."
+                    : "Choose a day."}
+              </p>
+            </>
+          )}
         </div>
         {custom ? (
           <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
@@ -701,50 +763,50 @@ function EntryFields({
         />
       )}
       {!teachers.length && (
-        <p className="text-muted-foreground">
-          Add a matching course and teacher in Semesters.
+        <p>
+          {selectedCourse
+            ? selectedCourse.code + " has no teacher yet."
+            : data.courses.some(
+                  (c) => c.type === (template === "lab" ? "lab" : "theory"),
+                )
+              ? "All of these courses are in the timetable already."
+              : "This semester has no such course yet."}{" "}
+          <Link href={setUp} className="text-action underline">
+            {selectedCourse ? "Add a teacher" : "Open the courses"}
+          </Link>
         </p>
       )}
-      {!weeklyOnly &&
-        !entry &&
-        data.calendarChanges.map((c) => {
-          const m = data.weeklyMeetings.find((m) => m.id === c.weeklyMeetingId);
-          if (
-            !m ||
-            c.action !== "remove" ||
-            (c.weekStartDate !== weekStart &&
-              (!c.targetDate || weekStartFor(c.targetDate) !== weekStart))
-          )
-            return null;
-          return (
-            <Button
-              key={c.id}
-              disabled={action.pending}
-              variant="outline"
-              onClick={() =>
-                action.run(
-                  () => deleteCalendarChangeAction({ ...base, id: c.id }),
-                  close,
-                )
-              }
-            >
-              Restore{" "}
-              {data.courses.find((course) => course.id === m.courseId)?.code} ·{" "}
-              {m.day} P{m.firstPeriod}
-            </Button>
-          );
-        })}
       <ActionError error={action.error} />
       <div className="bg-popover sticky -bottom-6 z-10 -mb-6 flex flex-wrap justify-end gap-2 border-t pt-3 pb-6">
-        {entry && (
+        {test && (
+          <CancelTest
+            test={test}
+            quiz={selectedCourse?.type === "lab"}
+            semester={semester}
+            action={action}
+            close={close}
+          />
+        )}
+        {entry && !test?.marked && (
           <ConfirmAction
-            title="Delete this entry?"
-            description={
-              weeklyOnly && meeting
-                ? "It is removed from every week of the semester."
-                : "It disappears from everyone’s calendar."
+            title={
+              cancels
+                ? "Cancel this class?"
+                : once
+                  ? "Remove this class?"
+                  : exam
+                    ? "Delete this class test?"
+                    : "Delete this class?"
             }
-            confirm="Delete"
+            description={
+              cancels
+                ? "It stays on the calendar, crossed out, and does not count for attendance. You can bring it back."
+                : weeklyOnly
+                  ? "It is removed from every week of the semester."
+                  : "It disappears from everyone’s calendar."
+            }
+            confirm={cancels ? "Cancel this class" : once ? "Remove" : "Delete"}
+            keep="Keep it"
             onConfirm={remove}
           >
             <Button
@@ -752,12 +814,34 @@ function EntryFields({
               className="text-danger"
               disabled={action.pending}
             >
-              Delete
+              {cancels
+                ? "Cancel this class"
+                : once
+                  ? "Remove this class"
+                  : "Delete"}
             </Button>
           </ConfirmAction>
         )}
+        {movedFrom && change && (
+          <Button
+            variant="outline"
+            disabled={action.pending}
+            onClick={() =>
+              action.run(
+                () => deleteCalendarChangeAction({ ...base, id: change.id }),
+                close,
+              )
+            }
+          >
+            {entry?.changed?.startsWith("Moved")
+              ? "Move it back"
+              : "Undo the change"}
+          </Button>
+        )}
         <Button
-          disabled={action.pending || !courseId || !teacherId || !firstPeriod}
+          disabled={
+            action.pending || !courseId || !teacherId || !firstPeriod || !day
+          }
           onClick={save}
         >
           {entry ? "Save entry" : exam ? "Confirm test" : "Add entry"}
@@ -769,10 +853,14 @@ function EntryFields({
 
 function VacationFields({ data, initial, weekStart, close }: Props) {
   const { semester } = data;
-  const action = useScheduleAction();
   const [editing, setEditing] = useState(initial.vacation);
   const date = addDays(weekStart, DAY_OFFSETS[initial.day ?? "Sat"]);
-  const [typed, setTyped] = useState<{ start?: string; end?: string }>({});
+  const [typed, setTyped] = useState<{
+    name?: string;
+    start?: string;
+    end?: string;
+  }>({});
+  const action = useScheduleAction(JSON.stringify([editing, typed]));
   const { start, end } = { start: date, end: date, ...editing, ...typed };
   const planned = plannedBetween(data, start, end);
   const base = {
@@ -806,6 +894,7 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
         maxLength={80}
         id="vacation-name"
         name="name"
+        onChange={(e) => setTyped({ ...typed, name: e.target.value })}
         defaultValue={editing?.name}
         placeholder="Semester break"
       />
@@ -841,6 +930,7 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
             : []
         }
       />
+      <ActionError error={action.error} />
       <Button disabled={action.pending}>
         {action.pending
           ? "Saving…"
@@ -856,7 +946,6 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
           onClick={() => {
             setEditing(undefined);
             setTyped({});
-            action.setError(null);
           }}
         >
           Cancel edit
@@ -869,7 +958,7 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
             key={v.start}
           >
             <span className="min-w-0 flex-1 break-words max-sm:basis-full">
-              {v.name} · {v.start} – {v.end}
+              {v.name} · {formatDateRange(v.start, v.end)}
             </span>
             <Button
               type="button"
@@ -879,7 +968,6 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
               onClick={() => {
                 setEditing(v);
                 setTyped({});
-                action.setError(null);
               }}
             >
               Edit
@@ -906,7 +994,6 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
             </ConfirmAction>
           </div>
         ))}
-      <ActionError error={action.error} />
     </form>
   );
 }

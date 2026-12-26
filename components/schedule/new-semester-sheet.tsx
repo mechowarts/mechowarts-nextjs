@@ -59,7 +59,9 @@ export default function NewSemesterSheet({
   const [targetWeeks, setTargetWeeks] = useState("13");
   const [electiveCode, setElectiveCode] = useState("");
   const options = electives.filter((c) => c.level === level);
-  const action = useScheduleAction();
+  const action = useScheduleAction(
+    JSON.stringify([level, session, firstDate, targetWeeks, electiveCode]),
+  );
   const router = useRouter();
 
   const submit = async () => {

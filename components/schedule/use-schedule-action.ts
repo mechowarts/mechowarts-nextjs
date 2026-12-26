@@ -10,10 +10,19 @@ export interface ActionErrorState {
   stale?: boolean;
 }
 
-export function useScheduleAction() {
+export function useScheduleAction(
+  /** What was tried, like the fields of a form. An error goes once it changes. */
+  tried?: string,
+) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<ActionErrorState | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionErrorState & { tried?: string }) | null
+  >(null);
+  const setError = (error: ActionErrorState | null) =>
+    setFailure(error && { ...error, tried });
+  const error =
+    failure && (failure.stale || failure.tried === tried) ? failure : null;
 
   const run = async <T>(
     action: () => Promise<ActionResult<T>>,
@@ -30,6 +39,9 @@ export function useScheduleAction() {
         });
         return false;
       }
+      // Next is still busy with the action itself here. A refresh now would
+      // wait, and a page that opens next would show its old copy.
+      await new Promise((done) => setTimeout(done));
       router.refresh();
       onSuccess?.(result.data);
       return true;

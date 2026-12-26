@@ -8,6 +8,7 @@ import {
   formatDateLabel,
   formatTime12,
   formatTimeRange,
+  formatDateRange,
   formatWeekRange,
   isDateString,
   isSchoolDay,
@@ -113,7 +114,14 @@ describe("labels", () => {
   });
 
   it("names both months when a week crosses one", () => {
-    expect(formatWeekRange("2026-12-26")).toBe("26 Dec – 1 Jan, 2027");
+    expect(formatWeekRange("2026-12-26")).toBe("26 Dec – 1 Jan 2027");
+  });
+
+  it("writes a vacation the same way, also one of a single day", () => {
+    expect(formatDateRange("2027-01-10", "2027-01-14")).toBe(
+      "10 – 14 Jan 2027",
+    );
+    expect(formatDateRange("2027-01-10", "2027-01-10")).toBe("10 Jan 2027");
   });
 
   it("formats 12 hour times and ranges", () => {

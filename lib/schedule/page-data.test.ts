@@ -84,6 +84,16 @@ describe("defaultWeekStart (AC-2)", () => {
     } as SemesterData;
     expect(defaultWeekStart(data)).toBe("2026-12-12");
   });
+
+  it("opens a semester that is over at its last classes", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-08-01T06:00:00.000Z"));
+    const data = {
+      semester: option({ state: "archived" }),
+      weeklyMeetings: [],
+    } as unknown as SemesterData;
+    expect(defaultWeekStart(data)).toBe("2027-03-06");
+  });
 });
 
 describe("isArchived and isReadOnly (AC-6, AC-8)", () => {

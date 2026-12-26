@@ -65,6 +65,7 @@ function markText(result: PrivateMark | null, kind: Kind) {
   );
 }
 function testEntry(test: TestItemView): Entry {
+  const cancelled = test.state === "cancelled";
   return {
     id: test.id,
     kind: "test",
@@ -73,7 +74,7 @@ function testEntry(test: TestItemView): Entry {
     teachers: [{ teacherName: test.teacherName, photo: test.teacherPhoto }],
     description: [
       test.courseCode,
-      "CT " + test.slotNumber,
+      cancelled ? "Cancelled" : "CT " + test.slotNumber,
       test.dateLabel ?? (test.plannedWeek ? "Week " + test.plannedWeek : null),
       test.state === "planned" && test.plannedDay,
       test.timeLabel,
@@ -81,9 +82,15 @@ function testEntry(test: TestItemView): Entry {
     ]
       .filter(Boolean)
       .join(" · "),
-    details: test.cancellationNotice || testDetails(test),
+    details:
+      [
+        test.cancellationNotice && "Reason: " + test.cancellationNotice,
+        testDetails(test),
+      ]
+        .filter(Boolean)
+        .join("\n\n") || null,
     result: test.result,
-    cancelled: test.state === "cancelled",
+    cancelled,
   };
 }
 
@@ -101,9 +108,20 @@ type Props = {
 
 /** The tab in the top bar picks the board, so it switches without a request. */
 export default function ExamActions(props: Props) {
-  const board = useSearchParams()?.get("board");
+  const query = useSearchParams();
+  const board = query?.get("board");
   const viewMode = boards.find((key) => key === board) ?? boards[0];
-  return <Board key={viewMode} {...props} viewMode={viewMode} />;
+  // "list=past" opens the list at the finished ones.
+  const atPast = query?.get("list") === "past";
+  return (
+    <Board
+      key={viewMode + atPast}
+      {...props}
+      viewMode={viewMode}
+      atPast={atPast}
+      linked={query?.get("open") ?? null}
+    />
+  );
 }
 
 function Board({
@@ -115,10 +133,17 @@ function Board({
   personal,
   seesAll = false,
   active,
-}: Props & { viewMode: (typeof boards)[number] }) {
+  atPast,
+  linked,
+}: Props & {
+  viewMode: (typeof boards)[number];
+  atPast: boolean;
+  /** The test or exam that the address opens. */
+  linked: string | null;
+}) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [editing, setEditing] = useState<Selection | null>(null);
-  const [list, setList] = useState(false);
+  const [list, setList] = useState(atPast);
   const trigger = useRef<HTMLElement | null>(null);
   function open(kind: Kind, id: string) {
     trigger.current =
@@ -127,7 +152,14 @@ function Board({
         : null;
     setSelection({ kind, id });
   }
-  const close = () => setSelection(null);
+  function close() {
+    setSelection(null);
+    if (!linked) return;
+    // The same link, from the bell for example, opens it again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("open");
+    window.history.replaceState(null, "", url);
+  }
   const scheduled = [...view.upcoming, ...view.past];
   const tests = view.markGroups.flatMap((group) =>
     [...group.tests, ...group.cancelledTests].map((test) => testEntry(test)),
@@ -152,7 +184,7 @@ function Board({
   const byId = new Map(entries.map((item) => [item.kind + item.id, item]));
   const selected = selection?.id
     ? byId.get(selection.kind + selection.id)
-    : undefined;
+    : byId.get(viewMode + linked);
   // The same short note beside a test in the list and in its grid square.
   const now = useNow(view.serverNowMs);
   const today = todayInDhaka(new Date(now));
@@ -255,6 +287,7 @@ function Board({
           open={open}
           note={note}
           showAverages={averages}
+          atPast={atPast}
         />
       ) : (
         <ExamTableView
@@ -333,7 +366,7 @@ function Board({
                   : "Edit semester exam"}
               </Button>
             )}
-            {personal && (
+            {personal && (selected.result || !selected.cancelled) && (
               <div className="bg-popover sticky -bottom-6 -mb-6 flex flex-col gap-3 border-t pt-3 pb-6">
                 <h3 className="font-semibold">
                   My marks{" "}
@@ -405,6 +438,10 @@ function Averages({ groups }: { groups: ExamViewData["markGroups"] }) {
   );
 }
 
+function reveal(node: HTMLElement | null) {
+  node?.scrollIntoView?.({ block: "start" });
+}
+
 function AssessmentList({
   board,
   semester,
@@ -413,6 +450,7 @@ function AssessmentList({
   open,
   note,
   showAverages,
+  atPast,
 }: {
   board: Kind;
   semester: SemesterData["semester"];
@@ -421,6 +459,7 @@ function AssessmentList({
   open: (kind: Kind, id: string) => void;
   note: (kind: Kind, id: string) => string;
   showAverages: boolean;
+  atPast: boolean;
 }) {
   const groups = [
     {
@@ -446,7 +485,10 @@ function AssessmentList({
       <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
         {showAverages && <Averages groups={view.markGroups} />}
         {groups.map(({ title, items }) => (
-          <section key={title}>
+          <section
+            key={title}
+            ref={atPast && title === "Past" ? reveal : undefined}
+          >
             <h2 className="text-section mb-2">
               {title}{" "}
               <span className="text-muted-foreground ml-1 text-sm font-normal">

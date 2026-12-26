@@ -22,6 +22,8 @@ import AttendanceButtons from "./attendance-buttons";
 export type CourseInfo = {
   credits?: string | null;
   photos: Record<string, string | undefined>;
+  /** What the timetable calls a teacher, by the whole name. */
+  letters?: Record<string, string | undefined>;
   semesterId?: string;
   periods?: string[];
   /** The classes of the student's own half. */

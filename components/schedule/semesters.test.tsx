@@ -11,6 +11,7 @@ import {
   deleteSemesterAction,
   deleteTeacherAction,
   endSemesterAction,
+  updateSemesterAction,
 } from "@/lib/schedule/actions";
 import type { SemesterData } from "@/lib/schedule/types";
 
@@ -139,6 +140,37 @@ it("says what activating a draft does before it happens", async () => {
     seriesCode: "24",
     expectedVersion: 1,
   });
+});
+
+it("lists what a draft still needs, and only a draft", () => {
+  setup(draft, running);
+  const steps = screen.getAllByRole("listitem").map((li) => li.textContent);
+  expect(steps).toEqual([
+    "Add the courses",
+    "Give every course a teacherNone of its courses has a teacher.",
+    "Fill the timetableIt has no timetable.",
+    "Publish the timetable",
+    "Activate the semesterStudents see nothing of a draft.",
+  ]);
+  expect(screen.getAllByLabelText("Done")).toHaveLength(1);
+  setup(running);
+  expect(screen.queryByText("Activate the semester")).toBeNull();
+});
+
+it("leaves no error behind when the details close", async () => {
+  const user = userEvent.setup();
+  vi.mocked(updateSemesterAction).mockResolvedValueOnce({
+    ok: false,
+    error: "There are no classes on Thursday and Friday.",
+  });
+  setup(running);
+  await user.click(screen.getByRole("button", { name: "Edit semester" }));
+  await user.click(
+    screen.getByRole("button", { name: "Save semester details" }),
+  );
+  expect(screen.getByText(/no classes on Thursday/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByText(/no classes on Thursday/)).toBeNull();
 });
 
 it("deletes a draft, ends the current semester and brings an old one back", async () => {

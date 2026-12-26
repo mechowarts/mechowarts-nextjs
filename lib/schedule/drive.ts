@@ -6,7 +6,8 @@ export interface DriveLink {
   kind: DriveFileKind;
 }
 
-const FILE_ID = /^[A-Za-z0-9_-]+$/;
+// Google's have about 30 letters or more. A short one was cut off.
+const FILE_ID = /^[A-Za-z0-9_-]{15,}$/;
 const DOC_KINDS: Record<string, DriveFileKind> = {
   document: "document",
   spreadsheets: "spreadsheet",

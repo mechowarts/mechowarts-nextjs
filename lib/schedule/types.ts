@@ -48,7 +48,10 @@ export interface TeacherView {
   photo?: string;
   id: string;
   courseId: string;
+  /** The full name, when the directory has it. */
   teacherName: string;
+  /** Their letters on the timetable, such as "FRB", for a narrow grid. */
+  shortName?: string;
 }
 
 export interface CourseView {
@@ -93,8 +96,6 @@ export interface CalendarChangeView {
   firstPeriod: number | null;
   periodCount: number | null;
   room: string | null;
-  /** When it was made. */
-  createdAt?: string;
 }
 
 export interface ClassTestView {
@@ -117,6 +118,8 @@ export interface ClassTestView {
   slideCount?: number | null;
   state: ClassTestState;
   cancellationNotice: string | null;
+  /** Somebody saved a mark, so it cannot go. Only its editors are told. */
+  marked?: boolean;
   version: number;
 }
 
@@ -186,8 +189,12 @@ export interface SemesterData {
 
 export interface RoutineGridEntry {
   labFinal?: boolean;
-  /** The calendar change that called it off. Only the calendar shows it then. */
+  /** The calendar change that called it off or moved it away. Only the calendar shows it then. */
   cancelled?: string;
+  /** Where it went, such as "Tue 10:50 AM", when it was moved. */
+  movedTo?: string;
+  /** What is not as usual on this day, such as "Moved from Mon 8:00 AM". */
+  changed?: string;
   /** Only for a class test with times of its own. Outside P1 to P9 it has no period. */
   startTime?: string;
   endTime?: string;

@@ -15,6 +15,8 @@ import { buildExamView } from "@/lib/schedule/exam";
 import TopicTracker from "./topic-tracker";
 import {
   addCalendarChangeAction,
+  deleteCalendarChangeAction,
+  publishSectionAction,
   saveClassTestAction,
   changeVacationAction,
   savePrivateResultAction,
@@ -40,6 +42,8 @@ vi.mock("@/lib/schedule/actions", () => ({
   savePrivateResultAction: vi.fn().mockResolvedValue({ ok: true }),
   saveFinalExamAction: vi.fn().mockResolvedValue({ ok: true }),
   addCalendarChangeAction: vi.fn().mockResolvedValue({ ok: true }),
+  deleteCalendarChangeAction: vi.fn().mockResolvedValue({ ok: true }),
+  publishSectionAction: vi.fn().mockResolvedValue({ ok: true }),
   changeVacationAction: vi.fn().mockResolvedValue({ ok: true }),
   updateTopicsAction: vi.fn().mockResolvedValue({ ok: true }),
   saveClassTestAction: vi.fn().mockResolvedValue({ ok: true }),
@@ -181,9 +185,7 @@ it("opens an empty period at the selected day and time", async () => {
   render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
   fireEvent.contextMenu(screen.getAllByTitle("Add entry")[8]);
   expect(await screen.findByRole("dialog")).toBeTruthy();
-  expect(screen.getByRole("combobox", { name: "Day" }).textContent).toContain(
-    "Tue",
-  );
+  expect(screen.getByText("Only on Tue, 15 Dec 2026")).toBeTruthy();
   expect(
     screen.getByRole("combobox", { name: "Start period" }).textContent,
   ).toContain("P2");
@@ -354,9 +356,7 @@ it("saves a dropped class only for that occurrence and preserves both teachers",
   const dataTransfer = { setData: vi.fn() };
   fireEvent.dragStart(screen.getByText("MTE 2205"), { dataTransfer });
   fireEvent.drop(screen.getAllByTitle("Add entry")[8], { dataTransfer });
-  expect(screen.getByRole("combobox", { name: "Day" }).textContent).toContain(
-    "Tue",
-  );
+  expect(screen.getByText("Only on Tue, 15 Dec 2026")).toBeTruthy();
   expect(
     screen.getByRole("combobox", { name: "Start period" }).textContent,
   ).toContain("P2");
@@ -579,15 +579,17 @@ it("shows the assigned teacher on the test card and in the student dialog", asyn
   ).toBeTruthy();
 });
 
-it("deletes a calendar occurrence without deleting its weekly meeting", async () => {
+it("cancels one class without deleting its weekly meeting", async () => {
   render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
   const user = userEvent.setup();
   fireEvent.click(
     screen.getByRole("button", { name: "Edit class MTE 2205 Sun P6" }),
   );
-  await user.click(screen.getByRole("button", { name: "Delete" }));
+  await user.click(screen.getByRole("button", { name: "Cancel this class" }));
   const question = within(screen.getByRole("alertdialog"));
-  await user.click(question.getByRole("button", { name: "Delete" }));
+  expect(question.getByText(/You can bring it back/)).toBeTruthy();
+  expect(question.getByRole("button", { name: "Keep it" })).toBeTruthy();
+  await user.click(question.getByRole("button", { name: "Cancel this class" }));
   expect(addCalendarChangeAction).toHaveBeenLastCalledWith(
     expect.objectContaining({
       action: "remove",
@@ -614,4 +616,131 @@ it("only adds dated classes from Calendar", async () => {
       room: "Room 302",
     }),
   );
+});
+
+const moved: SemesterData = {
+  ...editable,
+  calendarChanges: [
+    {
+      id: "change",
+      action: "add",
+      targetDate: "2026-12-15",
+      weekStartDate: null,
+      originalDate: "2026-12-13",
+      replacesMeetingId: "meeting",
+      weeklyMeetingId: null,
+      courseId: "course",
+      teacherAssignmentId: "t2",
+      secondTeacherAssignmentId: "t1",
+      day: "Tue",
+      firstPeriod: 2,
+      periodCount: 1,
+      room: "R-404",
+    },
+  ],
+};
+it("moves a changed class back, or cancels it", async () => {
+  const user = userEvent.setup();
+  const entries = buildWeekEntries(weekStart, moved);
+  render(
+    <ClassRoutineActions
+      data={moved}
+      seriesCode="24"
+      grid={{ ...grid, entries }}
+    />,
+  );
+  const open = () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: /Edit class MTE 2205 Tue P2/ }),
+    );
+  open();
+  await user.click(screen.getByRole("button", { name: "Move it back" }));
+  expect(deleteCalendarChangeAction).toHaveBeenLastCalledWith(
+    expect.not.objectContaining({ cancel: true }),
+  );
+  open();
+  await user.click(screen.getByRole("button", { name: "Cancel this class" }));
+  await user.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Cancel this class",
+    }),
+  );
+  expect(deleteCalendarChangeAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: "change", cancel: true }),
+  );
+});
+
+it("moves a class to another week, but not to a Friday", async () => {
+  const user = userEvent.setup();
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Edit class MTE 2205 Sun P6" }),
+  );
+  const day = screen.getByLabelText("Day");
+  const save = screen.getByRole("button", { name: "Save entry" });
+  fireEvent.change(day, { target: { value: "2026-12-25" } });
+  expect(
+    screen.getByText("There are no classes on Thursday and Friday."),
+  ).toBeTruthy();
+  expect((save as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(day, { target: { value: "2026-12-22" } });
+  await user.click(save);
+  expect(addCalendarChangeAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      originalDate: "2026-12-13",
+      targetDate: "2026-12-22",
+      day: "Tue",
+    }),
+  );
+});
+
+it("forgets an error once the field is different", async () => {
+  const user = userEvent.setup();
+  vi.mocked(addCalendarChangeAction).mockResolvedValueOnce({
+    ok: false,
+    error: "Room is required.",
+  });
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  await user.click(screen.getByRole("button", { name: "Add entry" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.click(dialog.getByRole("button", { name: "Add entry" }));
+  expect(dialog.getByText("Room is required.")).toBeTruthy();
+  await user.type(dialog.getByLabelText("Room"), "3");
+  expect(dialog.queryByText("Room is required.")).toBeNull();
+});
+
+it("leads from a course without a teacher to its semester", async () => {
+  const user = userEvent.setup();
+  render(
+    <ClassRoutineActions
+      data={data}
+      seriesCode="24"
+      grid={{ ...grid, entries: [] }}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Add entry" }));
+  expect(screen.getByText(/MTE 2205 has no teacher yet/)).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "Add a teacher" }).getAttribute("href"),
+  ).toBe("/dashboard/admin/semesters?series=24&semester=semester");
+});
+
+it("says that the timetable was published", async () => {
+  const user = userEvent.setup();
+  render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
+  await user.click(screen.getByRole("button", { name: "Publish timetable" }));
+  expect(publishSectionAction).toHaveBeenCalled();
+  expect(screen.getByText("Published")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Publish/ })).toBeNull();
+});
+
+it("notes that a semester exam is in a week with classes", async () => {
+  const user = userEvent.setup();
+  await openBoard(user, true, true);
+  await user.click(screen.getByTitle(/Semester exam/));
+  expect(screen.queryByText(/Classes are not over yet/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Date"), {
+    target: { value: "2026-12-14" },
+  });
+  expect(screen.getByText(/Classes are not over yet/)).toBeTruthy();
 });

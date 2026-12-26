@@ -7,6 +7,7 @@ import {
   semesterDays,
   semesterGaps,
   semesterProgress,
+  semesterSteps,
   sessionIssue,
 } from "./semester-rules";
 import type { SemesterData } from "./types";
@@ -90,6 +91,8 @@ describe("a new semester", () => {
     expect(issue("2026-01-10")).toBeNull();
     expect(issue("2028-06-05")).toMatch(/year away/);
     expect(issue("0027-06-05")).toMatch(/year away/);
+    expect(issue("2027-06-03")).toMatch(/Thursday and Friday/);
+    expect(issue("2027-06-04")).toMatch(/Thursday and Friday/);
     expect(issue("")).toMatch(/first day/);
   });
 });
@@ -133,11 +136,30 @@ describe("what to know before a semester changes", () => {
   it("names what is missing", () => {
     expect(semesterGaps(data())).toEqual([
       "1 course has no teacher.",
+      "Its timetable is not complete.",
       "Its timetable is not published.",
     ]);
     const { courses } = data();
     expect(
       semesterGaps(data({ courses: [courses[1]], weeklyMeetings: [] })),
     ).toEqual(["None of its courses has a teacher.", "It has no timetable."]);
+  });
+
+  it("ticks off what is done of a new semester", () => {
+    const done = (over?: Partial<SemesterData>) =>
+      semesterSteps(data(over))
+        .filter((step) => step.done)
+        .map(({ key }) => key);
+    expect(done({ courses: [], weeklyMeetings: [] })).toEqual([]);
+    expect(done()).toEqual(["courses"]);
+    const { courses, weeklyMeetings, semester } = data();
+    const ready = {
+      courses: [courses[0]],
+      weeklyMeetings: [{ ...weeklyMeetings[0], periodCount: 3 }],
+    };
+    expect(done(ready)).toEqual(["courses", "teachers", "timetable"]);
+    expect(
+      done({ ...ready, semester: { ...semester, routinePublishedAt: "x" } }),
+    ).toHaveLength(4);
   });
 });

@@ -4,12 +4,14 @@ import { canEditSeries, type ScheduleAccess } from "./access";
 import { getDashboardAccess } from "./dashboard-access";
 import {
   getBusyElsewhere,
+  getMarkedTests,
   loadSemesterData,
   getSemesterOptions,
   preloadSemesters,
 } from "./queries";
 import { getStudentSession } from "@/lib/student-session";
 import { weekStartFor, isDateString, todayInDhaka } from "./dates";
+import { teachingWeekStarts } from "./routine";
 import type { SemesterData, SemesterOption, SeriesOption } from "./types";
 
 export interface SchedulePageContext {
@@ -85,7 +87,7 @@ export async function getSchedulePageContext(
     : [];
   const selectedSemester = pickSemester(semesterOptions, input.semester);
   const plans = canEdit && selectedSemester?.state !== "archived";
-  const [data, elsewhere] = await Promise.all([
+  const [data, elsewhere, marked] = await Promise.all([
     selectedSemester
       ? loadSemesterData(
           selectedSemester,
@@ -98,6 +100,7 @@ export async function getSchedulePageContext(
         )
       : null,
     plans ? getBusyElsewhere(selectedSeries) : undefined,
+    plans && selectedSemester ? getMarkedTests(selectedSemester.id) : undefined,
   ]);
 
   return {
@@ -111,7 +114,16 @@ export async function getSchedulePageContext(
       : "Series not configured",
     semesterOptions,
     selectedSemester,
-    data: data && { ...data, elsewhere },
+    data: data && {
+      ...data,
+      elsewhere,
+      classTests: marked
+        ? data.classTests.map((test) => ({
+            ...test,
+            marked: marked.has(test.id),
+          }))
+        : data.classTests,
+    },
   };
 }
 
@@ -126,6 +138,10 @@ export function defaultWeekStart(
   if (!data) return weekStartFor(today);
   const firstWeek = weekStartFor(data.semester.firstTeachingDate);
   if (today < firstWeek) return firstWeek;
+  // One that is over opens at its last classes, not at an empty week.
+  const last =
+    data.semester.state === "archived" && teachingWeekStarts(data).at(-1);
+  if (last && last < today) return last;
   return weekStartFor(today);
 }
 

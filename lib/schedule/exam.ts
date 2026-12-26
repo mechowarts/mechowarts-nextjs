@@ -56,7 +56,6 @@ export function buildExamView(data: SemesterData, nowMs: number): ExamViewData {
   const mapTest = (test: ClassTestView): TestItemView => {
     const course = courseById.get(test.courseId);
     const range = classTestTimeRange(test);
-    const confirmed = test.state === "confirmed" && test.confirmedDate;
     return {
       id: test.id,
       courseId: test.courseId,
@@ -73,7 +72,7 @@ export function buildExamView(data: SemesterData, nowMs: number): ExamViewData {
       plannedDay: test.plannedDay,
       confirmedDate: test.confirmedDate,
       dateLabel:
-        confirmed && test.confirmedDate
+        test.state !== "planned" && test.confirmedDate
           ? formatDateLabel(test.confirmedDate)
           : null,
       timeLabel: range ? formatTimeRange(range.startTime, range.endTime) : null,

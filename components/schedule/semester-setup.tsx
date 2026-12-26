@@ -8,13 +8,14 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Settings2 } from "lucide-react";
+import { Circle, CircleCheck, Settings2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { DirectoryEntry } from "@/components/admin/teacher-directory";
 import AddCourse, { type CatalogCourse } from "./add-course";
 import AssignTeacher from "./assign-teacher";
 import { CourseFields, readCourseFields, typeNames } from "./course-fields";
+import { stateLabels } from "./schedule-pickers";
 import SemesterState from "./semester-state";
 import ConfirmAction from "@/components/shared/confirm-action";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ import {
 } from "@/lib/schedule/actions";
 import { formatDateLabel } from "@/lib/schedule/dates";
 import { counted } from "@/lib/schedule/names";
-import { firstDayRange } from "@/lib/schedule/semester-rules";
+import { firstDayRange, semesterSteps } from "@/lib/schedule/semester-rules";
 import type { CourseType, SemesterData } from "@/lib/schedule/types";
 
 import { cn } from "@/lib/utils";
@@ -46,12 +47,6 @@ import ActionError from "./action-error";
 import TeacherAvatar from "./teacher-avatar";
 import TeacherNames from "./teacher-names";
 import { useScheduleAction } from "./use-schedule-action";
-
-function semesterStateLabel(state: string) {
-  if (state === "active") return "Current";
-  if (state === "draft") return "Draft";
-  return "Archived";
-}
 
 export default function SemesterSetup({
   directory,
@@ -84,7 +79,9 @@ export default function SemesterSetup({
   const [details, setDetails] = useState(false);
   const [added, setAdded] = useState("");
   const [saved, setSaved] = useState(false);
-  const action = useScheduleAction();
+  const action = useScheduleAction(
+    JSON.stringify([session, firstDate, targetWeeks, semester.version]),
+  );
   const days = firstDayRange(today, current?.semester.firstTeachingDate);
 
   const saveSemester = async () => {
@@ -121,8 +118,7 @@ export default function SemesterSetup({
             [
               [
                 "Status",
-                semesterStateLabel(semester.state) +
-                  (archived ? ", read only" : ""),
+                stateLabels[semester.state] + (archived ? ", read only" : ""),
               ],
               ["Session", semester.academicSession],
               ["First class", formatDateLabel(semester.firstTeachingDate)],
@@ -146,11 +142,11 @@ export default function SemesterSetup({
               open={details}
               onOpenChange={(open) => {
                 if (action.pending) return;
+                action.setError(null);
                 if (open) {
                   setSession(semester.academicSession);
                   setFirstDate(semester.firstTeachingDate);
                   setTargetWeeks(String(semester.targetTeachingWeeks));
-                  action.setError(null);
                 }
                 setDetails(open);
               }}
@@ -227,6 +223,44 @@ export default function SemesterSetup({
         </div>
         {!details && <ActionError error={action.error} />}
       </div>
+      {semester.state === "draft" && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-section">Before students can use it</h2>
+          <ol className="flex flex-col gap-2 text-base">
+            {[
+              ...semesterSteps(data),
+              {
+                key: "activate",
+                name: "Activate the semester",
+                done: false,
+                gap: "Students see nothing of a draft.",
+              },
+            ].map(({ key, name, done, gap }) => (
+              <li key={key} className="flex gap-2.5">
+                {done ? (
+                  <CircleCheck
+                    aria-label="Done"
+                    className="text-action mt-0.5 size-5 shrink-0"
+                  />
+                ) : (
+                  <Circle
+                    aria-label="Still to do"
+                    className="text-muted-foreground mt-0.5 size-5 shrink-0"
+                  />
+                )}
+                <span className={done ? "text-muted-foreground" : undefined}>
+                  {name}
+                  {gap && key !== "publish" && (
+                    <span className="text-muted-foreground block text-sm">
+                      {gap}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <section data-guide="semester-courses" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -243,7 +277,14 @@ export default function SemesterSetup({
             </p>
           </div>
           {!archived && (
-            <AddCourse data={data} catalog={catalog} onAdded={setAdded} />
+            <div className="flex flex-wrap items-center gap-3">
+              {added && (
+                <p role="status" className="text-primary text-sm">
+                  {added} added.
+                </p>
+              )}
+              <AddCourse data={data} catalog={catalog} onAdded={setAdded} />
+            </div>
           )}
         </div>
         {(["theory", "lab"] as const).map((type) => {
@@ -268,11 +309,6 @@ export default function SemesterSetup({
             )
           );
         })}
-        {added && (
-          <p role="status" className="text-primary text-sm">
-            {added} added.
-          </p>
-        )}
       </section>
     </div>
   );
@@ -290,7 +326,7 @@ function CourseCard({
   const [editing, setEditing] = useState(false);
   const [replacing, setReplacing] = useState("");
   const [notice, setNotice] = useState("");
-  const action = useScheduleAction();
+  const action = useScheduleAction(String(semester.version));
   const archived = semester.state === "archived";
   const ids = {
     courseId: course.id,
@@ -349,6 +385,9 @@ function CourseCard({
           {editing ? (
             <form
               className="flex flex-col gap-3"
+              onChange={() => {
+                if (action.error && !action.error.stale) action.setError(null);
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
@@ -457,10 +496,7 @@ function CourseCard({
           {course.teachers.map((t) => (
             <div key={t.id} className="flex flex-wrap items-center gap-2">
               <TeacherAvatar name={t.teacherName} photo={t.photo} />
-              <span className="min-w-28 flex-1 text-base">
-                {directory.find((d) => d.name === t.teacherName)?.fullName ??
-                  t.teacherName}
-              </span>
+              <span className="min-w-28 flex-1 text-base">{t.teacherName}</span>
               {!archived && (
                 <>
                   <Button

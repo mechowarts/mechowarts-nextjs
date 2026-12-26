@@ -6,6 +6,7 @@ import {
   formatDateLabel,
 } from "./dates";
 import { buildWeekEntries } from "./routine";
+import { shortName } from "./teachers";
 import type { ClassTestView, ScheduleDayName, SemesterData } from "./types";
 
 export const TESTS_PER_TEACHER = 2;
@@ -44,7 +45,7 @@ export function missingTests(data: SemesterData) {
         .filter(({ count }) => count < TESTS_PER_TEACHER)
         .map(
           ({ teacher, count }) =>
-            `${course.code} · ${teacher.teacherName} (${count}/${TESTS_PER_TEACHER})`,
+            `${course.code} · ${shortName(teacher)} (${count}/${TESTS_PER_TEACHER})`,
         );
     });
 }
@@ -59,6 +60,27 @@ export function classTestIssue(data: SemesterData) {
   )
     ? null
     : "Plan at least one class test before you publish them.";
+}
+
+/** What a test is saved with now, for an action that changes a part of it. */
+export function savedTest(test: ClassTestView) {
+  return {
+    id: test.id,
+    courseId: test.courseId,
+    teacherAssignmentId: test.teacherAssignmentId,
+    plannedWeek: test.plannedWeek,
+    plannedDay: test.plannedDay ?? null,
+    confirmedDate: test.confirmedDate,
+    timeMode: test.customStartTime ? ("custom" as const) : ("period" as const),
+    periodStart: test.periodStart,
+    periodCount: test.periodCount,
+    customStartTime: test.customStartTime,
+    customEndTime: test.customEndTime,
+    room: test.room,
+    topicKeys: test.topicKeys ?? [],
+    slideCount: test.slideCount ?? null,
+    slideIds: test.slideIds,
+  };
 }
 
 /** The day of a test: the confirmed one, or the one it is planned for. */

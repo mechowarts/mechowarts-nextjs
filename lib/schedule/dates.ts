@@ -155,24 +155,16 @@ export function formatDayPhrase(today: string, date: string) {
   );
 }
 
-export function formatWeekRange(weekStart: string) {
-  const weekEnd = addDays(weekStart, 6);
-  const start = parseDateOnly(weekStart);
-  const end = parseDateOnly(weekEnd);
-  const sameMonth = start.getUTCMonth() === end.getUTCMonth();
-  const sameYear = start.getUTCFullYear() === end.getUTCFullYear();
-  if (sameMonth && sameYear) {
-    const startDay = start.getUTCDate();
-    const endText = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "UTC",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(end);
-    return `${startDay} – ${endText}`;
-  }
-  return `${formatShortDate(weekStart)} – ${formatShortDate(weekEnd)}, ${end.getUTCFullYear()}`;
+/** "2 – 8 Jan 2027" or "26 Dec – 1 Jan 2027". Every range of days looks so. */
+export function formatDateRange(start: string, end: string) {
+  const last = `${formatShortDate(end)} ${end.slice(0, 4)}`;
+  if (start === end) return last;
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return `${sameMonth ? Number(start.slice(8)) : formatShortDate(start)} – ${last}`;
 }
+
+export const formatWeekRange = (weekStart: string) =>
+  formatDateRange(weekStart, addDays(weekStart, 6));
 
 export function normalizeTime(timeValue: string | null | undefined) {
   if (!timeValue) return null;

@@ -22,6 +22,7 @@ import {
   buildRoutineBaseEntries,
   buildWeekEntries,
   cancelledEntries,
+  sameAsWeekly,
   getTeachingWeekSummary,
   weekHasTeachingClass,
 } from "./routine";
@@ -725,7 +726,7 @@ it("requires three theory periods and swaps both lab slots after the selected te
     day: "Tue",
     labGroup: "second",
   });
-  expect(timetableIssue(data)).toContain("switch week");
+  expect(timetableIssue(data)).toContain("swap week");
   lab.labSwitchAfterWeek = 2;
   expect(timetableIssue(data)).toBeNull();
   slot.firstPeriod = 2;
@@ -744,6 +745,69 @@ it("requires three theory periods and swaps both lab slots after the selected te
   expect(timetableIssue(data)).toContain("one alternating slot");
   data.weeklyMeetings.pop();
   expect(timetableIssue(data)).toBeNull();
+});
+
+it("says what changed on a day, and where a moved class went", () => {
+  const data = baseData();
+  const [first] = data.weeklyMeetings;
+  const change = (
+    over: Partial<SemesterData["calendarChanges"][number]> = {},
+  ) => ({
+    id: "exception",
+    action: "add" as const,
+    weeklyMeetingId: null,
+    replacesMeetingId: first.id,
+    originalDate: "2026-12-12",
+    targetDate: "2026-12-15",
+    weekStartDate: null,
+    courseId: first.courseId,
+    teacherAssignmentId: first.teacherAssignmentId,
+    secondTeacherAssignmentId: null,
+    day: "Tue" as const,
+    firstPeriod: 5,
+    periodCount: 2,
+    room: first.room,
+    ...over,
+  });
+  const look = (over?: Parameters<typeof change>[0]) => {
+    data.calendarChanges = [change(over)];
+    const week = (start: string) => {
+      const entries = buildWeekEntries(start, data);
+      return [...entries, ...cancelledEntries(start, data, entries)];
+    };
+    const all = [...week("2026-12-12"), ...week("2026-12-19")];
+    return {
+      changed: all.find((entry) => entry.changed)?.changed,
+      old: all.find((entry) => entry.cancelled),
+    };
+  };
+  expect(look()).toMatchObject({
+    changed: "Moved from Sat 8:00 AM",
+    old: {
+      cancelled: "exception",
+      movedTo: "Tue 11:40 AM",
+      date: "2026-12-12",
+      firstPeriod: 1,
+    },
+  });
+  expect(look({ targetDate: "2026-12-20", day: "Sun" })).toMatchObject({
+    changed: "Moved from Sat 12 Dec, 8:00 AM",
+    old: { movedTo: "Sun 20 Dec, 11:40 AM" },
+  });
+  // Another room or teacher leaves nothing behind at the old place.
+  const here = { targetDate: "2026-12-12", day: "Sat" as const };
+  expect(
+    look({ ...here, firstPeriod: 1, room: "Lab 9", teacherAssignmentId: "t2" }),
+  ).toEqual({ changed: "New room, another teacher", old: undefined });
+  expect(look({ replacesMeetingId: null }).changed).toBe("Extra class");
+
+  // Back at its own time and room, there is no change left.
+  const [weekly] = buildWeekEntries("2026-12-12", baseData());
+  expect(sameAsWeekly(weekly, change({ ...here, firstPeriod: 1 }))).toBe(true);
+  expect(sameAsWeekly(weekly, change(here))).toBe(false);
+  expect(
+    sameAsWeekly(weekly, change({ ...here, firstPeriod: 1, room: "Lab 9" })),
+  ).toBe(false);
 });
 
 it("keeps a moved calendar occurrence independent of later timetable edits", () => {

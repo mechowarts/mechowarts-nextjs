@@ -52,7 +52,7 @@ export default function AddCourse({
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [type, setType] = useState<CourseType>("theory");
-  const action = useScheduleAction();
+  const action = useScheduleAction(JSON.stringify([code, title, type]));
   const has = (course: { code: string }) =>
     !!codeKey(code) && codeKey(course.code) === codeKey(code);
   const known = catalog.find(has);

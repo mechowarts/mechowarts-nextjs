@@ -6,6 +6,8 @@ import {
   SCHOOL_DAYS,
   dayNameForDate,
   daysBetween,
+  formatShortDate,
+  formatTime12,
   isSchoolDay,
   periodEndTime,
   periodRangesOverlap,
@@ -14,10 +16,12 @@ import {
   weekStartFor,
 } from "./dates";
 import type {
+  CalendarChangeView,
   RoutineGridEntry,
   ScheduleDayName,
   SemesterData,
   TeachingWeekSummary,
+  WeeklyMeetingView,
 } from "./types";
 
 function buildLookups(data: SemesterData) {
@@ -112,7 +116,7 @@ export function buildRoutineBaseEntries(
   );
 }
 
-/** Weekly classes that were called off, unless something else is there now. */
+/** Weekly classes that were called off or moved away, unless something else is there now. */
 export function cancelledEntries(
   weekStart: string,
   data: SemesterData,
@@ -153,12 +157,77 @@ export function entryTimes(
   };
 }
 
+/** "Mon 8:00 AM", with its date when that is not in the week shown. */
+function moment(date: string, weekStart: string, firstPeriod?: number | null) {
+  const day = dayNameForDate(date);
+  const time = firstPeriod ? formatTime12(periodStartTime(firstPeriod)) : "";
+  return weekStartFor(date) === weekStart
+    ? `${day} ${time}`.trim()
+    : `${day} ${formatShortDate(date)}` + (time && ", " + time);
+}
+
+/** The day of a class that was added in the calendar. */
+const changeDate = (change: CalendarChangeView) =>
+  change.targetDate ??
+  (change.weekStartDate && change.day
+    ? addDays(change.weekStartDate, DAY_OFFSETS[change.day])
+    : null);
+
+/** Whether a change leaves a class as it is every week, so nothing has changed. */
+export function sameAsWeekly(
+  weekly: RoutineGridEntry,
+  change: CalendarChangeView,
+) {
+  return (
+    weekly.date === changeDate(change) &&
+    weekly.courseId === change.courseId &&
+    weekly.firstPeriod === change.firstPeriod &&
+    weekly.periodCount === change.periodCount &&
+    weekly.room === change.room &&
+    (weekly.labGroup ?? null) === (change.labGroup ?? null) &&
+    weekly.teacherAssignmentId === change.teacherAssignmentId &&
+    (weekly.secondTeacherAssignmentId ?? null) ===
+      (change.secondTeacherAssignmentId ?? null)
+  );
+}
+
+/** What a class that was changed for one day has that the weekly one has not. */
+function difference(
+  change: CalendarChangeView,
+  weekly: WeeklyMeetingView | undefined,
+  weekStart: string,
+) {
+  if (!weekly || !change.originalDate) return "Extra class";
+  const { originalDate } = change;
+  const moved =
+    originalDate !== changeDate(change) ||
+    weekly.firstPeriod !== change.firstPeriod;
+  const parts = [
+    moved &&
+      "moved from " +
+        moment(
+          originalDate,
+          weekStart,
+          // The timetable may have changed since, and its old time with it.
+          dayNameForDate(originalDate) === weekly.day
+            ? weekly.firstPeriod
+            : null,
+        ),
+    weekly.room !== change.room && "new room",
+    change.teacherAssignmentId !== weekly.teacherAssignmentId &&
+      change.teacherAssignmentId !== weekly.secondTeacherAssignmentId &&
+      "another teacher",
+  ].filter((part) => part !== false);
+  const text = parts.join(", ") || "changed for this day";
+  return text[0].toUpperCase() + text.slice(1);
+}
+
 // Counting teaching weeks must not itself depend on teacher rotations.
 function collectEntries(
   weekStart: string,
   data: SemesterData,
   ordinal: number,
-  /** Only the weekly classes that were called off, instead of the others. */
+  /** Only the weekly classes that are off or moved away, instead of the others. */
   calledOff = false,
 ) {
   const lookups = buildLookups(data);
@@ -179,13 +248,14 @@ function collectEntries(
         (c.weekStartDate === weekStart ||
           (c.targetDate && weekStartFor(c.targetDate) === weekStart)),
     );
-    const replaced = changes.some(
+    const moved = changes.find(
       (c) =>
         c.replacesMeetingId === meeting.id &&
         c.originalDate &&
         weekStartFor(c.originalDate) === weekStart,
     );
-    if (replaced || !!removed !== calledOff) continue;
+    if (!!(moved ?? removed) !== calledOff) continue;
+    const to = moved && changeDate(moved);
     const second = meeting.secondTeacherAssignmentId;
     const switched =
       second && meeting.switchWeek && ordinal >= meeting.switchWeek;
@@ -208,7 +278,8 @@ function collectEntries(
       }
       entries.push({
         ...entry,
-        ...(removed && { cancelled: removed.id }),
+        ...(calledOff && { cancelled: (moved ?? removed)?.id }),
+        ...(to && { movedTo: moment(to, weekStart, moved.firstPeriod) }),
         weeklyMeetingId: meeting.id,
         labGroup: scheduledGroup(
           lookups.courseById.get(meeting.courseId),
@@ -264,6 +335,11 @@ function collectEntries(
       `change:${change.id}`,
     );
     if (entry) {
+      entry.changed = difference(
+        change,
+        data.weeklyMeetings.find((m) => m.id === change.replacesMeetingId),
+        weekStart,
+      );
       if (change.secondTeacherAssignmentId) {
         entry.secondTeacherAssignmentId = change.secondTeacherAssignmentId;
         entry.teacherName +=

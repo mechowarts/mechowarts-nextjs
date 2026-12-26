@@ -1,6 +1,11 @@
 import { formatDateLabel, timeToMinutes, weekStartFor } from "./dates";
 import { listed, nameKey } from "./names";
-import { buildWeekEntries, entryTimes, weeklyTemplateEntries } from "./routine";
+import {
+  buildWeekEntries,
+  entryTimes,
+  teachingWeekStarts,
+  weeklyTemplateEntries,
+} from "./routine";
 import type { BusySlot, RoutineGridEntry, SemesterData } from "./types";
 
 type Slot = Omit<BusySlot, "what">;
@@ -74,27 +79,53 @@ export function testClashes(data: SemesterData, slot: Slot, courseId: string) {
   ];
 }
 
+/** What else is on the day of a semester exam. Classes stay where they are. */
+export function examClashes(data: SemesterData, slot: Slot & { date: string }) {
+  const { date } = slot;
+  const { targetTeachingWeeks: weeks, vacations } = data.semester;
+  const week = teachingWeekStarts(data).indexOf(weekStartFor(date)) + 1;
+  const during = entriesFor(data, slot).filter(
+    (entry) => entry.kind !== "test" && sameTime(slot, busy(entry)),
+  );
+  const codes = [...new Set(during.map(({ courseCode }) => courseCode))];
+  const vacation = vacations?.find((v) => v.start <= date && date <= v.end);
+  return [
+    week > 0 &&
+      `Classes are not over yet. This day is in week ${week} of ${weeks}.`,
+    codes.length > 0 &&
+      `${listed(codes)} ${codes.length === 1 ? "has a class" : "have classes"} at this time.`,
+    vacation && `This day is in the vacation “${vacation.name}”.`,
+    ...shared(slot, data.elsewhere ?? []),
+  ].filter((note) => typeof note === "string");
+}
+
 /** Tests, exams and one-time classes in a range. A vacation leaves them there. */
 export function plannedBetween(data: SemesterData, start: string, end: string) {
   const code = (id: string | null) =>
     data.courses.find((course) => course.id === id)?.code ?? "a course";
   const { labFinals } = data.semester;
-  return [
+  // A slot is the key of a class. A weekly one ends with its day.
+  const dayOf = (slot: string) =>
+    data.calendarChanges.find(({ id }) => slot === "change:" + id)
+      ?.targetDate ?? slot.slice(-10);
+  const notes = [
     ...data.classTests.map((test) => ({
       date: test.state === "confirmed" ? test.confirmedDate : null,
       what: `${code(test.courseId)} CT ${test.slotNumber}`,
     })),
     ...data.calendarChanges.map((change) => ({
       date: change.action === "add" ? change.targetDate : null,
-      what: "the extra class of " + code(change.courseId),
+      what:
+        (change.replacesMeetingId ? "the changed" : "the extra") +
+        " class of " +
+        code(change.courseId),
     })),
     ...data.finalExams.map((exam) => ({
       date: exam.examDate,
-      what: "the exam of " + code(exam.courseId),
+      what: "the semester exam of " + code(exam.courseId),
     })),
     ...(labFinals?.finals ?? []).map((final) => ({
-      // A slot is the key of a class, which ends with its day.
-      date: final.slot.slice(-10),
+      date: dayOf(final.slot),
       what: "the lab final of " + code(final.courseId),
     })),
     { date: labFinals?.viva?.date, what: "the lab viva" },
@@ -104,4 +135,6 @@ export function plannedBetween(data: SemesterData, start: string, end: string) {
     )
     .sort((a, b) => a.date.localeCompare(b.date))
     .map(({ date, what }) => `${what} on ${formatDateLabel(date)}`);
+  // Both halves can have their lab final on one day.
+  return [...new Set(notes)];
 }

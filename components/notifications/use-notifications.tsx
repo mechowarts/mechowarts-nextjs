@@ -2,8 +2,8 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useRef } from "react";
-import { Bell, CircleAlert, Undo2 } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Bell, CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 import type { NotificationFeed } from "@/app/api/notifications/route";
 import NoticeToast from "@/components/shared/notice-toast";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useChatRead } from "@/lib/chat/read";
 import { updateNotifications } from "@/lib/notifications/actions";
 import type { Note } from "@/lib/notifications/feed";
+import { ROLE_NEWS } from "@/lib/notifications/news";
 import { NOTIFICATION_EVENT } from "@/lib/pwa/client";
 import { recordAttendance } from "@/lib/schedule/attendance-action";
 import { NoteAction, noteIcons, type NoteHandlers } from "./notification-item";
@@ -57,6 +58,8 @@ export function useNotifications({
     retry: 1,
   });
   const { data } = query;
+  // What was cleared last. The menu offers to bring it back while it is open.
+  const [cleared, setCleared] = useState<Note[]>([]);
 
   async function change(
     notes: Note[],
@@ -101,53 +104,29 @@ export function useNotifications({
   }
 
   async function clear(notes: Note[]) {
-    if (!(await change(notes, "cleared"))) return;
-    const id = "cleared";
-    toast.custom(
-      () => (
-        <NoticeToast
-          icon={Bell}
-          title={
-            notes.length === 1
-              ? "Notification cleared"
-              : notes.length + " notifications cleared"
-          }
-          onDismiss={() => toast.dismiss(id)}
-        >
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={async () => {
-              toast.dismiss(id);
-              await client.cancelQueries({ queryKey: KEY });
-              client.setQueryData<NotificationFeed>(
-                KEY,
-                (feed) =>
-                  feed && {
-                    ...feed,
-                    notes: [...feed.notes, ...notes].sort(
-                      (a, b) => b.at - a.at,
-                    ),
-                  },
-              );
-              await change(
-                notes.filter((note) => note.read),
-                "read",
-              );
-              await change(
-                notes.filter((note) => !note.read),
-                "unread",
-              );
-              await client.invalidateQueries({ queryKey: KEY });
-            }}
-          >
-            <Undo2 />
-            Undo
-          </Button>
-        </NoticeToast>
-      ),
-      { id, duration: SHOW_FOR },
+    if (await change(notes, "cleared")) setCleared(notes);
+  }
+
+  async function undo() {
+    setCleared([]);
+    await client.cancelQueries({ queryKey: KEY });
+    client.setQueryData<NotificationFeed>(
+      KEY,
+      (feed) =>
+        feed && {
+          ...feed,
+          notes: [...feed.notes, ...cleared].sort((a, b) => b.at - a.at),
+        },
     );
+    await change(
+      cleared.filter((note) => note.read),
+      "read",
+    );
+    await change(
+      cleared.filter((note) => !note.read),
+      "unread",
+    );
+    await client.invalidateQueries({ queryKey: KEY });
   }
 
   const on: NoteHandlers = {
@@ -216,7 +195,11 @@ export function useNotifications({
       ...notes.map((note) => note.key),
     ]);
     // What was waiting when the page opened is counted on the bell instead.
-    if (!known || menuOpen) return;
+    if (!known) return;
+    // Somebody with a new role has more tabs now.
+    if (notes.some(({ key }) => key.startsWith(ROLE_NEWS) && !known.has(key)))
+      router.refresh();
+    if (menuOpen) return;
     const news = notes.filter(
       (note) =>
         !note.read &&
@@ -277,7 +260,7 @@ export function useNotifications({
     return () => window.removeEventListener(NOTIFICATION_EVENT, check);
   }, [client]);
 
-  return { ...query, on, change, clear, saved };
+  return { ...query, on, change, clear, cleared, setCleared, undo, saved };
 }
 
 function showError(message: string) {

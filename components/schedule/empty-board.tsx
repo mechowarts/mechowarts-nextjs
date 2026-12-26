@@ -10,25 +10,27 @@ export default function EmptyBoard({
   semester: SemesterOption;
 }) {
   const [title, text] =
-    board === "classes"
-      ? [
-          "The timetable is not published yet",
-          "Your classes show up here when your class representative publishes it.",
-        ]
-      : board === "final"
+    semester.state === "archived"
+      ? ["Nothing was added here", "This semester is over."]
+      : board === "classes"
         ? [
-            "No semester exam has a date yet",
-            "The dates show up here when your class representative adds them.",
+            "The timetable is not published yet",
+            "Your classes show up here when your class representative publishes it.",
           ]
-        : semester.testsPublishedAt
+        : board === "final"
           ? [
-              "No class test is planned yet",
-              "New tests show up here when your class representative plans them.",
+              "No semester exam has a date yet",
+              "The dates show up here when your class representative adds them.",
             ]
-          : [
-              "The class tests are not published yet",
-              "They show up here when your class representative publishes them.",
-            ];
+          : semester.testsPublishedAt
+            ? [
+                "No class test is planned yet",
+                "New tests show up here when your class representative plans them.",
+              ]
+            : [
+                "The class tests are not published yet",
+                "They show up here when your class representative publishes them.",
+              ];
   return (
     <div className="px-4.5 lg:px-7.5">
       <EmptyNote title={title}>{text}</EmptyNote>

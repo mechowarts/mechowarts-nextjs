@@ -88,6 +88,7 @@ export default function SemesterState({
       </ConfirmAction>
     );
 
+  const gaps = semesterGaps(data);
   return (
     <>
       <ConfirmAction
@@ -97,7 +98,7 @@ export default function SemesterState({
           current && semesterProgress(current, today),
           `Students see semester ${level} from now on.`,
           semesterProgress(data, today),
-          ...semesterGaps(data),
+          ...gaps,
           old && `To undo this, open ${old.level} and make it current again.`,
         ]
           .filter(Boolean)
@@ -106,7 +107,12 @@ export default function SemesterState({
         tone="default"
         onConfirm={() => run(activateSemesterAction)}
       >
-        <Button type="button" disabled={action.pending}>
+        <Button
+          type="button"
+          // The next step stands out, and this is the last one.
+          variant={gaps.length ? "outline" : "default"}
+          disabled={action.pending}
+        >
           Activate semester
         </Button>
       </ConfirmAction>

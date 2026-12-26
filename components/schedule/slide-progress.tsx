@@ -30,7 +30,7 @@ import { useScheduleAction } from "./use-schedule-action";
 
 type Editor = Omit<
   Parameters<typeof setSlideCoverageAction>[0],
-  "slideId" | "keys" | "taughtWithoutTopics"
+  "slideId" | "taught" | "planned" | "taughtWithoutTopics"
 >;
 
 function classStatus(
@@ -58,8 +58,11 @@ export default function SlideProgress({
 }) {
   const action = useScheduleAction();
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  /** The marks that were changed here. The others follow the page. */
+  const [marks, setMarks] = useState(new Map<string, boolean>());
   const keys = slide.topicKeys.filter((key) => labels.has(key));
+  const selected = keys.filter((key) => marks.get(key) ?? taught.has(key));
+  const all = selected.length === keys.length;
   const covered = keys.filter((key) => taught.has(key));
   const status = classStatus(
     covered.length,
@@ -84,15 +87,16 @@ export default function SlideProgress({
     </span>
   );
 
-  function save(keysToSave: string[], taughtWithoutTopics = false) {
+  function save(taught: string[], planned: string[], whole = false) {
     if (!editor) return;
     void action.run(
       () =>
         setSlideCoverageAction({
           ...editor,
           slideId: slide.id,
-          keys: keysToSave,
-          taughtWithoutTopics,
+          taught,
+          planned,
+          taughtWithoutTopics: whole,
         }),
       () => setOpen(false),
     );
@@ -108,7 +112,7 @@ export default function SlideProgress({
             open={open}
             onOpenChange={(next) => {
               if (action.pending) return;
-              setSelected(covered);
+              setMarks(new Map());
               action.setError(null);
               setOpen(next);
             }}
@@ -144,12 +148,10 @@ export default function SlideProgress({
                       variant="ghost"
                       disabled={action.pending}
                       onClick={() =>
-                        setSelected(selected.length === keys.length ? [] : keys)
+                        setMarks(new Map(keys.map((key) => [key, !all])))
                       }
                     >
-                      {selected.length === keys.length
-                        ? "Clear all"
-                        : "Select all"}
+                      {all ? "Clear all" : "Select all"}
                     </Button>
                   </div>
                   <div className="border-line divide-line min-h-0 divide-y overflow-y-auto border-y">
@@ -162,10 +164,8 @@ export default function SlideProgress({
                           checked={selected.includes(key)}
                           disabled={action.pending}
                           onCheckedChange={(checked) =>
-                            setSelected((current) =>
-                              checked
-                                ? [...current, key]
-                                : current.filter((item) => item !== key),
+                            setMarks((marks) =>
+                              new Map(marks).set(key, checked === true),
                             )
                           }
                         />
@@ -181,14 +181,19 @@ export default function SlideProgress({
                   variant="outline"
                   size="sm"
                   disabled={action.pending}
-                  onClick={() => save(selected)}
+                  onClick={() =>
+                    save(
+                      selected.filter((key) => !taught.has(key)),
+                      covered.filter((key) => !selected.includes(key)),
+                    )
+                  }
                 >
                   {keys.length ? "Save selection" : "Reset to planned"}
                 </Button>
                 <Button
                   size="sm"
                   disabled={action.pending}
-                  onClick={() => save(keys, !keys.length)}
+                  onClick={() => save(keys, [], !keys.length)}
                 >
                   <Check aria-hidden />
                   Mark all taught

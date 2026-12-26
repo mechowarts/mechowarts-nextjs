@@ -122,6 +122,22 @@ describe("Today with a class test ahead", () => {
     });
   });
 
+  it("begins with what class tests asked before", () => {
+    const source = data();
+    const { agenda, next } = overview(source, "2408020", saturday);
+    const { button } = planToday({
+      data: source,
+      learned: learn(1),
+      agenda,
+      next,
+      learnAt: (_, topic) => "/learn/" + topic,
+      // The first one is learned already.
+      asked: (_, topic) => [keys[0], keys[3], keys[4]].includes(topic),
+      now: at(saturday, "07:00"),
+    });
+    expect(button?.href).toBe("/learn/" + keys[3]);
+  });
+
   it("leaves the course out when the topic says enough", () => {
     const source = data();
     source.courses[1].chapters = splitSyllabus("Sampling of a signal.");
@@ -265,6 +281,22 @@ describe("Today without a test to prepare for", () => {
     expect(plan(null)).toMatchObject({
       title: "Your semester has not started yet",
       button: null,
+    });
+  });
+
+  it("says that a semester is over until the next one starts", () => {
+    expect(
+      planToday({
+        data: null,
+        learned: new Map(),
+        agenda: [],
+        next: null,
+        over: "3-2",
+        now: at(saturday, "12:00"),
+      }),
+    ).toMatchObject({
+      title: "Semester 3-2 is over",
+      button: { href: "/dashboard/semesters" },
     });
   });
 });

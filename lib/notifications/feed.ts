@@ -21,7 +21,8 @@ import { questionHref, REPORT_XP, TAKEN_OUT } from "@/lib/questions/marking";
 import { visibleTests } from "@/lib/schedule/overview";
 import type { PrivateMark, SemesterData } from "@/lib/schedule/types";
 import type { PushNotificationPayload } from "./model";
-import { changeNotes, newsNotes, type News } from "./news";
+import { newsNotes, type News } from "./news";
+import { className, dayHref, testHref, testName } from "./schedule-news";
 
 const DAY = 86_400_000;
 const EXAMS = "/dashboard/schedule/exam-schedule?board=";
@@ -98,8 +99,9 @@ export type ReportNote = {
 
 /**
  * Works out a student's notifications from the schedule and chat, so they are
- * always as current as the pages they point to. `states` holds what the
- * student has read (false) or cleared (true).
+ * always as current as the pages they point to. What changed in the schedule is
+ * in `news.told`. `states` holds what the student has read (false) or cleared
+ * (true).
  */
 export function buildFeed({
   data,
@@ -109,6 +111,7 @@ export function buildFeed({
   reports = [],
   news = {},
   states,
+  joined = 0,
   now,
 }: {
   data: SemesterData | null;
@@ -118,31 +121,34 @@ export function buildFeed({
   reports?: ReportNote[];
   news?: News;
   states: ReadonlyMap<string, boolean>;
+  /** When their account was first used. */
+  joined?: number;
   now: number;
 }): Note[] {
   return [
     ...(data?.semester.routinePublishedAt
-      ? [
-          ...classNotes(data, roll, now),
-          ...testNotes(data, now),
-          ...changeNotes(data, roll, now),
-        ]
+      ? [...classNotes(data, roll, now), ...testNotes(data, now)]
       : []),
     ...(data ? publishedNotes(data) : []),
     ...chats.map(chatNote),
     ...sales.map(saleNote),
     ...reports.map(reportNote),
-    ...newsNotes(news, now),
+    ...newsNotes(news, roll, now),
   ]
     .filter(
       (note) =>
         note.at <= now &&
         note.at > now - KEEP_DAYS[note.kind] * DAY &&
+        (note.at >= joined || stillAhead(note)) &&
         !states.get(note.key),
     )
     .sort((a, b) => b.at - a.at || a.key.localeCompare(b.key))
     .map((note) => ({ ...note, read: states.has(note.key) }));
 }
+
+/** What a newcomer needs too, although it was in the list before they were. */
+const stillAhead = ({ key, kind }: Draft) =>
+  kind === "work" || /^(test-soon|championship):/.test(key);
 
 function classNotes(data: SemesterData, roll: string, now: number): Draft[] {
   const group = groupOf(roll);
@@ -168,11 +174,11 @@ function classNotes(data: SemesterData, roll: string, now: number): Draft[] {
       return {
         key: "class:" + occurrence,
         kind: "class",
-        title: entry.courseTitle + " has finished",
+        title: className(entry) + " is over",
         body:
           `${formatShortDate(entry.date)}, ${formatTime12(periodStartTime(entry.firstPeriod))} to ${formatTime12(end)}. ` +
           `You are marked ${absent ? "absent" : "present"}.`,
-        href: CALENDAR,
+        href: dayHref(entry.date),
         at: utcMilliseconds(entry.date, end),
         action: {
           type: "attendance",
@@ -196,8 +202,7 @@ function testNotes(data: SemesterData, now: number): Draft[] {
     const end = range
       ? utcMilliseconds(date, range.endTime)
       : utcMilliseconds(addDays(date, 1), "00:00");
-    const name = course.code + " class test";
-    // A test that moves to another day is news again.
+    const name = testName(course);
     const id = test.id + ":" + date;
     if (end > now) {
       const details = [
@@ -206,7 +211,8 @@ function testNotes(data: SemesterData, now: number): Draft[] {
       ].filter(Boolean);
       return [
         {
-          key: "test-soon:" + id,
+          // Another day, time or room is a reminder of its own.
+          key: ["test-soon", id, range?.startTime, test.room].join(":"),
           kind: "test",
           title: `${name} is ${date === today ? "today" : "tomorrow"}`,
           body: details.length
@@ -230,7 +236,7 @@ function testNotes(data: SemesterData, now: number): Draft[] {
           : result.state === "absent"
             ? "You are marked absent."
             : `You got ${formatScoreCents(result.scoreCents ?? 0)} out of 20.`,
-        href: EXAMS + "test",
+        href: testHref(test.id),
         at: end,
         action: { type: "marks", testId: test.id, result },
       },

@@ -1,12 +1,11 @@
-import Link from "next/link";
 import NoAccess from "@/components/dashboard/no-access";
 import { locate } from "@/components/dashboard/places";
 
 import ExamActions from "@/components/schedule/exam-actions";
-import EmptyNote from "@/components/shared/empty-note";
+import NoSemester from "@/components/schedule/no-semester";
+import SemesterNote from "@/components/schedule/semester-note";
 import Toolbar from "@/components/shared/toolbar";
 import SchedulePickers from "@/components/schedule/schedule-pickers";
-import { Button } from "@/components/ui/button";
 import { buildExamViewNow } from "@/lib/schedule/exam";
 import { getSchedulePageContext, isArchived } from "@/lib/schedule/page-data";
 
@@ -54,24 +53,11 @@ export default async function ExamSchedulePage({ searchParams }: Props) {
     data,
   } = context;
 
-  if (!seriesOptions.length)
-    return (
-      <div className="px-4.5 lg:px-7.5">
-        <EmptyNote
-          title="Your series is not set up yet"
-          action={
-            access.isAdmin && (
-              <Button asChild>
-                <Link href="/dashboard/admin/roll-access">Add a series</Link>
-              </Button>
-            )
-          }
-        >
-          Ask the schedule administrator to add your series and choose a
-          representative.
-        </EmptyNote>
-      </div>
-    );
+  const isAdmin = access.isAdmin || !!access.readsAll;
+  const empty = (
+    <NoSemester series={selectedSeries} canEdit={canEdit} isAdmin={isAdmin} />
+  );
+  if (!seriesOptions.length) return empty;
 
   const toolbar = (
     <Toolbar>
@@ -93,24 +79,7 @@ export default async function ExamSchedulePage({ searchParams }: Props) {
     return (
       <>
         {toolbar}
-        <div className="px-4.5 lg:px-7.5">
-          <EmptyNote
-            title="No semester yet"
-            action={
-              canEdit && (
-                <Button asChild>
-                  <Link href="/dashboard/admin/semesters">
-                    Set up a semester
-                  </Link>
-                </Button>
-              )
-            }
-          >
-            {canEdit
-              ? "Create the semester first, then add its classes and tests."
-              : "Your representative has not set up this semester yet."}
-          </EmptyNote>
-        </div>
+        {empty}
       </>
     );
 
@@ -132,39 +101,12 @@ export default async function ExamSchedulePage({ searchParams }: Props) {
     <div className="flex h-full min-w-0 flex-col">
       {toolbar}
 
-      {archived ? (
-        <div className="border-line bg-selected border-b px-4.5 py-3 text-sm lg:px-7.5">
-          <span className="font-semibold">Archived semester.</span>{" "}
-          <span className="text-muted-foreground">
-            Exams and your saved marks are read only here.{" "}
-            <Link
-              className="underline underline-offset-2"
-              href={{
-                pathname: "/dashboard/schedule/exam-schedule",
-                query: { series: selectedSeries },
-              }}
-            >
-              Return to the current schedule
-            </Link>
-          </span>
-        </div>
-      ) : null}
-
-      {data.semester.state === "draft" && !canEdit && (
-        <p className="border-line bg-selected border-b px-4.5 py-3 text-sm lg:px-7.5">
-          <span className="font-semibold">Draft.</span>{" "}
-          <span className="text-muted-foreground">
-            Students don’t see it. To change it, turn on editing in{" "}
-            <Link
-              className="underline underline-offset-2"
-              href="/dashboard/profile"
-            >
-              your profile
-            </Link>
-            .
-          </span>
-        </p>
-      )}
+      <SemesterNote
+        semester={data.semester}
+        empty={!data.weeklyMeetings.length}
+        canEdit={canEdit}
+        hasCurrent={semesterOptions.some(({ state }) => state === "active")}
+      />
 
       <ExamActions
         routineData={{
@@ -186,10 +128,11 @@ export default async function ExamSchedulePage({ searchParams }: Props) {
               credits,
               labSwitchAfterWeek,
               teachers: teachers.map(
-                ({ id, courseId, teacherName, photo, slides }) => ({
+                ({ id, courseId, teacherName, shortName, photo, slides }) => ({
                   id,
                   courseId,
                   teacherName,
+                  shortName,
                   photo,
                   slides: slides
                     ?.filter((slide) =>

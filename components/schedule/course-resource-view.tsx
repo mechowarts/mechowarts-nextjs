@@ -25,7 +25,9 @@ import {
   labsAttended,
   ownClasses,
 } from "@/lib/schedule/attendance";
+import { testHref } from "@/lib/notifications/schedule-news";
 import { computeCourseAverage } from "@/lib/schedule/average";
+import { marksIssue, testDate } from "@/lib/schedule/class-tests";
 import { getDashboardAccess } from "@/lib/schedule/dashboard-access";
 import { todayInDhaka } from "@/lib/schedule/dates";
 import { counted } from "@/lib/schedule/names";
@@ -198,6 +200,7 @@ export default async function CourseResourceView({
         base={basePath + "?series=" + selectedSeries + "&level="}
         level={selected}
         current={current}
+        state={semester?.state}
         levels={levels}
       />
     </>
@@ -546,7 +549,14 @@ export default async function CourseResourceView({
       data.results,
     );
     const attendance = calendar && recorded > 0;
-    if (!attendance && !tests.length) return null;
+    const today = todayInDhaka(now);
+    const marked = new Set(data.results.map((result) => result.classTestId));
+    const over = tests
+      .map((test) => ({ ...test, date: testDate(data, test) }))
+      .filter((test) => !marksIssue(test.date, today))
+      .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+    const unmarked = over.find((test) => !marked.has(test.id));
+    if (!attendance && !over.length) return null;
     return (
       <p className="flex flex-wrap gap-x-5 text-base tabular-nums">
         {attendance && (
@@ -555,9 +565,13 @@ export default async function CourseResourceView({
             {recorded === 1 ? "class" : "classes"}
           </Link>
         )}
-        {tests.length > 0 && (
+        {over.length > 0 && (
           <Link
-            href="/dashboard/schedule/exam-schedule?board=test"
+            href={
+              unmarked
+                ? testHref(unmarked.id)
+                : "/dashboard/schedule/exam-schedule?board=test&list=past"
+            }
             className="section-link"
           >
             {displayAverage

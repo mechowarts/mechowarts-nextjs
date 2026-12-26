@@ -13,7 +13,9 @@ import { WeekOptions } from "@/components/schedule/week-picker";
 import ClassRoutineActions from "@/components/schedule/class-routine-actions";
 import { alternatingLab, groupOf, groupsOverlap } from "@/lib/schedule/groups";
 import RoutineGrid from "@/components/schedule/routine-grid";
-import EmptyNote from "@/components/shared/empty-note";
+import EmptyBoard from "@/components/schedule/empty-board";
+import NoSemester from "@/components/schedule/no-semester";
+import SemesterNote from "@/components/schedule/semester-note";
 import {
   formatWeekRange,
   formatTime12,
@@ -93,7 +95,7 @@ export default async function ClassRoutinePage({
       ? requestedDate
       : weekStartFor(today) === initialWeek
         ? today
-        : (data?.semester.firstTeachingDate ?? initialWeek);
+        : [data?.semester.firstTeachingDate ?? "", initialWeek].sort()[1];
   const calendar =
     visible && data
       ? {
@@ -225,6 +227,9 @@ export default async function ClassRoutinePage({
           photos: Object.fromEntries(
             c.teachers.map((t) => [t.teacherName, t.photo]),
           ),
+          letters: Object.fromEntries(
+            c.teachers.map((t) => [t.teacherName, t.shortName]),
+          ),
         },
       ]),
     ),
@@ -312,6 +317,15 @@ export default async function ClassRoutinePage({
           weekTitle={weekTitle}
           label={label}
         />
+        {data && (
+          <SemesterNote
+            board="calendar"
+            semester={data.semester}
+            empty={!data.weeklyMeetings.length}
+            canEdit={canEdit}
+            hasCurrent={semesterOptions.some(({ state }) => state === "active")}
+          />
+        )}
         {viva && (
           <div className="border-line bg-selected flex flex-wrap items-center gap-x-3 border-b px-4.5 py-2 text-sm lg:px-7.5">
             <strong>Lab viva · {formatDateLabel(viva.date)}</strong>
@@ -326,25 +340,17 @@ export default async function ClassRoutinePage({
         )}
         <div className="min-h-0 flex-1">
           {!data ? (
-            <div className="px-4.5 lg:px-7.5">
-              <EmptyNote title="No semester yet">
-                {!seriesOptions.length
-                  ? "Ask the schedule administrator to add your series."
-                  : canEdit
-                    ? "Create one in Administration, then add its classes."
-                    : "Your representative has not published this semester yet."}
-              </EmptyNote>
-            </div>
+            <NoSemester
+              series={selectedSeries}
+              canEdit={canEdit}
+              isAdmin={isAdmin || !!context.access.readsAll}
+            />
           ) : !visible ? (
-            <div className="px-4.5 lg:px-7.5">
-              <EmptyNote title="The timetable is not ready yet">
-                It appears here when your class representative publishes it.
-              </EmptyNote>
-            </div>
+            <EmptyBoard board="classes" semester={data.semester} />
           ) : editable ? (
             <ClassRoutineActions
               key={data.semester.id + date + view}
-              data={{ ...data, results: [], finalExams: [] }}
+              data={{ ...data, results: [] }}
               seriesCode={selectedSeries}
               grid={grid}
             />

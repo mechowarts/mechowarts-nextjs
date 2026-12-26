@@ -1,28 +1,28 @@
 import { badges, type BadgeId } from "@/lib/badges/list";
 import { CHAMPIONSHIP, fridayHref, MINUTES } from "@/lib/championship/rules";
 import { ordinal, tierName } from "@/lib/leagues/rules";
-import {
-  addDays,
-  formatDateLabel,
-  formatTime12,
-  periodStartTime,
-  todayInDhaka,
-  utcMilliseconds,
-  weekStartFor,
-} from "@/lib/schedule/dates";
+import { addDays, todayInDhaka, utcMilliseconds } from "@/lib/schedule/dates";
 import { groupOf, groupsOverlap } from "@/lib/schedule/groups";
 import { courseHref } from "@/lib/schedule/machines";
 import { counted, listed } from "@/lib/schedule/names";
-import {
-  buildRoutineBaseEntries,
-  cancelledEntries,
-  teachingWeekStarts,
-} from "@/lib/schedule/routine";
-import type { CourseView, SemesterData } from "@/lib/schedule/types";
+import type { CourseView, LabGroup, StudentRole } from "@/lib/schedule/types";
 import type { Draft } from "./feed";
 
-/** What happened outside the schedule. Everything missing is no news. */
+/** What the schedule and the chat don't show. Everything missing is no news. */
 export type News = {
+  /** What was written down when it happened, the newest of each subject. */
+  told?: {
+    id: string;
+    subject: string;
+    title: string;
+    body: string;
+    href: string;
+    labGroup: LabGroup | null;
+    lastDay: string | null;
+    at: number;
+  }[];
+  /** What this person may do for a series. */
+  roles?: { role: StudentRole; series: string; at: number }[];
   championship?: {
     open: { day: string; opensAt: number; closesAt: number } | null;
     results: {
@@ -50,8 +50,9 @@ export type News = {
   waiting?: { roll: string; name: string; at: number }[];
 };
 
-export function newsNotes(news: News, now: number): Draft[] {
+export function newsNotes(news: News, roll: string, now: number): Draft[] {
   return [
+    ...toldNotes(news, roll, now),
     ...championshipNotes(news),
     ...leagueNotes(news),
     ...badgeNotes(news),
@@ -60,12 +61,44 @@ export function newsNotes(news: News, now: number): Draft[] {
   ];
 }
 
+/** How the key of a new role starts. The menu needs to know about it. */
+export const ROLE_NEWS = "role:";
+
 const open = (label: string) => ({ type: "open" as const, label });
-/** "Mon 28 Dec" */
-const dayName = (date: string) =>
-  formatDateLabel(date)
-    .replace(",", "")
-    .replace(/ \d{4}$/, "");
+
+/** What the button says for each kind of subject in `bell_news`. */
+const toldLabels: Record<string, string> = {
+  class: "See day",
+  extra: "See day",
+  weekly: "See timetable",
+  vacation: "See week",
+  test: "See test",
+  exam: "See exam",
+  note: "See your notes",
+};
+
+function toldNotes({ told = [] }: News, roll: string, now: number): Draft[] {
+  const today = todayInDhaka(new Date(now));
+  return told
+    .filter(
+      ({ labGroup, lastDay }) =>
+        groupsOverlap(groupOf(roll), labGroup) &&
+        (!lastDay || lastDay >= today),
+    )
+    .map(({ id, subject, title, body, href, at }) => {
+      const [about] = subject.split(":");
+      return {
+        // Every change has a row of its own, so it is unread again.
+        key: "news:" + id,
+        kind: about === "note" ? ("note" as const) : ("schedule" as const),
+        title,
+        body,
+        href,
+        at,
+        action: open(toldLabels[about] ?? "See it"),
+      };
+    });
+}
 
 function championshipNotes({ championship }: News): Draft[] {
   if (!championship) return [];
@@ -167,9 +200,30 @@ function lessonNotes({ lessons = [] }: News): Draft[] {
   });
 }
 
-function workNotes({ reports = [], waiting = [] }: News, now: number): Draft[] {
+function workNotes(
+  { roles = [], reports = [], waiting = [] }: News,
+  now: number,
+): Draft[] {
   const [newest] = waiting;
   return [
+    ...roles.map(({ role, series, at }) => ({
+      key: `${ROLE_NEWS}${role}:${series}:${at}`,
+      kind: "work" as const,
+      ...(role === "cr"
+        ? {
+            title: `You are now class representative of ${series} Series`,
+            body: "You can change the timetable, class tests and exams, and approve new students.",
+            href: "/dashboard/admin/semesters",
+            action: open("Open Semesters"),
+          }
+        : {
+            title: `You are now content manager of ${series} Series`,
+            body: "You can add slides and books, and look after the questions.",
+            href: "/dashboard/admin/questions",
+            action: open("Open Questions"),
+          }),
+      at,
+    })),
     ...reports.map(({ code, course, count, at }) => ({
       // One more report is news again.
       key: `reports:${code}:${at}`,
@@ -205,64 +259,4 @@ function workNotes({ reports = [], waiting = [] }: News, now: number): Draft[] {
         ]
       : []),
   ];
-}
-
-/** Classes still to come that were moved, called off or added. */
-export function changeNotes(
-  data: SemesterData,
-  roll: string,
-  now: number,
-): Draft[] {
-  const today = todayInDhaka(new Date(now));
-  const teaching = teachingWeekStarts(data);
-  const published = Date.parse(data.semester.routinePublishedAt ?? "");
-  return data.calendarChanges.flatMap((change): Draft[] => {
-    const at = Date.parse(change.createdAt ?? "");
-    const day = change.weekStartDate ?? change.targetDate;
-    // What was there from the start came with the timetable.
-    if (!day || !(at > published)) return [];
-    const week = weekStartFor(day);
-    const off = change.action === "remove";
-    const entry = off
-      ? cancelledEntries(week, data, [], teaching).find(
-          ({ cancelled }) => cancelled === change.id,
-        )
-      : buildRoutineBaseEntries(week, data, teaching).find(
-          ({ key }) => key === "change:" + change.id,
-        );
-    if (!entry || entry.date < today) return [];
-    if (!groupsOverlap(groupOf(roll), entry.labGroup)) return [];
-    const { courseTitle: course, room, teacherName } = entry;
-    const time = (date: string, period: number) =>
-      `${dayName(date)} at ${formatTime12(periodStartTime(period))}`;
-    const place = `${time(entry.date, entry.firstPeriod)} in ${room}`;
-    const before = data.weeklyMeetings.find(
-      ({ id }) => id === change.replacesMeetingId,
-    );
-    const [title, body] = off
-      ? [
-          `${course} is cancelled`,
-          `There is no class on ${time(entry.date, entry.firstPeriod)}.`,
-        ]
-      : before && change.originalDate
-        ? change.originalDate === entry.date &&
-          before.firstPeriod === entry.firstPeriod
-          ? [`${course} has changed`, `${place}, with ${teacherName}.`]
-          : [
-              `${course} has moved`,
-              `It is on ${place}, not on ${time(change.originalDate, before.firstPeriod)}.`,
-            ]
-        : [`${course} has an extra class`, `It is on ${place}.`];
-    return [
-      {
-        key: "change:" + change.id,
-        kind: "schedule",
-        title,
-        body,
-        href: "/dashboard/schedule/class-routine?week=" + week,
-        at,
-        action: open("See week"),
-      },
-    ];
-  });
 }

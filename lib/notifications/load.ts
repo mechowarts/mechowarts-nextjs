@@ -8,17 +8,22 @@ import {
   gte,
   inArray,
   isNull,
+  min,
   ne,
   notExists,
+  or,
   sql,
 } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import {
+  bellNews,
   curriculum,
   leagueWeeks,
   notificationStates,
   rollAccounts,
+  semesters,
   studentDataLinks,
+  studentRoles,
 } from "@/db/schema";
 import { awardBadges, badgeNews } from "@/lib/badges/data";
 import { championshipNews } from "@/lib/championship/data";
@@ -27,6 +32,7 @@ import { GROUP, threadFor } from "@/lib/chat/model";
 import { inbox, myGroups } from "@/lib/chat/queries";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { getSemesterOptions, loadSemesterData } from "@/lib/schedule/queries";
+import { guestMode } from "@/lib/guest-rules";
 import { studentDirectory } from "@/lib/student-directory";
 import { purchaseNews } from "@/lib/notes/data";
 import { dueLessons } from "@/lib/lessons/reviews";
@@ -40,27 +46,30 @@ import type { News } from "./news";
 /** Everything the notification menu shows for the signed in student. */
 export async function loadNotifications(access: ScheduleAccess) {
   const roll = access.studentId.slice("student:".length);
-  const [data, chats, sales, reports, news, states] = await Promise.all([
-    loadActiveSemester(access),
-    loadChats(roll),
-    loadSales(roll),
-    reportNews(roll, daysAgo(KEEP_DAYS.question)),
-    loadNews(access, roll).catch((error): News => {
-      // Classes, tests and messages are still worth showing.
-      console.error(
-        "Loading news failed:",
-        error instanceof Error ? error.message : "unknown error",
-      );
-      return {};
-    }),
-    getScheduleDb()
-      .select({
-        key: notificationStates.key,
-        cleared: notificationStates.cleared,
-      })
-      .from(notificationStates)
-      .where(eq(notificationStates.roll, roll)),
-  ]);
+  const [data, chats, sales, reports, news, states, joined] = await Promise.all(
+    [
+      loadActiveSemester(access),
+      loadChats(roll),
+      loadSales(roll),
+      reportNews(roll, daysAgo(KEEP_DAYS.question)),
+      loadNews(access, roll).catch((error): News => {
+        // Classes, tests and messages are still worth showing.
+        console.error(
+          "Loading news failed:",
+          error instanceof Error ? error.message : "unknown error",
+        );
+        return {};
+      }),
+      getScheduleDb()
+        .select({
+          key: notificationStates.key,
+          cleared: notificationStates.cleared,
+        })
+        .from(notificationStates)
+        .where(eq(notificationStates.roll, roll)),
+      loadJoined(roll),
+    ],
+  );
   const now = Date.now();
   return {
     now,
@@ -72,9 +81,20 @@ export async function loadNotifications(access: ScheduleAccess) {
       reports,
       news,
       states: new Map(states.map((row) => [row.key, row.cleared])),
+      joined,
       now,
     }),
   };
+}
+
+/** When this student first came in. A guest is shown what a student sees. */
+async function loadJoined(roll: string) {
+  if (guestMode()) return 0;
+  const [{ at }] = await getScheduleDb()
+    .select({ at: min(studentDataLinks.linkedAt) })
+    .from(studentDataLinks)
+    .where(eq(studentDataLinks.roll, roll));
+  return at?.getTime() ?? 0;
 }
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
@@ -92,8 +112,10 @@ async function loadNews(access: ScheduleAccess, roll: string): Promise<News> {
     await awardBadges(roll);
   }
   const since = daysAgo(KEEP_DAYS.progress);
-  const [championship, league, badges, lessons, reports, waiting] =
+  const [told, roles, championship, league, badges, lessons, reports, waiting] =
     await Promise.all([
+      loadTold(access.ownSeries, roll),
+      loadRoles(roll),
       championshipNews(access, since),
       loadLeagueMove(roll, since),
       badgeNews(roll, since),
@@ -101,7 +123,64 @@ async function loadNews(access: ScheduleAccess, roll: string): Promise<News> {
       countReports(access, daysAgo(KEEP_DAYS.work)),
       loadWaiting(access),
     ]);
-  return { championship, league, badges, lessons, reports, waiting };
+  return {
+    told,
+    roles,
+    championship,
+    league,
+    badges,
+    lessons,
+    reports,
+    waiting,
+  };
+}
+
+/** The newest news of each subject, for the current semester or this student. */
+async function loadTold(series: string, roll: string): Promise<News["told"]> {
+  const db = getScheduleDb();
+  const current = db
+    .select({ id: semesters.id })
+    .from(semesters)
+    .where(
+      and(eq(semesters.seriesCode, series), eq(semesters.state, "active")),
+    );
+  const rows = await db
+    .selectDistinctOn([bellNews.subject], {
+      id: bellNews.id,
+      subject: bellNews.subject,
+      title: bellNews.title,
+      body: bellNews.body,
+      href: bellNews.href,
+      labGroup: bellNews.labGroup,
+      lastDay: bellNews.lastDay,
+      at: bellNews.createdAt,
+    })
+    .from(bellNews)
+    .where(
+      and(
+        or(inArray(bellNews.semesterId, current), eq(bellNews.roll, roll)),
+        gt(bellNews.createdAt, daysAgo(KEEP_DAYS.schedule)),
+      ),
+    )
+    .orderBy(bellNews.subject, desc(bellNews.createdAt));
+  return rows.map(({ at, ...row }) => ({ ...row, at: at.getTime() }));
+}
+
+async function loadRoles(roll: string): Promise<News["roles"]> {
+  const rows = await getScheduleDb()
+    .select({
+      role: studentRoles.role,
+      series: studentRoles.seriesCode,
+      at: studentRoles.createdAt,
+    })
+    .from(studentRoles)
+    .where(
+      and(
+        eq(studentRoles.roll, roll),
+        gt(studentRoles.createdAt, daysAgo(KEEP_DAYS.work)),
+      ),
+    );
+  return rows.map(({ at, ...row }) => ({ ...row, at: at.getTime() }));
 }
 
 /** The last finished week, when it moved this student to another league. */

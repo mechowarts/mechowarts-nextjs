@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/collapsible";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAskFirst } from "@/components/shared/use-ask-first";
 import { driveLinkIssue } from "@/lib/schedule/drive";
 import {
   deleteLectureSlideAction,
@@ -31,12 +33,14 @@ import {
   type TopicStudy,
   type Chapter,
 } from "@/lib/schedule/topics";
+import { listed } from "@/lib/schedule/names";
 import type { LectureSlideView, TeacherView } from "@/lib/schedule/types";
 import ActionError from "./action-error";
 import SyllabusTopicsPicker from "./syllabus-topics-picker";
 import TeacherAvatar from "./teacher-avatar";
 import { teacherOptions } from "./teacher-names";
 import SlideProgress from "./slide-progress";
+import TheirVersion from "./their-version";
 import { useScheduleAction } from "./use-schedule-action";
 
 type EditorInfo = {
@@ -394,11 +398,12 @@ export default function LectureSlides({
           editor={editor}
           teachers={teachers}
           topics={topics}
+          labels={labels}
           slide={editing === "new" ? undefined : editing}
-          version={
+          latest={
             editing === "new"
               ? undefined
-              : (slides.find(({ id }) => id === editing.id) ?? editing).version
+              : (slides.find(({ id }) => id === editing.id) ?? editing)
           }
           close={reveal}
         />
@@ -412,21 +417,29 @@ function SlideEditor({
   editor,
   teachers,
   topics,
+  labels,
   slide,
-  version,
+  latest,
   close,
 }: Resources & {
   assignments: Assignment[];
   editor: EditorInfo;
+  /** The text of every topic. */
+  labels: Map<string, string>;
   slide?: LectureSlideView;
-  /** The version the page has now, so a save works after "Load the latest". */
-  version?: number;
+  /** The slide as the page has it now. Somebody else may have changed it. */
+  latest?: LectureSlideView;
   close: (saved?: string) => void;
 }) {
   const action = useScheduleAction();
+  const ask = useAskFirst(true, () => close());
   const [teacherId, setTeacherId] = useState(
     slide?.teacherAssignmentId ?? teachers[0]?.id ?? "",
   );
+  /** The version that the last save knew. */
+  const [sent, setSent] = useState<number>();
+  /** Whether the topics of another teacher come along. */
+  const [take, setTake] = useState<boolean>();
   const owners = new Map(
     assignments.map((row) => [row.topicKey, row.teacherId]),
   );
@@ -436,12 +449,19 @@ function SlideEditor({
     );
     return available.length ? [{ ...chapter, topics: available }] : [];
   });
-  const [selected, setSelected] = useState(() => {
-    const valid = new Set(
-      topics.flatMap((chapter) => chapter.topics.map((topic) => topic.key)),
-    );
-    return slide?.topicKeys.filter((key) => valid.has(key)) ?? [];
-  });
+  const [selected, setSelected] = useState(
+    () => slide?.topicKeys.filter((key) => labels.has(key)) ?? [],
+  );
+  const nameOf = (id?: string | null) =>
+    teachers.find((teacher) => teacher.id === id)?.teacherName ??
+    "another teacher";
+  const textOf = (key: string) => labels.get(key)?.replace(/\.$/, "");
+  /** What is chosen and belongs to somebody else. */
+  const others = selected.filter(
+    (key) => owners.get(key) && owners.get(key) !== teacherId,
+  );
+  const them = others.length === 1 ? "it" : "them";
+  const theirs = latest?.version !== slide?.version ? latest : undefined;
 
   function save(form: FormData) {
     const driveUrl = String(form.get("driveUrl")).trim();
@@ -450,16 +470,20 @@ function SlideEditor({
       action.setError({ message: issue });
       return;
     }
+    setSent(latest?.version);
     void action.run(
       () =>
         saveLectureSlideAction({
           ...editor,
           id: slide?.id,
-          version,
+          version: latest?.version,
           title: String(form.get("title")).trim(),
           driveUrl,
           teacherAssignmentId: String(form.get("teacher")),
-          topicKeys: selected,
+          topicKeys: take
+            ? selected
+            : selected.filter((key) => !others.includes(key)),
+          takeTopics: take && others.length > 0,
         }),
       (saved) => close(saved?.id),
     );
@@ -469,10 +493,14 @@ function SlideEditor({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !action.pending) close();
+        if (!action.pending) ask.onOpenChange(open);
       }}
     >
-      <DialogContent className="gap-4 overflow-y-auto sm:max-w-xl">
+      <DialogContent
+        className="gap-4 overflow-y-auto sm:max-w-xl"
+        onChange={ask.onChange}
+      >
+        {ask.question}
         <DialogHeader className="pr-8">
           <DialogTitle>
             {slide ? "Edit lecture slide" : "Add lecture slide"}
@@ -510,15 +538,48 @@ function SlideEditor({
                 options={teacherOptions(teachers)}
                 onChange={(next) => {
                   setTeacherId(next);
-                  setSelected((current) =>
-                    current.filter(
-                      (key) => !owners.get(key) || owners.get(key) === next,
-                    ),
-                  );
+                  setTake(undefined);
                 }}
               />
             </div>
           </div>
+          {others.length > 0 && (
+            <fieldset className="border-line grid gap-1 border-y py-3">
+              <legend className="sr-only">
+                Topics that belong to another teacher
+              </legend>
+              <p className="text-base wrap-anywhere">
+                {others.length === 1
+                  ? "This topic belongs to "
+                  : `These ${others.length} topics belong to `}
+                {listed([
+                  ...new Set(others.map((key) => nameOf(owners.get(key)))),
+                ])}
+                : {others.map(textOf).join(", ")}
+              </p>
+              {(
+                [
+                  [true, `Give ${them} to ${nameOf(teacherId)} too`],
+                  [false, `Take ${them} off this slide`],
+                ] as const
+              ).map(([value, text]) => (
+                <label
+                  key={text}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 text-base"
+                >
+                  <input
+                    type="radio"
+                    name="take"
+                    required
+                    checked={take === value}
+                    onChange={() => setTake(value)}
+                    className="accent-action size-4 shrink-0"
+                  />
+                  {text}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor="slide-drive">Google Drive link</Label>
             <Input
@@ -539,17 +600,36 @@ function SlideEditor({
             value={selected}
             onChange={setSelected}
           />
-          <ActionError error={action.error} />
+          {theirs && (
+            <TheirVersion
+              kind="slide"
+              title={theirs.title}
+              url={theirs.driveUrl}
+              details={[
+                nameOf(theirs.teacherAssignmentId),
+                ...theirs.topicKeys.map(textOf),
+              ]}
+            />
+          )}
+          {/* Their version says it better, once it is here. */}
+          <ActionError
+            error={
+              action.error?.stale && latest?.version !== sent
+                ? null
+                : action.error
+            }
+          />
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => close()}
-              disabled={action.pending}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={action.pending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button type="submit" size="sm" disabled={action.pending}>
               {action.pending ? "Saving…" : "Save slide"}
             </Button>

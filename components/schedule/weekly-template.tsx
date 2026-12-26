@@ -17,7 +17,9 @@ import { routineEntryStyle } from "./routine-entry-style";
 import {
   LAB_STARTS,
   LAB_PERIODS,
+  labsBeside,
   timetableIssue,
+  waitsForGroup,
   weeklySlotAvailable,
 } from "@/lib/schedule/timetable";
 import {
@@ -36,7 +38,7 @@ import {
 } from "@/lib/schedule/dates";
 import { alternatingLab, labLabels } from "@/lib/schedule/groups";
 import { weeklyTemplateEntries } from "@/lib/schedule/routine";
-import { namedTeachers } from "@/lib/schedule/teachers";
+import { namedTeachers, shortName } from "@/lib/schedule/teachers";
 import type {
   RoutineGridEntry,
   ScheduleDayName,
@@ -64,9 +66,10 @@ export default function WeeklyTemplate({
     firstPeriod: number;
     entry?: RoutineGridEntry;
     courseId?: string;
+    labGroup?: "first" | "second";
   } | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const action = useScheduleAction();
+  const action = useScheduleAction(String(data.semester.version));
   const [drag, setDrag] = useState<RoutineGridEntry | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const entries = weeklyTemplateEntries(data);
@@ -76,6 +79,12 @@ export default function WeeklyTemplate({
   const available = data.courses.filter((course) =>
     weeklySlotAvailable(course, data.weeklyMeetings),
   );
+  const waiting = data.courses
+    .filter((course) => waitsForGroup(course, data.weeklyMeetings))
+    .map(
+      ({ code }) =>
+        `${code} needs a group for its first class. Then it can have a second one.`,
+    );
   function endDrag() {
     setDrag(null);
     setOver(null);
@@ -265,7 +274,7 @@ export default function WeeklyTemplate({
                         );
                       return (
                         <div
-                          className="relative border-r last:border-0"
+                          className="border-foreground/20 relative border-r last:border-0"
                           key={slot.period}
                         >
                           {editable && !occupying.length && (
@@ -273,6 +282,7 @@ export default function WeeklyTemplate({
                               courses={available.filter(
                                 (c) => c.type !== "lab" || labFits,
                               )}
+                              missing={labFits ? waiting : []}
                               disabled={action.pending}
                               label={
                                 "Add class or lab " + day + " " + slot.label
@@ -293,7 +303,12 @@ export default function WeeklyTemplate({
                   <div className="pointer-events-none relative grid flex-1 grid-flow-row-dense grid-cols-9 grid-rows-2">
                     {entries
                       .filter((entry) => entry.day === day)
-                      .map((entry) => {
+                      .flatMap((entry) => {
+                        const meeting = data.weeklyMeetings.find(
+                          (m) => m.id === entry.weeklyMeetingId,
+                        );
+                        const beside =
+                          editable && meeting && labsBeside(meeting, data);
                         const group =
                           entry.labGroup && labLabels[entry.labGroup];
                         const course = courses.get(entry.courseId);
@@ -336,6 +351,7 @@ export default function WeeklyTemplate({
                                 );
                                 const name =
                                   teacher?.teacherName ?? "Teacher not set";
+                                const short = teacher && shortName(teacher);
                                 return (
                                   <span
                                     key={id}
@@ -347,7 +363,9 @@ export default function WeeklyTemplate({
                                       name={name}
                                       photo={teacher?.photo}
                                     />
-                                    <span className="truncate">{name}</span>
+                                    <span className="truncate">
+                                      {short ?? name}
+                                    </span>
                                   </span>
                                 );
                               })}
@@ -367,21 +385,20 @@ export default function WeeklyTemplate({
                             </span>
                           </>
                         );
-                        return (
+                        const place = {
+                          gridColumn:
+                            entry.firstPeriod + " / span " + entry.periodCount,
+                        };
+                        return [
                           <div
                             key={entry.key}
                             role="cell"
                             aria-colindex={entry.firstPeriod + 1}
                             aria-colspan={entry.periodCount}
-                            style={{
-                              gridColumn:
-                                entry.firstPeriod +
-                                " / span " +
-                                entry.periodCount,
-                            }}
+                            style={place}
                             className={cn(
                               "relative flex min-w-0 flex-col",
-                              parallel ? "border-b" : "row-span-2",
+                              parallel || beside ? "border-b" : "row-span-2",
                             )}
                           >
                             <button
@@ -464,20 +481,33 @@ export default function WeeklyTemplate({
                                 </span>
                               )}
                             </button>
-                          </div>
-                        );
+                          </div>,
+                          beside && (
+                            <div
+                              key={entry.key + ":beside"}
+                              role="cell"
+                              style={place}
+                              className="pointer-events-auto relative min-h-11"
+                            >
+                              <CourseSlot
+                                courses={beside.labs}
+                                disabled={action.pending}
+                                label={`Add a lab for ${labLabels[beside.labGroup]} ${day} P${entry.firstPeriod}`}
+                                text={`Add for ${labLabels[beside.labGroup]}`}
+                                className="bg-card text-muted-foreground"
+                                onChoose={(course) =>
+                                  setEditor({
+                                    day,
+                                    firstPeriod: entry.firstPeriod,
+                                    courseId: course.id,
+                                    labGroup: beside.labGroup,
+                                  })
+                                }
+                              />
+                            </div>
+                          ),
+                        ];
                       })}
-                  </div>
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 z-[16] grid grid-cols-9"
-                  >
-                    {periods.map((slot) => (
-                      <div
-                        key={slot.period}
-                        className="border-foreground/20 border-r last:border-r-0"
-                      />
-                    ))}
                   </div>
                   {drag && (
                     <div
@@ -561,7 +591,7 @@ export default function WeeklyTemplate({
                 )}
               {selectedMeeting.switchWeek && (
                 <>
-                  <dt>Switch week</dt>
+                  <dt>Teachers switch in week</dt>
                   <dd>{selectedMeeting.switchWeek}</dd>
                 </>
               )}

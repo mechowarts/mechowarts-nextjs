@@ -24,7 +24,7 @@ import {
 import { labFinalIssue, labFinalOptions } from "@/lib/schedule/lab-finals";
 import type { SemesterData } from "@/lib/schedule/types";
 
-const route = vi.hoisted(() => ({ board: "" }));
+const route = vi.hoisted((): Record<string, string> => ({ board: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(route),
@@ -144,6 +144,14 @@ function cell(section: HTMLElement, week: string, day: string): HTMLElement {
 }
 
 const firstDay = data.semester.firstTeachingDate;
+const cancelled = (semester: SemesterData): SemesterData => ({
+  ...semester,
+  classTests: semester.classTests.map((test) => ({
+    ...test,
+    state: "cancelled",
+    cancellationNotice: "The teacher is ill",
+  })),
+});
 /** The same semester with its exam after the classes. */
 const examLater: SemesterData = {
   ...data,
@@ -293,6 +301,72 @@ it("removes a class test from its settings", async () => {
     seriesCode: "24",
     expectedVersion: 2,
   });
+});
+
+it("cancels a class test with a reason, and keeps its topics", async () => {
+  const user = userEvent.setup();
+  render(<ExamTableView today={firstDay} board="test" data={withClasses} />);
+  await user.click(screen.getByTitle(/Class test 1/));
+  await user.click(screen.getByRole("button", { name: "Cancel test" }));
+  await user.type(
+    screen.getByLabelText("Reason (optional)"),
+    "The teacher is ill",
+  );
+  expect(saveClassTestAction).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Cancel test" }));
+  expect(saveClassTestAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: "test",
+      state: "cancelled",
+      confirmedDate: "2026-11-22",
+      topicKeys: ["sensor"],
+      cancellationNotice: "The teacher is ill",
+      expectedVersion: 2,
+    }),
+  );
+});
+
+it("shows a cancelled class test, brings it back, and leaves its square free", async () => {
+  const user = userEvent.setup();
+  render(
+    <ExamTableView
+      today={firstDay}
+      board="test"
+      data={cancelled(withClasses)}
+    />,
+  );
+  expect(
+    screen.getByRole("button", { name: "Add class test Sunday Week 1" }),
+  ).toBeTruthy();
+  const chip = screen.getByTitle(/Cancelled/);
+  expect(chip.textContent).not.toContain("CT 1");
+  await user.click(chip);
+  expect(screen.getByText("The teacher is ill")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Cancel test" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Restore test" }));
+  expect(saveClassTestAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: "test",
+      state: "confirmed",
+      confirmedDate: "2026-11-22",
+      cancellationNotice: null,
+    }),
+  );
+});
+
+it("does not offer to remove a class test that somebody has a mark for", async () => {
+  const user = userEvent.setup();
+  const [test] = withClasses.classTests;
+  render(
+    <ExamTableView
+      today={firstDay}
+      board="test"
+      data={{ ...withClasses, classTests: [{ ...test, marked: true }] }}
+    />,
+  );
+  await user.click(screen.getByTitle(/Class test 1/));
+  expect(screen.queryByRole("button", { name: "Remove from slot" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancel test" })).toBeTruthy();
 });
 
 it("opens a semester exam form prefilled with the clicked cell date", async () => {
@@ -717,9 +791,12 @@ it("opens class tests at this week and starts at the week in the picker", async 
     render(<ExamTableView today="2026-12-02" board="test" data={data} />);
     expect(first()).toContain("Week 3");
     expect(picker().textContent).toBe("From Week 3");
+    const grid = screen.getByRole("table").parentElement!;
+    grid.scrollLeft = 300;
     picker().focus();
     await user.keyboard("{Enter}{ArrowUp}{Enter}");
     expect(first()).toContain("Week 2");
+    expect(grid.scrollLeft).toBe(0);
     expect(picker().textContent).toBe("From Week 2");
     // When the tests are over, all of them show again.
     cleanup();
@@ -1091,6 +1168,50 @@ it("gives a representative the list, the averages and their own marks", async ()
   } finally {
     vi.restoreAllMocks();
   }
+});
+
+it("opens the test of a link, and the list at its past tests", async () => {
+  const user = userEvent.setup();
+  const now = "2026-11-23T12:00:00+06:00";
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+  window.history.replaceState(null, "", "/exams?board=test&open=test");
+  Object.assign(route, { board: "test", open: "test" });
+  try {
+    render(student(data, now));
+    expect(
+      screen.getByRole("dialog", { name: "Sensors and Instrumentations" }),
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Score out of 20")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(window.location.search).toBe("?board=test");
+    cleanup();
+    delete route.open;
+    route.list = "past";
+    const reveal = vi.fn();
+    HTMLElement.prototype.scrollIntoView = reveal;
+    render(student(data, now));
+    expect((reveal.mock.contexts[0] as HTMLElement).textContent).toMatch(
+      /^Past.*MTE 2205/,
+    );
+  } finally {
+    delete route.open;
+    delete route.list;
+    vi.restoreAllMocks();
+  }
+});
+
+it("tells a student why a test is cancelled, and still what it was about", async () => {
+  const user = userEvent.setup();
+  route.board = "test";
+  const now = "2026-11-20T12:00:00+06:00";
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+  render(student(cancelled(data), now));
+  await user.click(screen.getByTitle(/Cancelled/));
+  const panel = screen.getByRole("dialog");
+  expect(panel.textContent).toContain("Cancelled · Sun, 22 Nov 2026");
+  expect(panel.textContent).toContain("Reason: The teacher is ill");
+  expect(panel.textContent).toContain("Sensors · 3 slides to study");
+  expect(within(panel).queryByText(/My marks/)).toBeNull();
 });
 
 const lab = {

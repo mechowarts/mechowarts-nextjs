@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ResourceRow, ResourceSection } from "./resource-section";
+import { useAskFirst } from "@/components/shared/use-ask-first";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { changeCourseBookAction } from "@/lib/schedule/actions";
 import type { courseBooks } from "@/db/schema";
 import ActionError from "./action-error";
+import TheirVersion from "./their-version";
 import { useScheduleAction } from "./use-schedule-action";
 type Book = typeof courseBooks.$inferSelect;
 type Editor = {
@@ -37,6 +39,16 @@ export default function CourseBooks({
     action.setError(null);
     setDraft(value);
   }
+  const ask = useAskFirst(!!draft, () => edit(null), book?.id);
+  // The book as the page has it now. Somebody else may have changed it.
+  const latest = book && (books.find(({ id }) => id === book.id) ?? book);
+  const changed =
+    !!latest &&
+    (["title", "author", "url"] as const).some(
+      (key) => latest[key] !== book[key],
+    );
+  /** The one that the last save knew. */
+  const [sent, setSent] = useState<Book | null>();
   function done() {
     setDraft(null);
   }
@@ -88,11 +100,12 @@ export default function CourseBooks({
       {editor && (
         <Dialog
           open={!!draft}
-          onOpenChange={(value) => {
-            if (!value) edit(null);
+          onOpenChange={(open) => {
+            if (!action.pending) ask.onOpenChange(open);
           }}
         >
-          <DialogContent>
+          <DialogContent onChange={ask.onChange}>
+            {ask.question}
             <DialogHeader>
               <DialogTitle>{book ? "Edit book" : "Add book"}</DialogTitle>
               <DialogDescription>
@@ -104,6 +117,7 @@ export default function CourseBooks({
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
+                setSent(latest);
                 void action.run(
                   () =>
                     changeCourseBookAction({
@@ -113,6 +127,7 @@ export default function CourseBooks({
                       title: String(form.get("title")),
                       author: String(form.get("author")),
                       url: String(form.get("url")),
+                      seen: latest ?? undefined,
                     }),
                   done,
                 );
@@ -142,7 +157,20 @@ export default function CourseBooks({
                 placeholder="https://"
                 defaultValue={book?.url ?? ""}
               />
-              <ActionError error={action.error} />
+              {changed && (
+                <TheirVersion
+                  kind="book"
+                  title={latest.title}
+                  url={latest.url}
+                  details={[latest.author]}
+                />
+              )}
+              {/* Their version says it better, once it is here. */}
+              <ActionError
+                error={
+                  action.error?.stale && latest !== sent ? null : action.error
+                }
+              />
               <div className="flex justify-end gap-2">
                 <Button disabled={action.pending}>
                   {action.pending ? "Saving…" : "Save book"}

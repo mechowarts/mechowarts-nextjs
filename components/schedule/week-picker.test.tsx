@@ -155,6 +155,44 @@ it("says that a class was cancelled, and can bring it back", async () => {
   expect(onRestore).toHaveBeenCalled();
 });
 
+it("says where a class went, and what changed for one day", async () => {
+  const user = userEvent.setup();
+  const onRestore = vi.fn();
+  render(
+    <WeekOptions value={options}>
+      <RoutineGrid
+        {...grid}
+        weeks={undefined}
+        entries={[
+          { ...entry, cancelled: "change", movedTo: "Mon 8:00 AM" },
+          {
+            ...entry,
+            key: "change:change",
+            source: "calendar",
+            date: "2026-12-14",
+            day: "Mon",
+            changed: "Moved from Sat 8:00 AM, new room",
+          },
+        ]}
+        onRestore={onRestore}
+      />
+    </WeekOptions>,
+  );
+  await user.click(screen.getByRole("button", { name: /, Moved from Sat/ }));
+  const panel = screen.getByRole("dialog");
+  expect(panel.textContent).toContain("Moved from Sat 8:00 AM, new room");
+  // Else a phone opens its keyboard for the first field.
+  expect(document.activeElement).toBe(panel);
+  await user.keyboard("{Escape}");
+
+  await user.click(screen.getByRole("button", { name: /, moved to Mon/ }));
+  expect(screen.getByRole("dialog").textContent).toContain(
+    "This class was moved to Mon 8:00 AM.",
+  );
+  await user.click(screen.getByRole("button", { name: "Move it back" }));
+  expect(onRestore).toHaveBeenCalledWith("change");
+});
+
 it("saves selected classes in one batch, excluding tests and future dates", async () => {
   const user = userEvent.setup();
   vi.mocked(recordAttendanceBatch).mockResolvedValue({ ok: true });

@@ -2,6 +2,7 @@
 
 import ConfirmAction from "@/components/shared/confirm-action";
 import CalendarEntryLink from "./calendar-entry-link";
+import CancelTest from "./cancel-test";
 
 import { useState, useMemo } from "react";
 
@@ -79,6 +80,7 @@ export default function ClassTestEditorSheet({
   initialDay?: ScheduleDayName | null;
 }) {
   const { semester } = data;
+  const cancelled = editing?.state === "cancelled";
   const isQuiz =
     quiz ||
     data.courses.some(
@@ -279,6 +281,12 @@ export default function ClassTestEditorSheet({
           )}
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6">
+          {cancelled && (
+            <p className="text-base wrap-anywhere">
+              <strong className="text-danger font-semibold">Cancelled.</strong>{" "}
+              {editing.cancellationNotice}
+            </p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="test-course">Course</Label>
@@ -496,17 +504,28 @@ export default function ClassTestEditorSheet({
               editAction.pending || !teacherId || !date || timeMode === "unset"
             }
           >
-            {editAction.pending ? "Saving…" : "Save test"}
+            {editAction.pending
+              ? "Saving…"
+              : (cancelled ? "Restore " : "Save ") + (isQuiz ? "quiz" : "test")}
           </Button>
-          {editing && (
+          {editing && !cancelled && (
+            <CancelTest
+              test={editing}
+              quiz={isQuiz}
+              semester={semester}
+              action={editAction}
+              close={close}
+            />
+          )}
+          {editing && !editing.marked && (
             <ConfirmAction
               title={
                 isQuiz ? "Delete this lab quiz?" : "Remove this class test?"
               }
               description={
                 isQuiz
-                  ? "It disappears from everyone’s schedule."
-                  : "It leaves the schedule and the original class returns."
+                  ? "It disappears from everyone’s schedule, with its topics."
+                  : "Do this for a mistake. It goes with its topics, and the original class returns."
               }
               confirm={isQuiz ? "Delete" : "Remove"}
               onConfirm={() => removeTest(editing.id)}

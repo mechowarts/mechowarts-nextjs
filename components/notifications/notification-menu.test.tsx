@@ -60,7 +60,7 @@ const now = Date.parse("2026-12-26T04:00:00Z");
 const lesson: Note = {
   key: "class:one",
   kind: "class",
-  title: "Signals has finished",
+  title: "Signals class is over",
   body: "You are marked present.",
   href: "/dashboard/schedule/class-routine",
   at: now - 5 * 60_000,
@@ -172,7 +172,14 @@ it("clears everything, and can bring it back as it was", async () => {
   expect(screen.getByText("Nothing new")).toBeTruthy();
   expect(await screen.findByText("2 notifications cleared")).toBeTruthy();
 
-  await user.click(screen.getByRole("button", { name: "Undo" }));
+  // It is in the menu, which stays open.
+  await user.click(
+    within(screen.getByRole("dialog", { name: "Notifications" })).getByRole(
+      "button",
+      { name: "Undo" },
+    ),
+  );
+  expect(rows()).toHaveLength(2);
   await waitFor(() =>
     expect(server.update.mock.calls.slice(1)).toEqual([
       [{ keys: ["test-done:ct"], state: "read" }],
@@ -187,7 +194,7 @@ it("puts a notification back when clearing it fails", async () => {
   const user = open();
   await user.click(await bell("Notifications, 1 unread"));
   await user.click(
-    screen.getByRole("button", { name: "Clear: Signals has finished" }),
+    screen.getByRole("button", { name: "Clear: Signals class is over" }),
   );
   expect(await screen.findByText("No connection.")).toBeTruthy();
   await waitFor(() => expect(rows()).toHaveLength(2));
@@ -246,7 +253,7 @@ it("adds class test marks without leaving the page", async () => {
 it("slides in only what arrives after the page opened", async () => {
   const user = open();
   await bell("Notifications, 1 unread");
-  expect(screen.queryByText("Signals has finished")).toBeNull();
+  expect(screen.queryByText("Signals class is over")).toBeNull();
 
   arrive(message);
   expect(await screen.findByText("New message from Farhana")).toBeTruthy();
@@ -256,6 +263,23 @@ it("slides in only what arrives after the page opened", async () => {
     keys: [message.key],
     state: "read",
   });
+});
+
+it("shows the tabs of a new role at once", async () => {
+  open();
+  await bell("Notifications, 1 unread");
+  arrive(message);
+  await screen.findByText("New message from Farhana");
+  expect(server.refresh).not.toHaveBeenCalled();
+  arrive({
+    ...message,
+    key: "role:cr:24:1",
+    kind: "work",
+    title: "You are now class representative of 24 Series",
+    chat: undefined,
+  });
+  await screen.findByText("You are now class representative of 24 Series");
+  expect(server.refresh).toHaveBeenCalledTimes(1);
 });
 
 it("shows one toast when several arrive together", async () => {

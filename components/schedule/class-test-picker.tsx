@@ -13,6 +13,7 @@ export default function ClassTestPicker({
   week,
   day,
   label,
+  below = false,
   disabled,
   onChoose,
 }: {
@@ -20,11 +21,18 @@ export default function ClassTestPicker({
   week: string;
   day: ScheduleDayName;
   label: string;
+  /** Under a cancelled test, not on a free square. */
+  below?: boolean;
   disabled: boolean;
   onChoose: (choice: TestChoice) => void;
 }) {
   return (
-    <EmptySlot label={label} disabled={disabled}>
+    <EmptySlot
+      label={label}
+      disabled={disabled}
+      text={below ? "Add a test" : undefined}
+      className={below ? "relative h-9 shrink-0" : undefined}
+    >
       {(close) => {
         const choices = classTestChoices(data, week, day);
         return choices.length ? (

@@ -87,9 +87,9 @@ it("reports a class once it ends and offers to mark it absent", () => {
     {
       key: "class:" + occurrence,
       kind: "class",
-      title: "Signals has finished",
+      title: "Signals class is over",
       body: "26 Dec, 8:00 AM to 8:50 AM. You are marked present.",
-      href: "/dashboard/schedule/class-routine",
+      href: "/dashboard/schedule/class-routine?view=day&week=2026-12-26",
       at: at("2026-12-26", "08:50"),
       read: false,
       action: {
@@ -145,6 +145,7 @@ it("announces a class test the day before, then asks for the marks", () => {
   expect(over).toMatchObject({
     title: "EEE 2297 class test is over",
     body: "Add your marks when you get them.",
+    href: "/dashboard/schedule/exam-schedule?board=test&open=ct",
     action: { type: "marks", testId: "ct", result: null },
   });
   const result = {
@@ -160,13 +161,36 @@ it("announces a class test the day before, then asks for the marks", () => {
   expect(marked.body).toBe("You got 15.5 out of 20.");
 });
 
-it("says so again when a class test moves to another day", () => {
-  const key = (confirmedDate: string) =>
+it("reminds again when the day, time or room of a class test changes", () => {
+  const key = (change: Partial<ClassTestView>) =>
     feed(
-      semester({ classTests: [{ ...test, confirmedDate }] }),
-      at(confirmedDate, "00:00"),
-    ).find((note) => note.kind === "test")!.key;
-  expect(key("2026-12-28")).not.toBe(key("2026-12-29"));
+      semester({ classTests: [{ ...test, ...change }] }),
+      at(change.confirmedDate ?? "2026-12-27", "08:00"),
+    ).find((note) => note.key.startsWith("test-soon:"))!.key;
+  const keys = [
+    {},
+    { confirmedDate: "2026-12-29" },
+    { customStartTime: "11:40", customEndTime: "12:10" },
+    { room: "Room 302" },
+  ].map(key);
+  expect(new Set(keys).size).toBe(4);
+  expect(key({ topics: "Sampling" })).toBe(keys[0]);
+});
+
+it("leaves out what happened before a student joined", () => {
+  const data = semester({
+    classTests: [
+      { ...test, id: "over", confirmedDate: "2026-12-26" },
+      { ...test, confirmedDate: "2026-12-28" },
+    ],
+  });
+  data.semester.finalsPublishedAt = "2026-12-26T06:00:00.000Z";
+  const now = at("2026-12-27", "12:00");
+  const keys = (joined?: number) =>
+    feed(data, now, { joined }).map(({ key }) => key.split(":")[0]);
+  expect(keys()).toEqual(["test-soon", "published", "test-done", "class"]);
+  // The test of tomorrow is still to come.
+  expect(keys(at("2026-12-27", "11:00"))).toEqual(["test-soon"]);
 });
 
 it("keeps tests and classes hidden until they are published", () => {

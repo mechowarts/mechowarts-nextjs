@@ -41,6 +41,7 @@ import { groupsOverlap, labLabels } from "@/lib/schedule/groups";
 import { entryTimes } from "@/lib/schedule/routine";
 import { cn } from "@/lib/utils";
 import TeacherAvatar from "./teacher-avatar";
+import TeacherNames from "./teacher-names";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import WeekPicker from "./week-picker";
 
@@ -58,8 +59,8 @@ function measureCorner(corner: HTMLDivElement | null) {
   return () => observer.disconnect();
 }
 
-/** Opens on today when the week, month or semester doesn't fit the screen. */
-function revealToday(node: HTMLElement | null) {
+/** Opens on a day, or a changed class, when not everything fits the screen. */
+function reveal(node: HTMLElement | null) {
   const viewport = node?.closest<HTMLElement>(
     '[data-slot="scroll-area-viewport"]',
   );
@@ -142,7 +143,7 @@ export default function RoutineGrid({
   /** `from` is what was pressed, so that the keyboard can go back to it. */
   onEdit?: (entry: RoutineGridEntry, from?: HTMLElement | null) => void;
   onAdd?: (day: ScheduleDayName, firstPeriod: number) => void;
-  /** Brings back a class that was called off. */
+  /** Brings back a class that was called off or moved away. */
   onRestore?: (change: string) => void;
 }) {
   const [detail, setDetail] = useState<RoutineGridEntry | null>(null);
@@ -271,7 +272,8 @@ export default function RoutineGrid({
     ) : null;
   }
   /** Whole names where there is room for them, else as much as fits. */
-  function teacherLine(entry: RoutineGridEntry, roomy: boolean) {
+  function teacherLine(entry: RoutineGridEntry, roomy: boolean, half: boolean) {
+    const { photos, letters } = courseInfo[entry.courseId] ?? {};
     return (
       <span
         title={entry.teacherName}
@@ -281,14 +283,32 @@ export default function RoutineGrid({
         )}
       >
         {entry.teacherName.split(" / ").map((name, index) => (
-          <span key={index} className="flex min-w-0 items-center gap-1">
+          <span
+            key={index}
+            // Half a day is just as wide as a surname, so the name goes on
+            // below the picture there.
+            className={
+              half
+                ? "break-words"
+                : cn(
+                    "flex items-center gap-1",
+                    // Half of three letters says nothing.
+                    letters?.[name] && view !== "day" ? "shrink-0" : "min-w-0",
+                  )
+            }
+          >
             <TeacherAvatar
               size="xs"
               name={name}
-              photo={courseInfo[entry.courseId]?.photos[name]}
+              photo={photos?.[name]}
+              className={half ? "mr-1 inline-flex align-middle" : undefined}
             />
-            <span className={roomy ? "min-w-0 wrap-anywhere" : "truncate"}>
-              {name}
+            <span
+              className={
+                half ? undefined : roomy ? "min-w-0 wrap-anywhere" : "truncate"
+              }
+            >
+              {(view !== "day" && letters?.[name]) || name}
             </span>
           </span>
         ))}
@@ -341,6 +361,9 @@ export default function RoutineGrid({
       slot.period < 0 ? "48px" : "minmax(96px,1fr)",
     ),
   ].join(" ");
+  // Whoever comes for a change of this day finds it, also late in the day.
+  const news =
+    view === "day" && entries.find((e) => e.changed || e.cancelled)?.key;
   /** One box of the grid. `place` is where it goes, unless it has no period. */
   function renderEntry(entry: RoutineGridEntry, place?: CSSProperties) {
     const { cancelled } = entry;
@@ -351,6 +374,7 @@ export default function RoutineGrid({
     return (
       <div
         key={entry.key}
+        ref={entry.key === news ? reveal : undefined}
         style={place}
         {...(cancelled || !entry.firstPeriod ? {} : draggable(entry))}
         className={cn(
@@ -374,7 +398,13 @@ export default function RoutineGrid({
             entry.day +
             " " +
             (entry.startTime ? slotLabel(entry) : "P" + entry.firstPeriod) +
-            (cancelled ? ", cancelled" : "")
+            (entry.movedTo
+              ? ", moved to " + entry.movedTo
+              : cancelled
+                ? ", cancelled"
+                : entry.changed
+                  ? ", " + entry.changed
+                  : "")
           }
           className="hover:ring-primary/40 focus-visible:ring-primary absolute inset-0 z-10 cursor-pointer outline-none ring-inset group-[[draggable=true]]:cursor-grab hover:ring-1 focus-visible:ring-2"
           onClick={(e) => openEntry(entry, e.currentTarget)}
@@ -412,7 +442,14 @@ export default function RoutineGrid({
               />
             )}
           </div>
-          {cancelled && <strong>Cancelled</strong>}
+          {cancelled && (
+            <strong>
+              {entry.movedTo ? "Moved to " + entry.movedTo : "Cancelled"}
+            </strong>
+          )}
+          {entry.changed && (
+            <strong className="text-foreground">{entry.changed}</strong>
+          )}
           <p
             title={entry.courseTitle}
             className={cn(
@@ -431,7 +468,7 @@ export default function RoutineGrid({
               {formatTimeRange(start, end)}
             </p>
           )}
-          {!cancelled && teacherLine(entry, roomy)}
+          {!cancelled && teacherLine(entry, roomy, half)}
           {entry.labGroup && (
             <p className="font-medium">{labLabels[entry.labGroup]}</p>
           )}
@@ -445,11 +482,6 @@ export default function RoutineGrid({
           )}
           {entry.kind === "test" && entry.topics ? (
             <p className="text-muted-foreground line-clamp-2">{entry.topics}</p>
-          ) : null}
-          {entry.source === "calendar" ? (
-            <span className="font-semibold opacity-80">
-              Changed for this week
-            </span>
           ) : null}
         </div>
       </div>
@@ -494,7 +526,7 @@ export default function RoutineGrid({
                   return (
                     <div
                       key={date}
-                      ref={today === date ? revealToday : undefined}
+                      ref={today === date ? reveal : undefined}
                       {...target(date)}
                       className={cn(
                         "data-over:ring-primary flex min-h-24 flex-col gap-1 border-r border-b p-1 data-over:ring-2 data-over:ring-inset",
@@ -548,11 +580,17 @@ export default function RoutineGrid({
                             {item.labFinal && "Lab final · "}
                             {item.cancelled ? (
                               <>
-                                Cancelled · <s>{item.courseCode}</s>
+                                {item.movedTo ? "Moved" : "Cancelled"} ·{" "}
+                                <s>{item.courseCode}</s>
                               </>
                             ) : (
                               <>
                                 {item.courseCode} {creditLabel(item)}
+                                {item.changed && (
+                                  <span className="block text-sm">
+                                    {item.changed}
+                                  </span>
+                                )}
                               </>
                             )}
                           </button>
@@ -595,7 +633,8 @@ export default function RoutineGrid({
               return (
                 <div
                   key={day}
-                  ref={isToday ? revealToday : undefined}
+                  // The arrows keep the weekday, so a phone keeps its place.
+                  ref={date === (anchor ?? today) ? reveal : undefined}
                   {...(drag && "vacation" in drag ? target(date) : {})}
                   style={{ gridColumn: "span 2" }}
                   className={cn(
@@ -734,6 +773,12 @@ export default function RoutineGrid({
         >
           <DialogContent
             className="gap-4 sm:max-w-lg"
+            // Else a phone opens its keyboard for the first field.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              if (event.currentTarget instanceof HTMLElement)
+                event.currentTarget.focus();
+            }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               from.current?.focus();
@@ -762,7 +807,9 @@ export default function RoutineGrid({
             {detail.cancelled && (
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-base">
-                  This class was cancelled. It does not count for attendance.
+                  {detail.movedTo
+                    ? `This class was moved to ${detail.movedTo}.`
+                    : "This class was cancelled. It does not count for attendance."}
                 </p>
                 {onRestore && (
                   <Button
@@ -772,13 +819,22 @@ export default function RoutineGrid({
                       setDetail(null);
                     }}
                   >
-                    Bring it back
+                    {detail.movedTo ? "Move it back" : "Bring it back"}
                   </Button>
                 )}
               </div>
             )}
+            {detail.changed && (
+              <p className="text-base font-semibold">{detail.changed}</p>
+            )}
             <div className="min-w-0 space-y-1 text-sm">
-              {teacherLine(detail, true)}
+              <TeacherNames
+                teachers={detail.teacherName.split(" / ").map((name) => ({
+                  teacherName: name,
+                  photo: courseInfo[detail.courseId]?.photos[name],
+                }))}
+                className="text-ink"
+              />
               {detail.topics && <p className="break-words">{detail.topics}</p>}
             </div>
             {today && courseInfo[detail.courseId] && (

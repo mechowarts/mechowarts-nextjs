@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, Bell, ChevronRight } from "lucide-react";
+import { ArrowLeft, Bell, ChevronRight, Undo2 } from "lucide-react";
 import ResultEntry from "@/components/schedule/result-entry";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,25 +43,37 @@ function Menu({ onNavigate }: { onNavigate: (href: string) => void }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [marksFor, setMarksFor] = useState<Note | null>(null);
   const push = usePushSettings();
-  const { data, isError, isFetching, refetch, on, change, clear, saved } =
-    useNotifications({
-      menuOpen: open,
-      openMenu: () => toggle(true),
-      onOpen: (href) => {
-        setOpen(false);
-        onNavigate(href);
-      },
-      addMarks: (note) => {
-        setOpen(false);
-        setMarksFor(note);
-      },
-    });
+  const {
+    data,
+    isError,
+    isFetching,
+    refetch,
+    on,
+    change,
+    clear,
+    cleared,
+    setCleared,
+    undo,
+    saved,
+  } = useNotifications({
+    menuOpen: open,
+    openMenu: () => toggle(true),
+    onOpen: (href) => {
+      setOpen(false);
+      onNavigate(href);
+    },
+    addMarks: (note) => {
+      setOpen(false);
+      setMarksFor(note);
+    },
+  });
   const notes = data?.notes ?? [];
   const unread = notes.filter((note) => !note.read);
   const listed = unreadOnly ? unread : notes;
 
   function toggle(next: boolean) {
     setOpen(next);
+    setCleared([]);
     if (!next) return;
     setSettingsOpen(false);
     void refetch();
@@ -205,8 +217,9 @@ function Menu({ onNavigate }: { onNavigate: (href: string) => void }) {
                       : "Nothing new"}
                   </p>
                   <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                    Finished classes, class tests, new messages and published
-                    schedules appear here.
+                    Here you find finished and changed classes, class tests,
+                    exams, messages, lessons to go over again, badges, and
+                    answers about your notes and reports.
                   </p>
                 </>
               ) : isError && !isFetching ? (
@@ -230,6 +243,25 @@ function Menu({ onNavigate }: { onNavigate: (href: string) => void }) {
                   <Skeleton className="h-4 w-1/2" />
                 </div>
               )}
+            </div>
+          )}
+        </div>
+        {/* Below the list, so that nothing moves under the pointer. */}
+        <div role="status" className="shrink-0">
+          {!!cleared.length && (
+            <div className="border-line flex min-h-12 items-center justify-between gap-2 border-t px-4 text-sm">
+              {cleared.length === 1
+                ? "Notification cleared"
+                : cleared.length + " notifications cleared"}
+              <Button
+                variant="ghost"
+                size="xs"
+                className="text-action -mr-2"
+                onClick={() => void undo()}
+              >
+                <Undo2 />
+                Undo
+              </Button>
             </div>
           )}
         </div>

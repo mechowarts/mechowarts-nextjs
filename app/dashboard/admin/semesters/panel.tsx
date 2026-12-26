@@ -11,6 +11,7 @@ import { getScheduleAccess } from "@/lib/schedule/access";
 import { todayInDhaka } from "@/lib/schedule/dates";
 import { getSchedulePageContext } from "@/lib/schedule/page-data";
 import { loadSemesterData } from "@/lib/schedule/queries";
+import { semesterSteps } from "@/lib/schedule/semester-rules";
 import SchedulePickers from "@/components/schedule/schedule-pickers";
 import NewSemesterButton from "@/components/schedule/new-semester-button";
 import SemesterSetup from "@/components/schedule/semester-setup";
@@ -77,6 +78,10 @@ export default async function SemesterPage({
     data && active && active.id !== data.semester.id
       ? await loadSemesterData(active, null, true)
       : null;
+  const next =
+    data?.semester.state === "draft"
+      ? semesterSteps(data).find(({ done }) => !done)?.key
+      : undefined;
   const query = new URLSearchParams({
     series: selectedSeries,
     semester: data?.semester.id ?? "",
@@ -127,7 +132,12 @@ export default async function SemesterPage({
           directory={directory}
           catalog={catalog}
         >
-          <Button asChild variant="outline">
+          <Button
+            asChild
+            variant={
+              next === "timetable" || next === "publish" ? "default" : "outline"
+            }
+          >
             <Link href={"/dashboard/schedule/exam-schedule?" + query}>
               Open timetable
             </Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type DragEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { CalendarPlus, ClipboardList, GraduationCap, Send } from "lucide-react";
 import Choice from "@/components/shared/choice";
 import { ToolbarActions } from "@/components/shared/toolbar";
@@ -8,6 +8,7 @@ import {
   classTestIssue,
   chronologicalTests,
   missingTests,
+  savedTest,
 } from "@/lib/schedule/class-tests";
 import { routineEntryStyle } from "./routine-entry-style";
 import { CourseSlot, EmptySlot } from "./empty-slot";
@@ -46,6 +47,7 @@ import type {
   ScheduleDayName,
   SemesterData,
 } from "@/lib/schedule/types";
+import { shortName } from "@/lib/schedule/teachers";
 import { cn } from "@/lib/utils";
 import ActionError from "./action-error";
 import EmptyBoard from "./empty-board";
@@ -169,9 +171,14 @@ export default function ExamTableView({
   const [drag, setDrag] = useState<DragItem | null>(null);
   const [over, setOver] = useState<string>();
   const [addedWeeks, setAddedWeeks] = useState<string[]>([]);
-  const action = useScheduleAction();
+  const action = useScheduleAction(String(data.semester.version));
   const testBoard = !finalsBoard;
   const [startWeek, setStartWeek] = useState<string>();
+  const grid = useRef<HTMLDivElement>(null);
+  /** The week that somebody chose is the first one they see. */
+  const toStart = () => {
+    if (grid.current) grid.current.scrollLeft = 0;
+  };
   const examStartKey = `mechowarts:schedule:start-week:final:${data.semester.id}`;
   const examStart = useStoredPreference(examStartKey);
   function publishTests() {
@@ -353,7 +360,8 @@ export default function ExamTableView({
   function canDrop(item: DragItem, column: ExamWeekColumn, day: ExamTableDay) {
     const key = cellKey(column.week, day);
     if (item.kind === "final") return !finalsByCell.has(key);
-    if (testsByCell.has(key)) return false;
+    if (testsByCell.get(key)?.some((test) => test.state !== "cancelled"))
+      return false;
     if (item.test.state === "cancelled" || !isSchoolDay(day)) return false;
     if (item.test.state === "planned") return column.number !== null;
     return true;
@@ -398,25 +406,14 @@ export default function ExamTableView({
     }
     void action.run(() =>
       saveClassTestAction({
-        id: test.id,
+        ...savedTest(test),
         semesterId: data.semester.id,
         seriesCode: data.semester.seriesCode,
-        courseId: test.courseId,
-        teacherAssignmentId: test.teacherAssignmentId,
         plannedWeek: column.number ?? test.plannedWeek ?? null,
         plannedDay: isSchoolDay(day) ? day : null,
         state: "confirmed",
         confirmedDate: targetDate,
-        timeMode: test.customStartTime ? "custom" : "period",
-        periodStart: test.periodStart,
-        periodCount: test.periodCount,
-        customStartTime: test.customStartTime,
-        customEndTime: test.customEndTime,
-        room: test.room,
-        topicKeys: test.topicKeys ?? [],
-        slideCount: test.slideCount ?? null,
-        slideIds: test.slideIds,
-        cancellationNotice: test.cancellationNotice,
+        cancellationNotice: null,
         expectedVersion: data.semester.version,
       }),
     );
@@ -466,11 +463,15 @@ export default function ExamTableView({
   function renderTestChip(test: ClassTestView) {
     const course = courses.get(test.courseId);
     const code = course?.code ?? "Course";
-    const teacher = teachers.get(test.teacherAssignmentId) ?? "Teacher not set";
+    const cancelled = test.state === "cancelled";
+    const assigned = course?.teachers.find(
+      (t) => t.id === test.teacherAssignmentId,
+    );
+    const teacher = assigned?.teacherName ?? "Teacher not set";
     const title = [
       code,
       course?.title,
-      "Class test " + test.slotNumber,
+      cancelled ? "Cancelled" : "Class test " + test.slotNumber,
       teacher,
       classTestShortTime(test),
       test.room,
@@ -479,7 +480,7 @@ export default function ExamTableView({
     ]
       .filter(Boolean)
       .join(" · ");
-    const draggable = !onView && test.state !== "cancelled" && !action.pending;
+    const draggable = !onView && !cancelled && !action.pending;
     return (
       <button
         key={test.id}
@@ -499,27 +500,30 @@ export default function ExamTableView({
         }}
         className={cn(
           routineEntryStyle,
-          "border-warning bg-warning-surface",
+          cancelled
+            ? "border-line bg-card text-muted-foreground"
+            : "border-warning bg-warning-surface",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >
         <span className="flex w-full items-center gap-1">
-          <span className="min-w-0 flex-1 truncate font-semibold">{code}</span>
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate font-semibold",
+              cancelled && "line-through",
+            )}
+          >
+            {code}
+          </span>
           <span className="shrink-0 text-sm font-semibold">
-            CT {test.slotNumber}
+            {cancelled ? "Cancelled" : "CT " + test.slotNumber}
           </span>
         </span>
         <span className="text-muted-foreground flex max-w-full items-center gap-1 text-sm">
-          <TeacherAvatar
-            size="xs"
-            name={teacher}
-            photo={
-              course?.teachers.find((t) => t.id === test.teacherAssignmentId)
-                ?.photo
-            }
-          />
+          <TeacherAvatar size="xs" name={teacher} photo={assigned?.photo} />
           <span className="truncate">
-            {teacher} · {classTestShortTime(test)}
+            {assigned ? shortName(assigned) : teacher} ·{" "}
+            {classTestShortTime(test)}
           </span>
         </span>
         {noteLine("test", test.id)}
@@ -613,7 +617,10 @@ export default function ExamTableView({
               "From " + column.label + " · " + column.range,
             ])}
             className="max-sm:max-w-50"
-            onChange={(value) => savePreference(examStartKey, value)}
+            onChange={(value) => {
+              savePreference(examStartKey, value);
+              toStart();
+            }}
           />
           {!onView && (
             <Button
@@ -643,7 +650,10 @@ export default function ExamTableView({
                 "From " +
                   (column.number === null ? column.range : column.label),
               ])}
-              onChange={setStartWeek}
+              onChange={(value) => {
+                setStartWeek(value);
+                toStart();
+              }}
             />
           )}
           {!onView && !data.semester.testsPublishedAt && (
@@ -700,6 +710,7 @@ export default function ExamTableView({
             </div>
           )}
           <div
+            ref={grid}
             className={cn(
               "bg-card overflow-auto",
               board ? "min-h-0 flex-1" : "rounded-xl border",
@@ -762,7 +773,7 @@ export default function ExamTableView({
                           !onView &&
                           column.number !== null &&
                           schoolDay &&
-                          !items.length;
+                          items.every((test) => test.state === "cancelled");
                         const dragProps = dragTarget("test", column, day);
                         const overNow = over === "test:" + key;
                         return (
@@ -790,6 +801,7 @@ export default function ExamTableView({
                                     " " +
                                     column.label
                                   }
+                                  below={!!items.length}
                                   disabled={action.pending}
                                   onChoose={(choice) =>
                                     scheduleTest(choice, column.number!)
@@ -821,6 +833,7 @@ export default function ExamTableView({
             </h2>
           )}
           <div
+            ref={finalsBoard ? grid : undefined}
             className={cn(
               "bg-card overflow-auto",
               board ? "min-h-0 flex-1" : "rounded-xl border",

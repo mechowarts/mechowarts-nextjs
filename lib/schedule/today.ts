@@ -39,6 +39,8 @@ export function planToday({
   next,
   questions,
   learnAt = courseHref,
+  asked,
+  over,
   now,
 }: {
   data: SemesterData | null;
@@ -49,6 +51,10 @@ export function planToday({
   questions?: ReadonlyMap<string, number>;
   /** Where a topic can be learned. */
   learnAt?: (course: Course, topicKey: string) => string;
+  /** Past class tests asked about a topic, so it comes before the others. */
+  asked?: (course: Course, topicKey: string) => boolean;
+  /** The semester that ended, when the next one has not started. */
+  over?: string;
   now: number;
 }): TodayPlan {
   const today = todayInDhaka(new Date(now));
@@ -59,6 +65,14 @@ export function planToday({
     link: null,
     until: midnight,
   };
+  if (!data && over)
+    return {
+      ...plan,
+      title: `Semester ${over} is over`,
+      detail:
+        "Your classes and topics will appear here when the next one starts.",
+      button: { label: "Add your results", href: "/dashboard/semesters" },
+    };
   if (!data)
     return {
       ...plan,
@@ -71,7 +85,7 @@ export function planToday({
   if (test)
     return {
       ...plan,
-      ...planTest(test, learned, today, now, learnAt, questions),
+      ...planTest(test, learned, today, now, learnAt, asked, questions),
     };
 
   const upcoming = nextItem(agenda, next, today, now);
@@ -155,6 +169,7 @@ function planTest(
   today: string,
   now: number,
   learnAt: (course: Course, topicKey: string) => string,
+  asked?: (course: Course, topicKey: string) => boolean,
   questions?: ReadonlyMap<string, number>,
 ) {
   const { course, date, time } = test;
@@ -219,8 +234,9 @@ function planTest(
   const ready = `${done} of ${total} ${done === 1 || total === 1 ? "topic is" : "topics are"} ready.`;
   const days = daysBetween(today, date);
   const rest = left.length === 1 ? "the last one" : "the other " + left.length;
+  const nearest = left.find(({ key }) => asked?.(course, key)) ?? left[0];
   // The last topic of a syllabus sentence keeps its full stop.
-  const topic = left[0].text.replace(/\.$/, "");
+  const topic = nearest.text.replace(/\.$/, "");
   const short = topic.length <= LONGEST_BUTTON_TOPIC;
   const bare =
     topic.length <= LONGEST_BARE_TOPIC && topic.split(" ").length < 3;
@@ -243,7 +259,7 @@ function planTest(
         "Study " +
         (short ? topic : "the next topic") +
         (bare ? " in " + course.code : ""),
-      href: learnAt(course, left[0].key),
+      href: learnAt(course, nearest.key),
     },
     link: { ...focus, href: focus.href + "?course=" + course.id },
     until,

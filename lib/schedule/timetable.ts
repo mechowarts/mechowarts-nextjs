@@ -37,6 +37,44 @@ export function weeklySlotAvailable(
   return slots.length < weeklyLimit(course);
 }
 
+/** Its first class has no group, so nobody knows which half needs the second. */
+export function waitsForGroup(
+  course: WeeklyCourse,
+  meetings: WeeklyMeetingView[],
+) {
+  const slots = meetings.filter((m) => m.courseId === course.id);
+  return (
+    splitLab(course) && slots.length === 1 && slots[0].labGroup === "pending"
+  );
+}
+
+/** The labs one half can have while the other half has this one. */
+export function labsBeside(meeting: WeeklyMeetingView, data: SemesterData) {
+  const labGroup =
+    meeting.labGroup === "first"
+      ? ("second" as const)
+      : meeting.labGroup === "second"
+        ? ("first" as const)
+        : null;
+  if (!labGroup) return null;
+  const { courses, weeklyMeetings: meetings, semester } = data;
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const labs = courses.filter((course) => {
+    if (course.type !== "lab" || !weeklySlotAvailable(course, meetings))
+      return false;
+    const needed = remainingLabGroup(
+      course,
+      meetings.filter((m) => m.courseId === course.id),
+    );
+    if (needed && needed !== labGroup) return false;
+    const here = { ...meeting, id: "", courseId: course.id, labGroup };
+    return !meetings.some((other) =>
+      meetingsConflict(here, other, byId, semester.targetTeachingWeeks),
+    );
+  });
+  return labs.length ? { labGroup, labs } : null;
+}
+
 function weeklyLimit(course: Pick<CourseView, "type" | "credits">) {
   if (course.type === "theory") return THEORY_PERIODS;
   if (alternatingLab(course)) return 1;
@@ -110,7 +148,7 @@ export function timetableIssue(data: SemesterData) {
     )
       issues.push(
         course.code +
-          " (one slot for all rolls or one per group and a switch week)",
+          " (one slot for all rolls, or one for each half and a swap week)",
       );
   }
   if (issues.length)

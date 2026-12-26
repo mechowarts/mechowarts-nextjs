@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Plus, Send } from "lucide-react";
+import { Check, Plus, Send } from "lucide-react";
 import { ToolbarActions } from "@/components/shared/toolbar";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,22 +40,31 @@ export default function ClassRoutineActions({
     firstPeriod?: number;
     from?: HTMLElement | null;
   } | null>(null);
-  const action = useScheduleAction();
+  const action = useScheduleAction(String(data.semester.version));
+  const [published, setPublished] = useState(false);
   return (
     <>
       <ToolbarActions>
-        {!data.semester.routinePublishedAt && (
+        {published && (
+          <p role="status" className="flex items-center gap-1.5 text-sm">
+            <Check aria-hidden className="text-action size-4" />
+            Published
+          </p>
+        )}
+        {!data.semester.routinePublishedAt && !published && (
           <Button
             variant="outline"
             disabled={action.pending}
             onClick={() =>
-              action.run(() =>
-                publishSectionAction({
-                  semesterId: data.semester.id,
-                  seriesCode,
-                  section: "routine",
-                  expectedVersion: data.semester.version,
-                }),
+              action.run(
+                () =>
+                  publishSectionAction({
+                    semesterId: data.semester.id,
+                    seriesCode,
+                    section: "routine",
+                    expectedVersion: data.semester.version,
+                  }),
+                () => setPublished(true),
               )
             }
           >

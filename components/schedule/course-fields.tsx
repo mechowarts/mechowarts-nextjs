@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { MOST_CREDITS } from "@/lib/schedule/semester-rules";
 import type { CourseView } from "@/lib/schedule/types";
 
 /** What the two kinds of courses are called, everywhere. */
@@ -47,7 +48,7 @@ export function CourseFields({
           type="number"
           min="0.01"
           step="0.01"
-          max="99.99"
+          max={MOST_CREDITS}
           defaultValue={course.credits ?? ""}
         />
       </div>

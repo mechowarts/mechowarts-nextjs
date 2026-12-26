@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { utcMilliseconds as at } from "@/lib/schedule/dates";
-import type {
-  CalendarChangeView,
-  LabGroup,
-  SemesterData,
-} from "@/lib/schedule/types";
 import { buildFeed } from "./feed";
 import type { News } from "./news";
 
@@ -149,115 +144,77 @@ it("tells whoever looks after things what waits for them", () => {
   });
 });
 
-describe("a class that changes", () => {
-  const change: CalendarChangeView = {
-    id: "c1",
-    action: "add",
-    targetDate: "2026-12-29",
-    weekStartDate: null,
-    originalDate: "2026-12-28",
-    replacesMeetingId: "mon",
-    weeklyMeetingId: null,
-    courseId: "signals",
-    teacherAssignmentId: "t1",
-    day: "Tue",
-    firstPeriod: 3,
-    periodCount: 1,
-    room: "Room 302",
-    createdAt: "2026-12-26T06:00:00.000Z",
-  };
-  const news = (
-    changes: Partial<CalendarChangeView>,
-    { roll = "2408001", labGroup = null as LabGroup | null } = {},
-  ) => {
-    const data = {
-      semester: {
-        id: "semester",
-        seriesCode: "24",
-        level: "2-2",
-        academicSession: "2025-2026",
-        firstTeachingDate: "2026-12-12",
-        targetTeachingWeeks: 13,
-        state: "active",
-        routinePublishedAt: "2026-11-01T00:00:00.000Z",
-        testsPublishedAt: null,
-        finalsPublishedAt: null,
-        version: 1,
+describe("news that was written down", () => {
+  const told = (row: object = {}, roll = "2408001") =>
+    buildFeed({
+      data: null,
+      roll,
+      chats: [],
+      news: {
+        told: [
+          {
+            id: "n1",
+            subject: "class:mon:2026-12-26",
+            title: "Signals class on Mon 28 Dec is cancelled",
+            body: "It was at 8:00 AM in Room 301.",
+            href: "/dashboard/schedule/class-routine?view=day&week=2026-12-28",
+            labGroup: null,
+            lastDay: "2026-12-28",
+            at: now - 1000,
+            ...row,
+          },
+        ],
       },
-      courses: [
-        {
-          id: "signals",
-          code: "EEE 2297",
-          title: "Signals",
-          type: "theory",
-          teachers: [{ id: "t1", teacherName: "Dr A" }],
-        },
-      ],
-      weeklyMeetings: [
-        {
-          id: "mon",
-          courseId: "signals",
-          teacherAssignmentId: "t1",
-          day: "Mon",
-          firstPeriod: 1,
-          periodCount: 1,
-          room: "Room 301",
-          labGroup,
-        },
-      ],
-      calendarChanges: [{ ...change, labGroup, ...changes }],
-      classTests: [],
-      finalExams: [],
-      results: [],
-    } as unknown as SemesterData;
-    return buildFeed({ data, roll, chats: [], states: new Map(), now }).filter(
-      ({ key }) => key.startsWith("change:"),
-    );
-  };
+      states: new Map(),
+      now,
+    });
 
-  it("says where a moved class went", () => {
-    expect(news({})).toMatchObject([
+  it("shows until its day is over, and only to the half it is for", () => {
+    expect(told()).toMatchObject([
       {
-        title: "Signals has moved",
-        body: "It is on Tue 29 Dec at 9:40 AM in Room 302, not on Mon 28 Dec at 8:00 AM.",
-        href: "/dashboard/schedule/class-routine?week=2026-12-26",
+        key: "news:n1",
+        kind: "schedule",
+        title: "Signals class on Mon 28 Dec is cancelled",
+        action: { type: "open", label: "See day" },
       },
     ]);
+    expect(told({ lastDay: "2026-12-27" })).toHaveLength(1);
+    expect(told({ lastDay: "2026-12-26" })).toEqual([]);
+    expect(told({ lastDay: null })).toHaveLength(1);
+    expect(told({ at: now - 14 * 86_400_000 })).toEqual([]);
+    expect(told({ labGroup: "second" })).toEqual([]);
+    expect(told({ labGroup: "second" }, "2408031")).toHaveLength(1);
   });
 
-  it("says what is new when only the room changed", () => {
-    expect(news({ targetDate: "2026-12-28", firstPeriod: 1 })).toMatchObject([
-      {
-        title: "Signals has changed",
-        body: "Mon 28 Dec at 8:00 AM in Room 302, with Dr A.",
-      },
+  it("tells the owner that their note is gone", () => {
+    expect(told({ subject: "note:n", lastDay: null })).toMatchObject([
+      { kind: "note", action: { label: "See your notes" } },
     ]);
   });
+});
 
-  it("tells about an extra and a cancelled class", () => {
-    expect(
-      news({ replacesMeetingId: null, originalDate: "2026-12-29" })[0].title,
-    ).toBe("Signals has an extra class");
-    expect(
-      news({
-        action: "remove",
-        replacesMeetingId: null,
-        originalDate: null,
-        targetDate: "2026-12-28",
-        weeklyMeetingId: "mon",
-      }),
-    ).toMatchObject([
-      {
-        title: "Signals is cancelled",
-        body: "There is no class on Mon 28 Dec at 8:00 AM.",
-      },
-    ]);
+it("tells somebody about a new role, also when they are new themselves", () => {
+  const roles = [
+    { role: "cr" as const, series: "24", at: now - 2000 },
+    { role: "cm" as const, series: "23", at: now - 3000 },
+  ];
+  const notes = buildFeed({
+    data: null,
+    roll: "2408001",
+    chats: [],
+    news: { roles },
+    states: new Map(),
+    joined: now - 1000,
+    now,
   });
-
-  it("is quiet about the other half, the past, and the time before the timetable", () => {
-    expect(news({}, { labGroup: "second" })).toEqual([]);
-    expect(news({}, { labGroup: "second", roll: "2408031" })).toHaveLength(1);
-    expect(news({ targetDate: "2026-12-26" })).toEqual([]);
-    expect(news({ createdAt: "2026-10-30T06:00:00.000Z" })).toEqual([]);
-  });
+  expect(notes).toMatchObject([
+    {
+      title: "You are now class representative of 24 Series",
+      href: "/dashboard/admin/semesters",
+    },
+    {
+      title: "You are now content manager of 23 Series",
+      href: "/dashboard/admin/questions",
+    },
+  ]);
 });

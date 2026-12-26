@@ -253,6 +253,13 @@
       "when": 1798256657274,
       "tag": "0035_championship_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798266169186,
+      "tag": "0036_schedule_news",
+      "breakpoints": true
     }
   ]
 }
