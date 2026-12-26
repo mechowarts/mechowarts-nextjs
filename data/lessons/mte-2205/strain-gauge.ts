@@ -319,7 +319,7 @@ const lesson: Lesson = {
         `$\\varepsilon = \\sigma/E = ${strain} \\times 10^{-3}$. Then $\\Delta R = ${r} \\times ${g} \\times ${strain} \\times 10^{-3} = ${Number(dr.toFixed(4))}$ Ω.`,
       ),
       number(
-        `Heat raises its resistance too, by the share $\\alpha = ${alpha} \\times 10^{-6}$ for each °C. The steel gets ${warm} °C warmer, without a new load. Which false strain shows up, in µm/m?`,
+        `A gauge with $G_f = ${g}$ sits on steel. Heat raises its resistance too, by the share $\\alpha = ${alpha} \\times 10^{-6}$ for each °C. The steel gets ${warm} °C warmer, without a new load. Which false strain shows up, in µm/m?`,
         (alpha * warm) / g,
         "µm/m",
         `$\\alpha\\Delta T = ${alpha * warm} \\times 10^{-6}$. The bridge reads it as strain, so divide by $G_f = ${g}$: ${Number(((alpha * warm) / g).toFixed(1))} µm/m.`,

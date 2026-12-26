@@ -48,6 +48,8 @@ export type CourseParams = {
   level?: string;
   course?: string;
   lesson?: string;
+  /** "1" when a finished lesson came back. */
+  again?: string;
 };
 
 export default async function CourseResourceView({
@@ -57,7 +59,7 @@ export default async function CourseResourceView({
   type: "theory" | "lab";
   searchParams: Promise<CourseParams>;
 }) {
-  const { series, level, course, lesson: lessonId } = await searchParams;
+  const { series, level, course, lesson: lessonId, again } = await searchParams;
   await preloadOwnSemesters(series);
   const access = await getDashboardAccess();
   if (!access) redirect("/dashboard");
@@ -172,6 +174,7 @@ export default async function CourseResourceView({
         <LessonView
           access={access}
           lesson={lesson}
+          again={again === "1"}
           back={base + "&course=" + encodeURIComponent(lesson.course)}
           backTo={openCourse.title}
         />

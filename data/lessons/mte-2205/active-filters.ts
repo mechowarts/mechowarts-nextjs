@@ -287,7 +287,7 @@ const lesson: Lesson = {
         `$R_i = \\frac{1}{2\\pi f_cC} = \\frac{1}{2\\pi \\times ${fc} \\times 10^{-8}} = ${Number(ri.toPrecision(4))}$ kΩ.`,
       ),
       number(
-        `The same filter has to amplify fast signals ${k} times. Which $R_f$ do you need, in kΩ?`,
+        `A high pass filter has $R_i$ = ${Number(ri.toPrecision(4))} kΩ and has to amplify fast signals ${k} times. Which $R_f$ do you need, in kΩ?`,
         k * ri,
         "kΩ",
         `$R_f = K R_i = ${k} \\times ${Number(ri.toPrecision(4))} = ${Number((k * ri).toPrecision(4))}$ kΩ.`,

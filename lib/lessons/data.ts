@@ -6,7 +6,7 @@ import { drawFormulas } from "@/lib/questions/formulas";
 import { gist } from "@/lib/questions/practice";
 import { openCourses } from "@/lib/questions/semester";
 import type { ScheduleAccess } from "@/lib/schedule/access";
-import { tasksOf } from "./check";
+import { tasksOf, twoOf } from "./check";
 import { shapesOf } from "./draw";
 import type {
   ReadyLesson,
@@ -18,9 +18,10 @@ import type {
 import { rounds } from "./op-amp";
 import { plays } from "./plays";
 import { randomFrom } from "./tasks";
+import { startOf } from "./timeline";
 import type { Stage } from "./types";
 
-const rollOf = (access: ScheduleAccess) =>
+export const rollOf = (access: ScheduleAccess) =>
   access.studentId.replace("student:", "");
 
 /** What a student has finished, by lesson. */
@@ -93,6 +94,7 @@ export function readyLesson(
     track: {
       // The name changes with the recording, so nobody hears an old one.
       src: `/lessons/${id}.mp3?v=${track.sounds}`,
+      begin: 0,
       seconds: track.seconds,
       lines: track.lines,
     },
@@ -163,6 +165,28 @@ export function readyLesson(
             ask: draw(ask),
             hint: draw(hint),
           })),
+  };
+}
+
+/** What is needed to go over a lesson again: its end, and two questions. */
+export function readyReview(
+  lesson: RecordedLesson,
+  seed?: number,
+): ReadyLesson {
+  const all = readyLesson(lesson, seed);
+  const { scenes, track, practice, viva } = all;
+  const [short] = scenes.slice(all.recap);
+  // The short version is the last scene, so the voice stops by itself after it.
+  const lines = track.lines.slice(-short.lines.length);
+  return {
+    ...all,
+    recap: 0,
+    scenes: [short],
+    track: { ...track, begin: startOf(lines, 0), lines },
+    practice: twoOf(practice, all.seed),
+    viva: practice.length ? [] : twoOf(viva, all.seed),
+    written: [],
+    goals: [],
   };
 }
 

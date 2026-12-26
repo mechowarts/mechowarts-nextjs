@@ -453,14 +453,14 @@ const lesson: Lesson = {
         `$h$ has moved in by ${over}. The area is $${high} \\times ${tall} \\times ${over} = ${high * tall * over}$.`,
       ),
       number(
-        "What is the highest value of the same $y$? " +
+        "What is the highest value of $y = x * h$? " +
           `($x$ is ${high} high from 0 to ${b}, $h$ is ${tall} high from 0 to ${a}.)`,
         high * tall * a,
         "",
         `When $h$ lies completely inside $x$, the overlap is ${a} long: $${high} \\times ${tall} \\times ${a} = ${high * tall * a}$.`,
       ),
       number(
-        `And how big is it at $t = ${from}$? ($x$ is ${high} high from 0 to ${b}, $h$ is ${tall} high from 0 to ${a}.)`,
+        `How big is $y = x * h$ at $t = ${from}$? ($x$ is ${high} high from 0 to ${b}, $h$ is ${tall} high from 0 to ${a}.)`,
         high * tall * (a - 1),
         "",
         `$h$ covers the time from $${from} - ${a} = ${from - a}$ to ${from}. Only ${from - a} to ${b} is common, so $${high} \\times ${tall} \\times ${a - 1} = ${high * tall * (a - 1)}$.`,

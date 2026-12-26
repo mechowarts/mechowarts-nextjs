@@ -93,7 +93,7 @@ Short narrated lessons on the course pages, one for each topic of the syllabus, 
   - [x] Lessons for the five theory courses, on their pages (AC-4 to AC-6, AC-11)
   - [x] Lessons for the four sessionals, with a viva (AC-10)
   - [ ] A student reads the lessons of each course before its first class test
-  - [ ] Bring back finished lessons after a few days
+  - [x] Bring back finished lessons after a few days (AC-12)
 - [ ] Verify it: `/check verify Lessons`
 - [ ] Test it: `/test Lessons`
       Spec [0006](../specs/0006-lessons/index.md)

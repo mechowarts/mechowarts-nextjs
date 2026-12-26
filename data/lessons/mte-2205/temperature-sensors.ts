@@ -361,7 +361,7 @@ const lesson: Lesson = {
         0.5,
       ),
       number(
-        `The same sensor now shows ${known} Ω. How hot is it, in °C?`,
+        `A platinum sensor has 100 Ω at 0 °C and $\\alpha = 0.0039$ for each °C. It shows ${known} Ω. How hot is it, in °C?`,
         back,
         "°C",
         `$\\alpha T = ${known}/100 - 1 = ${Number((known / 100 - 1).toFixed(2))}$. Divided by 0.0039 this is ${back.toFixed(1)} °C.`,

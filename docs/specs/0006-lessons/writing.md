@@ -66,7 +66,7 @@ Formulas use KaTeX between dollar signs in `text`, tables, lists and questions. 
 - `because` and `why` explain. They don't repeat that it was right.
 - `number`: choose the numbers from lists that give tidy results. Say in the question how to round, if it matters, and which unit to answer in. Two percent off is still right.
 - `order` for a method or a process with one clear order. `sort` for telling two or three things apart.
-- Give a question everything it needs. Tasks may follow on from each other, but each has to say what it uses.
+- Give a question everything it needs. Tasks may follow on from each other, but each has to say what it uses. When the lesson comes back, two of them are asked without the others, so "the same motor" is not enough.
 - The marks in a `written` guide are those a real paper gives it.
 
 ## Something to play with

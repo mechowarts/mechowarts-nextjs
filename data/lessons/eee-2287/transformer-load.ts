@@ -295,7 +295,7 @@ const lesson: Lesson = {
         `$I_2' = ${k * small} \\times 200/${k * 200} = ${small}$ A.`,
       ),
       number(
-        `Its load has a power factor of 0.8 lagging, so $I_2'$ is ${small} A at 0.8. The no load current has ${more} A in step with the voltage and ${lag} A lagging by 90°. How big is $I_1$?`,
+        `The load of a transformer has a power factor of 0.8 lagging, so $I_2'$ is ${small} A at 0.8. The no load current has ${more} A in step with the voltage and ${lag} A lagging by 90°. How big is $I_1$?`,
         total,
         "A",
         `In step: $${small} \\times 0.8 + ${more} = ${tidy(step)}$. Lagging: $${small} \\times 0.6 + ${lag} = ${tidy(behind)}$. $I_1 = \\sqrt{${tidy(step)}^2 + ${tidy(behind)}^2} = ${tidy(total, 2)}$ A.`,

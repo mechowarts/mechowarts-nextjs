@@ -345,7 +345,7 @@ const lesson: Lesson = {
         `$I_f = 250/${field} = ${250 / field}$ A, so $I_a = ${amps} - ${250 / field} = ${ia}$ A.`,
       ),
       number(
-        `Its armature resistance is ${ra} Ω. How big is the back EMF?`,
+        `A shunt motor on 250 V has an armature current of ${ia} A and an armature resistance of ${ra} Ω. How big is the back EMF?`,
         eb,
         "V",
         `$E_b = 250 - ${ia} \\times ${ra} = ${Number(eb.toFixed(2))}$ V.`,

@@ -339,7 +339,7 @@ const lesson: Lesson = {
         `$\\pi \\times ${Dp} \\times ${t} \\times ${TS} = ${base.toFixed(0)}$ N, times $(${DR.toFixed(3)} - 0.7)$ gives ${(force / 1000).toFixed(1)} kN.`,
       ),
       number(
-        `The same blank of ${Db} mm and cup of ${Dp} mm, ${t} mm thick. The yield strength is ${Y} N/mm², and the radius of the die edge ${R} mm. Find the holder force.`,
+        `A blank of ${Db} mm becomes a cup of ${Dp} mm. The sheet is ${t} mm thick, its yield strength is ${Y} N/mm², and the radius of the die edge ${R} mm. Find the holder force.`,
         hold / 1000,
         "kN",
         `$D = ${Dp} + 2.2 \\times ${t} + 2 \\times ${R} = ${ring.toFixed(1)}$ mm. $F_h = 0.015 \\times ${Y}\\pi(${Db}^2 - ${ring.toFixed(1)}^2) = ${hold.toFixed(0)}$ N.`,

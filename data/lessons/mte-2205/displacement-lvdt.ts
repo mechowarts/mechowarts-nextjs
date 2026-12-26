@@ -394,7 +394,7 @@ const lesson: Lesson = {
         `The LVDT alone gives $${out}/${move} = ${Number(s.toFixed(2))}$ mV/mm. Times ${gain} this is ${Number(total.toFixed(3))} V/mm.`,
       ),
       number(
-        `Its voltmeter has 100 divisions for 5 V, and you can read a fifth of a division. The total sensitivity is ${Number(total.toFixed(3))} V/mm. What is the resolution in µm?`,
+        `The voltmeter of an LVDT has 100 divisions for 5 V, and you can read a fifth of a division. The total sensitivity is ${Number(total.toFixed(3))} V/mm. What is the resolution in µm?`,
         10 / Number(total.toFixed(3)),
         "µm",
         `One division is 50 mV, so you can read 10 mV. Then $0.01/${Number(total.toFixed(3))}$ mm $= ${Number((10 / Number(total.toFixed(3))).toFixed(2))}$ µm.`,

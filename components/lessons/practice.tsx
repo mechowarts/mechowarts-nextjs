@@ -34,7 +34,10 @@ export default function Practice({
 
   if (at === undefined)
     return (
-      <p className="text-section">All {tasks.length} questions are right.</p>
+      <p className="text-section">
+        {tasks.length === 2 ? "Both" : "All " + tasks.length} questions are
+        right.
+      </p>
     );
   return (
     <section aria-label="Practice questions" className="grid grid-cols-1 gap-4">

@@ -411,7 +411,7 @@ const lesson: Lesson = {
         `$E_b$ falls from ${eb} V to $${lower} - ${amps * ra} = ${lower - amps * ra}$ V. So $N = 1000 \\times ${lower - amps * ra}/${eb} = ${tidy(rpm, 0)}$ rpm.`,
       ),
       number(
-        `Back at 240 V, the flux of a motor is brought down to ${flux} of its value. Its back EMF stays about the same. It turned at 1200 rpm. How fast is it now?`,
+        `At 240 V, the flux of a motor is brought down to ${flux} of its value. Its back EMF stays about the same. It turned at 1200 rpm. How fast is it now?`,
         1200 / flux,
         "rpm",
         `$N \\propto E_b/\\Phi$, so $1200/${flux} = ${tidy(1200 / flux, 0)}$ rpm. For the same torque it now takes $1/${flux}$ times the current.`,

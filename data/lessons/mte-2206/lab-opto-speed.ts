@@ -298,7 +298,7 @@ const lesson: Lesson = {
         `${n1} turns in one second are $${n1} \\times 60 = ${n1 * 60}$ rev/min.`,
       ),
       number(
-        `At a low voltage you count ${minute} pulses in one minute. How many turns per second is that?`,
+        `The disc has one slot. At a low voltage you count ${minute} pulses in one minute. How many turns per second is that?`,
         minute / 60,
         "rev/s",
         `$${minute} / 60 = ${minute / 60}$ rev/s.`,

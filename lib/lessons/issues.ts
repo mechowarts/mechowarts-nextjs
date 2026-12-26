@@ -119,8 +119,9 @@ export function issuesOf(lesson: Lesson): string[] {
         found.push(`the syllabus has no topic ${topic}`);
   }
   if (!lesson.topics.length) found.push("no topics");
-  if (!scenes.some(({ id }) => id === lesson.recap))
-    found.push("no scene to remember it by");
+  // Going over it again plays from there to the end of the file.
+  if (scenes.at(-1)?.id !== lesson.recap)
+    found.push("the last scene has to be the one to remember it by");
 
   const lines = scenes.flatMap((scene) => scene.lines);
   const words = lines.reduce(

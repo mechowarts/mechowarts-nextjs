@@ -359,7 +359,7 @@ const lesson: Lesson = {
         `$\\frac{R_2}{R_1}\\left(1 + \\frac{2R_3}{R_4}\\right) = ${n} \\times \\left(1 + \\frac{${2 * r3}}{${r4}}\\right) = ${n * first}$.`,
       ),
       number(
-        `The same amplifier gets a difference of ${mv} mV. How big is its output, in mV?`,
+        `An instrumentation amplifier has a gain of ${n * first} and gets a difference of ${mv} mV. How big is its output, in mV?`,
         n * first * mv,
         "mV",
         `$${n * first} \\times ${mv} = ${n * first * mv}$ mV.`,

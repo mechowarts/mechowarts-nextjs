@@ -1,14 +1,18 @@
 import { Check, ChevronDown } from "lucide-react";
 import ListRow from "@/components/shared/list-row";
 import { chapters } from "@/data/lessons/chapters";
-import { loadSteps } from "@/lib/lessons/data";
+import { loadSteps, rollOf } from "@/lib/lessons/data";
 import {
   lessonsOf,
   STEPS,
   type RecordedLesson,
   type Step,
 } from "@/lib/lessons/lessons";
+import { dueLessons } from "@/lib/lessons/reviews";
 import type { ScheduleAccess } from "@/lib/schedule/access";
+
+/** More than this at once looks like a debt. */
+const AGAIN = 3;
 
 /** The lessons of a course, in the order of its syllabus. */
 export default async function LessonList({
@@ -23,8 +27,60 @@ export default async function LessonList({
 }) {
   const lessons = lessonsOf(course);
   if (!lessons.length) return null;
+  const [steps, due] = await Promise.all([
+    loadSteps(access),
+    dueLessons(rollOf(access)),
+  ]);
   return (
-    <LessonRows lessons={lessons} steps={await loadSteps(access)} href={href} />
+    <>
+      <AgainRows
+        lessons={due
+          .map(({ lesson }) => lesson)
+          .filter((lesson) => lesson.course === course)}
+        href={href}
+      />
+      <LessonRows lessons={lessons} steps={steps} href={href} />
+    </>
+  );
+}
+
+/** Finished lessons that came back, so that they last until the exam. */
+export function AgainRows({
+  lessons,
+  href,
+}: {
+  lessons: RecordedLesson[];
+  href: string;
+}) {
+  if (!lessons.length) return null;
+  const more = lessons.length - AGAIN;
+  return (
+    <section
+      aria-label="To go over again"
+      data-guide="again"
+      className="flex flex-col gap-3"
+    >
+      <div>
+        <h2 className="text-section">To go over again</h2>
+        <p className="text-muted-foreground text-sm">
+          The short version and two questions, so that it lasts until the exam.
+        </p>
+      </div>
+      <ul className="border-line divide-line divide-y border-y">
+        {lessons.slice(0, AGAIN).map((lesson) => (
+          <ListRow
+            key={lesson.id}
+            href={href + "&lesson=" + lesson.id + "&again=1"}
+            title={lesson.title}
+            detail={lesson.topics.join(" · ")}
+            aside="1 min"
+          />
+        ))}
+      </ul>
+      {more > 0 && (
+        <p className="text-muted-foreground text-sm">{more} more after these</p>
+      )}
+    </section>
   );
 }
 

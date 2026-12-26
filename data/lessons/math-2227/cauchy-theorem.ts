@@ -298,7 +298,7 @@ const lesson: Lesson = {
         `The first piece gives $\\int_0^{${a}} x\\,dx = ${(a * a) / 2}$. On the second, $dz = i\\,dy$, so it only gives an imaginary part: $${a} \\times ${b}\\,i$.`,
       ),
       number(
-        `Now integrate $f = z$ along the same two pieces, from 0 to $${a} + ${b === 1 ? "" : b}i$. How big is the imaginary part?`,
+        `Integrate $f = z$ from 0 along the real axis to ${a}, and then straight up to $${a} + ${b === 1 ? "" : b}i$. How big is the imaginary part?`,
         a * b,
         "",
         `$z$ is analytic, so only the ends count: $\\frac{(${a} + ${b === 1 ? "" : b}i)^2}{2} = ${tidy((a * a - b * b) / 2)} + ${a * b}i$.`,

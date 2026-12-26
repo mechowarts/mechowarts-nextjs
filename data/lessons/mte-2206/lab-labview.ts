@@ -347,7 +347,7 @@ const lesson: Lesson = {
         `i goes from 0 to ${n - 1}, and the sum of these is ${(n * (n - 1)) / 2}.`,
       ),
       number(
-        `Now the shift register starts at 1, and each round multiplies by i + 1. N is ${f}. What is the result?`,
+        `A For Loop has N = ${f}. A shift register starts at 1, and each round multiplies by i + 1. What is the result?`,
         factorial,
         "",
         `The rounds multiply by 1, 2, 3 and so on up to ${f}. That is ${f}! = ${factorial}. With i alone, the first round would make it 0.`,

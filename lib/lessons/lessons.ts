@@ -73,7 +73,8 @@ export type ReadyLesson = {
     stop?: ReadyStop;
   }[];
   stages: Record<string, ReadyStage>;
-  track: { src: string; seconds: number; lines: Time[] };
+  /** `begin` is where to start in the file, in seconds. */
+  track: { src: string; begin: number; seconds: number; lines: Time[] };
   /** The numbers in `practice` come from this. */
   seed: number;
   practice: ReadyTask[];

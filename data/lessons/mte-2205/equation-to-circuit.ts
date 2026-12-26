@@ -1,3 +1,4 @@
+import { number, order } from "@/lib/lessons/tasks";
 import type { Lesson } from "@/lib/lessons/types";
 
 // Its drawings, circuits and written answer are its own components, in
@@ -240,6 +241,45 @@ const lesson: Lesson = {
       ],
     },
   ],
+  // It has circuits to build instead. These are for going over it again.
+  practice: (rand) => {
+    const [second, third] = rand.mix([2, 3, 4, 5, 6]);
+    const first = rand.of([2, 3, 4, 5]);
+    const gain = 1 + second + third;
+    const wanted = `$V_o = ${first}V_1 - ${second}V_2 - ${third}V_3$`;
+    return [
+      number(
+        `One op-amp has to solve ${wanted}. $R_f$ is 60 kΩ. Which resistor does $V_2$ need, in kΩ?`,
+        60 / second,
+        "kΩ",
+        `The number in front is $R_f/R_2$, so $R_2 = 60/${second} = ${60 / second}$ kΩ.`,
+      ),
+      number(
+        `One op-amp has to solve ${wanted}. How big is $N$, the gain from the plus input?`,
+        gain,
+        "",
+        `One plus the numbers of the minus terms: $1 + ${second} + ${third} = ${gain}$.`,
+      ),
+      number(
+        `$N$ is ${gain}, but you want $${first}V_1$. From $V_1$ to the plus input you take $R_a$ = ${5 * (gain - first)} kΩ. How big is $R_b$, from there to ground, in kΩ?`,
+        5 * first,
+        "kΩ",
+        `Just $\\frac{${first}}{${gain}}$ of $V_1$ may arrive. So $R_b$ to $R_a$ is like ${first} to ${gain - first}, and one part is 5 kΩ here.`,
+      ),
+      order(
+        rand,
+        "You get an equation, and have to design its circuit. Put the steps in order.",
+        [
+          "Split it into minus terms and plus terms",
+          "Choose $R_f$, and a resistor for each minus term",
+          "Work out $N$",
+          "Find the divider for the plus term",
+          "Draw the circuit with every value",
+        ],
+        "The minus terms come first, because they decide how big $N$ is.",
+      ),
+    ];
+  },
   past: {
     test: [
       "eda6c57e-4965-43af-876d-1288ee31e449",

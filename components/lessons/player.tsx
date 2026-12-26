@@ -61,7 +61,7 @@ export default function Player({
   );
 
   const first = lines.findIndex((line) => line.scene === from);
-  const begin = first ? startOf(times, first) : 0;
+  const begin = first ? startOf(times, first) : track.begin;
   const [at, setAt] = useState(first);
   const [seconds, setSeconds] = useState(begin);
   const [started, setStarted] = useState(false);
@@ -153,9 +153,11 @@ export default function Player({
   };
   const toggle = () => {
     if (audio.current?.paused === false) audio.current.pause();
-    else void play(ended ? 0 : undefined);
+    else void play(ended ? track.begin : undefined);
   };
   const length = track.seconds - begin;
+  /** The browser rounds, so it may be a little before the beginning. */
+  const passed = Math.max(0, seconds - track.begin);
   const ended = !playing && seconds >= track.seconds - 0.2;
 
   const keys = (event: KeyboardEvent) => {
@@ -192,7 +194,7 @@ export default function Player({
             </span>
           </p>
           <p className="text-muted-foreground text-sm tabular-nums">
-            {clock(seconds)} / {clock(track.seconds)}
+            {clock(passed)} / {clock(track.seconds - track.begin)}
           </p>
         </div>
         <div className="relative flex min-h-20 items-center justify-center-safe overflow-x-auto overflow-y-hidden px-4 text-lg lg:text-xl">

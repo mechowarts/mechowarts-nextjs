@@ -1,24 +1,74 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import PageHeader from "@/components/shared/page-header";
-import { lessonQuestions, loadSteps, readyLesson } from "@/lib/lessons/data";
+import {
+  lessonQuestions,
+  loadSteps,
+  readyLesson,
+  readyReview,
+  rollOf,
+} from "@/lib/lessons/data";
 import type { RecordedLesson } from "@/lib/lessons/lessons";
+import { dueLessons } from "@/lib/lessons/reviews";
 import type { ScheduleAccess } from "@/lib/schedule/access";
+import KeepOpen from "./keep-open";
 import LessonPlan from "./lesson-plan";
+import LessonReview from "./lesson-review";
 import PastQuestions from "./past-questions";
 
-/** One lesson of a course. */
-export default async function LessonView({
-  access,
-  lesson,
-  back,
-  backTo,
-}: {
+type Props = {
   access: ScheduleAccess;
   lesson: RecordedLesson;
   back: string;
   backTo: string;
+};
+
+/** One lesson of a course, or a minute of it when it came back. */
+export default async function LessonView({
+  again,
+  ...props
+}: Props & {
+  /** Opened to go over it again. Counts only while it is due. */
+  again: boolean;
 }) {
+  if (!again) return <WholeLesson {...props} />;
+  const { access, lesson, back } = props;
+  const due = await dueLessons(rollOf(access));
+  return (
+    <KeepOpen key={lesson.id}>
+      {due.some((one) => one.lesson.id === lesson.id) ? (
+        <>
+          <Top
+            {...props}
+            detail="First the short version, then two questions."
+          />
+          <LessonReview lesson={readyReview(lesson)} back={back} />
+        </>
+      ) : (
+        <WholeLesson {...props} />
+      )}
+    </KeepOpen>
+  );
+}
+
+function Top({ lesson, back, backTo, detail }: Props & { detail: string }) {
+  return (
+    <div className="grid gap-4">
+      <Link href={back} className="section-link w-fit">
+        <ArrowLeft aria-hidden className="size-4" />
+        {backTo}
+      </Link>
+      <PageHeader
+        eyebrow={lesson.topics.join(" · ")}
+        title={lesson.title}
+        detail={detail}
+      />
+    </div>
+  );
+}
+
+async function WholeLesson(props: Props) {
+  const { access, lesson } = props;
   const { test = [], final = [] } = lesson.past ?? {};
   const [steps, questions] = await Promise.all([
     loadSteps(access),
@@ -30,17 +80,7 @@ export default async function LessonView({
     questions.filter(({ id }) => ids.includes(id));
   return (
     <>
-      <div className="grid gap-4">
-        <Link href={back} className="section-link w-fit">
-          <ArrowLeft aria-hidden className="size-4" />
-          {backTo}
-        </Link>
-        <PageHeader
-          eyebrow={lesson.topics.join(" · ")}
-          title={lesson.title}
-          detail={lesson.asked}
-        />
-      </div>
+      <Top {...props} detail={lesson.asked} />
       <LessonPlan
         key={lesson.id}
         lesson={readyLesson(lesson)}

@@ -400,7 +400,7 @@ const lesson: Lesson = {
         `The current goes there and back: $2 \\times ${len} \\times ${ohm} = ${loop}$ Ω.`,
       ),
       number(
-        `This line carries a voltage to a receiver of ${kilo} kΩ. How big is the error, in percent?`,
+        `A line with ${loop} Ω in all carries a voltage to a receiver of ${kilo} kΩ. How big is the error, in percent?`,
         lost,
         "%",
         `$\\frac{${loop}}{${loop} + ${kilo * 1000}} \\times 100 = ${Number(lost.toPrecision(3))}$%.`,
@@ -412,7 +412,7 @@ const lesson: Lesson = {
         `$\\frac{${ma} - 4}{16} \\times ${top} = ${Number((share * top).toFixed(3))}$ ${unit}.`,
       ),
       number(
-        `The same loop has to send ${want * top} ${unit}. Which current flows, in mA?`,
+        `A loop of 4 to 20 mA stands for a ${what} from 0 to ${top} ${unit}. It has to send ${want * top} ${unit}. Which current flows, in mA?`,
         4 + 16 * want,
         "mA",
         `$4 + 16 \\times \\frac{${want * top}}{${top}} = ${4 + 16 * want}$ mA.`,

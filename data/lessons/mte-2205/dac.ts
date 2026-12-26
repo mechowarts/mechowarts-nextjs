@@ -343,10 +343,10 @@ const lesson: Lesson = {
         `$v_o = -${vref}\\left(${parts}\\right) = -${vref} \\times \\frac{${d}}{16} = ${(-vref * d) / 16}$ V.`,
       ),
       number(
-        `Now the same ladder gets $R_f = 2R$. What is $v_o$ for the code ${bits}, in volts, with its sign?`,
+        `An R-2R ladder DAC with 4 bits has $V_{ref}$ = ${vref} V and $R_f = 2R$. What is $v_o$ for the code ${bits}, in volts, with its sign?`,
         (-vref * d) / 8,
         "V",
-        `The gain is twice as big: $2 \\times ${(-vref * d) / 16} = ${(-vref * d) / 8}$ V.`,
+        `With $R_f = R$ it is $${(-vref * d) / 16}$ V. Here the gain is twice as big: $2 \\times ${(-vref * d) / 16} = ${(-vref * d) / 8}$ V.`,
       ),
       number(
         `A weighted DAC has the resistors $2R$, $4R$ and $8R$, $R_f = R$ and $V_{ref}$ = ${wv} V. Its code is $B_1B_2B_3$ = ${w}, and $B_1$ is the biggest bit. What is the size of its output, in volts?`,

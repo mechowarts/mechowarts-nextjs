@@ -326,7 +326,7 @@ const lesson: Lesson = {
         `$${energy}/2\\pi = ${tidy(energy / (2 * Math.PI), 4)}$ N·m.`,
       ),
       number(
-        `This motor has ${p} poles and runs on 50 Hz. What is its highest power?`,
+        `The rotor of a hysteresis motor loses ${energy} J in each turn of the field. The motor has ${p} poles and runs on 50 Hz. What is its highest power?`,
         energy * turns,
         "W",
         `The field makes $100/${p} = ${tidy(turns, 2)}$ turns in a second, so $${energy} \\times ${tidy(turns, 2)} = ${tidy(energy * turns, 2)}$ W.`,

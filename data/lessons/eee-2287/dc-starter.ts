@@ -360,16 +360,16 @@ const lesson: Lesson = {
         `At standstill $E_b = 0$, so $I = ${volts}/${ra} = ${tidy(volts / ra)}$ A.`,
       ),
       number(
-        `The current of this motor may not go above ${high} A. How much resistance does the starter need on its first stud?`,
+        `A ${volts} V motor has an armature resistance of ${ra} Ω, and its current may not go above ${high} A. How much resistance does the starter need on its first stud?`,
         first - ra,
         "Ω",
         `$${volts}/${high} = ${tidy(first, 2)}$ Ω in all. The armature has ${ra} Ω, so ${tidy(first - ra, 2)} Ω are left for the starter.`,
       ),
       number(
-        `The next stud is taken when the current has fallen to ${high * low} A. How big should the whole resistance be then?`,
+        `A ${volts} V motor starts with ${high} A on the first stud. The next stud is taken when the current has fallen to ${high * low} A. How big should the whole resistance be then?`,
         first * low,
         "Ω",
-        `$R_2 = R_1 \\times I_{min}/I_{max} = ${tidy(first, 2)} \\times ${high * low}/${high} = ${tidy(first * low, 2)}$ Ω.`,
+        `$R_1 = ${volts}/${high} = ${tidy(first, 2)}$ Ω. Then $R_2 = R_1 \\times I_{min}/I_{max} = ${tidy(first, 2)} \\times ${high * low}/${high} = ${tidy(first * low, 2)}$ Ω.`,
       ),
       order(
         rand,

@@ -305,7 +305,7 @@ const lesson: Lesson = {
         `Outside, $V = -\\dfrac{GM}{r}$. ${far} times as far means one part in ${far}: $${tidy(-v / far)}$ MJ/kg.`,
       ),
       number(
-        `The same shell has $V = -${v}$ MJ/kg on its surface. What is $V$ inside, at $r = ${share}a$?`,
+        `A shell has $V = -${v}$ MJ/kg on its surface. What is $V$ inside, at $r = ${share}a$?`,
         -v,
         "MJ/kg",
         `Inside a shell, $V = -\\dfrac{GM}{a}$ everywhere. So it is $-${v}$ MJ/kg, as on the surface.`,

@@ -374,10 +374,10 @@ const lesson: Lesson = {
         `$3 \\times ${v} \\times ${e}/${x} = ${tidy(top)}$ kW, at $\\delta = 90°$.`,
       ),
       number(
-        `The same motor now gives ${tidy(p)} kW. How big is its load angle?`,
+        `A synchronous motor has ${v} V and a back voltage of ${e} V per phase, and $X_s = ${x}$ Ω. Neglect $R_a$. It gives ${tidy(p)} kW. How big is its load angle?`,
         angle,
         "°",
-        `$\\sin\\delta = ${tidy(p)}/${tidy(top)}$, so $\\delta = ${angle}°$.`,
+        `The most it can give is $3 \\times ${v} \\times ${e}/${x} = ${tidy(top)}$ kW. Then $\\sin\\delta = ${tidy(p)}/${tidy(top)}$, so $\\delta = ${angle}°$.`,
         3,
       ),
       sort(

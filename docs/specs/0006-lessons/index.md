@@ -29,6 +29,7 @@ Short narrated lessons for every course of a semester, on the page of the course
 - **AC-9**: Once a lesson was watched, it opens at its short version, which is enough to remember it before a final.
 - **AC-10**: Each experiment of a sessional has a lesson with what to do, what goes wrong, and questions of the board to answer aloud.
 - **AC-11**: The lessons of a course are on its page, by chapter, with the next one in reach.
+- **AC-12**: A finished lesson comes back for a minute after 3, 10 and 30 days: its short version, and two questions with new numbers. Each time pays XP once. Being late costs nothing, and a lesson never waits more than once.
 
 ## Decision
 
@@ -65,9 +66,13 @@ A lesson is data in `data/lessons/<course>/<id>.ts`: words, drawings, questions.
 | Practise       | A play with goals where it helps, then five to seven tasks. Wrong ones come back  | 20  | The server  |
 | Write, or Viva | An answer on paper with a marking guide. In a sessional, questions answered aloud | 20  | The student |
 | Past questions | Real ones from the bank, those of class tests and of finals apart. A lab has none |     |             |
+| Again          | After 3, 10 and 30 days: the short version, then two of the tasks                 | 5   | The server  |
 
 - Numbers in the practice come from a seed. The server makes the same questions again from it, and checks the answers before it pays.
 - `lesson_steps` holds `roll`, `lesson`, `step` and `earned_on`, one row for each step. `xp_daily` counts it as `lesson`. It does not count in a league, for the same reason as topics: students can mark it themselves.
+- `lesson_reviews` holds `roll`, `lesson`, `round` and `done_on`, one row for each time a lesson came back and was done. `lib/lessons/reviews.ts` works out what is due: round 1 three days after the last step, round 2 ten days after round 1 was done, round 3 thirty days after round 2. Then it stays done. Days are those of Dhaka.
+- The course page lists what is due above the chapters, three at most. `&lesson=<id>&again=1` opens it. When the lesson is not due, this address shows the whole lesson.
+- The seed also decides which two tasks are asked, so the server knows what to check. A lesson without tasks asks two questions of its viva. At the moment every lesson has tasks.
 - `data/lessons/chapters.ts` says where each chapter of a course begins on its page.
 - The first lesson, `equation-to-circuit`, has a stage and circuits of its own in `components/lessons/`.
 
@@ -123,7 +128,7 @@ Every lesson was written and then checked a second time by someone who had not w
 1. **Done.** One lesson from start to end: voice, player, playable, written answer, past questions, XP.
 2. **Done.** Lessons for all theory courses and sessionals of the semester, on the course pages.
 3. A student of the series, and a teacher if one agrees, read the lessons of a course before its first class test.
-4. Bring back a finished lesson for a minute after 3, 10 and 30 days.
+4. **Done.** A finished lesson comes back for a minute after 3, 10 and 30 days (AC-12).
 
 ## Follow-up
 

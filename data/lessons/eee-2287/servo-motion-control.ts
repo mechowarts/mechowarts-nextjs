@@ -358,7 +358,7 @@ const lesson: Lesson = {
         `$${counted}/(${ppr} \\times ${t}) = ${tidy(n)}$ rev/s, and times 60 it is ${tidy(n * 60)} rpm.`,
       ),
       number(
-        `This shaft drives a screw with a pitch of ${pitch} mm. How fast does the table move, in m/s?`,
+        `A shaft makes ${tidy(n)} turns in a second and drives a screw with a pitch of ${pitch} mm. How fast does the table move, in m/s?`,
         (n * pitch) / 1000,
         "m/s",
         `$${tidy(n)} \\times ${pitch}$ mm $= ${tidy(n * pitch)}$ mm/s $= ${tidy((n * pitch) / 1000, 3)}$ m/s.`,
