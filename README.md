@@ -10,21 +10,15 @@ On Exam Schedule, administrators add or edit an assessment within its section. S
 
 The curriculum uses ME 2256 for Manufacturing Processes Sessional, following its detailed description and the routine. MTE 4100 uses the semester table’s 1.50 credits to preserve the 22-credit fourth-year odd semester. The two fourth-year optional slots are represented by their 13 individual choices.
 
-## Progress
+## What is built
 
-## Next Up
-
-## What ifs
-
-- What if we store the questions as texts in a database collection.
-  - Chorcha type exam feature
-  - We can show "did you know" loading screens based on user's routine and semester
+[docs/scope/scope.md](docs/scope/scope.md) lists every feature and its state, with a link to each specification.
 
 ## Student roll access
 
-Run `pnpm db:migrate` before enabling the updated app. Google sign-in remains available. For a separate student account, enter your seven-digit roll, choose **Continue**, then **First time? Request roll access**. Enter your name and a password of 4–128 characters. Roll accounts can open the dashboard right away, but stay locked until an administrator or class representative approves them.
+Google sign-in is always available. For a separate student account, enter your seven-digit roll and choose **Continue**. A roll without an account is asked for a name and a password of 4–128 characters. The account then waits until an administrator or class representative approves it.
 
-In **Administration → Users & roles**, an administrator or assigned class representative verifies the student's ID and approves the request. Rejecting a request allows a fresh application. Revoking access ends all sessions and removes the login. A new registration starts with a new private marks record. Roll accounts never confer administrator access.
+In **Administration → Users & roles**, an administrator or assigned class representative verifies the student's ID and approves the request. Rejecting a request allows a fresh application. Revoking a login ends all its sessions and keeps the account, so approving it again brings everything back. Only the administrator can delete an account that was used. Marks and progress belong to the roll number and stay. Roll accounts never confer administrator access.
 
 ## Users, roles and online status
 

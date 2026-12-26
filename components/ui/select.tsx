@@ -5,10 +5,23 @@ import { cn } from "@/lib/utils";
 import { Select as SelectPrimitive } from "radix-ui";
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react";
 
+import { PanelChanged } from "./use-panel";
+
 function Select({
+  onValueChange,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+  const changed = React.use(PanelChanged);
+  return (
+    <SelectPrimitive.Root
+      data-slot="select"
+      onValueChange={(value) => {
+        changed?.();
+        onValueChange?.(value);
+      }}
+      {...props}
+    />
+  );
 }
 
 function SelectGroup({
@@ -43,7 +56,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "border-input focus-visible:border-ring aria-invalid:border-destructive data-placeholder:text-muted-foreground dark:aria-invalid:border-destructive/50 bg-card flex h-10 w-fit items-center justify-between gap-1.5 rounded-md border px-3 py-2 text-sm whitespace-nowrap transition-[color,border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 max-lg:h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "border-input focus-visible:border-ring aria-invalid:border-destructive data-placeholder:text-muted-foreground dark:aria-invalid:border-destructive/50 bg-card flex h-10 w-fit items-center justify-between gap-1.5 rounded-md border px-3 py-2 text-sm whitespace-nowrap transition-[color,border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:has-[>*]:flex max-lg:h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}
       {...props}

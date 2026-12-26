@@ -79,7 +79,7 @@ Five places, with the same names everywhere. A sidebar on desktop and a bar at t
 | -------- | ----------------------------------------------------------------------------------- |
 | Today    | The next thing to do, classes today, the machine, focus days                        |
 | Courses  | Theories, Sessionals, Notes and All semesters, with a page for each course and note |
-| Practice | The focus timer, the question bank, leagues and stats                               |
+| Practice | The focus timer, the question bank, the weekly championship, leagues and stats      |
 | Calendar | The class routine and all exams                                                     |
 | People   | Students, teachers and staff                                                        |
 
@@ -122,6 +122,7 @@ Profile is not in the list, because your own picture opens it. It holds your det
 - **Questions to read:** the whole paper or topic under each other, numbered, with one button that stays on top to open or close every solution. Each question keeps its own small buttons below it: solution, save, report.
 - **Lesson:** a flat stage with a thin line around it: the formula on top, one drawing, and the words that are said below it. Point at a part by fading the others. Only what moves in the drawing is teal, such as a current. One step of the lesson is open at a time. Course pages list lessons by chapter, and only the chapter with the next lesson is open.
 - **Running test:** the name, the time left and Finish stay on top while the questions scroll. No guide opens over it.
+- **Running championship:** the same as a running test. A lost connection is one quiet line under the time, and the page sends the answers again by itself. Until 10 PM it never says how it went.
 - **Dialog and side panel:** one shared height limit, 88% of the screen, with the actions always visible. Full screen on phones.
 - **Select, card, badge and table:** use the shared component in `components/ui/`. Do not style a raw element. For a simple list of options use `Choice`, which also shows its value while the page loads. A lint rule blocks raw selects, custom text sizes and capital letter labels.
 - **Asking first:** use `ConfirmAction` before deleting something, never the browser's own pop up. The button that opens it is plain red text, not a red block.

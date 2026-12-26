@@ -2,14 +2,21 @@ import { expect, it, vi } from "vitest";
 import { sql, eq } from "drizzle-orm";
 import {
   attendance,
+  chatMembers,
   privateResults,
   privateTopicProgress,
   rollAccounts,
   studentPresence,
 } from "@/db/schema";
 import { studentDataId } from "@/lib/student-data";
-import { studentDirectory } from "@/lib/student-directory";
-import { createGroup, refreshChat, sendMessage } from "./actions";
+import { registeredUsers, studentDirectory } from "@/lib/student-directory";
+import {
+  addMembers,
+  createGroup,
+  leaveGroup,
+  refreshChat,
+  sendMessage,
+} from "./actions";
 import { markOnline } from "@/lib/presence/actions";
 import { history, viewer } from "./queries";
 import { GROUP } from "./model";
@@ -115,6 +122,17 @@ it.runIf(process.env.CHAT_DB_TEST)(
           totalCount: 1,
         });
         expect((await studentDirectory()).people).toHaveLength(2);
+        const accounts = async () =>
+          Object.fromEntries(
+            (await registeredUsers(null)).users.map(({ roll, account }) => [
+              roll,
+              [account?.used, account?.shared],
+            ]),
+          );
+        expect(await accounts()).toEqual({
+          [roll]: [false, false],
+          [peer]: [false, false],
+        });
         const courseId = crypto.randomUUID(),
           classTestId = crypto.randomUUID();
         await tx.insert(attendance).values({
@@ -158,6 +176,11 @@ it.runIf(process.env.CHAT_DB_TEST)(
             .returning(),
         ).toHaveLength(1);
         expect(await studentDataId(local)).toBe(key);
+        // The Google and the roll account of one student share their marks.
+        expect(await accounts()).toEqual({
+          [roll]: [true, true],
+          [peer]: [false, false],
+        });
         expect(
           await tx.select().from(attendance).where(eq(attendance.userId, key)),
         ).toHaveLength(0);
@@ -208,6 +231,9 @@ it.runIf(process.env.CHAT_DB_TEST)(
         expect((await history(peer, group.roll)).messages).toHaveLength(1);
         expect((await history("9908003", group.roll)).messages).toHaveLength(0);
         expect((await refreshChat(group.roll)).previews).toHaveLength(3);
+        expect((await refreshChat(group.roll)).groups).toEqual([
+          { roll: group.roll, name: "Lab", members: [peer, roll].sort() },
+        ]);
         state.session.mockResolvedValue({
           allowed: true,
           profile: { ...local, roll: "9908003" },
@@ -215,6 +241,59 @@ it.runIf(process.env.CHAT_DB_TEST)(
         expect(
           await sendMessage({ ...post, expectedRoll: "9908003" }),
         ).toHaveProperty("error");
+
+        // Someone outside can't let anybody in, not even themselves.
+        const outsider = { ...local, id: "roll:x", roll: "9908003" };
+        await tx.insert(rollAccounts).values({
+          roll: outsider.roll,
+          fullName: "C",
+          seriesCode: "99",
+          passwordHash: "test",
+          approvedBy: "reviewer",
+        });
+        const as = (profile: typeof local) => {
+          state.session.mockResolvedValue({ allowed: true, profile });
+          return { group: group.roll, expectedRoll: profile.roll };
+        };
+        const members = async () =>
+          (
+            await tx
+              .select({ roll: chatMembers.roll })
+              .from(chatMembers)
+              .where(eq(chatMembers.groupId, group.roll))
+          )
+            .map((row) => row.roll)
+            .sort();
+        const outside = as(outsider);
+        expect(await addMembers({ ...outside, members: [peer] })).toEqual({
+          error: "You are not in this group.",
+        });
+        await expect(
+          addMembers({ ...outside, members: [outsider.roll] }),
+        ).rejects.toThrow("Invalid member");
+        expect(await leaveGroup(outside)).toHaveProperty("error");
+        expect(await members()).toEqual([peer, roll].sort());
+
+        // A member adds them, and only students who exist.
+        const inside = as(local);
+        await expect(
+          addMembers({ ...inside, members: ["9908777"] }),
+        ).rejects.toThrow("Invalid member");
+        expect(
+          await addMembers({ ...inside, members: [outsider.roll, peer] }),
+        ).toEqual({ ok: true });
+        expect(await members()).toEqual([peer, roll, outsider.roll].sort());
+
+        // Leaving takes only yourself out, and closes the group to you.
+        expect(await leaveGroup(inside)).toEqual({ ok: true });
+        expect(await members()).toEqual([peer, outsider.roll].sort());
+        expect((await history(roll, group.roll)).messages).toHaveLength(0);
+        expect(
+          await sendMessage({ ...post, clientId: crypto.randomUUID() }),
+        ).toHaveProperty("error");
+        expect(await addMembers({ ...inside, members: [peer] })).toHaveProperty(
+          "error",
+        );
         throw rollback;
       }),
     ).rejects.toBe(rollback);

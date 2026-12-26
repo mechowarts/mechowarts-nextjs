@@ -22,10 +22,10 @@ export default async function ChatPage({
   const initialThread =
     isThreadId(requested) && requested !== studentRoll(session.profile)
       ? requested
-      : GROUP;
+      : undefined;
   const [directory, initial] = await Promise.all([
     studentDirectory(),
-    refreshChat(initialThread),
+    refreshChat(initialThread ?? GROUP),
   ]);
   return (
     <Chat

@@ -1,8 +1,8 @@
 import "server-only";
 import { clerkClient, type User } from "@clerk/nextjs/server";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import { rollAccounts } from "@/db/schema";
+import { rollAccounts, studentDataLinks } from "@/db/schema";
 import { guestMode } from "@/lib/guest-rules";
 import {
   STUDENT_EMAIL_REGEX,
@@ -108,8 +108,20 @@ export interface RegisteredUser {
   name: string;
   image: string | null;
   google: boolean;
-  account: { id: string; approved: boolean } | null;
+  account: {
+    id: string;
+    approved: boolean;
+    /** It was approved once, so it has marks and messages behind it. */
+    used: boolean;
+    /** The roll has marks from another account, which this one would open. */
+    shared: boolean;
+  } | null;
 }
+
+/** Whether this account, or another one of the same roll, has been used. */
+const linked = (same: SQL) =>
+  // Drizzle drops the table from a column here, and both tables have a roll.
+  sql<boolean>`exists(select 1 from ${studentDataLinks} link where link.roll = ${rollAccounts}.roll and link.account_id ${same} 'roll:' || ${rollAccounts}.id)`;
 
 /** Everyone with a Google or roll login, one row per roll. */
 export async function registeredUsers(
@@ -122,6 +134,8 @@ export async function registeredUsers(
         roll: rollAccounts.roll,
         name: rollAccounts.fullName,
         approvedBy: rollAccounts.approvedBy,
+        used: linked(sql`=`),
+        shared: linked(sql`<>`),
       })
       .from(rollAccounts)
       .where(
@@ -131,14 +145,14 @@ export async function registeredUsers(
     clerkStudents(),
   ]);
   const users = new Map<string, RegisteredUser>(
-    accounts.map(({ id, roll, name, approvedBy }) => [
+    accounts.map(({ id, roll, name, approvedBy, used, shared }) => [
       roll,
       {
         roll,
         name,
         image: null,
         google: false,
-        account: { id, approved: !!approvedBy },
+        account: { id, approved: !!approvedBy, used, shared },
       },
     ]),
   );

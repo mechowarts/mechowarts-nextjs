@@ -59,7 +59,13 @@ function memberships(roll: string) {
 }
 export function myGroups(roll: string) {
   return getScheduleDb()
-    .select({ roll: chatGroups.id, name: chatGroups.name })
+    .select({
+      roll: chatGroups.id,
+      name: chatGroups.name,
+      members: sql<
+        string[]
+      >`array(select member.roll from ${chatMembers} member where member.group_id = ${chatGroups}.id order by 1)`,
+    })
     .from(chatGroups)
     .where(inArray(chatGroups.id, memberships(roll)))
     .orderBy(chatGroups.name);

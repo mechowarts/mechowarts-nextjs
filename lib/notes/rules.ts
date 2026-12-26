@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { englishDigits, mobileNumber } from "@/lib/phone";
 import {
+  fullAddress,
   HIGHEST_NOTE_PRICE,
   LOWEST_NOTE_PRICE,
   MOST_LINKS,
@@ -35,10 +37,12 @@ const details = {
             .string()
             .trim()
             .max(2048, "That link is too long.")
-            .refine(
-              (url) => URL.canParse(url) && new URL(url).protocol === "https:",
-              "Links must start with https://",
-            ),
+            .transform(fullAddress)
+            .refine((url) => {
+              if (!URL.canParse(url)) return false;
+              const { protocol, hostname } = new URL(url);
+              return protocol === "https:" && hostname.includes(".");
+            }, "Links must start with https://"),
         }),
       ]),
     )
@@ -76,18 +80,15 @@ export const noteInput = z.discriminatedUnion("kind", [
       ),
     payTo: z
       .string()
-      .transform((text) => text.replace(/[\s-]/g, ""))
-      .refine(
-        (text) => /^01[3-9]\d{8}$/.test(text),
-        "Write your bKash number, such as 01712345678.",
-      ),
+      .transform((text) => mobileNumber(text) ?? "")
+      .refine(Boolean, "Write your bKash number, such as 01712345678."),
   }),
 ]);
 export type NoteInput = z.input<typeof noteInput>;
 
 export const referenceInput = z
   .string()
-  .transform((text) => text.replace(/\s/g, "").toUpperCase())
+  .transform((text) => englishDigits(text).replace(/\s/g, "").toUpperCase())
   .refine(
     (text) => /^[A-Z0-9]{8,12}$/.test(text),
     "Write the transaction ID from the bKash message, such as BLP4X7K2QM.",

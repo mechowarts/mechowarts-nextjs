@@ -63,7 +63,7 @@ export default function NotePage({
             ) : (
               <>
                 {note.mine && note.state === "archived" && (
-                  <SellAgain id={note.id} />
+                  <SellAgain id={note.id} pages={note.pages.length} />
                 )}
                 {buying && note.state === "published" && <Buy note={note} />}
                 {buying && (

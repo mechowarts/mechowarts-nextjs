@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { rollAccounts, rollSessions } from "@/db/schema";
+import { rollAccounts, rollSessions, studentDataLinks } from "@/db/schema";
 import { hashPassword, matchesPassword, rollPattern } from "./roll-credentials";
 import {
   lookupRoll,
@@ -10,11 +10,12 @@ import {
   reviewRoll,
   rollLogout,
 } from "./roll-actions";
-import { getRollSession } from "./roll-session";
+import { endedRollSession, getRollSession } from "./roll-session";
 
 const state = vi.hoisted(() => ({
   db: null as unknown,
   admin: false,
+  reviewer: "9908001",
   scope: ["23"],
   jar: new Map<string, string>(),
   clerk: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ getScheduleDb: () => state.db }));
 vi.mock("@/lib/schedule/access", () => ({
   getScheduleAccess: async () => ({
+    studentId: "student:" + state.reviewer,
     isAdmin: state.admin,
     editableSeries: state.scope,
     userId: "test-reviewer",
@@ -71,6 +73,27 @@ it("accepts four-character passwords and rejects shorter ones", async () => {
 it("denies unassigned reviewers before querying any request", async () => {
   state.scope = [];
   expect(await reviewRoll("", new FormData())).toContain("cannot review");
+});
+
+it("ignores an account that is not in the reviewer's series", async () => {
+  state.scope = ["24"];
+  const changed = vi.fn();
+  const tx = {
+    select: () => ({
+      from: () => ({ where: () => ({ for: async () => [] }) }),
+    }),
+    update: changed,
+    delete: changed,
+  };
+  state.db = { transaction: (fn: (db: typeof tx) => unknown) => fn(tx) };
+  const form = new FormData();
+  form.set("decision", "revoke");
+  expect(await reviewRoll("", form)).toBe("Invalid account.");
+  form.set("id", "7561b482-696a-43b6-8aee-170f574022e2");
+  expect(await reviewRoll("", form)).toContain("not here any more");
+  expect(changed).not.toHaveBeenCalled();
+  state.scope = [];
+  state.db = null;
 });
 
 // Opt in only with a configured test series. Every change is rolled back.
@@ -125,9 +148,35 @@ it.runIf(process.env.ROLL_TEST_SERIES)(
         await expect(rollLogin("", form)).rejects.toThrow(
           "redirect /dashboard",
         );
-        review.set("decision", "revoke");
-        expect(await reviewRoll("", review)).toBe("");
+        await tx
+          .insert(studentDataLinks)
+          .values({ accountId: "roll:" + account.id, roll });
+        const decide = (decision: string) => {
+          review.set("decision", decision);
+          return reviewRoll("", review);
+        };
+        // Nobody takes away their own login, and it ends every session.
+        state.reviewer = roll;
+        expect(await decide("revoke")).toContain("your own login");
+        state.reviewer = "9908001";
+        expect(await decide("reject")).toContain("already approved");
+        expect(await decide("revoke")).toBe("");
         expect(await getRollSession()).toBeNull();
+        expect(await endedRollSession()).toBe("ended");
+        await expect(rollLogin("", form)).rejects.toThrow(
+          "redirect /dashboard",
+        );
+        expect((await getRollSession())?.pendingApproval).toBe(true);
+
+        // It was used, so a representative can only approve it again.
+        expect(await decide("reject")).toContain("used before");
+        expect(await decide("delete")).toContain("Only the administrator");
+        expect(await decide("approve")).toBe("");
+        expect(await decide("revoke")).toBe("");
+        state.admin = true;
+        expect(await decide("delete")).toBe("");
+        state.admin = false;
+        expect(await endedRollSession()).toBe("removed");
         throw rollback;
       });
     } catch (error) {

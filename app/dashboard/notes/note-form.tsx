@@ -214,8 +214,8 @@ export default function NoteForm({
           <Input
             id={field + "drive"}
             name="driveUrl"
-            type="url"
             inputMode="url"
+            autoCapitalize="none"
             required
             defaultValue={note?.driveUrl ?? undefined}
             placeholder="https://drive.google.com/…"
@@ -315,10 +315,9 @@ export default function NoteForm({
             <Input
               aria-label={`Address of link ${i + 1}`}
               placeholder="https://…"
-              type="url"
+              inputMode="url"
+              autoCapitalize="none"
               required
-              pattern="https://.*"
-              title="Links must start with https://"
               className="max-sm:col-start-1 max-sm:row-start-2"
               value={link.url}
               onChange={(e) => change(link.key, { url: e.target.value })}

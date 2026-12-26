@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { rollAccounts, rollSessions } from "@/db/schema";
 import { digest } from "./roll-credentials";
@@ -9,6 +9,20 @@ export const rollCookie =
   process.env.NODE_ENV === "production"
     ? "__Host-mechowarts-roll"
     : "mechowarts-roll";
+/** Why a browser that was signed in with a roll is not any more. */
+export async function endedRollSession() {
+  const jar = await cookies();
+  // Signing out takes this cookie away.
+  if (!jar.get(rollCookie)) return null;
+  const id = jar.get(rollCookie + "-welcome")?.value;
+  if (!id) return "ended";
+  const [account] = await getScheduleDb()
+    .select({ id: rollAccounts.id })
+    .from(rollAccounts)
+    .where(eq(sql`${rollAccounts.id}::text`, id));
+  return account ? "ended" : "removed";
+}
+
 export async function getRollSession() {
   const token = (await cookies()).get(rollCookie)?.value;
   if (!token) return null;

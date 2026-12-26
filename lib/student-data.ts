@@ -9,6 +9,15 @@ import {
   verifiedClerkStudent,
 } from "./student-directory";
 
+/** Whether this account was approved and opened once. */
+export async function wasUsed(accountId: string) {
+  const [link] = await getScheduleDb()
+    .select({ roll: studentDataLinks.roll })
+    .from(studentDataLinks)
+    .where(eq(studentDataLinks.accountId, accountId));
+  return !!link;
+}
+
 // Personal records use this shared identifier, after the session has passed
 // approval. Class roles use the same roll; administrator access never does.
 export async function studentDataId(profile: StudentProfile) {

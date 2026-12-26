@@ -1,7 +1,7 @@
 "use server";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray, isNull, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -12,6 +12,7 @@ import {
   rollSessions,
   series,
   pushSubscriptions,
+  studentDataLinks,
 } from "@/db/schema";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import {
@@ -21,6 +22,7 @@ import {
   rollPattern,
 } from "./roll-credentials";
 import { guestMode, NOT_FOR_GUESTS } from "./guest-rules";
+import { decisionIssue, type RollDecision } from "./roll-rules";
 import { rollCookie } from "./roll-session";
 import { verifiedClerkStudent } from "./student-directory";
 
@@ -219,44 +221,58 @@ export async function rollLogout() {
   jar.delete(rollCookie);
   redirect("/sign-in");
 }
+/** Approves, revokes, rejects or deletes an account of the reviewer's series. */
 export async function reviewRoll(_prev: string, form: FormData) {
   const access = await getScheduleAccess();
   if (!access?.editableSeries.length) return "You cannot review this request.";
-  const id = String(form.get("id"));
-  const decision = form.get("decision");
-  const scope = and(
-    eq(rollAccounts.id, id),
-    inArray(rollAccounts.seriesCode, access.editableSeries),
-  );
-  const db = getScheduleDb();
-  const fields = { id: rollAccounts.id, roll: rollAccounts.roll };
-  if (decision === "approve") {
-    const [approved] = await db
-      .update(rollAccounts)
-      .set({ approvedBy: access.userId })
-      .where(and(scope, isNull(rollAccounts.approvedBy)))
-      .returning(fields);
-    if (!approved)
-      return "This request is no longer pending. Refresh the list.";
-  } else if (decision === "reject" || decision === "revoke") {
-    const [removed] = await db
-      .delete(rollAccounts)
+  const id = z.uuid().safeParse(form.get("id"));
+  if (!id.success) return "Invalid account.";
+  const decision = form.get("decision") as RollDecision;
+  const issue = await getScheduleDb().transaction(async (tx) => {
+    const [account] = await tx
+      .select({ roll: rollAccounts.roll, approvedBy: rollAccounts.approvedBy })
+      .from(rollAccounts)
       .where(
         and(
-          scope,
-          decision === "reject"
-            ? isNull(rollAccounts.approvedBy)
-            : isNotNull(rollAccounts.approvedBy),
+          eq(rollAccounts.id, id.data),
+          inArray(rollAccounts.seriesCode, access.editableSeries),
         ),
       )
-      .returning(fields);
-    if (!removed) return "This request is unavailable.";
-    await db
+      .for("update");
+    if (!account) return "This account is not here any more.";
+    const [used] = await tx
+      .select({ roll: studentDataLinks.roll })
+      .from(studentDataLinks)
+      .where(eq(studentDataLinks.accountId, "roll:" + id.data));
+    const no = decisionIssue(
+      decision,
+      { approved: !!account.approvedBy, used: !!used },
+      {
+        admin: access.isAdmin,
+        own: access.studentId === "student:" + account.roll,
+      },
+    );
+    if (no) return no;
+    const mine = eq(rollAccounts.id, id.data);
+    if (decision === "approve") {
+      await tx
+        .update(rollAccounts)
+        .set({ approvedBy: access.userId })
+        .where(mine);
+      return "";
+    }
+    // Marks and messages belong to the roll number, so they stay either way.
+    if (decision === "revoke") {
+      await tx.update(rollAccounts).set({ approvedBy: null }).where(mine);
+      await tx.delete(rollSessions).where(eq(rollSessions.accountId, id.data));
+    } else await tx.delete(rollAccounts).where(mine);
+    await tx
       .delete(pushSubscriptions)
-      .where(eq(pushSubscriptions.roll, removed.roll));
-  } else return "Choose an action.";
-  revalidatePath("/dashboard/admin/roll-access");
-  return "";
+      .where(eq(pushSubscriptions.roll, account.roll));
+    return "";
+  });
+  if (!issue) revalidatePath("/dashboard/admin/roll-access");
+  return issue;
 }
 export async function resetRollPassword(form: FormData) {
   const access = await getScheduleAccess();

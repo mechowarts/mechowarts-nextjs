@@ -1,3 +1,4 @@
+import { startPages } from "@/lib/notes/actions";
 import {
   MOST_PAGES,
   MOST_UPLOAD_BYTES,
@@ -14,6 +15,10 @@ class FileProblem extends Error {}
 
 type Source = {
   count: number;
+  /** What to call a page when something is wrong with it. */
+  name: (page: number) => string;
+  /** What to do about a page that can't be read. */
+  advice: string;
   draw: (page: number) => Promise<HTMLCanvasElement>;
   close: () => void;
 };
@@ -30,28 +35,40 @@ export async function sendPages(
   let source: Source | undefined;
   try {
     source = await open(files);
-    const { count, draw } = source;
+    const { count, draw, name, advice } = source;
     if (count > MOST_PAGES)
       throw new FileProblem(
         `This has ${pagesText(count)}. A note can have ${MOST_PAGES} at most.`,
       );
+    const ready = await startPages(id);
+    if (!ready.ok)
+      throw new FileProblem(ready.error ?? "This note could not be changed.");
     onProgress(0, count);
-    let next = 1;
+    const stop = new AbortController();
     let done = 0;
-    let stopped = false;
-    const worker = async () => {
-      while (next <= count && !stopped) {
-        const page = next++;
-        try {
-          await send(id, page, await picture(await draw(page)));
-        } catch (error) {
-          stopped = true;
-          throw error;
-        }
-        onProgress(++done, count);
-      }
+    const one = async (page: number) => {
+      const canvas = await draw(page).catch((error) => {
+        console.error(error);
+        throw new FileProblem(`${name(page)} could not be read. ${advice}`);
+      });
+      await send(id, page, await picture(canvas, name(page)), stop.signal);
+      if (!stop.signal.aborted) onProgress(++done, count);
     };
-    await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    // The first page goes last. Without it a note can't be published, so one
+    // that was cut off half way is never sold with pages missing.
+    let next = 2;
+    const worker = async () => {
+      while (next <= count && !stop.signal.aborted) await one(next++);
+    };
+    const workers = Array.from({ length: AT_ONCE }, () =>
+      worker().catch((error) => {
+        // The others stop too, so nothing reports progress after a failure.
+        if (!stop.signal.aborted) stop.abort(error);
+      }),
+    );
+    await Promise.all(workers);
+    stop.signal.throwIfAborted();
+    await one(1);
     return { pages: count };
   } catch (error) {
     if (!(error instanceof FileProblem)) console.error(error);
@@ -79,14 +96,12 @@ async function open(files: File[]): Promise<Source> {
 function openPhotos(files: File[]): Source {
   return {
     count: files.length,
+    name: (page) => files[page - 1].name,
+    advice:
+      "Save it again as JPG or PNG, or leave it out. Then choose all the photos again.",
     async draw(page) {
-      const file = files[page - 1];
-      const photo = await createImageBitmap(file, {
+      const photo = await createImageBitmap(files[page - 1], {
         imageOrientation: "from-image",
-      }).catch(() => {
-        throw new FileProblem(
-          `${file.name} could not be read. Use JPG or PNG photos.`,
-        );
       });
       const canvas = sheet(photo.width, photo.height);
       canvas
@@ -122,6 +137,8 @@ async function openPdf(file: File): Promise<Source> {
     }).promise;
     return {
       count: document.numPages,
+      name: (page) => `Page ${page} of this PDF`,
+      advice: "Try another PDF, or photos of the pages.",
       async draw(number) {
         const page = await document.getPage(number);
         const { width, height } = page.getViewport({ scale: 1 });
@@ -154,7 +171,7 @@ function sheet(width: number, height: number, grow = false) {
   return canvas;
 }
 
-async function picture(canvas: HTMLCanvasElement) {
+async function picture(canvas: HTMLCanvasElement, name: string) {
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", 0.85),
   );
@@ -162,16 +179,17 @@ async function picture(canvas: HTMLCanvasElement) {
   canvas.width = canvas.height = 0;
   if (!blob) throw new Error("The browser could not make a picture.");
   if (blob.size > MOST_UPLOAD_BYTES)
-    throw new FileProblem("One of the pages is too detailed to send.");
+    throw new FileProblem(`${name} is too detailed to send.`);
   return blob;
 }
 
-async function send(id: string, page: number, body: Blob) {
+async function send(id: string, page: number, body: Blob, stop: AbortSignal) {
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(...noteRequest(id, page, body)).catch(
+    const response = await fetch(...noteRequest(id, page, body, stop)).catch(
       () => null,
     );
     if (response?.ok) return;
+    stop.throwIfAborted();
     // A dropped connection deserves another try. A clear answer does not.
     if (response && response.status < 500) {
       const answer = await response.json().catch(() => null);

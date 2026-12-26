@@ -1,6 +1,7 @@
 import GuestStart from "@/components/guest-start";
 import LoginForm from "@/components/roll-login";
 import { guestMode } from "@/lib/guest-rules";
+import { endedRollSession } from "@/lib/roll-session";
 import { getStudentSession } from "@/lib/student-session";
 import { SignIn } from "@clerk/nextjs";
 import type { Metadata } from "next";
@@ -30,5 +31,5 @@ export default async function SignInPage({
       </div>
     );
   if ((await params)["sign-in"]?.length) return <SignIn withSignUp />;
-  return <LoginForm rejected={!!rejected} />;
+  return <LoginForm rejected={!!rejected} ended={await endedRollSession()} />;
 }

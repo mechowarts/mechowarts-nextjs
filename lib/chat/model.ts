@@ -3,6 +3,12 @@ export interface Person {
   name: string;
   image: string | null;
 }
+export interface ChatRoom {
+  roll: string;
+  name: string;
+  /** Roll numbers of everyone in it. */
+  members: string[];
+}
 export interface ChatMessage {
   id: number;
   sender: string;

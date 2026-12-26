@@ -91,7 +91,21 @@ const steps = {
   },
 };
 
-export default function LoginForm({ rejected }: { rejected: boolean }) {
+// Why a student who was signed in with a roll number landed here.
+const endings = {
+  removed:
+    "Your request was not approved, or your account was removed. If that is a mistake, ask your class representative. Then enter your roll number to ask again.",
+  ended:
+    "Your sign in has ended, so please sign in again. If that doesn’t work, ask your class representative or an administrator.",
+};
+
+export default function LoginForm({
+  rejected,
+  ended = null,
+}: {
+  rejected: boolean;
+  ended?: keyof typeof endings | null;
+}) {
   const [roll, setRoll] = useState("");
   const [student, setStudent] = useState<RollLookup | null>(null);
   const [checking, setChecking] = useState(false);
@@ -159,6 +173,11 @@ export default function LoginForm({ rejected }: { rejected: boolean }) {
         <p className="text-destructive mt-4" role="alert">
           That Google account is not a RUET Mechatronics one. Choose your
           student account.
+        </p>
+      )}
+      {ended && !rejected && !next && (
+        <p className="border-line mt-4 border-y py-3" role="status">
+          {endings[ended]}
         </p>
       )}
       {!next && (
@@ -334,7 +353,7 @@ function Credentials({ roll, register }: { roll: string; register: boolean }) {
       </Button>
       <p className="text-muted-foreground text-sm">
         {register
-          ? "Marks you save here stay apart from a Google account’s marks."
+          ? "Marks belong to your roll number. A Google sign in with the same roll shows them too."
           : "Forgot it? Ask an administrator for a new one."}
       </p>
     </form>

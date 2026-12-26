@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { showWhole } from "./show-whole";
 
 /** A row of filters where one is always chosen, each with its count. */
 export default function FilterPills({
@@ -22,6 +23,7 @@ export default function FilterPills({
         <button
           type="button"
           key={option.value}
+          ref={option.value === value ? showWhole : undefined}
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={cn(

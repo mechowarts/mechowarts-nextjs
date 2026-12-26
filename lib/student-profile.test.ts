@@ -1,5 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { visibleDetails, profileFieldVisible } from "./student-profile";
+import {
+  detailIssue,
+  profileFieldVisible,
+  roleLines,
+  visibleDetails,
+} from "./student-profile";
+
+it("takes only real blood groups, phone numbers and Facebook profiles", () => {
+  for (const value of ["AB-", "", "O+"])
+    expect(detailIssue("bloodGroup", value)).toBe("");
+  expect(detailIssue("bloodGroup", "purple")).toContain("blood group");
+  for (const value of ["০১৭১২৩৪৫৬৭৮", "+880 1712-345678", " 01712345678 "])
+    expect(detailIssue("whatsapp", value)).toBe("");
+  for (const value of ["abc", "12"])
+    expect(detailIssue("whatsapp", value)).toContain("phone number");
+  for (const value of ["facebook.com/rahim", "rahim.uddin", ""])
+    expect(detailIssue("facebook", value)).toBe("");
+  for (const value of ["javascript:alert(1)", "https://example.com/rahim"])
+    expect(detailIssue("facebook", value)).toContain("facebook.com");
+  expect(detailIssue("hometown", "purple")).toBe("");
+});
+
+it("names the roles someone has, each with its series", () => {
+  const nobody = { isAdmin: false, repSeries: [], contentSeries: [] };
+  expect(roleLines(nobody)).toEqual([]);
+  expect(
+    roleLines({ ...nobody, repSeries: ["24"], contentSeries: ["24", "22"] }),
+  ).toEqual(["Class representative, 24 Series", "Content manager, 22 Series"]);
+  expect(roleLines({ ...nobody, contentSeries: ["23", "24"] })).toEqual([
+    "Content manager, 23 and 24 Series",
+  ]);
+  expect(
+    roleLines({ ...nobody, isAdmin: true, contentSeries: ["23"] }),
+  ).toEqual(["Administrator"]);
+});
 
 describe("profileFieldVisible", () => {
   it("shows private fields only to the owner", () => {

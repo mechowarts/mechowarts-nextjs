@@ -13,8 +13,10 @@ import {
   coverFileName,
   coverMarks,
   departmentName,
+  entryIssue,
   longDate,
   nextNumber,
+  printIssue,
   readRoll,
   suggestDates,
   wrap,
@@ -194,6 +196,31 @@ it("says which letters it can't print, and still makes the file", async () => {
   expect(tools.missing("10 Ω রোধ")).toContain("Ω");
   const odd = { ...cover, topic: "Measuring 10 Ω" };
   await expect(makeCoverPdf([odd])).resolves.toBeInstanceOf(Uint8Array);
+});
+
+it("names the parts that are in Bangla once, not their letters", () => {
+  expect(printIssue([cover], tools.missing)).toBe("");
+  const bangla = { ...cover, name: "আরিফ হাসান", topic: "রোধ মাপা" };
+  expect(printIssue([bangla, bangla], tools.missing)).toBe(
+    "The PDF can’t print Bangla yet. Write your name and the name of the experiment in English letters.",
+  );
+  expect(
+    printIssue([{ ...bangla, topic: "Measuring 10 Ω" }], tools.missing),
+  ).toBe(
+    "The PDF can’t print Bangla yet. Write your name in English letters. The PDF can’t print Ω. Take it out of the name of the experiment.",
+  );
+});
+
+it("questions a number under one and dates the wrong way round", () => {
+  const issue = (part: Partial<Cover>, kind: Cover["kind"] = "Lab report") =>
+    entryIssue({ ...cover, ...part }, kind, cover.submitted);
+  for (const number of ["01", "3", "", "2(a)"])
+    expect(issue({ number })).toBe("");
+  for (const number of ["0", "00", "-2"])
+    expect(issue({ number })).toContain("start at 1");
+  expect(issue({ done: cover.submitted })).toBe("");
+  expect(issue({ done: "2026-12-28" })).toContain("after the date");
+  expect(issue({ done: "2026-12-28" }, "Assignment")).toBe("");
 });
 
 it("explains a report it can't read", async () => {

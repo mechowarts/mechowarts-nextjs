@@ -8,12 +8,20 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Chat from "./chat";
-import { refreshChat, sendMessage, olderMessages } from "@/lib/chat/actions";
+import {
+  addMembers,
+  leaveGroup,
+  olderMessages,
+  refreshChat,
+  sendMessage,
+} from "@/lib/chat/actions";
 
 vi.mock("@/lib/chat/actions", () => ({
   refreshChat: vi.fn(),
   sendMessage: vi.fn(),
   olderMessages: vi.fn(),
+  addMembers: vi.fn(async () => ({ ok: true })),
+  leaveGroup: vi.fn(async () => ({ ok: true })),
 }));
 afterEach(() => {
   cleanup();
@@ -173,8 +181,6 @@ it("shows a message at once and marks other conversations as unread", async () =
       incomplete={false}
     />,
   );
-  // Read on a new device, then unread once something newer arrives.
-  expect(screen.queryByText("Unread")).toBeNull();
   await screen.findByText("Are you there?");
   expect(screen.getByText("Unread")).toBeTruthy();
 
@@ -197,4 +203,156 @@ it("shows a message at once and marks other conversations as unread", async () =
   });
   await waitFor(() => expect(screen.queryByText("Sending…")).toBeNull());
   expect(screen.getAllByText(/^See/).length).toBeGreaterThan(0);
+});
+
+const nothing = {
+  groups: [],
+  me: "2408001",
+  messages: [],
+  previews: [],
+  more: false,
+  online: [],
+};
+const people = [
+  { roll: "2408002", name: "Nafis 😛 Iqbal", image: null },
+  { roll: "2408004", name: "Rafi", image: null },
+];
+const conversation = () => screen.getByRole("region").className;
+
+it("opens the series chat from a link, and the list without one", () => {
+  vi.mocked(refreshChat).mockResolvedValue(nothing);
+  const chat = (initialThread?: string) => (
+    <Chat
+      people={people}
+      initial={{ ...nothing }}
+      incomplete={false}
+      initialThread={initialThread}
+    />
+  );
+  const { rerender } = render(chat("series"));
+  expect(conversation()).toContain("max-lg:flex");
+  fireEvent.click(screen.getByLabelText("Back to conversations"));
+  expect(conversation()).toContain("max-lg:hidden");
+  // Reply opens the same address again.
+  rerender(chat("series"));
+  expect(conversation()).toContain("max-lg:flex");
+  rerender(chat());
+  expect(conversation()).toContain("max-lg:hidden");
+});
+
+it("counts what others said last week as unread on a new device", () => {
+  localStorage.clear();
+  vi.mocked(refreshChat).mockResolvedValue(nothing);
+  const from = (
+    id: number,
+    sender: string,
+    recipient: string,
+    days: number,
+  ) => ({
+    id,
+    sender,
+    recipient,
+    body: "Message " + id,
+    createdAt: new Date(Date.now() - days * 86_400_000).toISOString(),
+  });
+  const me = nothing.me;
+  render(
+    <Chat
+      people={people}
+      initial={{
+        ...nothing,
+        previews: [
+          from(1, "2408002", me, 1),
+          from(2, "2408003", me, 9),
+          from(3, me, "2408004", 1),
+        ],
+      }}
+      incomplete={false}
+    />,
+  );
+  expect(screen.getAllByText("Unread")).toHaveLength(1);
+  expect(
+    screen.getByRole("button", { name: /Message 1.*Unread/ }).textContent,
+  ).toContain("NI");
+});
+
+const lab = "7561b482-696a-43b6-8aee-170f574022e2";
+it("says that a group is not yours instead of opening it empty", () => {
+  vi.mocked(refreshChat).mockResolvedValue(nothing);
+  render(
+    <Chat
+      people={people}
+      initial={nothing}
+      incomplete={false}
+      initialThread={lab}
+    />,
+  );
+  expect(screen.getByText("You are not in this group")).toBeTruthy();
+  expect(screen.queryByRole("textbox", { name: /^Message/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Go to my chats" }));
+  expect(screen.getByRole("textbox", { name: /24 Series/ })).toBeTruthy();
+});
+
+it("shows who is in a group, adds a student and leaves", async () => {
+  const group = { roll: lab, name: "Lab", members: ["2408001", "2408004"] };
+  vi.mocked(refreshChat).mockResolvedValue({ ...nothing, groups: [group] });
+  render(
+    <Chat
+      people={people}
+      initial={{ ...nothing, groups: [group] }}
+      incomplete={false}
+      initialThread={lab}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "2 members" }));
+  expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(
+    ["2408001", "RARafi2408004"].map((text) => expect.stringContaining(text)),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add students" }));
+  // Rafi is in it already.
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Add to the group" }));
+  await screen.findByRole("button", { name: "3 members" });
+  expect(addMembers).toHaveBeenCalledWith({
+    group: lab,
+    members: ["2408002"],
+    expectedRoll: "2408001",
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "3 members" }));
+  fireEvent.click(screen.getByRole("button", { name: "Leave group" }));
+  expect(leaveGroup).not.toHaveBeenCalled();
+  vi.mocked(refreshChat).mockResolvedValue(nothing);
+  fireEvent.click(screen.getByRole("button", { name: "Leave group" }));
+  await screen.findByRole("textbox", { name: /24 Series/ });
+  expect(leaveGroup).toHaveBeenCalledWith({
+    group: lab,
+    expectedRoll: "2408001",
+  });
+  expect(screen.queryByText("Lab")).toBeNull();
+});
+
+it("makes links of addresses, also without https", () => {
+  const body = "See www.ruet.ac.bd, or awww. and https://a.com/x.";
+  const message = {
+    id: 1,
+    sender: "2408002",
+    recipient: null,
+    createdAt: new Date().toISOString(),
+    body,
+  };
+  vi.mocked(refreshChat).mockResolvedValue(nothing);
+  render(
+    <Chat
+      people={people}
+      initial={{ ...nothing, messages: [message] }}
+      incomplete={false}
+    />,
+  );
+  expect(
+    screen
+      .getAllByRole<HTMLAnchorElement>("link")
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["https://www.ruet.ac.bd", "https://a.com/x"]);
 });

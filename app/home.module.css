@@ -74,7 +74,7 @@
 }
 .stage::after {
   background: var(--night);
-  opacity: calc((var(--p) - 0.38) * 5);
+  opacity: calc((var(--p) - 0.6) * 5);
 }
 .opening[data-live] .stage::after {
   opacity: calc((var(--p) - 0.76) * 14);
@@ -184,6 +184,12 @@
   }
   .opening[data-past] .intro {
     visibility: hidden;
+  }
+}
+/* Phones have less to look at here, so the story starts sooner. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 37rem) and (scripting: enabled) and (max-width: 899px) {
+  .opening {
+    height: 200svh;
   }
 }
 

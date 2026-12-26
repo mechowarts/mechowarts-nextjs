@@ -146,18 +146,71 @@ export async function createGroup(input: {
     })
     .safeParse(input);
   if (!parsed.success) throw Error("Invalid group");
-  const members = [...new Set(parsed.data.members)];
-  const allowed = new Set((await studentDirectory()).people.map((p) => p.roll));
-  if (members.some((r) => r === me || !allowed.has(r)))
-    throw Error("Invalid member");
+  const members = await students(parsed.data.members, me);
   return getScheduleDb().transaction(async (tx) => {
     const [room] = await tx
       .insert(chatGroups)
       .values({ creator: me, name: parsed.data.name })
       .returning({ roll: chatGroups.id, name: chatGroups.name });
+    const all = [me, ...members];
     await tx
       .insert(chatMembers)
-      .values([me, ...members].map((roll) => ({ roll, groupId: room.roll })));
-    return room;
+      .values(all.map((roll) => ({ roll, groupId: room.roll })));
+    return { ...room, members: all.sort() };
   });
+}
+
+/** The rolls of other students who have an account here. */
+async function students(rolls: string[], me: string) {
+  const chosen = [...new Set(rolls)];
+  const allowed = new Set((await studentDirectory()).people.map((p) => p.roll));
+  if (chosen.some((r) => r === me || !allowed.has(r)))
+    throw Error("Invalid member");
+  return chosen;
+}
+
+const roomInput = z.object({ group: z.uuid(), expectedRoll: z.string() });
+const NOT_IN_IT = { error: "You are not in this group." } as const;
+
+/** Adds students to a group. Only somebody who is in it can. */
+export async function addMembers(input: {
+  group: string;
+  members: string[];
+  expectedRoll: string;
+}) {
+  const me = await viewer();
+  const { group, members, expectedRoll } = roomInput
+    .extend({ members: z.array(z.string()).min(1) })
+    .parse(input);
+  if (expectedRoll !== me) return NOT_IN_IT;
+  const added = await students(members, me);
+  return getScheduleDb().transaction(async (tx) => {
+    // Held until they are added, so nobody adds people while leaving.
+    const [mine] = await tx
+      .select({ roll: chatMembers.roll })
+      .from(chatMembers)
+      .where(and(eq(chatMembers.groupId, group), eq(chatMembers.roll, me)))
+      .for("update");
+    if (!mine) return NOT_IN_IT;
+    await tx
+      .insert(chatMembers)
+      .values(added.map((roll) => ({ roll, groupId: group })))
+      .onConflictDoNothing();
+    return { ok: true } as const;
+  });
+}
+
+/** Takes only yourself out of a group. What you wrote stays. */
+export async function leaveGroup(input: {
+  group: string;
+  expectedRoll: string;
+}) {
+  const me = await viewer();
+  const { group, expectedRoll } = roomInput.parse(input);
+  if (expectedRoll !== me) return NOT_IN_IT;
+  const [left] = await getScheduleDb()
+    .delete(chatMembers)
+    .where(and(eq(chatMembers.groupId, group), eq(chatMembers.roll, me)))
+    .returning({ roll: chatMembers.roll });
+  return left ? ({ ok: true } as const) : NOT_IN_IT;
 }

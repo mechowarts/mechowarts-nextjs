@@ -153,8 +153,34 @@ it("sends the owner's file, then publishes it", async () => {
   rerender(
     <NotePage note={{ ...draft, pages: [page(1), page(2)] }} form={form} />,
   );
+  // The button comes after the pages, and says how many there are.
+  expect(screen.getByText("Look through your 2 pages")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("img", { name: "Page 2 of 2" })
+      .compareDocumentPosition(button("Publish for 50 taka")),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   await user.click(button("Publish for 50 taka"));
-  expect(publishNote).toHaveBeenCalledWith("n1");
+  expect(publishNote).not.toHaveBeenCalled();
+  expect(screen.getByText("Publish 2 pages for 50 taka?")).toBeTruthy();
+  await user.click(button("Publish"));
+  expect(publishNote).toHaveBeenCalledWith({ id: "n1", pages: 2 });
+});
+
+it("never offers a draft whose first page did not arrive", () => {
+  render(
+    <NotePage
+      note={note({
+        mine: true,
+        full: true,
+        state: "draft",
+        pages: [page(2), page(3)],
+      })}
+      form={form}
+    />,
+  );
+  expect(screen.queryByRole("button", { name: /Publish/ })).toBeNull();
+  expect(screen.getByText(/Not all the pages arrived/)).toBeTruthy();
 });
 
 it("says what went wrong with a file, and saves nothing", async () => {

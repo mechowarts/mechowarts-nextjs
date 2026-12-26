@@ -56,7 +56,7 @@ export default function Landing() {
           </Button>
           <Link
             href="#features"
-            className="hover:text-primary inline-flex items-center gap-2 text-sm"
+            className="hover:text-primary inline-flex min-h-11 items-center gap-2 text-sm"
           >
             Explore <ArrowDown className="size-4" />
           </Link>

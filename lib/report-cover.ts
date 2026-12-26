@@ -147,6 +147,67 @@ export function nextNumber(number: string) {
   return String(Number(value) + 1).padStart(value.length, "0");
 }
 
+/** What is wrong with one entry, in words for the student. */
+export function entryIssue(
+  entry: CoverEntry,
+  kind: CoverKind,
+  submitted: string,
+) {
+  if (/^-?\d+$/.test(entry.number.trim()) && Number(entry.number) < 1)
+    return "Numbers start at 1.";
+  if (kind === "Lab report" && submitted && entry.done > submitted)
+    return "This experiment is after the date of submission. Check both dates.";
+  return "";
+}
+
+/** Everything someone can write on a cover, and what to call it. */
+const texts = (cover: Cover): [what: string, text: string][] => [
+  ["your name", cover.name],
+  ["your roll number", cover.roll],
+  ["your section", cover.section],
+  ["your group", cover.group],
+  ["your session", cover.session],
+  ["the course code", cover.code],
+  ["the course title", cover.course],
+  ["the number", cover.number],
+  [
+    cover.kind === "Lab report" ? "the name of the experiment" : "the topic",
+    cover.topic,
+  ],
+  ...cover.teachers.map((teacher): [string, string] => [
+    "the teacher",
+    [teacher.name, teacher.designation, teacher.department].join(" "),
+  ]),
+];
+const listed = (items: Set<string>) =>
+  new Intl.ListFormat("en-GB").format(items);
+
+/** Which parts the PDF would leave empty, and what to do about it. */
+export function printIssue(
+  covers: Cover[],
+  missing: (text: string) => string[],
+) {
+  const bangla = new Set<string>();
+  const other = new Set<string>();
+  const letters = new Set<string>();
+  for (const [what, text] of covers.flatMap(texts)) {
+    const gone = missing(text);
+    if (/\p{Script=Bengali}/u.test(text)) bangla.add(what);
+    else if (gone.length) {
+      other.add(what);
+      for (const letter of gone) letters.add(letter);
+    }
+  }
+  return [
+    bangla.size &&
+      `The PDF can’t print Bangla yet. Write ${listed(bangla)} in English letters.`,
+    other.size &&
+      `The PDF can’t print ${[...letters].join(" ")}. Take it out of ${listed(other)}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** The name of the saved file. */
 export function coverFileName(covers: Cover[]) {
   const [first] = covers;

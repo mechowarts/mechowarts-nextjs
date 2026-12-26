@@ -6,6 +6,7 @@ import PendingApproval from "@/components/dashboard/pending-approval";
 import { Toaster } from "@/components/ui/sonner";
 import Presence from "@/components/dashboard/presence";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
+import { wasUsed } from "@/lib/student-data";
 import { studentRoll } from "@/lib/student-directory";
 import { activeTimer } from "@/lib/focus/data";
 import { getScheduleAccess } from "@/lib/schedule/access";
@@ -23,7 +24,13 @@ export default async function DashboardLayout({
   await requireStudent();
   const session = await getStudentSession();
   const profile = session?.profile ?? null;
-  if (session?.pendingApproval) return <PendingApproval profile={profile} />;
+  if (session?.pendingApproval)
+    return (
+      <PendingApproval
+        profile={profile}
+        revoked={!!profile && (await wasUsed(profile.id))}
+      />
+    );
   const [access, timer, jar] = await Promise.all([
     getScheduleAccess(),
     // The timer is a convenience here. A failure must not take the menu down.

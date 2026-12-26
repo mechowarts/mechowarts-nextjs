@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { showWhole } from "./show-whole";
 
 /** Two or three views of one page, each with its own address. */
 export default function ViewLinks({
@@ -17,6 +20,7 @@ export default function ViewLinks({
       {links.map(({ label, href, open }) => (
         <Link
           key={href}
+          ref={open ? showWhole : undefined}
           href={href}
           aria-current={open ? "page" : undefined}
           className={cn(

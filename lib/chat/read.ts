@@ -18,14 +18,28 @@ function save(me: string, read: Record<string, number>) {
   useChatRead.setState({ read });
 }
 
-/** On a new device everything so far counts as read. */
+/** How far back a new device looks for messages, like the bell. */
+const LOOK_BACK = 7 * 86_400_000;
+
+/**
+ * A new device can't know what was read elsewhere. A conversation counts as
+ * read when the student wrote last, or when nothing was said for a week.
+ */
 export function loadRead(me: string, previews: ChatMessage[]) {
   try {
     const stored = JSON.parse(localStorage.getItem(key(me)) ?? "null");
     if (stored && typeof stored === "object")
       return useChatRead.setState({ read: stored });
   } catch {}
-  save(me, Object.fromEntries(previews.map((m) => [threadFor(m, me), m.id])));
+  const since = Date.now() - LOOK_BACK;
+  save(
+    me,
+    Object.fromEntries(
+      previews
+        .filter((m) => m.sender === me || Date.parse(m.createdAt) < since)
+        .map((m) => [threadFor(m, me), m.id]),
+    ),
+  );
 }
 
 export function markRead(me: string, thread: string, id: number) {

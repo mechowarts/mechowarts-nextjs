@@ -10,8 +10,11 @@ export default function RootFooter() {
           Technology
         </p>
       </div>
-      <div className="flex flex-wrap gap-x-6 gap-y-3">
-        <Link href="/cover" className="text-primary">
+      <div className="flex flex-wrap gap-x-6 gap-y-3 max-lg:gap-y-0 max-lg:[&>a]:min-h-11">
+        <Link
+          href="/cover"
+          className="text-primary inline-flex items-center gap-2"
+        >
           Make a report cover
         </Link>
         <a

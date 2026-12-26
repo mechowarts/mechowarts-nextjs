@@ -74,7 +74,8 @@ export default function ProfileSettings({
               <span className="flex-1 py-2">
                 Admin editing
                 <span className="text-muted-foreground block text-sm">
-                  Show the editing tools on every page
+                  Adds editing to Courses and Calendar, and hides your own
+                  attendance and marks there. The Admin pages can always edit.
                 </span>
               </span>
               <Switch

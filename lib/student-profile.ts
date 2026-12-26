@@ -1,3 +1,7 @@
+import { ROLE_LABELS } from "@/constants";
+import { contactLink } from "./contact-links";
+import { listed } from "./schedule/names";
+
 export const PROFILE_FIELD_KEYS = [
   "bloodGroup",
   "school",
@@ -6,6 +10,8 @@ export const PROFILE_FIELD_KEYS = [
   "whatsapp",
   "facebook",
 ] as const;
+
+export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export const PROFILE_SAVED = "Profile saved.";
 
@@ -16,11 +22,11 @@ export const PROFILE_FIELDS: {
   label: string;
   placeholder: string;
 }[] = [
-  { key: "bloodGroup", label: "Blood group", placeholder: "A+" },
+  { key: "bloodGroup", label: "Blood group", placeholder: "Not set" },
   { key: "school", label: "School", placeholder: "RUET High School" },
   { key: "college", label: "College", placeholder: "Rajshahi College" },
   { key: "hometown", label: "Hometown", placeholder: "Dhaka" },
-  { key: "whatsapp", label: "WhatsApp", placeholder: "+880 ..." },
+  { key: "whatsapp", label: "WhatsApp", placeholder: "01712345678" },
   { key: "facebook", label: "Facebook", placeholder: "facebook.com/..." },
 ];
 
@@ -32,6 +38,19 @@ export const PROFILE_VISIBILITIES = [
 ] as const;
 
 export type ProfileVisibility = (typeof PROFILE_VISIBILITIES)[number];
+
+/** What is wrong with a detail someone typed, or "" when it is fine. */
+export function detailIssue(key: ProfileFieldKey, typed: string) {
+  const value = typed.trim();
+  if (!value) return "";
+  if (key === "bloodGroup" && !BLOOD_GROUPS.includes(value))
+    return "Choose one of the eight blood groups.";
+  if (key === "whatsapp" && !contactLink(key, value))
+    return "Write a phone number, such as 01712345678 or +880 1712 345678.";
+  if (key === "facebook" && !contactLink(key, value))
+    return "Write a facebook.com address or your Facebook user name.";
+  return "";
+}
 
 export function isProfileFieldKey(value: unknown): value is ProfileFieldKey {
   return (
@@ -108,4 +127,25 @@ export function visibleDetails(
       return [];
     return [{ key, label, value: field.value }];
   });
+}
+
+/** What someone may manage, such as "Class representative, 24 Series". */
+export function roleLines(access: {
+  isAdmin: boolean;
+  repSeries: string[];
+  contentSeries: string[];
+}) {
+  if (access.isAdmin) return ["Administrator"];
+  // A representative manages the content of the series too.
+  const content = access.contentSeries.filter(
+    (code) => !access.repSeries.includes(code),
+  );
+  return (
+    [
+      [ROLE_LABELS.cr, access.repSeries],
+      [ROLE_LABELS.cm, content],
+    ] as const
+  ).flatMap(([label, codes]) =>
+    codes.length ? `${label}, ${listed(codes)} Series` : [],
+  );
 }

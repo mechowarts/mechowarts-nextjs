@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Toaster } from "@/components/ui/sonner";
 import CoverMaker from "@/app/dashboard/report-cover/cover-maker";
 import Brand from "@/components/shared/brand";
 import PageHeader from "@/components/shared/page-header";
@@ -42,7 +41,7 @@ export default function OpenCoverPage() {
           aria-label="Mechowarts"
           className="flex items-center justify-between gap-4"
         >
-          <Link href="/">
+          <Link href="/" className="flex min-h-11 items-center">
             <Brand />
           </Link>
           <Button asChild size="sm" variant="outline">
@@ -57,7 +56,10 @@ export default function OpenCoverPage() {
           <CoverMaker people={coverPeople} />
           <p className="text-muted-foreground max-w-prose text-base">
             In Mechatronics?{" "}
-            <Link href="/sign-in" className="text-primary underline">
+            <Link
+              href="/sign-in"
+              className="text-primary inline-block underline max-lg:-my-2.5 max-lg:py-2.5"
+            >
               Sign in
             </Link>{" "}
             and your courses, teachers and lab dates are already there. Made by
@@ -66,7 +68,6 @@ export default function OpenCoverPage() {
         </main>
       </div>
       <RootFooter />
-      <Toaster />
     </div>
   );
 }

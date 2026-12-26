@@ -126,6 +126,22 @@ export async function saveNote(input: { id?: string; note: NoteInput }) {
   });
 }
 
+/**
+ * Before the first page: forgets the pages of an earlier file, so what is sent
+ * now can never be mixed up with it.
+ */
+export async function startPages(id: string) {
+  return runAction(async (access) => {
+    await getScheduleDb().transaction(async (tx) => {
+      const note = await holdOwn(tx, id, rollOf(access));
+      if (note.state !== "draft")
+        throw new ActionError("The pages of a published note can’t change.");
+      await tx.delete(notePages).where(eq(notePages.noteId, note.id));
+    });
+    return undefined;
+  });
+}
+
 /** After the last page: forgets pages left over from an earlier, longer file. */
 export async function finishPages(input: { id: string; pages: number }) {
   return runAction(async (access) => {
@@ -143,23 +159,27 @@ export async function finishPages(input: { id: string; pages: number }) {
   });
 }
 
-async function wholeNote(tx: Tx, id: string, pages?: number) {
+async function wholeNote(tx: Tx, id: string, pages: number) {
   const [row] = await tx
     .select({ count: count(), last: max(notePages.page) })
     .from(notePages)
     .where(eq(notePages.noteId, id));
   if (!row.count) throw new ActionError("Add the pages first.");
-  if (row.count !== row.last || (pages && row.count !== pages))
+  if (row.count !== row.last || row.count !== pages)
     throw new ActionError("Some pages did not arrive. Send the file again.");
 }
 
-/** Puts a paid note on sale. Its pages can't change after this. */
-export async function publishNote(id: string) {
+/**
+ * Puts a paid note on sale. Its pages can't change after this, so the owner
+ * says how many they have looked at.
+ */
+export async function publishNote(input: { id: string; pages: number }) {
   return runAction(async (access) => {
+    const pages = checked(z.int().min(1).max(MOST_PAGES), input.pages);
     await getScheduleDb().transaction(async (tx) => {
-      const note = await holdOwn(tx, id, rollOf(access));
+      const note = await holdOwn(tx, input.id, rollOf(access));
       if (note.state === "published") return;
-      await wholeNote(tx, note.id);
+      await wholeNote(tx, note.id, pages);
       await tx
         .update(notes)
         .set({
@@ -282,7 +302,7 @@ export async function decidePayment(input: {
         .returning({ roll: notePurchases.roll });
       if (!changed.length)
         throw new ActionError(
-          "This payment has changed. Reload the page and look again.",
+          "This payment has changed. Load the latest and look again.",
           true,
         );
     });

@@ -1,5 +1,7 @@
 "use client";
 
+import EmptyNote from "@/components/shared/empty-note";
+import GroupMembers from "./group-members";
 import NewGroup from "./new-group";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -41,6 +43,7 @@ import {
   useMessageScroller,
 } from "@/components/ui/message-scroller";
 import { Skeleton } from "@/components/ui/skeleton";
+import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 import { refreshChat, olderMessages, sendMessage } from "@/lib/chat/actions";
 import {
@@ -87,21 +90,23 @@ function previewTime(date: Date) {
   return label.replace(" " + todayInDhaka().slice(0, 4), "");
 }
 function linked(body: string) {
-  return body.split(/(https?:\/\/[^\s<>"]+[^\s<>".,!?;:)\]])/).map((part, i) =>
-    i % 2 ? (
-      <a
-        key={i}
-        href={part}
-        target="_blank"
-        rel="noreferrer"
-        className="underline underline-offset-2"
-      >
-        {part}
-      </a>
-    ) : (
-      part
-    ),
-  );
+  return body
+    .split(/((?:https?:\/\/|\bwww\.)[^\s<>"]+[^\s<>".,!?;:)\]])/i)
+    .map((part, i) =>
+      i % 2 ? (
+        <a
+          key={i}
+          href={/^www\./i.test(part) ? "https://" + part : part}
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-2"
+        >
+          {part}
+        </a>
+      ) : (
+        part
+      ),
+    );
 }
 // The dot is decorative: every place that shows it also says "Online".
 function Face({ person, online }: { person: Person; online?: boolean }) {
@@ -115,14 +120,7 @@ function Face({ person, online }: { person: Person; online?: boolean }) {
     <Avatar size="lg">
       {person.image && <AvatarImage src={person.image} alt="" />}
       <AvatarFallback>
-        {person.name === person.roll
-          ? person.roll.slice(-3)
-          : person.name
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((word) => word[0])
-              .join("")
-              .toUpperCase()}
+        {initials(person.name) || person.roll.slice(-3)}
       </AvatarFallback>
       {online && <AvatarBadge aria-hidden className="bg-online ring-card" />}
     </Avatar>
@@ -136,16 +134,17 @@ export default function Chat({
   people,
   initial,
   incomplete,
-  initialThread = GROUP,
+  initialThread,
 }: {
   people: Person[];
   initial: Snapshot;
   incomplete: boolean;
+  /** The conversation in the address. Without one a phone shows the list. */
   initialThread?: string;
 }) {
   const { me } = initial;
-  const [thread, setThread] = useState(initialThread);
-  const [mobileOpen, setMobileOpen] = useState(initialThread !== GROUP);
+  const [thread, setThread] = useState(initialThread ?? GROUP);
+  const [mobileOpen, setMobileOpen] = useState(!!initialThread);
   const [search, setSearch] = useState("");
   const [previews, setPreviews] = useState(() =>
     previewMap(initial.previews, me),
@@ -157,16 +156,18 @@ export default function Chat({
   // Resending the same text keeps its id, so it can never arrive twice.
   const retries = useRef(new Map<string, Outgoing>());
   const [pages, setPages] = useState<Record<string, Page>>({
-    [initialThread]: initial,
+    [thread]: initial,
   });
   const read = useChatRead((state) => state.read);
   useEffect(() => loadRead(me, initial.previews), [me, initial.previews]);
 
-  const [linkedThread, setLinkedThread] = useState(initialThread);
-  if (initialThread !== linkedThread) {
-    setLinkedThread(initialThread);
-    setThread(initialThread);
-    setMobileOpen(initialThread !== GROUP);
+  // A link such as Reply can open the same conversation a second time, so this
+  // follows every visit and not only a new address.
+  const [visit, setVisit] = useState(initial);
+  if (initial !== visit) {
+    setVisit(initial);
+    setThread(initialThread ?? GROUP);
+    setMobileOpen(!!initialThread);
   }
   // On a phone an open conversation is its own step, so Back returns to the list.
   useEffect(() => {
@@ -191,8 +192,21 @@ export default function Chat({
   const rooms = groups
     .map((g) => ({ ...g, image: null }))
     .sort((a, b) => latest(b.roll) - latest(a.roll));
-  const active =
-    rooms.find((g) => g.roll === thread) ?? directory.get(thread) ?? room;
+  const group = groups.find((g) => g.roll === thread);
+  const active: Person =
+    thread === GROUP
+      ? room
+      : group
+        ? { ...group, image: null }
+        : (directory.get(thread) ?? {
+            roll: thread,
+            name: thread,
+            image: null,
+          });
+  // An address someone sent, of a chat that isn't open to this student.
+  const closed = isRoom(thread)
+    ? thread !== GROUP && !group
+    : !directory.has(thread) && !incomplete;
   const query = search.trim().toLowerCase();
   const contacts = [...directory.values()]
     .filter(
@@ -223,6 +237,11 @@ export default function Chat({
     window.history.replaceState(null, "", CHAT);
     setMobileOpen(false);
   }
+  /** Out of a conversation that is not open to this student any more. */
+  function leave() {
+    close();
+    setThread(GROUP);
+  }
   function row(person: Person) {
     const preview = previews.get(person.roll);
     const group = isRoom(person.roll);
@@ -245,7 +264,9 @@ export default function Chat({
         aria-current={thread === person.roll ? "true" : undefined}
         className={cn(
           "hover:bg-muted/60 focus-visible:ring-ring flex w-full min-w-0 items-center gap-3 rounded-xl p-3 text-left focus-visible:ring-2 focus-visible:ring-inset",
-          thread === person.roll && "bg-secondary text-secondary-foreground",
+          // A phone shows this list only while nothing is open.
+          thread === person.roll &&
+            "lg:bg-secondary lg:text-secondary-foreground",
         )}
       >
         <Face person={person} online={online.has(person.roll)} />
@@ -428,98 +449,151 @@ export default function Chat({
           >
             <ArrowLeft />
           </Button>
-          <Face person={active} online={online.has(active.roll)} />
-          <div className="min-w-0">
-            <h2 className="truncate font-semibold">{active.name}</h2>
-            <p className="text-muted-foreground text-sm">
-              {thread === GROUP
-                ? "Class group · " +
-                  (classmates
-                    ? classmates +
-                      (classmates === 1 ? " classmate" : " classmates") +
-                      " online"
-                    : "Mechatronics Engineering")
-                : isRoom(thread)
-                  ? "Private group"
-                  : active.roll +
-                    (online.has(active.roll) ? " · Online" : " · Offline")}
-            </p>
-          </div>
+          {closed ? (
+            <h2 className="font-semibold">Chat</h2>
+          ) : (
+            <>
+              <Face person={active} online={online.has(active.roll)} />
+              <div className="min-w-0">
+                <h2 className="truncate font-semibold">{active.name}</h2>
+                <p className="text-muted-foreground text-sm">
+                  {thread === GROUP ? (
+                    "Class group · " +
+                    (classmates
+                      ? classmates +
+                        (classmates === 1 ? " classmate" : " classmates") +
+                        " online"
+                      : "Mechatronics Engineering")
+                  ) : group ? (
+                    <GroupMembers
+                      key={group.roll}
+                      me={me}
+                      room={group}
+                      people={directory}
+                      added={(rolls) =>
+                        setGroups((current) =>
+                          current.map((g) =>
+                            g.roll === group.roll
+                              ? {
+                                  ...g,
+                                  members: [
+                                    ...new Set([...g.members, ...rolls]),
+                                  ].sort(),
+                                }
+                              : g,
+                          ),
+                        )
+                      }
+                      left={() => {
+                        setGroups((current) =>
+                          current.filter((g) => g.roll !== group.roll),
+                        );
+                        leave();
+                      }}
+                    />
+                  ) : (
+                    active.roll +
+                    (online.has(active.roll) ? " · Online" : " · Offline")
+                  )}
+                </p>
+              </div>
+            </>
+          )}
         </div>
-        <Transcript
-          key={thread}
-          thread={thread}
-          me={me}
-          visible={mobileOpen}
-          page={pages[thread] ?? null}
-          setPages={setPages}
-          directory={directory}
-          sent={sent}
-          outgoing={outgoing}
-          setGroups={setGroups}
-          setOnline={setOnline}
-          setPreviews={setPreviews}
-          open={open}
-        />
-        <form
-          className="flex flex-col gap-2 border-t p-3 md:p-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send();
-          }}
-        >
-          {failed[thread] && (
-            <Alert variant="destructive">
-              <AlertDescription>{failed[thread]}</AlertDescription>
-            </Alert>
-          )}
-          <div className="flex items-end gap-2">
-            <Field className="min-w-0 flex-1">
-              <FieldLabel htmlFor="chat-message" className="sr-only">
-                Message {active.name}
-              </FieldLabel>
-              <Textarea
-                id="chat-message"
-                className="max-h-36 min-h-11 rounded-xl"
-                rows={1}
-                placeholder={"Message " + active.name}
-                maxLength={MESSAGE_LIMIT}
-                value={draft}
-                enterKeyHint="send"
-                onChange={(e) => {
-                  setDrafts({ ...drafts, [thread]: e.target.value });
-                  if (failed[thread]) setFailed({ ...failed, [thread]: "" });
-                }}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    !event.shiftKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-            </Field>
-            <Button
-              size="icon"
-              className="size-11 rounded-lg"
-              type="submit"
-              aria-label="Send message"
-              disabled={!draft.trim()}
-              // Keeps the phone keyboard open between messages.
-              onMouseDown={(event) => event.preventDefault()}
+        {closed ? (
+          <div className="px-4.5 lg:px-8">
+            <EmptyNote
+              title={
+                isRoom(thread)
+                  ? "You are not in this group"
+                  : "This student is not here"
+              }
+              action={<Button onClick={leave}>Go to my chats</Button>}
             >
-              <Send />
-            </Button>
+              {isRoom(thread)
+                ? "Only its members can read it. Someone in the group can add you."
+                : "Nobody with roll " + thread + " has an account now."}
+            </EmptyNote>
           </div>
-          {draft.length > MESSAGE_LIMIT - 300 && (
-            <span className="text-muted-foreground text-right text-sm">
-              {draft.length} / {MESSAGE_LIMIT}
-            </span>
-          )}
-        </form>
+        ) : (
+          <>
+            <Transcript
+              key={thread}
+              thread={thread}
+              me={me}
+              visible={mobileOpen}
+              page={pages[thread] ?? null}
+              setPages={setPages}
+              directory={directory}
+              sent={sent}
+              outgoing={outgoing}
+              setGroups={setGroups}
+              setOnline={setOnline}
+              setPreviews={setPreviews}
+              open={open}
+            />
+            <form
+              className="flex flex-col gap-2 border-t p-3 md:p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void send();
+              }}
+            >
+              {failed[thread] && (
+                <Alert variant="destructive">
+                  <AlertDescription>{failed[thread]}</AlertDescription>
+                </Alert>
+              )}
+              <div className="flex items-end gap-2">
+                <Field className="min-w-0 flex-1">
+                  <FieldLabel htmlFor="chat-message" className="sr-only">
+                    Message {active.name}
+                  </FieldLabel>
+                  <Textarea
+                    id="chat-message"
+                    className="max-h-36 min-h-11 rounded-xl"
+                    rows={1}
+                    placeholder={"Message " + active.name}
+                    maxLength={MESSAGE_LIMIT}
+                    value={draft}
+                    enterKeyHint="send"
+                    onChange={(e) => {
+                      setDrafts({ ...drafts, [thread]: e.target.value });
+                      if (failed[thread])
+                        setFailed({ ...failed, [thread]: "" });
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                  />
+                </Field>
+                <Button
+                  size="icon"
+                  className="size-11 rounded-lg"
+                  type="submit"
+                  aria-label="Send message"
+                  disabled={!draft.trim()}
+                  // Keeps the phone keyboard open between messages.
+                  onMouseDown={(event) => event.preventDefault()}
+                >
+                  <Send />
+                </Button>
+              </div>
+              {draft.length > MESSAGE_LIMIT - 300 && (
+                <span className="text-muted-foreground text-right text-sm">
+                  {draft.length} / {MESSAGE_LIMIT}
+                </span>
+              )}
+            </form>
+          </>
+        )}
       </section>
     </div>
   );
@@ -625,12 +699,7 @@ function Transcript({
             more: current.more,
           };
         });
-        setGroups((current) => [
-          ...result.groups,
-          ...current.filter(
-            (g) => !result.groups.some((r) => r.roll === g.roll),
-          ),
-        ]);
+        setGroups(result.groups);
         setPreviews((current) => {
           const next = new Map(current);
           for (const m of result.previews) {

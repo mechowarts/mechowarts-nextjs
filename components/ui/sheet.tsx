@@ -7,6 +7,8 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { BackCloses, PanelChanged, usePanel } from "./use-panel";
+
 function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
 }
@@ -53,6 +55,7 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left";
   showCloseButton?: boolean;
 }) {
+  const panel = usePanel(props);
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -66,8 +69,10 @@ function SheetContent({
           className,
         )}
         {...props}
+        {...panel.outside}
       >
-        {children}
+        <BackCloses onOpen={panel.onOpen} />
+        <PanelChanged value={panel.onChanged}>{children}</PanelChanged>
         {showCloseButton ? (
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <Button

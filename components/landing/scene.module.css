@@ -5,6 +5,8 @@
   --ink: #142729;
   --lawn: #a9d8c4;
   position: relative;
+  /* Keeps its layers below the floating Sign in button. */
+  isolation: isolate;
   color: var(--paper);
 }
 .stage {

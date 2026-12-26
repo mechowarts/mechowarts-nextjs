@@ -1,13 +1,12 @@
 "use client";
 
-import { Download, Plus, Printer, Share2, X } from "lucide-react";
+import { Check, Download, Plus, Printer, Share2, X } from "lucide-react";
 import {
   useEffect,
   useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -32,8 +31,10 @@ import type { CoverTools } from "@/lib/cover-pdf";
 import {
   addEntry,
   coverFileName,
+  entryIssue,
   kinds,
   nextNumber,
+  printIssue,
   readRoll,
   studentDepartments,
   suggestDates,
@@ -165,6 +166,12 @@ export default function CoverForm({
   const [report, setReport] = useState<File | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 4000);
+    return () => clearTimeout(timer);
+  }, [saved]);
   const [tools, setTools] = useState<CoverTools | null>(null);
   useEffect(() => {
     let here = true;
@@ -203,23 +210,7 @@ export default function CoverForm({
     style,
   }));
   const seen = Math.min(shown, covers.length - 1);
-  const missing =
-    tools?.missing(
-      covers
-        .flatMap((c) => [
-          c.number,
-          c.topic,
-          c.code,
-          c.course,
-          c.name,
-          c.group,
-          c.roll,
-          c.section,
-          c.session,
-          ...c.teachers.flatMap((t) => [t.name, t.designation, t.department]),
-        ])
-        .join(""),
-    ) ?? [];
+  const unprinted = tools ? printIssue(covers, tools.missing) : "";
   const canShare =
     typeof navigator.canShare === "function" &&
     navigator.canShare({
@@ -325,7 +316,7 @@ export default function CoverForm({
         link.download = file.name;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        toast.success("Saved as " + file.name);
+        setSaved(true);
       }
       remember();
     } catch (error) {
@@ -404,53 +395,64 @@ export default function CoverForm({
             )}
           </div>
           <ol className="grid gap-6">
-            {entries.map((entry, i) => (
-              <li
-                key={i}
-                className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 sm:grid-cols-[6rem_minmax(0,1fr)_10rem]"
-                onFocus={() => setShown(i)}
-              >
-                <TextField
-                  id={"number-" + i}
-                  label="Number"
-                  maxLength={12}
-                  value={entry.number}
-                  onText={(number) => change(i, { number })}
-                />
-                <TextField
-                  id={"topic-" + i}
-                  label={lab ? "Name of the experiment" : "Topic"}
-                  value={entry.topic}
-                  onText={(topic) => change(i, { topic })}
-                />
-                {lab && (
-                  <div className="max-sm:col-span-2">
-                    <TextField
-                      id={"done-" + i}
-                      label="Date of experiment"
-                      type="date"
-                      value={entry.done}
-                      onText={(done) => change(i, { done })}
-                    />
-                  </div>
-                )}
-                {entries.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="col-span-full justify-self-start"
-                    aria-label={"Remove cover " + (i + 1)}
-                    onClick={() => {
-                      setEntries(entries.filter((_, n) => n !== i));
-                      setShown(Math.max(0, i - 1));
-                    }}
-                  >
-                    <X aria-hidden /> Remove
-                  </Button>
-                )}
-              </li>
-            ))}
+            {entries.map((entry, i) => {
+              const issue = entryIssue(entry, kind, submitted);
+              return (
+                <li
+                  key={i}
+                  className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 sm:grid-cols-[6rem_minmax(0,1fr)_10rem]"
+                  onFocus={() => setShown(i)}
+                >
+                  <TextField
+                    id={"number-" + i}
+                    label="Number"
+                    maxLength={12}
+                    value={entry.number}
+                    onText={(number) => change(i, { number })}
+                  />
+                  <TextField
+                    id={"topic-" + i}
+                    label={lab ? "Name of the experiment" : "Topic"}
+                    value={entry.topic}
+                    onText={(topic) => change(i, { topic })}
+                  />
+                  {lab && (
+                    <div className="max-sm:col-span-2">
+                      <TextField
+                        id={"done-" + i}
+                        label="Date of experiment"
+                        type="date"
+                        value={entry.done}
+                        onText={(done) => change(i, { done })}
+                      />
+                    </div>
+                  )}
+                  {issue && (
+                    <p
+                      role="alert"
+                      className="text-destructive col-span-full text-sm"
+                    >
+                      {issue}
+                    </p>
+                  )}
+                  {entries.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="col-span-full justify-self-start"
+                      aria-label={"Remove cover " + (i + 1)}
+                      onClick={() => {
+                        setEntries(entries.filter((_, n) => n !== i));
+                        setShown(Math.max(0, i - 1));
+                      }}
+                    >
+                      <X aria-hidden /> Remove
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ol>
           {entries.length < MOST && (
             <Button
@@ -542,8 +544,9 @@ export default function CoverForm({
             </div>
           ))}
           <datalist id="ruet-teachers">
-            {people.map((person) => (
-              <option key={person.name} value={person.name}>
+            {/* Two teachers can share a name. */}
+            {people.map((person, i) => (
+              <option key={i} value={person.name}>
                 {person.designation}
               </option>
             ))}
@@ -665,10 +668,9 @@ export default function CoverForm({
         )}
 
         <div className="grid gap-3">
-          {missing.length > 0 && (
-            <p role="status" className="text-base">
-              The cover can’t print {missing.join(" ")}. Write it in English
-              letters instead.
+          {unprinted && (
+            <p role="alert" className="text-destructive text-base">
+              {unprinted}
             </p>
           )}
           {problem && (
@@ -678,14 +680,16 @@ export default function CoverForm({
           )}
           <div className="flex flex-wrap gap-3">
             <Button size="lg" className="text-base" disabled={busy || !tools}>
-              <Download aria-hidden />
+              {saved ? <Check aria-hidden /> : <Download aria-hidden />}
               {busy
                 ? "Making the PDF"
-                : covers.length > 1
-                  ? "Download " + covers.length + " covers"
-                  : report
-                    ? "Download the report"
-                    : "Download the cover"}
+                : saved
+                  ? "Saved to your device"
+                  : covers.length > 1
+                    ? "Download " + covers.length + " covers"
+                    : report
+                      ? "Download the report"
+                      : "Download the cover"}
             </Button>
             {canShare && (
               <Button

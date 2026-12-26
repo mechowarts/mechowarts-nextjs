@@ -11,7 +11,7 @@ const search = '[data-guide="search"]';
 const person = '[data-guide="person"]';
 
 /**
- * What to point at on the first visit to each page. Three steps at most, only
+ * What to point at on the first visit to each page. Four steps at most, only
  * about things the page can't say by itself. A step whose target isn't on the
  * page is skipped.
  */
@@ -119,7 +119,7 @@ export const guides: Record<string, GuideStep[]> = {
     {
       target: '[data-guide="course-tools"]',
       title: "Study this course",
-      text: "Start focus counts your time towards it. Syllabus shows what has been taught.",
+      text: "Start focus counts your time towards it. Tick the topics you know in the syllabus, and they fill your machine.",
     },
     {
       target: '[data-guide="lesson"]',
@@ -127,9 +127,14 @@ export const guides: Record<string, GuideStep[]> = {
       text: "They cover the syllabus, as deep as past class tests and finals ask.",
     },
     {
+      target: '[data-guide="again"]',
+      title: "Lessons come back",
+      text: "After 3, 10 and 30 days. A quick look then keeps them until the exam.",
+    },
+    {
       target: '[aria-label="Lecture slides"]',
-      title: "Mark what you finish",
-      text: "Open a chapter and set your progress on a slide. Its topics fill your machine.",
+      title: "Slides of your teachers",
+      text: "Open a chapter and set your progress on a slide. Done ticks its topics too.",
     },
   ],
   "Focus timer": [
@@ -158,7 +163,7 @@ export const guides: Record<string, GuideStep[]> = {
     {
       target: '[data-guide="lesson-steps"]',
       title: "Then do it yourself",
-      text: "Practise it, write an answer, and try the questions of past papers. Each step earns XP once.",
+      text: "Practise it, write an answer, and try the questions of past papers. A finished lesson ticks its topics in your syllabus.",
     },
   ],
   "Question bank": [
@@ -200,6 +205,23 @@ export const guides: Record<string, GuideStep[]> = {
       target: '[data-guide="report"]',
       title: "Does it look wrong?",
       text: "Say what is wrong. Another student looks at it, and you earn XP once it is fixed.",
+    },
+  ],
+  Championship: [
+    {
+      target: '[data-guide="championship-covers"]',
+      title: "Practise what comes up",
+      text: "The paper is made from the question bank. Each row opens the questions it can take.",
+    },
+    {
+      target: '[data-guide="championship-rules"]',
+      title: "Once a week, once each",
+      text: "Pick a quiet moment on Friday evening. The time runs on when you leave the page.",
+    },
+    {
+      target: '[data-guide="championship-results"]',
+      title: "Learn from the last one",
+      text: "Open a Friday to see its first ten and every solution.",
     },
   ],
   Leagues: [
@@ -331,6 +353,11 @@ export const guides: Record<string, GuideStep[]> = {
       text: "Choose Only me to stay off the Students page.",
     },
     {
+      target: '[data-guide="badges"]',
+      title: "Badges stay yours",
+      text: "Each one says how to earn it. Only you see them.",
+    },
+    {
       target: '[data-guide="settings"]',
       title: "Settings live here",
       text: "Dark mode, these guides and signing out.",
@@ -352,7 +379,7 @@ export const guides: Record<string, GuideStep[]> = {
     {
       target: '[data-guide="semester"]',
       title: "The semester at a glance",
-      text: "Edit its dates, holidays and status from here.",
+      text: "Change its dates, start it or end it from here.",
     },
     {
       target: '[data-guide="semester-courses"]',
@@ -397,6 +424,7 @@ const hints: Record<string, string[]> = {
     "One finished session is enough for a focus day.",
     "The timer keeps going while you use other pages.",
     "A quiet week never moves you down a league.",
+    "The championship is on Friday, from 8 PM to 10 PM. It takes 25 minutes.",
     "Found a wrong answer in the question bank? Report it and earn XP.",
     "A quick test has ten questions and takes fifteen minutes.",
     "Read a whole past paper on one page before you take it as a test.",
@@ -430,7 +458,9 @@ export function guideName(address: string) {
     (params.get("n") || params.get("question"))
   )
     return "One question";
-  if (place?.label === "Courses" && params.get("lesson")) return "Open lesson";
+  // Going over a lesson again takes two minutes and explains itself.
+  if (place?.label === "Courses" && params.get("lesson"))
+    return params.get("again") ? "" : "Open lesson";
   if (place?.label === "Courses" && params.get("course")) return "Course";
   return tab?.label ?? place?.label ?? "";
 }

@@ -11,9 +11,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Checkbox } from "@/components/ui/checkbox";
 import { createGroup } from "@/lib/chat/actions";
-import type { Person } from "@/lib/chat/model";
+import type { ChatRoom, Person } from "@/lib/chat/model";
+import PickPeople from "./pick-people";
 
 export default function NewGroup({
   me,
@@ -22,11 +22,10 @@ export default function NewGroup({
 }: {
   me: string;
   people: Person[];
-  created: (group: { roll: string; name: string }) => void;
+  created: (group: ChatRoom) => void;
 }) {
   const [open, setOpen] = useState(false),
     [name, setName] = useState(""),
-    [search, setSearch] = useState(""),
     [members, setMembers] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
@@ -65,7 +64,6 @@ export default function NewGroup({
               created(await createGroup({ name, members, expectedRoll: me }));
               setOpen(false);
               setMembers([]);
-              setSearch("");
               setName("");
             } catch {
               setError(true);
@@ -84,49 +82,11 @@ export default function NewGroup({
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          <Field>
-            <FieldLabel htmlFor="member-search">
-              Add students · {members.length} selected
-            </FieldLabel>
-            <Input
-              id="member-search"
-              placeholder="Name or roll"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </Field>
-          <div className="max-h-[32dvh] overflow-auto">
-            {people
-              .filter(
-                (p) =>
-                  p.roll !== me &&
-                  (p.name + " " + p.roll)
-                    .toLowerCase()
-                    .includes(search.trim().toLowerCase()),
-              )
-              .map((p) => (
-                <label
-                  key={p.roll}
-                  className="hover:bg-muted flex items-center gap-3 rounded-lg p-2 text-sm"
-                >
-                  <Checkbox
-                    checked={members.includes(p.roll)}
-                    onCheckedChange={(v) =>
-                      setMembers((old) =>
-                        v ? [...old, p.roll] : old.filter((r) => r !== p.roll),
-                      )
-                    }
-                  />
-                  {p.name}
-                  <span className="text-muted-foreground ml-auto">
-                    {p.roll}
-                  </span>
-                </label>
-              ))}
-            <p className="text-muted-foreground hidden text-sm only:block">
-              No students found.
-            </p>
-          </div>
+          <PickPeople
+            people={people.filter((p) => p.roll !== me)}
+            chosen={members}
+            onChange={setMembers}
+          />
           {error && (
             <p role="alert">
               Couldn’t create the group. Check your members and try again.

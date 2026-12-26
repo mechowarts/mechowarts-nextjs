@@ -1,6 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { saveStudentProfile } from "./student-profile-actions";
+import { studentProfileFields } from "@/db/schema";
 import { directoryRows, getProfileFieldRows } from "./student-profile-data";
 import { PROFILE_FIELD_KEYS, visibleDetails } from "./student-profile";
 const state = vi.hoisted(() => ({
@@ -40,12 +41,24 @@ it.runIf(process.env.PROFILE_DB_TEST)(
         form.set("roll", roll);
         form.set("audience-profile", "series_and_juniors");
         for (const field of PROFILE_FIELD_KEYS) {
-          form.set(field, "test");
+          form.set(field, "");
           form.set(
             "audience-" + field,
             field === "school" ? "public" : "private",
           );
         }
+        form.set("school", "test");
+        // Saved before the checks, so it may stay.
+        await tx.insert(studentProfileFields).values({
+          roll,
+          fieldKey: "bloodGroup",
+          value: "purple",
+          visibility: "private",
+        });
+        form.set("bloodGroup", "purple");
+        form.set("whatsapp", "abc");
+        expect(await saveStudentProfile("", form)).toContain("phone number");
+        form.set("whatsapp", "০১৭১২৩৪৫৬৭৮");
         expect(await saveStudentProfile("", form)).toBe("Profile saved.");
         expect(await getProfileFieldRows(roll)).toHaveLength(
           PROFILE_FIELD_KEYS.length + 1,

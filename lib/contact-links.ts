@@ -1,3 +1,4 @@
+import { englishDigits } from "./phone";
 import type { ProfileFieldKey } from "./student-profile";
 
 /** A chat link for a number written in any of the usual ways. */
@@ -38,6 +39,6 @@ function facebookLink(value: string) {
 
 /** Where a profile detail leads, when it is something you can open. */
 export function contactLink(key: ProfileFieldKey, value: string) {
-  if (key === "whatsapp") return whatsappLink(value.trim());
+  if (key === "whatsapp") return whatsappLink(englishDigits(value.trim()));
   if (key === "facebook") return facebookLink(value.trim());
 }

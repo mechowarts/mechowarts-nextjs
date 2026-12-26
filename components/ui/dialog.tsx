@@ -7,6 +7,8 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 
+import { BackCloses, PanelChanged, usePanel } from "./use-panel";
+
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -55,6 +57,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  const panel = usePanel(props);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -66,8 +69,10 @@ function DialogContent({
           className,
         )}
         {...props}
+        {...panel.outside}
       >
-        {children}
+        <BackCloses onOpen={panel.onOpen} />
+        <PanelChanged value={panel.onChanged}>{children}</PanelChanged>
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button

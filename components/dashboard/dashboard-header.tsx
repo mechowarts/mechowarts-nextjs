@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, ChevronDown, MessageSquare } from "lucide-react";
 import NotificationMenu from "@/components/notifications/notification-menu";
 import PersonAvatar from "@/components/schedule/teacher-avatar";
@@ -52,6 +52,10 @@ export default function DashboardHeader({
       (item) =>
         (!item.only || can[item.only]) && (!guest || openToGuests(item.href)),
     ) ?? [];
+  // The boards share one page, so its title can't follow them by itself.
+  useEffect(() => {
+    if (tab?.board) document.title = tab.label + " | Mechowarts";
+  }, [tab]);
   const many = tabs.length > 1;
   const name = place?.label ?? "Mechowarts";
 

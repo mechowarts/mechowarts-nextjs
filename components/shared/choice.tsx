@@ -4,7 +4,9 @@ import { useState, type ReactNode } from "react";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -31,6 +33,7 @@ export default function Choice({
   id,
   placeholder,
   disabled,
+  group,
   className,
 }: {
   label: string;
@@ -43,11 +46,20 @@ export default function Choice({
   /** Shown while no option matches the value. */
   placeholder?: string;
   disabled?: boolean;
+  /** The heading an option is under, in a long list. */
+  group?: (value: string) => string;
   className?: string;
 }) {
   const [own, setOwn] = useState(defaultValue);
   const chosen = value ?? own;
   const selected = options.find(([option]) => option === chosen);
+  const items = (some: ChoiceOption[]) =>
+    some.map(([option, text, picture]) => (
+      <SelectItem key={option} value={option || EMPTY}>
+        {picture}
+        {text}
+      </SelectItem>
+    ));
   return (
     <>
       {name && <input type="hidden" name={name} value={chosen} />}
@@ -72,7 +84,7 @@ export default function Choice({
             {selected?.[2] ? (
               <>
                 {selected[2]}
-                <span className="truncate">{selected[1]}</span>
+                <span className="min-w-0 truncate">{selected[1]}</span>
               </>
             ) : (
               selected?.[1]
@@ -80,12 +92,16 @@ export default function Choice({
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {options.map(([option, text, picture]) => (
-            <SelectItem key={option} value={option || EMPTY}>
-              {picture}
-              {text}
-            </SelectItem>
-          ))}
+          {group
+            ? [...new Set(options.map(([option]) => group(option)))].map(
+                (heading) => (
+                  <SelectGroup key={heading}>
+                    <SelectLabel>{heading}</SelectLabel>
+                    {items(options.filter(([o]) => group(o) === heading))}
+                  </SelectGroup>
+                ),
+              )
+            : items(options)}
         </SelectContent>
       </Select>
     </>

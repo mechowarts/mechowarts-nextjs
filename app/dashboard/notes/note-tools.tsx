@@ -25,8 +25,13 @@ import {
   sendPayment,
 } from "@/lib/notes/actions";
 import type { NoteView, OwnNotes } from "@/lib/notes/data";
-import { MOST_PAGES, NOTES, pagesText } from "@/lib/notes/words";
-import { taka } from "@/lib/notes/words";
+import {
+  allThere,
+  MOST_PAGES,
+  NOTES,
+  pagesText,
+  taka,
+} from "@/lib/notes/words";
 import { sendPages } from "./make-pages";
 import NoteForm, { type NoteFormChoices } from "./note-form";
 import Reader from "./reader";
@@ -101,14 +106,20 @@ export function OwnerTools({
 /** Where the owner adds the pages, looks at them, and puts them on sale. */
 export function Draft({ note }: { note: NoteView }) {
   const action = useScheduleAction();
+  const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [round, setRound] = useState(0);
   const [sent, setSent] = useState<{ done: number; count: number } | null>(
     null,
   );
   const [problem, setProblem] = useState<string | null>(null);
-  const some = note.pages.length > 0;
+  // A file that was cut off half way leaves pages without the first one.
+  const whole = allThere(note.pages);
+  const count = whole ? note.pages.length : 0;
   const busy = !!sent || action.pending;
+
+  const publish = (pages: number) =>
+    action.run(() => publishNote({ id: note.id, pages }));
 
   async function choose(files: File[]) {
     if (!files.length) return;
@@ -117,8 +128,11 @@ export function Draft({ note }: { note: NoteView }) {
     const result = await sendPages(note.id, files, (done, count) =>
       setSent({ done, count }),
     );
-    if ("error" in result) setProblem(result.error);
-    else
+    if ("error" in result) {
+      setProblem(result.error);
+      // The pages of an earlier file are gone too.
+      router.refresh();
+    } else
       await action.run(() => finishPages({ id: note.id, pages: result.pages }));
     // The pages have new pictures behind the same numbers.
     setRound((n) => n + 1);
@@ -129,11 +143,11 @@ export function Draft({ note }: { note: NoteView }) {
     <div className="flex flex-col gap-6">
       <section className="border-line flex flex-col items-start gap-4 border-y py-6">
         <h2 className="text-section">
-          {some ? "Check your pages, then publish" : "Add the pages"}
+          {count ? `Look through your ${pagesText(count)}` : "Add the pages"}
         </h2>
         <p className="text-muted-foreground max-w-prose text-base">
-          {some
-            ? "This is what students get after they pay. The pages can’t change once you publish. Everyone can see the first page."
+          {count
+            ? "This is what students get after they pay. Everyone can see the first page. The button to publish comes after the last one."
             : `Choose a PDF, or photos in the right order. Up to ${MOST_PAGES} pages. Your file stays on this device, and only pictures of its pages are sent.`}
         </p>
         <input
@@ -155,64 +169,87 @@ export function Draft({ note }: { note: NoteView }) {
                 ? `Sending ${sent.done} of ${pagesText(sent.count)}`
                 : "Opening your file…"}
             </p>
-            <progress
+            <div
+              role="progressbar"
               aria-label="Pages sent"
-              className="accent-action h-2 w-full"
-              value={sent.count ? sent.done : undefined}
-              max={sent.count || undefined}
-            />
+              aria-valuemin={0}
+              aria-valuemax={sent.count || undefined}
+              aria-valuenow={sent.count ? sent.done : undefined}
+              className="bg-steel h-2 overflow-hidden rounded-xs"
+            >
+              <div
+                className="bg-action h-full transition-[width] duration-300"
+                style={{
+                  width: sent.count ? (sent.done * 100) / sent.count + "%" : 0,
+                }}
+              />
+            </div>
             <p className="text-muted-foreground text-sm">
               Keep this page open until it is done.
             </p>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {some && (
-              <Button
-                disabled={busy}
-                onClick={() => void action.run(() => publishNote(note.id))}
-              >
-                Publish for {taka(note.price!)}
-              </Button>
-            )}
-            <Button
-              variant={some ? "outline" : "default"}
-              disabled={busy}
-              onClick={() => input.current?.click()}
-            >
-              <Upload aria-hidden />
-              {some ? "Choose another file" : "Choose a PDF or photos"}
-            </Button>
-          </div>
+          <Button
+            variant={count ? "outline" : "default"}
+            disabled={busy}
+            onClick={() => input.current?.click()}
+          >
+            <Upload aria-hidden />
+            {count ? "Choose another file" : "Choose a PDF or photos"}
+          </Button>
+        )}
+        {!whole && !busy && !problem && (
+          <p className="text-danger text-base">
+            Not all the pages arrived. Choose the file again.
+          </p>
         )}
         {problem && (
           <p role="alert" className="text-danger text-base">
             {problem}
           </p>
         )}
-        <ActionError error={action.error} />
+        {!count && <ActionError error={action.error} />}
       </section>
-      {some && !sent && (
-        <Reader
-          key={round}
-          id={note.id}
-          title={note.title}
-          pages={note.pages}
-          total={note.pages.length}
-        />
+      {!!count && !sent && (
+        <>
+          <Reader
+            key={round}
+            id={note.id}
+            title={note.title}
+            pages={note.pages}
+            total={count}
+          />
+          <section className="border-line flex flex-col items-start gap-4 border-y py-6">
+            <h2 className="text-section">Is every page here and clear?</h2>
+            <p className="text-muted-foreground max-w-prose text-base">
+              That was the last of {pagesText(count)}. If one is missing or hard
+              to read, choose another file at the top.
+            </p>
+            <ConfirmAction
+              tone="default"
+              title={`Publish ${pagesText(count)} for ${taka(note.price!)}?`}
+              description="The pages can’t change after this."
+              confirm="Publish"
+              onConfirm={() => void publish(count)}
+            >
+              <Button disabled={busy}>Publish for {taka(note.price!)}</Button>
+            </ConfirmAction>
+            <ActionError error={action.error} />
+          </section>
+        </>
       )}
     </div>
   );
 }
 
-export function SellAgain({ id }: { id: string }) {
+export function SellAgain({ id, pages }: { id: string; pages: number }) {
   const action = useScheduleAction();
   return (
     <div className="grid justify-items-start gap-3">
       <Button
         variant="outline"
         disabled={action.pending}
-        onClick={() => void action.run(() => publishNote(id))}
+        onClick={() => void action.run(() => publishNote({ id, pages }))}
       >
         Put them back on sale
       </Button>

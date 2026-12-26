@@ -17,13 +17,20 @@ export const taka = (amount: number) =>
 /** Sent with every request for a page, so no other site can ask for one. */
 export const PAGE_HEADER = "x-mechowarts-notes";
 
+/** Many people copy an address without its https://. */
+export function fullAddress(input: string) {
+  const text = input.trim();
+  return !text || /^[a-z][a-z\d+.-]*:/i.test(text) ? text : "https://" + text;
+}
+
 /** A tidy address for a Drive file, document or folder, or nothing. */
 export function noteDriveUrl(input: string) {
-  const file = parseDriveLink(input);
+  const address = fullAddress(input);
+  const file = parseDriveLink(address);
   if (file) return canonicalDriveUrl(file);
   const folder =
-    /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)(?:[?#]|$)/.exec(
-      input.trim(),
+    /^https?:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)(?:[?#]|$)/i.exec(
+      address,
     );
   return folder ? "https://drive.google.com/drive/folders/" + folder[1] : null;
 }
@@ -54,6 +61,10 @@ export const noteRequest = (
     signal,
   },
 ];
+
+/** Whether every page from the first to the last is there. */
+export const allThere = (pages: { page: number }[]) =>
+  pages.every(({ page }, i) => page === i + 1);
 
 export const NOTES = "/dashboard/notes";
 export const noteHref = (id: string) => NOTES + "?note=" + id;
