@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { TAKEN_OUT } from "@/lib/questions/marking";
 import { utcMilliseconds } from "@/lib/schedule/dates";
 import type { ClassTestView, SemesterData } from "@/lib/schedule/types";
 import { buildFeed } from "./feed";
@@ -276,4 +277,9 @@ it("tells a student how their report about a question ended", () => {
   });
   expect(kept.title).toBe("The question you reported is right");
   expect(kept.body).toContain("See page 40.");
+  const [gone] = feed(null, now, {
+    reports: [{ ...report, state: "kept", reply: TAKEN_OUT }],
+  });
+  expect(gone.title).toBe("The question you reported is gone");
+  expect(gone.body).toBe("Signals. It was taken out of the bank.");
 });

@@ -53,7 +53,7 @@ export function schedulePublishedNotification(
 ): PushNotificationPayload {
   if (section === "routine") {
     return {
-      title: "Class routine published",
+      title: "Timetable published",
       body: `${seriesCode} Series timetable is ready to view.`,
       url: "/dashboard/schedule/class-routine",
       tag: `schedule:routine:${seriesCode}`,
@@ -70,8 +70,8 @@ export function schedulePublishedNotification(
     };
   }
   return {
-    title: "Final exam routine published",
-    body: `${seriesCode} Series final exam schedule is ready to view.`,
+    title: "Semester exams published",
+    body: `${seriesCode} Series semester exams are ready to view.`,
     url: "/dashboard/schedule/exam-schedule?board=final",
     tag: `schedule:finals:${seriesCode}`,
     kind: "schedule",

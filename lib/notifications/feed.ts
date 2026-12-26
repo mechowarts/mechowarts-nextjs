@@ -14,13 +14,14 @@ import {
   todayInDhaka,
   utcMilliseconds,
 } from "@/lib/schedule/dates";
-import { groupsOverlap } from "@/lib/schedule/groups";
+import { groupOf, groupsOverlap } from "@/lib/schedule/groups";
 import { courseHref } from "@/lib/schedule/machines";
 import { noteHref, NOTES } from "@/lib/notes/words";
-import { questionHref, REPORT_XP } from "@/lib/questions/marking";
+import { questionHref, REPORT_XP, TAKEN_OUT } from "@/lib/questions/marking";
 import { visibleTests } from "@/lib/schedule/overview";
 import type { PrivateMark, SemesterData } from "@/lib/schedule/types";
 import type { PushNotificationPayload } from "./model";
+import { changeNotes, newsNotes, type News } from "./news";
 
 const DAY = 86_400_000;
 const EXAMS = "/dashboard/schedule/exam-schedule?board=";
@@ -34,6 +35,9 @@ export const KEEP_DAYS = {
   note: 14,
   question: 14,
   test: 21,
+  lesson: 7,
+  progress: 14,
+  work: 30,
 };
 
 /** What a student can do without leaving the notification. */
@@ -51,7 +55,7 @@ export type NoteAction =
 export type Note = {
   /** Stays the same for the same event, so it can be read or cleared once. */
   key: string;
-  kind: "class" | "test" | "schedule" | "chat" | "note" | "question";
+  kind: keyof typeof KEEP_DAYS;
   title: string;
   body: string;
   href: string;
@@ -61,7 +65,7 @@ export type Note = {
   action: NoteAction;
   chat?: { thread: string; message: number };
 };
-type Draft = Omit<Note, "read">;
+export type Draft = Omit<Note, "read">;
 
 export type ChatNote = {
   thread: string;
@@ -103,6 +107,7 @@ export function buildFeed({
   chats,
   sales = [],
   reports = [],
+  news = {},
   states,
   now,
 }: {
@@ -111,17 +116,23 @@ export function buildFeed({
   chats: ChatNote[];
   sales?: SaleNote[];
   reports?: ReportNote[];
+  news?: News;
   states: ReadonlyMap<string, boolean>;
   now: number;
 }): Note[] {
   return [
     ...(data?.semester.routinePublishedAt
-      ? [...classNotes(data, roll, now), ...testNotes(data, now)]
+      ? [
+          ...classNotes(data, roll, now),
+          ...testNotes(data, now),
+          ...changeNotes(data, roll, now),
+        ]
       : []),
     ...(data ? publishedNotes(data) : []),
     ...chats.map(chatNote),
     ...sales.map(saleNote),
     ...reports.map(reportNote),
+    ...newsNotes(news, now),
   ]
     .filter(
       (note) =>
@@ -134,7 +145,7 @@ export function buildFeed({
 }
 
 function classNotes(data: SemesterData, roll: string, now: number): Draft[] {
-  const group = Number(roll.slice(-3)) <= 30 ? "first" : "second";
+  const group = groupOf(roll);
   const today = todayInDhaka(new Date(now));
   const oldest = addDays(today, -KEEP_DAYS.class);
   const absences = new Set(
@@ -230,7 +241,7 @@ function testNotes(data: SemesterData, now: number): Draft[] {
 function publishedNotes({ semester }: SemesterData): Draft[] {
   return (
     [
-      ["routine", semester.routinePublishedAt, "Class routine", CALENDAR],
+      ["routine", semester.routinePublishedAt, "Timetable", CALENDAR],
       ["tests", semester.testsPublishedAt, "Class test dates", EXAMS + "test"],
       [
         "finals",
@@ -315,7 +326,9 @@ function reportNote({
     kind: "question",
     title: fixed
       ? "Your report was right"
-      : "The question you reported is right",
+      : reply === TAKEN_OUT
+        ? "The question you reported is gone"
+        : "The question you reported is right",
     body: fixed
       ? `A question on ${course} is fixed. A fixed report earns ${REPORT_XP} XP, up to five a day.`
       : `${course}. ${reply ?? "Someone checked it."}`,

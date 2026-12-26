@@ -55,7 +55,7 @@ it("builds chat notifications for direct messages and groups", () => {
 
 it("builds schedule publish notifications with the right destination", () => {
   expect(schedulePublishedNotification("routine", "24")).toMatchObject({
-    title: "Class routine published",
+    title: "Timetable published",
     url: "/dashboard/schedule/class-routine",
     tag: "schedule:routine:24",
   });
@@ -65,7 +65,7 @@ it("builds schedule publish notifications with the right destination", () => {
     tag: "schedule:tests:24",
   });
   expect(schedulePublishedNotification("finals", "23")).toMatchObject({
-    title: "Final exam routine published",
+    title: "Semester exams published",
     url: "/dashboard/schedule/exam-schedule?board=final",
     tag: "schedule:finals:23",
   });
