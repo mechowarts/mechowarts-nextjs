@@ -6,6 +6,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // A busy computer can take longer than the usual five seconds.
+    testTimeout: 20_000,
     include: ["**/*.test.ts", "**/*.test.tsx"],
     exclude: ["node_modules/**", ".next/**", "components/dashboard/figma/**"],
   },

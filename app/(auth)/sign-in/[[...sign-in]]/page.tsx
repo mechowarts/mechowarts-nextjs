@@ -1,4 +1,6 @@
+import GuestStart from "@/components/guest-start";
 import LoginForm from "@/components/roll-login";
+import { guestMode } from "@/lib/guest-rules";
 import { getStudentSession } from "@/lib/student-session";
 import { SignIn } from "@clerk/nextjs";
 import type { Metadata } from "next";
@@ -16,6 +18,7 @@ export default async function SignInPage({
 }: PageProps<"/sign-in/[[...sign-in]]">) {
   const session = await getStudentSession();
   if (session?.allowed) redirect("/dashboard");
+  if (guestMode()) return <GuestStart />;
 
   const rejected = session || (await searchParams).error === "student-email";
 

@@ -10,6 +10,7 @@ import { studentRoll } from "@/lib/student-directory";
 import { activeTimer } from "@/lib/focus/data";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { tutoringOn } from "@/lib/tutoring/rules";
+import { guestMode } from "@/lib/guest-rules";
 
 export const metadata = {
   title: { template: "%s | Mechowarts", default: "Mechowarts" },
@@ -39,9 +40,10 @@ export default async function DashboardLayout({
         content: !!access?.isAdmin || !!access?.contentSeries.length,
         tutoring: tutoringOn(),
       }}
+      guest={guestMode()}
       defaultCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "1"}
     >
-      <Presence />
+      {!guestMode() && <Presence />}
       <Toaster />
       {children}
       {timer && <FocusClock initial={timer} />}

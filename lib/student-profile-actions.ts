@@ -5,6 +5,7 @@ import { getScheduleDb } from "@/db";
 import { studentProfileFields } from "@/db/schema";
 import { getStudentSession } from "@/lib/student-session";
 import { studentRoll } from "@/lib/student-directory";
+import { guestMode, NOT_FOR_GUESTS } from "@/lib/guest-rules";
 import {
   PROFILE_FIELD_KEYS,
   PROFILE_SAVED,
@@ -12,6 +13,7 @@ import {
 } from "./student-profile";
 
 export async function saveStudentProfile(_previous: string, form: FormData) {
+  if (guestMode()) return NOT_FOR_GUESTS;
   const session = await getStudentSession();
   if (!session?.allowed || session.pendingApproval || !session.profile)
     return "An approved student account is required.";

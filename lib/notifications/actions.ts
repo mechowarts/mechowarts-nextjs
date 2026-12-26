@@ -5,6 +5,7 @@ import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { notificationStates, pushSubscriptions } from "@/db/schema";
 import { studentRoll } from "@/lib/student-directory";
+import { guestMode } from "@/lib/guest-rules";
 import { getStudentSession } from "@/lib/student-session";
 import { deliverPush } from "./deliver";
 import {
@@ -27,6 +28,7 @@ const subscriptionSchema = z.object({
 });
 
 async function currentRoll() {
+  if (guestMode()) return null;
   const session = await getStudentSession();
   if (!session?.allowed || session.pendingApproval || !session.profile) {
     return null;
