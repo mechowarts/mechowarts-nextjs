@@ -43,7 +43,7 @@ import { requireStudent } from "@/lib/student-session";
 import CoursePicker from "./course-picker";
 import Gist from "./gist";
 import MistakeList from "./mistakes";
-import QuestionCard from "./question-card";
+import QuestionCard, { RetiredQuestion } from "./question-card";
 import ReadList from "./read-list";
 import RunningTest from "./running-test";
 import StartTest from "./start-test";
@@ -161,13 +161,38 @@ async function OneQuestion({
   access: ScheduleAccess;
   id: string;
 }) {
-  const question = await loadQuestion(access, id);
+  const [question, courses] = await Promise.all([
+    loadQuestion(access, id),
+    practiceCourses(access),
+  ]);
   if (!question) return <Gone />;
+  if (question.retired)
+    return (
+      <>
+        <EmptyNote
+          level="h1"
+          title="This question was taken out of the bank"
+          action={
+            <Button asChild>
+              <Link href={questionsHref({})}>See your questions</Link>
+            </Button>
+          }
+        >
+          Nobody practises it any more, so you can’t answer or report it.
+        </EmptyNote>
+        <RetiredQuestion question={question} />
+      </>
+    );
   return (
     <>
-      <Back href={questionsHref({ course: question.course.code })}>
-        {question.course.title}
-      </Back>
+      {/* Whoever looks after a course opens its questions from any semester. */}
+      {courses.some(({ code }) => code === question.course.code) ? (
+        <Back href={questionsHref({ course: question.course.code })}>
+          {question.course.title}
+        </Back>
+      ) : (
+        <Back href={questionsHref({})}>Question bank</Back>
+      )}
       <h1 className="sr-only">Question</h1>
       <QuestionCard key={id} question={question} alone />
     </>
@@ -183,6 +208,7 @@ async function Practice({
   params: Params;
 }) {
   const { title, topics, rows } = await courseQuestions(access, course);
+  if (!rows.length) return <Gone />;
   const chosen = topics.find((t) => topicId(t.key) === topic);
   const every = pickRows(rows, topics, {
     topic,
@@ -431,25 +457,42 @@ async function Bank({
   access: ScheduleAccess;
   params: Params;
 }) {
-  const [courses, wrong] = await Promise.all([
+  const [courses, reported] = await Promise.all([
     practiceCourses(access),
     countMistakes(access),
   ]);
-  const course = courses.find((c) => c.code === params.course) ?? courses[0];
-  if (!course)
+  if (!courses.length)
     return (
       <EmptyNote level="h1" title="No questions yet">
         You practise the questions of your own semester. They appear here once
         your semester is set up and someone adds them.
       </EmptyNote>
     );
+  const course = params.course
+    ? courses.find((c) => c.code === params.course)
+    : courses[0];
+  if (!course)
+    return (
+      <EmptyNote
+        level="h1"
+        title="No questions for this course"
+        action={
+          <Button asChild>
+            <Link href={questionsHref({})}>See your questions</Link>
+          </Button>
+        }
+      >
+        You practise the questions of your own semester. This course is not in
+        it, or nobody has added questions yet.
+      </EmptyNote>
+    );
   const { code } = course;
-  const view = ["papers", "mistakes", "tests"].includes(params.view ?? "")
+  const view = ["papers", "reported", "tests"].includes(params.view ?? "")
     ? params.view
     : undefined;
   const [{ topics, rows }, mistakes, tests] = await Promise.all([
     courseQuestions(access, code),
-    view === "mistakes" ? loadMistakes(access) : null,
+    view === "reported" ? loadMistakes(access) : null,
     view === "tests" ? listMocks(access) : null,
   ]);
   const papers = papersOf(rows);
@@ -536,9 +579,9 @@ async function Bank({
               open: view === "papers",
             },
             {
-              label: wrong ? `Mistakes ${wrong}` : "Mistakes",
-              href: { view: "mistakes" },
-              open: view === "mistakes",
+              label: reported ? `Reported ${reported}` : "Reported",
+              href: { view: "reported" },
+              open: view === "reported",
             },
             {
               label: "My tests",
@@ -618,7 +661,7 @@ async function Bank({
             )
           );
         })}
-      {mistakes && <MistakeList {...mistakes} />}
+      {mistakes && <MistakeList course={course} {...mistakes} />}
       {tests && <Tests rows={tests} />}
     </>
   );
@@ -666,6 +709,8 @@ function Tests({ rows }: { rows: MockRow[] }) {
           aside={
             running ? (
               <span className="text-action font-semibold">Still open</span>
+            ) : !marks ? (
+              <span className="text-muted-foreground">Marks at 10 PM</span>
             ) : (
               <>
                 <span className="block font-semibold">

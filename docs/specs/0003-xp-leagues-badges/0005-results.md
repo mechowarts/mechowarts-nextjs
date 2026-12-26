@@ -11,7 +11,7 @@ A semester is over when it comes before the active one of the student's series, 
 ## Working it out
 
 - Grades and points are `RUET_GRADES` in `constants/index.ts`, from A+ (4.00) to F (0.00).
-- GPA is credits times points, divided by credits. Credits come from `curriculum`. CGPA is the same sum over every semester added so far.
+- GPA is credits times points, divided by credits. The courses and credits of a semester are those the representative set up for the series, and those of `curriculum` where nobody did (`degreeCourses` in `lib/results/grades.ts`). CGPA is the same sum over every semester added so far.
 - An F counts its credits and gives no points until the student clears the course and changes the grade.
 - Every compulsory course needs a grade. In 4-1 and 4-2, exactly one optional course does.
 
@@ -36,7 +36,7 @@ It does not count in a league, because students enter it themselves and because 
 | --------------------- | ------------- | --------------------------- | ----------- | -------------------------------- |
 | `loadDegree(access)`  | the student   | courses, finished semesters | The student |                                  |
 | `savedResults(db, r)` | a roll        | their grades                | The student |                                  |
-| `saveResult`          | level, grades | the XP earned, the new CGPA | The student | Not over yet, a grade is missing |
+| `saveResult`          | level, grades | the XP earned               | The student | Not over yet, a grade is missing |
 
 `saveResult` takes the roll from the session, never from the input. It holds a lock for that student, so two saves at once cannot pay twice.
 

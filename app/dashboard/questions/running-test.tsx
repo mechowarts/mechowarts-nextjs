@@ -8,13 +8,16 @@ import useTimeLeft from "./use-time-left";
 export default function RunningTest({
   id,
   title,
-  secondsLeft,
+  endsAt,
+  now,
 }: {
   id: string;
   title: string;
-  secondsLeft: number;
+  endsAt: number;
+  /** The server's time when it wrote this page. */
+  now: number;
 }) {
-  const left = useTimeLeft(secondsLeft);
+  const left = useTimeLeft(endsAt, now);
   return (
     <p className="text-base">
       {left ? (

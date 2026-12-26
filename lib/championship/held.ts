@@ -1,5 +1,5 @@
 import "server-only";
-import { and, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, gte, inArray, sql } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { championships, questions } from "@/db/schema";
 import { clock } from "@/lib/clock";
@@ -9,10 +9,10 @@ import { GRACE, HELD } from "./rules";
 type Db = Pick<ReturnType<typeof getScheduleDb>, "select">;
 
 /**
- * Those of `ids` that a championship could ask right now: every quick question
- * of the courses it covers. Closing only the ones in the paper would show which
- * they are. Until it is over nobody sees their solutions or changes them, so
- * everything that leads to an answer asks here first.
+ * Those of `ids` whose course a championship covers right now. Closing only the
+ * ones in the paper would show which they are, and a written question can have
+ * the solution of a quick one. Until it is over nobody sees their solutions or
+ * changes them, so everything that leads to an answer asks here first.
  */
 export async function heldQuestions(
   ids: string[],
@@ -30,7 +30,6 @@ export async function heldQuestions(
     .where(
       and(
         inArray(questions.id, ids),
-        ne(questions.kind, "written"),
         gte(championships.closesAt, new Date(clock().getTime() - GRACE)),
       ),
     );

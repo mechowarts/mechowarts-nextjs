@@ -22,7 +22,7 @@ export const LOOK_AHEAD_DAYS = 14;
 
 /** Why a solution stays closed while a championship on its course runs. */
 export const HELD =
-  "Tonight’s championship covers this course. Its quick questions open again at 10 PM.";
+  "Tonight’s championship covers this course. Its solutions open again at 10 PM.";
 
 export const timesOf = (friday: string) => ({
   opensAt: utcMilliseconds(friday, "20:00"),

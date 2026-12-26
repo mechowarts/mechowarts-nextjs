@@ -39,9 +39,10 @@ Until it opens, the page shows the topics it will cover, worked out by the same 
 
 - One attempt, 25 minutes, or until 10 PM if that comes first. Someone starting after 9:35 PM is told how long they have before they start.
 - The server decides the time. Each answer is saved when it is given. Saves are refused 5 seconds after the end.
-- Without a connection, the page keeps the answers, says so quietly and sends them again by itself. A reload returns to the same place.
-- A second tab or device continues the same attempt.
-- Handing in asks first and says how many questions are empty. After that the page says "Results at 10 PM" and shows no mark, so nobody can pass answers on.
+- Without a connection, the page keeps the answers, says so quietly and sends them again by itself. A reload returns to the same place. When handing in does not get through, it says so and waits for the student to try again.
+- A second tab or device continues the same attempt. The page asks the server for everything that is saved when it opens, when the connection is back and when a phone wakes up, because Back can show an old copy of the page. Tabs of one browser share the answers that are still waiting.
+- When an attempt ended somewhere else, the page says why, and how many answers from it do not count.
+- Handing in asks first and says how many questions are empty. From then on it is done on Today too. After that the page says "Results at 10 PM" and shows no mark, so nobody can pass answers on.
 
 ## Marks and XP
 
@@ -53,15 +54,15 @@ Each question is worth one mark. Nothing is taken off for a wrong answer.
 | Correct answers | 800 × correct ÷ questions, rounded. With 20 questions that is 40 each                     |
 | Places          | 500, 300 and 200 for first, second and third, when at least 5 students answered something |
 
-The most anyone can earn is 1,500. Students with equal marks share a place. Speed never matters. With fewer than 5 players there are no places, and nobody gets a place without a right answer.
+The most anyone can earn is 1,500. Students with equal marks share a place. Speed never matters. With fewer than 5 players there are no places, and nobody gets a place without a right answer. A student who opened the paper and answered nothing did not play. They get no marks, not even one that is given to everyone.
 
 ## Fair play
 
 Every student can practise the whole bank, so nobody is outside the ranking for having seen a question. Practising is how you win.
 
-- While a championship is open, the solutions of every quick question (four options or a number) of the courses it covers stay closed for everyone, in every series, until 10 PM. Closing only the ones in the paper would show which they are. Written questions stay open. That covers trying a question, opening solutions, a finished mock test, the form to fix it, the answer for managers, and earlier Fridays that asked the same question.
+- While a championship is open, the solutions of every question of the courses it covers stay closed for everyone, in every series, until 10 PM. Closing only the ones in the paper would show which they are. Written questions close too, because the solution of one can hold the answer of a quick one. That covers trying a question, opening solutions, a finished mock test, the form to fix it, the answer for managers, and earlier Fridays that asked the same question.
 - In that time nobody can edit, fix, retire or undo those questions, or answer a report about them. What others reported or changed is hidden too, because it can give the answer away.
-- The page says why: "Tonight’s championship covers this course. Its quick questions open again at 10 PM."
+- The page says why: "Tonight’s championship covers this course. Its solutions open again at 10 PM."
 - While it is open, the championship page doesn't link to the questions it covers, because they are closed.
 - The rule lives in `lib/championship/held.ts`. Whatever leads to an answer asks there first. New code that shows a solution must do the same.
 
@@ -99,8 +100,8 @@ A database check makes sure a choice question has four options and an index, and
 | Function                               | Input                    | Output                            | Who                             | Main errors                                 |
 | -------------------------------------- | ------------------------ | --------------------------------- | ------------------------------- | ------------------------------------------- |
 | `startChampionship`                    | none                     | nothing, the page loads the paper | A student of the series         | Not open, vacation, too few questions       |
-| `saveAnswers`                          | day, places with answers | seconds left                      | The entry's owner               | Time is up, handed in                       |
-| `submitChampionship`                   | the same                 | seconds left                      | The entry's owner               | The same                                    |
+| `saveAnswers`                          | day, places with answers | the time, every saved answer      | The entry's owner               | Time is up, handed in                       |
+| `submitChampionship`                   | the same                 | the same                          | The entry's owner               | The same                                    |
 | `markAgain`                            | championship             | nothing                           | Whoever looks after the content | Not marked yet                              |
 | `giveEveryoneTheMark`                  | championship, question   | nothing                           | Whoever looks after the content | Not marked yet                              |
 | `loadChampionship(access)`             | the student              | what is happening this week       | The student                     |                                             |
@@ -121,7 +122,7 @@ The browser only knows the place of a question on the student's own paper and th
 | Exams it is based on             | `visibleTests()` with state `confirmed`, and published `final_exams`              |
 | Order of questions for a student | A shuffle seeded by championship id and roll, so a reload gives the same order    |
 | Order of options                 | The same with the question id. Options such as "Both A and B" stay where they are |
-| Time left                        | `ends_at` minus the server's clock sent with the page                             |
+| Time left                        | `ends_at` minus the newest time the server said, which goes on by itself          |
 | Marks                            | `answers` compared with the question, and `everyone_right`                        |
 | Whether to mark again            | `championship_questions.version` is not the version of the question any more      |
 | Names in the first ten           | The same student directory the People page uses                                   |
@@ -146,6 +147,7 @@ XP counts on the Friday itself. The league week that ends that night waits until
 - Two students pressing Start together get the same 20 questions, verifies **AC-6**
 - An answer at 25:03 is saved and one at 25:10 is refused, verifies **AC-7**
 - Answers given without a connection arrive later, also after a reload, verifies **AC-7**
+- Leaving the paper and coming back with Back, the tab or a reload shows every answer and the real time, verifies **AC-7**
 - A student who never hands in is marked on saved answers, verifies **AC-7**
 - Nothing sent before closing contains an answer, a solution or the id of a question, verifies **AC-8**
 - A student of another series cannot start, read or answer, verifies **AC-8**

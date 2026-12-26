@@ -19,6 +19,8 @@ import {
 } from "@/lib/championship/data";
 import { HELD, timesOf } from "@/lib/championship/rules";
 import { settleDue } from "@/lib/championship/settle";
+import { serverClock } from "@/lib/use-server-time";
+import { papers } from "../questions/use-answers";
 import ChampionshipPage from "./page";
 import Paper from "./paper";
 import Results, { sentence } from "./results";
@@ -58,16 +60,29 @@ const { opensAt, closesAt } = timesOf(friday);
 const minutes = (count: number) => count * 60_000;
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
+/** The answers the server has. */
+const server = new Map<number, string>();
+const online = () =>
+  vi.mocked(saveAnswers).mockImplementation(async ({ answers }) => {
+    for (const [n, answer] of answers) server.set(n, answer);
+    return { ok: true, data: { now: opensAt, answers: [...server] } };
+  });
+const offline = () => {
+  const lost = new Error("offline");
+  vi.mocked(saveAnswers).mockRejectedValue(lost);
+  vi.mocked(submitChampionship).mockRejectedValue(lost);
+};
 
 beforeEach(() => {
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.scrollIntoView ??= () => {};
   localStorage.clear();
+  papers.clear();
+  serverClock.ahead = -Infinity;
+  server.clear();
   mocks.now = opensAt - minutes(600);
-  vi.mocked(saveAnswers).mockResolvedValue({
-    ok: true,
-    data: { secondsLeft: 1500 },
-  });
+  online();
+  vi.mocked(submitChampionship).mockResolvedValue({ ok: true });
 });
 afterEach(() => {
   cleanup();
@@ -79,7 +94,7 @@ it.each([
   [60, "20 questions in 25 minutes. You can start once"],
   [12.9, "It closes at 10 PM, so you have only 12 minutes."],
   [1.5, "you have only 1 minute."],
-  [0.5, "you have only less than a minute."],
+  [0.5, "It closes at 10 PM, so you have less than a minute."],
 ])("says before the start how long they have: %d", (left, text) => {
   render(
     <Start
@@ -107,24 +122,34 @@ const choice = (n: number, answer: string | null = null): PaperQuestion => ({
   choices: [["Red"], ["Green"], ["Blue"], ["White"]],
   answer,
 });
-const paper = (questions: PaperQuestion[], secondsLeft = 1500) => (
+const paper = (questions: PaperQuestion[], seconds = 1500) => (
   <Paper
     day={friday}
     roll="2408901"
-    secondsLeft={secondsLeft}
-    endsAt={opensAt + secondsLeft * 1000}
+    now={opensAt}
+    endsAt={opensAt + seconds * 1000}
     closesAt={closesAt}
     questions={questions}
   />
 );
+const KEPT = "answers:championship 2027-01-01 2408901";
 const pick = (n: number, name: string) =>
   within(screen.getAllByRole("listitem")[n - 1]).getByRole("radio", {
     name: new RegExp(name),
   });
 const lastSent = () => vi.mocked(saveAnswers).mock.lastCall?.[0].answers;
+const handIn = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(button("Hand in"));
+  await user.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Hand in",
+    }),
+  );
+};
 
 it("saves each answer at once and says how many are empty", async () => {
   const user = userEvent.setup();
+  server.set(1, "0");
   render(paper([choice(1, "0"), choice(2), choice(3)]));
   expect(pick(1, "Red")).toHaveProperty("checked", true);
   await user.click(pick(2, "Blue"));
@@ -139,38 +164,35 @@ it("saves each answer at once and says how many are empty", async () => {
   expect(submitChampionship).not.toHaveBeenCalled();
   await user.click(within(dialog).getByRole("button", { name: "Hand in" }));
   expect(submitChampionship).toHaveBeenCalledWith({ day: friday, answers: [] });
-  expect(mocks.refresh).toHaveBeenCalled();
+  await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
 });
 
 it("keeps answers without a connection and sends them again by itself", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  vi.mocked(saveAnswers).mockRejectedValue(new Error("offline"));
+  offline();
   render(paper([choice(1), choice(2)]));
   await user.click(pick(1, "Green"));
   await user.click(pick(2, "White"));
   expect(screen.getByRole("status").textContent).toContain("No connection.");
   expect(pick(1, "Green")).toHaveProperty("checked", true);
-  expect(localStorage.getItem("championship-answers")).toContain('[2,"3"]');
+  expect(localStorage.getItem(KEPT)).toContain('[2,"3"]');
 
-  vi.mocked(saveAnswers).mockResolvedValue({
-    ok: true,
-    data: { secondsLeft: 1400 },
-  });
+  online();
   await act(() => vi.advanceTimersByTimeAsync(4100));
   expect(lastSent()).toEqual([
     [1, "1"],
     [2, "3"],
   ]);
   expect(screen.getByRole("status").textContent).toBe("");
-  expect(localStorage.getItem("championship-answers")).toBeNull();
+  expect(localStorage.getItem(KEPT)).toBeNull();
 });
 
 it("brings back what a reload would lose, but not for someone else", async () => {
   const keep = (roll: string) =>
     localStorage.setItem(
-      "championship-answers",
-      JSON.stringify({ day: friday, roll, sent: [[2, "2"]] }),
+      "answers:championship 2027-01-01 " + roll,
+      JSON.stringify([[2, "2"]]),
     );
   keep("2408901");
   render(paper([choice(1), choice(2)]));
@@ -179,38 +201,81 @@ it("brings back what a reload would lose, but not for someone else", async () =>
   expect(lastSent()).toEqual([[2, "2"]]);
 
   cleanup();
-  vi.mocked(saveAnswers).mockClear();
+  papers.clear();
+  server.clear();
   keep("2408902");
   render(paper([choice(1), choice(2)]));
   await act(async () => {});
   expect(pick(2, "Blue")).toHaveProperty("checked", false);
-  expect(saveAnswers).not.toHaveBeenCalled();
+  expect(lastSent()).toEqual([]);
+});
+
+it("shows the newest answers and the real time on an old copy of the page", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const first = paper([choice(1), choice(2)]);
+  render(first);
+  await user.click(pick(1, "Green"));
+  await user.click(pick(2, "White"));
+  cleanup();
+  await act(() => vi.advanceTimersByTimeAsync(minutes(5)));
+  // Back shows the page as it was at the start, here without a connection.
+  offline();
+  render(first);
+  expect(pick(1, "Green")).toHaveProperty("checked", true);
+  expect(pick(2, "White")).toHaveProperty("checked", true);
+  expect(screen.getByText(/^2 of 2 answered/)).toBeTruthy();
+  expect(screen.getByRole("timer").textContent).toMatch(/(20:00|19:5\d)$/);
+});
+
+it("takes over what another device or another tab answered", async () => {
+  // The server has more than this old copy of the page.
+  server.set(1, "1");
+  render(paper([choice(1), choice(2)]));
+  await act(async () => {});
+  expect(pick(1, "Green")).toHaveProperty("checked", true);
+
+  // Another tab without a connection leaves its answer in the browser.
+  offline();
+  localStorage.setItem(KEPT, JSON.stringify([[2, "0"]]));
+  act(
+    () => void window.dispatchEvent(new StorageEvent("storage", { key: KEPT })),
+  );
+  expect(pick(2, "Red")).toHaveProperty("checked", true);
 });
 
 it("hands in together with what was still on its way", async () => {
   const user = userEvent.setup();
   render(paper([choice(1), choice(2)]));
+  await act(async () => {});
   vi.mocked(saveAnswers).mockRejectedValue(new Error("offline"));
   await user.click(pick(1, "Red"));
-  await user.click(button("Hand in"));
-  await user.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
-      name: "Hand in",
-    }),
-  );
+  await handIn(user);
   expect(submitChampionship).toHaveBeenCalledWith({
     day: friday,
     answers: [[1, "0"]],
   });
-  expect(localStorage.getItem("championship-answers")).toBeNull();
+  expect(localStorage.getItem(KEPT)).toBeNull();
+});
+
+it("says so while a hand in does not get through", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  offline();
+  render(paper([choice(1)]));
+  await user.click(pick(1, "Red"));
+  await handIn(user);
+  const note = screen.getByRole("status");
+  expect(note.textContent).toContain("it is not handed in yet");
+  expect(note.className).toContain("text-destructive");
+  expect(button("Hand in")).toHaveProperty("disabled", false);
+  online();
+  await act(() => vi.advanceTimersByTimeAsync(4100));
+  expect(screen.getByRole("status").textContent).toBe("");
 });
 
 it("ends by itself, without a mark", async () => {
   vi.useFakeTimers();
-  vi.mocked(saveAnswers).mockResolvedValue({
-    ok: true,
-    data: { secondsLeft: 0 },
-  });
   render(paper([choice(1, "0")], 3));
   await act(() => vi.advanceTimersByTimeAsync(3100));
   expect(title()).toBe("Results at 10 PM");
@@ -219,18 +284,21 @@ it("ends by itself, without a mark", async () => {
   expect(mocks.refresh).toHaveBeenCalled();
 });
 
-it("says which answers came too late", async () => {
-  const user = userEvent.setup();
-  render(paper([choice(1)]));
-  vi.mocked(saveAnswers).mockResolvedValue({
-    ok: false,
-    error: "The time is up.",
-    stale: true,
-  });
-  await user.click(pick(1, "Red"));
-  expect(document.body.textContent).toContain("1 answer came too late");
-  expect(localStorage.getItem("championship-answers")).toBeNull();
-});
+it.each(["The time is up.", "You have handed in your answers already."])(
+  "says which answers do not count, and why: %s",
+  async (error) => {
+    const user = userEvent.setup();
+    render(paper([choice(1)]));
+    await act(async () => {});
+    vi.mocked(saveAnswers).mockResolvedValue({ ok: false, error, stale: true });
+    await user.click(pick(1, "Red"));
+    expect(title()).toBe("Results at 10 PM");
+    expect(document.body.textContent).toContain(
+      error + " 1 answer from this page does not count.",
+    );
+    expect(localStorage.getItem(KEPT)).toBeNull();
+  },
+);
 
 const solved = (id: string, changes: object = {}) => ({
   id,
@@ -247,7 +315,9 @@ const solved = (id: string, changes: object = {}) => ({
   right: null,
   saved: false,
   held: false,
+  retired: false,
   reports: [],
+  answered: null,
   answer: "1" as string | null | undefined,
   correct: true as boolean | null,
   solution: {
@@ -326,7 +396,7 @@ it("also shows the paper to someone who did not take part", () => {
   );
   expect(title()).toBe("The questions of this Friday");
   expect(document.body.textContent).toContain(
-    "3 students took part. There are places from five students on.",
+    "3 students took part. There are places when at least five do.",
   );
   expect(screen.queryByText("Empty")).toBeNull();
   expect(screen.queryByText("Wrong")).toBeNull();
@@ -357,6 +427,23 @@ it("lets whoever looks after the series correct it", async () => {
     />,
   );
   expect(screen.getByText("Everyone got this mark")).toBeTruthy();
+  // An empty paper gets no marks, also not this one.
+  cleanup();
+  render(
+    <Results
+      results={results({
+        own: { marks: 0, place: null, xp: 0 },
+        correct: { changed: 1 },
+        questions: [
+          solved("a", { answer: null, correct: false, everyoneRight: true }),
+          solved("b", { answer: null, correct: false }),
+        ],
+      })}
+      roll="2408904"
+    />,
+  );
+  expect(screen.queryByText("Everyone got this mark")).toBeNull();
+  expect(screen.getAllByText("Empty")).toHaveLength(2);
   await user.click(button("Mark everyone again"));
   expect(markAgain).toHaveBeenCalledWith("c1");
   // Only once for each question, and it asks first.
@@ -425,6 +512,27 @@ it("says when it is, what it covers and how it works", async () => {
     "/dashboard/championship?day=2026-12-25",
   );
   expect(screen.getByRole("link", { name: /Not taken/ })).toBeTruthy();
+});
+
+it("sends them to the first topics with questions they have not tried", async () => {
+  const done = { ...covers[0], tried: 14 };
+  const next = { ...covers[0], course: "ME 2255", href: "/next" };
+  const target = async (all: typeof covers) => {
+    cleanup();
+    vi.mocked(loadChampionship).mockResolvedValue({
+      ...times,
+      now: mocks.now,
+      state: "before",
+      count: 20,
+      covers: all,
+    });
+    await open();
+    return screen
+      .getByRole("link", { name: "Practise for Friday" })
+      .getAttribute("href");
+  };
+  expect(await target([done, next])).toBe("/next");
+  expect(await target([done, { ...next, tried: 14 }])).toBe("/practise");
 });
 
 it("offers Start as the one button while it is open", async () => {

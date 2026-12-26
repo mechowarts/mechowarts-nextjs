@@ -51,6 +51,8 @@ async function findQuestion(access: ScheduleAccess, id: string) {
   if (!question) throw new ActionError("That question was not found.");
   if (!(await openCourses(access)).has(question.courseCode))
     throw new ActionError("That question is not from your semester.");
+  if (question.state === "retired")
+    throw new ActionError("This question was taken out of the bank.");
   return question;
 }
 
@@ -111,7 +113,12 @@ export async function openSolutions(ids: string[]) {
     const held = await heldQuestions(wanted);
     if (held.size === wanted.length) throw new ActionError(HELD);
     return rows
-      .filter((row) => open.has(row.courseCode) && !held.has(row.id))
+      .filter(
+        (row) =>
+          row.state !== "retired" &&
+          open.has(row.courseCode) &&
+          !held.has(row.id),
+      )
       .map((row): [string, Solution] => [row.id, solutionOf(row)]);
   });
 }
@@ -149,8 +156,7 @@ export async function reportQuestion(input: z.input<typeof report>) {
   return runAction(async (access) => {
     const { id, reason, note } = read(report, input);
     const roll = rollOf(access);
-    if ((await findQuestion(access, id)).state === "retired")
-      throw new ActionError("This question was already taken out of the bank.");
+    await findQuestion(access, id);
     const [{ open }] = await getScheduleDb()
       .select({ open: count() })
       .from(questionReports)

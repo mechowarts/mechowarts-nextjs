@@ -1,90 +1,81 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
 import QuestionText from "@/components/questions/question-text";
-import ActionError from "@/components/schedule/action-error";
-import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import ConfirmAction from "@/components/shared/confirm-action";
 import PageHeader from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { submitChampionship } from "@/lib/championship/actions";
+import { saveAnswers, submitChampionship } from "@/lib/championship/actions";
 import type { PaperQuestion } from "@/lib/championship/data";
 import { GRACE } from "@/lib/championship/rules";
-import { useHydrated } from "@/lib/use-hydrated";
 import { Options } from "../questions/question-card";
 import { isUnread, NumberField, TestBar } from "../questions/test-paper";
+import useAnswers from "../questions/use-answers";
 import useTimeLeft from "../questions/use-time-left";
 import RefreshAt from "./refresh-at";
-import useAnswers, { readUnsent } from "./use-answers";
-
-type Props = {
-  day: string;
-  roll: string;
-  secondsLeft: number;
-  endsAt: number;
-  closesAt: number;
-  questions: PaperQuestion[];
-};
 
 /** The championship while a student's time runs. */
-export default function Paper(props: Props) {
-  // Only the browser knows which answers it still has to send.
-  const here = useHydrated();
-  return <Running key={String(here)} here={here} {...props} />;
-}
-
-function Running({
-  here,
+export default function Paper({
   day,
   roll,
-  secondsLeft,
+  now,
   endsAt,
   closesAt,
   questions,
-}: Props & { here: boolean }) {
+}: {
+  day: string;
+  roll: string;
+  /** The server's time when it wrote this page. */
+  now: number;
+  endsAt: number;
+  closesAt: number;
+  questions: PaperQuestion[];
+}) {
   const router = useRouter();
-  const action = useScheduleAction();
-  const [unsent] = useState(() => (here ? readUnsent(day, roll) : []));
-  const [lost, setLost] = useState(0);
-  const { answers, stuck, seconds, answer, rest, done, send } = useAnswers({
-    day,
-    roll,
-    seconds: secondsLeft,
-    saved: questions.map(({ n, answer }) => [n, answer ?? ""]),
-    unsent,
-    onClosed(count) {
-      if (count) setLost(count);
-      else router.refresh();
-    },
-  });
-  const left = useTimeLeft(seconds);
+  const { answers, stuck, closed, handing, note, urgent, ...paper } =
+    useAnswers({
+      id: `championship ${day} ${roll}`,
+      saved: questions.map(({ n, answer }) => [n, answer ?? ""]),
+      now,
+      save: (answers) => saveAnswers({ day, answers }),
+      finish: (answers) => submitChampionship({ day, answers }),
+    });
+  const left = useTimeLeft(endsAt, now);
   const over = left <= 0;
   // The last answers have a few seconds to arrive. Then the page moves on.
   const end = useEffectEvent(async () => {
-    if (await send(true)) router.refresh();
+    if (await paper.send()) router.refresh();
   });
   useEffect(() => {
     if (!over || stuck) return;
     const timer = setTimeout(() => void end(), 1000);
     return () => clearTimeout(timer);
   }, [over, stuck]);
+  // The page of the server says the rest, unless some answers were lost.
+  const handedIn = !!closed && !closed.lost;
+  useEffect(() => {
+    if (!handedIn) return;
+    // Next is still busy with the action itself here.
+    const timer = setTimeout(() => router.refresh());
+    return () => clearTimeout(timer);
+  }, [handedIn, router]);
 
-  if (lost || over)
+  if (closed || over)
     return (
       <>
         <PageHeader
-          eyebrow="Your time is up"
+          eyebrow={over ? "Your time is up" : "Your answers are in"}
           title="Results at 10 PM"
           detail={
-            lost
-              ? `${lost === 1 ? "1 answer" : lost + " answers"} came too late, because there was no connection. The others count.`
+            closed?.lost
+              ? `${closed.reason} ${closed.lost === 1 ? "1 answer from this page does" : closed.lost + " answers from this page do"} not count.`
               : stuck
                 ? "There is no connection. The page keeps trying to send your last answers."
                 : "Your answers are saved."
           }
         />
-        <RefreshAt at={closesAt + GRACE + 1000} serverNow={endsAt} />
+        <RefreshAt at={closesAt + GRACE + 1000} serverNow={now} />
       </>
     );
 
@@ -97,14 +88,7 @@ function Running({
   ).length;
   return (
     <>
-      <TestBar
-        title="Championship"
-        left={left}
-        note={
-          stuck &&
-          "No connection. Your answers are kept here and sent by themselves."
-        }
-      >
+      <TestBar title="Championship" left={left} note={note} urgent={urgent}>
         <ConfirmAction
           tone="default"
           title="Hand in your answers?"
@@ -121,22 +105,16 @@ function Running({
             .filter(Boolean)
             .join(" ")}
           confirm="Hand in"
-          onConfirm={() =>
-            void action.run(
-              async () => submitChampionship({ day, answers: await rest() }),
-              done,
-            )
-          }
+          onConfirm={() => void paper.handIn()}
         >
-          <Button disabled={action.pending}>
-            {action.pending ? "Handing in…" : "Hand in"}
+          <Button disabled={handing}>
+            {handing ? "Handing in…" : "Hand in"}
           </Button>
         </ConfirmAction>
       </TestBar>
       <p className="text-muted-foreground text-base">
         {answered} of {questions.length} answered. Each one is saved at once.
       </p>
-      <ActionError error={action.error} />
       <ol className="divide-line border-line grid grid-cols-1 divide-y border-y">
         {questions.map((question) => {
           const { n, kind, body, choices, unit } = question;
@@ -153,13 +131,13 @@ function Running({
                 <Options
                   question={{ id: String(n), choices }}
                   picked={value ? Number(value) : null}
-                  onPick={(index) => answer(n, String(index))}
+                  onPick={(index) => paper.answer(n, String(index))}
                 />
               ) : (
                 <NumberField
                   unit={unit}
                   value={value}
-                  onSave={(typed) => answer(n, typed)}
+                  onSave={(typed) => paper.answer(n, typed)}
                 />
               )}
             </li>

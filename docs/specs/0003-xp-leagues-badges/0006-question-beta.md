@@ -16,7 +16,7 @@ It comes before the championship. A championship needs answers that can be trust
 
 ## Practice
 
-Questions are practised by topic, by past paper, or through the whole course, one at a time. While a [championship](./0002-championship.md) that covers the course is open, the solutions of its quick questions stay closed and nobody can change them. The most asked ones of a topic come first. The number is in the address, so a reload stays in place, and a list opens at its first new question. The answer and solution are sent only after an attempt, or when a student who is reading asks for them. `question_tries` keeps how the last attempt went, for that student alone.
+Questions are practised by topic, by past paper, or through the whole course, one at a time. While a [championship](./0002-championship.md) that covers the course is open, the solutions of its questions stay closed and nobody can change them. The most asked ones of a topic come first. The number is in the address, so a reload stays in place, and a list opens at its first new question. The answer and solution are sent only after an attempt, or when a student who is reading asks for them. `question_tries` keeps how the last attempt went, for that student alone.
 
 ## Reading, saving and searching
 
@@ -36,18 +36,20 @@ These follow Chorcha, which lets students read a paper before taking it, filter 
 | Written    | 3, 5 or 8 written questions with their own marks (4 if unknown) | 2.5 minutes a mark, up to 3 hours |
 | Past paper | Every question of one semester final                            | 2.5 minutes a mark, up to 3 hours |
 
-New questions come first, then the ones that went wrong. A student has one running test at a time. The server decides the time. Each answer is saved when it is given, and is refused 5 seconds after the end. A test that ran out is marked when it is next opened. Students give their own marks for written answers, in halves. Nobody else sees a test, and it earns no XP, because students mark part of it themselves.
+New questions come first, then the ones that went wrong. A student has one running test at a time. The server decides the time. Each answer is saved when it is given, and is refused 5 seconds after the end. Without a connection the answers wait on the device, and coming back to a running test shows the newest ones, as in the championship. While a championship covers the course, a finished test says that its marks come at 10 PM. A test that ran out is marked when it is next opened. Students give their own marks for written answers, in halves. Nobody else sees a test, and it earns no XP, because students mark part of it themselves.
 
 ## Reports and fixes
 
 1. A student reports a question, with a reason and a note.
 2. Any other student opens the question and either corrects it, saying what changed, or answers why it is right.
-3. A correction is live at once. The one who reported hears about it in the bell.
+3. A correction is live at once. The one who reported hears about it in the bell, and the question shows them the answer beside what they wrote.
 
 - Two people have to look. Nobody can fix or close what only they reported.
 - `question_fixes` keeps what the question was before. Whoever looks after the course can undo the last fix. The report opens again, and both lose the XP of that fix.
 - A manager who edits a question answers its open reports in the same way.
 - Where a question was asked is not part of a fix.
+- **Reported** lists the open reports, first those of the course that is open and then those of the student's other courses.
+- A question that was taken out of the bank still opens from a link. The page says so, and nobody can answer or report it.
 
 | What                                      | XP  | Paid in a day at most |
 | ----------------------------------------- | --- | --------------------- |

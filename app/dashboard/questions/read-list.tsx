@@ -12,7 +12,7 @@ import { openSolutions } from "@/lib/questions/community";
 import { questionHref } from "@/lib/questions/marking";
 import type { PracticeQuestion, Solution } from "@/lib/questions/practice";
 import { About, NumberAnswer, Options } from "./question-card";
-import { ReportMistake } from "./report";
+import { ReportAnswer, ReportMistake } from "./report";
 import SaveButton from "./save-button";
 
 /** Many questions under each other, with their solutions closed at first. */
@@ -107,6 +107,7 @@ export default function ReadList({
                   <div className="text-base wrap-anywhere">
                     <QuestionText pieces={solution.solution} />
                   </div>
+                  <ReportAnswer question={question} />
                   {question.reports.some((report) => !report.mine) && (
                     <p className="text-base">
                       A student thinks something is wrong here.{" "}

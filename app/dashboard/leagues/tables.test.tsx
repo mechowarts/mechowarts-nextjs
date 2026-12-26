@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { loadDepartmentLeague, loadLeague } from "@/lib/leagues/data";
 import { ordinal, standings } from "@/lib/leagues/rules";
 import { DepartmentLeague, SeriesLeague } from "./tables";
-import { outlook } from "./standing";
+import { lastWeek, outlook } from "./standing";
 
 vi.mock("@/lib/championship/settle", () => ({ settleDue: vi.fn() }));
 vi.mock("@/lib/leagues/data", () => ({
@@ -19,7 +19,8 @@ const person = (roll: string) => ({
   image: null,
   level: 3,
 });
-function league(tier: number, ...xp: number[]) {
+type Last = Awaited<ReturnType<typeof loadLeague>>["last"];
+function league(tier: number, xp: number[], last?: Last) {
   const { rows, ...lines } = standings(
     xp.map((xp, i) => ({ roll: "240800" + (i + 1), xp })),
     tier,
@@ -29,11 +30,12 @@ function league(tier: number, ...xp: number[]) {
     tier,
     ...lines,
     rows: rows.map((row) => ({ ...row, ...person(row.roll) })),
+    last,
   });
 }
 
 it("says one thing about the student and groups who is moving", async () => {
-  league(2, 900, 700, 500, 300, 100);
+  league(2, [900, 700, 500, 300, 100]);
   render(await SeriesLeague({ roll }));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
     "You are 2nd in Steel this week",
@@ -54,11 +56,35 @@ it("says one thing about the student and groups who is moving", async () => {
 });
 
 it("offers the timer when nobody has earned anything", async () => {
-  league(1);
+  league(1, []);
   render(await SeriesLeague({ roll }));
   expect(screen.getByText("Nobody has earned XP yet this week")).toBeTruthy();
   expect(screen.getAllByRole("link", { name: "Open the timer" })).toHaveLength(
     1,
+  );
+});
+
+it("says how last week ended until the student has XP again", async () => {
+  const last = { place: 6, tier: 1, nextTier: 1 };
+  const line = "Last week you came 6th in Aluminium and stayed there.";
+  const text = () => document.body.textContent;
+  league(1, [300], last);
+  render(await SeriesLeague({ roll }));
+  expect(text()).toContain(line);
+  expect(text()).toContain("Finish a focus session to join");
+  cleanup();
+  league(1, [], last);
+  render(await SeriesLeague({ roll }));
+  expect(text()).toContain(line);
+  cleanup();
+  league(1, [300, 100], last);
+  render(await SeriesLeague({ roll }));
+  expect(text()).not.toContain("Last week");
+  expect(lastWeek({ place: 1, tier: 1, nextTier: 2 })).toContain(
+    "came 1st in Aluminium and moved up to Steel.",
+  );
+  expect(lastWeek({ place: 9, tier: 2, nextTier: 1 })).toContain(
+    "came 9th in Steel and moved down to Aluminium.",
   );
 });
 

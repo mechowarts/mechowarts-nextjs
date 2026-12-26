@@ -11,18 +11,25 @@ import {
   saveQuestion,
   tryQuestion,
 } from "@/lib/questions/community";
+import { TAKEN_OUT } from "@/lib/questions/marking";
 import {
   finishMock,
   markOwnAnswer,
-  saveMockAnswer,
+  saveMockAnswers,
 } from "@/lib/questions/mock";
-import type { Mock, PracticeQuestion } from "@/lib/questions/practice";
+import type {
+  Mistakes,
+  Mock,
+  PracticeQuestion,
+} from "@/lib/questions/practice";
+import { serverClock } from "@/lib/use-server-time";
 import MistakeList from "./mistakes";
-import QuestionCard from "./question-card";
+import QuestionCard, { RetiredQuestion } from "./question-card";
 import ReadList from "./read-list";
 import RunningTest from "./running-test";
 import TestPaper from "./test-paper";
 import TestResult from "./test-result";
+import { papers } from "./use-answers";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -39,13 +46,25 @@ vi.mock("@/lib/questions/community", () => ({
   previewQuestion: vi.fn(),
 }));
 vi.mock("@/lib/questions/mock", () => ({
-  saveMockAnswer: vi.fn(async () => ({ ok: true })),
+  saveMockAnswers: vi.fn(),
   finishMock: vi.fn(async () => ({ ok: true })),
   markOwnAnswer: vi.fn(async () => ({ ok: true })),
 }));
+/** The answers the server has. */
+const server = new Map<number, string>();
+const online = () =>
+  vi.mocked(saveMockAnswers).mockImplementation(async ({ answers }) => {
+    for (const [n, answer] of answers) server.set(n, answer);
+    return { ok: true, data: { now: 0, answers: [...server] } };
+  });
 beforeEach(() => {
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.scrollIntoView ??= () => {};
+  localStorage.clear();
+  papers.clear();
+  serverClock.ahead = -Infinity;
+  server.clear();
+  online();
 });
 afterEach(() => {
   cleanup();
@@ -68,7 +87,9 @@ const question: PracticeQuestion = {
   right: null,
   saved: false,
   held: false,
+  retired: false,
   reports: [],
+  answered: null,
 };
 const solution = {
   answerIndex: 2,
@@ -209,11 +230,13 @@ const test: Mock = {
   courseCode: "EEE 2297",
   over: false,
   unmarked: false,
-  secondsLeft: 65,
+  now: 0,
+  endsAt: 65_000,
   marks: { got: 0, outOf: 5, left: 2 },
   questions: [
     {
       ...question,
+      n: 1,
       outOf: 1,
       answer: null,
       got: null,
@@ -222,6 +245,7 @@ const test: Mock = {
     },
     {
       ...written,
+      n: 2,
       outOf: 4,
       answer: null,
       got: null,
@@ -239,30 +263,66 @@ it("saves each answer, and asks before finishing", async () => {
   expect(screen.getByText(/1 of 1 questions have no answer/)).toBeTruthy();
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("radio", { name: /Blue/ }));
-  expect(saveMockAnswer).toHaveBeenCalledWith({
+  expect(saveMockAnswers).toHaveBeenLastCalledWith({
     id: "t1",
-    question: "q1",
-    answer: "2",
+    answers: [[1, "2"]],
   });
   expect(finishMock).not.toHaveBeenCalled();
 });
 
-it("says when an answer was not saved", async () => {
-  const user = userEvent.setup();
-  vi.mocked(saveMockAnswer).mockRejectedValueOnce(new Error("offline"));
+it("keeps answers without a connection and sends them by itself", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const lost = new Error("offline");
+  vi.mocked(saveMockAnswers).mockRejectedValue(lost);
   render(<TestPaper test={test} />);
   await user.click(screen.getByRole("radio", { name: /Blue/ }));
-  expect((await screen.findByRole("alert")).textContent).toContain("not saved");
-  await user.click(screen.getByRole("radio", { name: /Green/ }));
-  expect(screen.queryByRole("alert")).toBeNull();
+  const note = () => screen.getByRole("status").textContent;
+  expect(note()).toContain("No connection.");
+  vi.mocked(finishMock).mockRejectedValueOnce(lost);
+  await user.click(button("Finish"));
+  await user.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Finish",
+    }),
+  );
+  expect(note()).toContain("it is not handed in yet");
+  // Coming back to it shows what was answered.
+  cleanup();
+  render(<TestPaper test={test} />);
+  expect(screen.getByRole("radio", { name: /Blue/ })).toHaveProperty(
+    "checked",
+    true,
+  );
+  online();
+  await act(() => vi.advanceTimersByTimeAsync(4100));
+  expect(server.get(1)).toBe("2");
+  expect(note()).toBe("");
 });
 
 it("hands the paper in once when the time runs out", async () => {
   vi.useFakeTimers();
-  render(<TestPaper test={{ ...test, secondsLeft: 2 }} />);
+  render(<TestPaper test={{ ...test, endsAt: 2000 }} />);
   await act(() => vi.advanceTimersByTimeAsync(6000));
   expect(finishMock).toHaveBeenCalledTimes(1);
-  expect(finishMock).toHaveBeenCalledWith("t1");
+  expect(finishMock).toHaveBeenCalledWith("t1", []);
+});
+
+it("shows no marks while a championship covers the course", () => {
+  render(
+    <TestResult
+      test={{
+        ...test,
+        over: true,
+        marks: null,
+        questions: test.questions.map((q) => ({ ...q, held: true })),
+      }}
+    />,
+  );
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    "Your marks come at 10 PM",
+  );
+  expect(document.body.textContent).not.toMatch(/out of/);
 });
 
 it("lets a student give themselves marks, in halves", async () => {
@@ -321,6 +381,50 @@ it("saves a question and takes it off again", async () => {
   expect(saveQuestion).toHaveBeenLastCalledWith({ id: "q1", saved: false });
 });
 
+it("lets nobody work on a question that was taken out", () => {
+  const retired = {
+    ...question,
+    retired: true,
+    answered: { note: "B and C are the same.", fixed: false, reply: TAKEN_OUT },
+  };
+  render(<RetiredQuestion question={retired} />);
+  expect(screen.getByRole("group")).toHaveProperty("disabled", true);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(
+    screen.getByRole("heading", { name: "The question you reported is gone" }),
+  ).toBeTruthy();
+  expect(screen.getByText("B and C are the same.")).toBeTruthy();
+});
+
+it("shows the answer to a report once the solution may be seen", async () => {
+  const user = userEvent.setup();
+  vi.mocked(tryQuestion).mockResolvedValue({
+    ok: true,
+    data: { right: true, ...solution },
+  });
+  const answered = {
+    ...question,
+    answered: { note: "It is C.", fixed: false, reply: "Only B gives 1." },
+  };
+  const { rerender } = render(<QuestionCard question={answered} />);
+  expect(screen.queryByText("Only B gives 1.")).toBeNull();
+  await user.click(screen.getByRole("radio", { name: /Green/ }));
+  await user.click(button("Check my answer"));
+  expect(screen.getByText("Only B gives 1.")).toBeTruthy();
+  rerender(
+    <QuestionCard
+      question={{
+        ...answered,
+        answered: { ...answered.answered, fixed: true },
+      }}
+      alone
+    />,
+  );
+  expect(
+    screen.getByRole("heading", { name: "Your report was right" }),
+  ).toBeTruthy();
+});
+
 const number = {
   ...test.questions[0],
   id: "n1",
@@ -347,17 +451,54 @@ it("says at once when a number can’t be read", async () => {
   await user.type(box, "২১১.৪৪ µF");
   await act(() => vi.advanceTimersByTimeAsync(1000));
   expect(screen.queryByRole("alert")).toBeNull();
+  // Only spaces are no answer.
+  await user.clear(box);
+  await user.type(box, "   ");
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(server.get(1)).toBe("");
+  await user.click(button("Finish"));
+  expect(screen.getByText(/1 of 1 questions have no answer/)).toBeTruthy();
 });
 
 it("reminds of a test whose time is running", async () => {
   vi.useFakeTimers();
-  render(<RunningTest id="t1" title="Quick test" secondsLeft={65} />);
+  render(<RunningTest id="t1" title="Quick test" endsAt={65_000} now={0} />);
   expect(document.body.textContent).toContain("1:05");
   expect(screen.getByRole("link").getAttribute("href")).toBe(
     "/dashboard/questions?test=t1",
   );
   await act(() => vi.advanceTimersByTimeAsync(66_000));
   expect(screen.getByRole("link").textContent).toBe("See your marks");
+});
+
+const course = { code: "EEE 2297", title: "Signals" };
+
+it("lists reports of the open course first, and names the other ones", () => {
+  const report = (id: string, code: string, title: string) =>
+    ({
+      id,
+      body: ["Reported " + id],
+      code,
+      course: title,
+      reasons: ["answer"],
+      yours: false,
+    }) satisfies Mistakes["open"][number];
+  const other = report("b", "ME 2255", "Manufacturing");
+  const { rerender } = render(
+    <MistakeList
+      course={course}
+      open={[other, report("a", "EEE 2297", "Signals")]}
+      fixes={[]}
+    />,
+  );
+  const list = (name: string) => screen.getByRole("region", { name });
+  expect(list("Reported in Signals").textContent).toContain("Reported a");
+  const others = list("Reported in your other courses").textContent;
+  expect(others).toContain("Reported b");
+  expect(others).toContain("Manufacturing");
+  rerender(<MistakeList course={course} open={[other]} fixes={[]} />);
+  expect(screen.getByText("No reports in this course")).toBeTruthy();
+  expect(list("Reported in your other courses")).toBeTruthy();
 });
 
 it("keeps fixed mistakes and other changes apart", () => {
@@ -372,10 +513,13 @@ it("keeps fixed mistakes and other changes apart", () => {
     by: "Niloy",
     canUndo: false,
   };
-  const { rerender } = render(<MistakeList open={[]} fixes={[fix]} />);
+  const { rerender } = render(
+    <MistakeList course={course} open={[]} fixes={[fix]} />,
+  );
   expect(screen.queryByText("Changed lately")).toBeNull();
   rerender(
     <MistakeList
+      course={course}
       open={[]}
       fixes={[
         fix,

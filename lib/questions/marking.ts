@@ -165,10 +165,11 @@ export function isRight(key: Key, answer: string | null) {
   const given = readNumber(answer, key.unit);
   if (given === null || key.answerValue === null) return false;
   const off = Math.abs(given - key.answerValue);
-  // A little more than nothing, because 0.1 + 0.2 is not quite 0.3.
+  // A little more than nothing, because 0.1 + 0.2 is not quite 0.3. It goes
+  // with the size of the answer, which can be as small as 1e-12.
   return (
     off <=
-    (Math.abs(key.answerValue) * (key.tolerancePercent ?? 0)) / 100 + 1e-9
+    Math.abs(key.answerValue) * ((key.tolerancePercent ?? 0) / 100 + 1e-9)
   );
 }
 
@@ -189,12 +190,23 @@ export const total = (items: Pick<MockItem, "got" | "outOf">[]) => ({
 export const examName = (exam: "final" | "ct") =>
   exam === "final" ? "Semester final" : "Class tests";
 
-/** "Semester final 2019, 6(b)" for each paper it was in. */
-export const askedWhere = (
-  papers: { year: number; exam: "final" | "ct"; part: string }[],
-) =>
-  papers.map(({ year, exam, part }) =>
+/**
+ * "Final 2019, 6(b)" for each paper it was in, then the years nobody knows more
+ * about.
+ */
+export const askedWhere = ({
+  papers = [],
+  askedIn = [],
+}: {
+  papers?: { year: number; exam: "final" | "ct"; part: string }[];
+  askedIn?: number[];
+}) => [
+  ...papers.map(({ year, exam, part }) =>
     [exam === "final" ? `Final ${year}` : `Class test ${year}`, part]
       .filter(Boolean)
       .join(", "),
-  );
+  ),
+  ...askedIn
+    .filter((year) => !papers.some((paper) => paper.year === year))
+    .map(String),
+];

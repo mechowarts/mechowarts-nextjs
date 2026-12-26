@@ -14,7 +14,7 @@ import { rateQuestion, tryQuestion } from "@/lib/questions/community";
 import { letter } from "@/lib/questions/letter";
 import type { PracticeQuestion, Solution } from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
-import { FixNotice, ReportMistake } from "./report";
+import { FixNotice, ReportAnswer, ReportMistake } from "./report";
 import SaveButton from "./save-button";
 
 /** What it is about, what it is worth and where it was asked. */
@@ -105,6 +105,24 @@ export function NumberAnswer({
         </span>
       )}
     </p>
+  );
+}
+
+/** A question that was taken out of the bank, for whoever opens a link to it. */
+export function RetiredQuestion({ question }: { question: PracticeQuestion }) {
+  return (
+    <article className="grid grid-cols-1 gap-6">
+      <About question={question} />
+      <div className="max-w-[48rem] text-lg wrap-anywhere">
+        <QuestionText pieces={question.body} />
+      </div>
+      {question.kind === "choice" && (
+        <div className="max-w-[48rem]">
+          <Options question={question} picked={null} />
+        </div>
+      )}
+      <ReportAnswer question={question} />
+    </article>
   );
 }
 
@@ -271,7 +289,10 @@ export default function QuestionCard({
       <ActionError error={action.error} />
       {/* What others wrote may give the answer away. */}
       {alone || checked ? (
-        <FixNotice question={question} />
+        <>
+          <ReportAnswer question={question} />
+          <FixNotice question={question} />
+        </>
       ) : (
         question.reports.some((report) => !report.mine) && (
           <p className="text-muted-foreground text-sm">

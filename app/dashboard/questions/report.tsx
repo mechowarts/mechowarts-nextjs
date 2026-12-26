@@ -29,6 +29,7 @@ import {
   FIX_XP,
   REPORT_XP,
   reasons,
+  TAKEN_OUT,
   type Reason,
 } from "@/lib/questions/marking";
 import type { PracticeQuestion } from "@/lib/questions/practice";
@@ -39,6 +40,12 @@ export function ReportMistake({ question }: { question: PracticeQuestion }) {
   const [reason, setReason] = useState<string>("answer");
   const action = useScheduleAction();
   const field = useId();
+  if (question.retired)
+    return (
+      <p className="text-muted-foreground text-sm">
+        This question was taken out of the bank.
+      </p>
+    );
   if (question.reports.some((report) => report.mine))
     return (
       <p className="text-muted-foreground text-sm">
@@ -115,6 +122,38 @@ export function ReportMistake({ question }: { question: PracticeQuestion }) {
         </div>
       </form>
     </FormSheet>
+  );
+}
+
+/** What came of the student's own last report. The bell says the same. */
+export function ReportAnswer({ question }: { question: PracticeQuestion }) {
+  if (!question.answered) return null;
+  const { note, fixed, reply } = question.answered;
+  return (
+    <section
+      aria-label="Your report"
+      className="border-line grid max-w-[48rem] grid-cols-1 gap-2 border-y py-4 text-base wrap-anywhere"
+    >
+      <h2 className="text-base font-semibold">
+        {fixed
+          ? "Your report was right"
+          : reply === TAKEN_OUT
+            ? "The question you reported is gone"
+            : "The question you reported is right"}
+      </h2>
+      <p>
+        <span className="text-muted-foreground">You wrote: </span>
+        {note}
+      </p>
+      {reply && (
+        <p>
+          <span className="text-muted-foreground">
+            {fixed ? "What was changed: " : "The answer: "}
+          </span>
+          {reply}
+        </p>
+      )}
+    </section>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useServerTime } from "./use-server-time";
+import { useServerTime } from "@/lib/use-server-time";
 
 /** Loads the page again when something opens or closes, for a tab left open. */
 export default function RefreshAt({

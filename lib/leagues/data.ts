@@ -157,16 +157,37 @@ async function withPeople<T extends Ranked>(rows: T[]) {
 export async function loadLeague(roll: string, now = clock()) {
   const series = roll.slice(0, 2);
   const week = weekStartFor(todayInDhaka(now));
-  const [scores, tiers] = await Promise.all([
+  const [scores, tiers, before] = await Promise.all([
     thisWeeksXp(week, SERIES_SOURCES, series),
     currentTiers(getScheduleDb(), series),
+    getScheduleDb()
+      .select({
+        place: leagueWeeks.place,
+        tier: leagueWeeks.tier,
+        nextTier: leagueWeeks.nextTier,
+      })
+      .from(leagueWeeks)
+      .where(
+        and(
+          eq(leagueWeeks.roll, roll),
+          eq(leagueWeeks.week, addDays(week, -7)),
+        ),
+      ),
   ]);
   const tier = tiers.get(roll) ?? 1;
   const { rows, upFrom, safeFrom } = standings(
     scores.filter((score) => (tiers.get(score.roll) ?? 1) === tier),
     tier,
   );
-  return { week, tier, upFrom, safeFrom, rows: await withPeople(rows) };
+  return {
+    week,
+    tier,
+    upFrom,
+    safeFrom,
+    rows: await withPeople(rows),
+    /** How this student's last week ended. Nothing without XP in it. */
+    last: before.at(0),
+  };
 }
 
 /** The first places in the department, and this student's if it is lower. */

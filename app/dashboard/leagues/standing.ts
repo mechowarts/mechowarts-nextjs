@@ -1,4 +1,4 @@
-import { tierName } from "@/lib/leagues/rules";
+import { ordinal, tierName } from "@/lib/leagues/rules";
 
 /** What the student's place means for them, in one sentence. */
 export function outlook({
@@ -12,7 +12,7 @@ export function outlook({
   upFrom?: number;
   safeFrom?: number;
 }) {
-  if (!own) return "Finish a focus session to join this week's table.";
+  if (!own) return "Finish a focus session to join this week’s table.";
   if (own.move > 0)
     return `Stay there and you move up to ${tierName(tier + 1)} on Saturday.`;
   if (own.move < 0 && safeFrom !== undefined)
@@ -20,4 +20,21 @@ export function outlook({
   if (upFrom !== undefined)
     return `${upFrom - own.xp} more XP puts you in line for ${tierName(tier + 1)}.`;
   return "This is the highest league. Stay out of the bottom fifth to keep it.";
+}
+
+/** How the week that ended on Friday went. */
+export function lastWeek({
+  place,
+  tier,
+  nextTier,
+}: {
+  place: number;
+  tier: number;
+  nextTier: number;
+}) {
+  const next =
+    nextTier === tier
+      ? "stayed there"
+      : `moved ${nextTier > tier ? "up" : "down"} to ${tierName(nextTier)}`;
+  return `Last week you came ${ordinal(place)} in ${tierName(tier)} and ${next}.`;
 }

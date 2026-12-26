@@ -10,11 +10,11 @@ import { ordinal, tierName } from "@/lib/leagues/rules";
 import {
   addDays,
   daysBetween,
-  formatShortDate,
+  formatWeekRange,
   todayInDhaka,
 } from "@/lib/schedule/dates";
 import { cn } from "@/lib/utils";
-import { outlook } from "./standing";
+import { lastWeek, outlook } from "./standing";
 
 type Row = Awaited<ReturnType<typeof loadDepartmentLeague>>["first"][number];
 
@@ -24,7 +24,7 @@ const number = (value: number) => value.toLocaleString("en-US");
 function weekLine(week: string) {
   const end = addDays(week, 6);
   const left = daysBetween(todayInDhaka(clock()), end);
-  return `${formatShortDate(week)} to ${formatShortDate(end)} · ends ${
+  return `${formatWeekRange(week)} · ends ${
     left === 0 ? "tonight" : left === 1 ? "tomorrow" : `in ${left} days`
   }`;
 }
@@ -96,7 +96,7 @@ const nobody = (where: string) => (
 
 export async function SeriesLeague({ roll }: { roll: string }) {
   await settleDue(roll.slice(0, 2));
-  const { week, tier, rows, upFrom, safeFrom } = await loadLeague(roll);
+  const { week, tier, rows, upFrom, safeFrom, last } = await loadLeague(roll);
   const own = rows.find((row) => row.roll === roll);
   const name = tierName(tier);
   const group = (move: number) => rows.filter((row) => row.move === move);
@@ -109,9 +109,12 @@ export async function SeriesLeague({ roll }: { roll: string }) {
             ? `You are ${ordinal(own.place)} in ${name} this week`
             : `You are in ${name}`
         }
-        detail={
-          rows.length ? outlook({ own, tier, upFrom, safeFrom }) : undefined
-        }
+        detail={[
+          !own && last && lastWeek(last),
+          rows.length && outlook({ own, tier, upFrom, safeFrom }),
+        ]
+          .filter(Boolean)
+          .join(" ")}
         actions={rows.length ? startFocus : undefined}
       />
       {rows.length ? (
@@ -136,11 +139,11 @@ export async function SeriesLeague({ roll }: { roll: string }) {
         nobody(name)
       )}
       <p className="text-muted-foreground max-w-prose text-sm">
-        Focus time, four focus days in a week and the championship on Friday
-        count, and so do mistakes you find or fix in the question bank. Learned
-        topics raise your level but don’t count here. Your series sees your
-        name, level and XP, never what you studied. Everyone starts from zero on
-        Saturday.
+        Focus time, four focus days between Saturday and Friday, and the
+        championship count. So do mistakes you find or fix in the question bank.
+        Learned topics and lessons raise your level but don’t count here. Your
+        series sees your name, level and XP, never what you studied. Everyone
+        starts from zero on Saturday.
       </p>
     </>
   );

@@ -76,7 +76,6 @@ export async function loadChampionship(access: ScheduleAccess, now = clock()) {
       ...times,
       state: "running" as const,
       endsAt: entry.endsAt.getTime(),
-      secondsLeft: Math.ceil((entry.endsAt.getTime() - at) / 1000),
       questions: await loadPaper(written.id, entry),
     };
   }

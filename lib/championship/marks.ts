@@ -26,12 +26,18 @@ export const isPlayer = ({ answers }: Pick<Entry, "answers">) =>
  * speed never matters.
  */
 export function markEntries(questions: MarkedQuestion[], entries: Entry[]) {
-  const marked = entries.map(({ roll, answers }) => ({
-    roll,
-    plays: isPlayer({ answers }),
-    answered: questions.filter(({ id }) => answers[id]).length,
-    marks: questions.filter((question) => hasMark(question, answers)).length,
-  }));
+  const marked = entries.map(({ roll, answers }) => {
+    const plays = isPlayer({ answers });
+    return {
+      roll,
+      plays,
+      answered: questions.filter(({ id }) => answers[id]).length,
+      // A mark that everyone gets is for those who played.
+      marks: plays
+        ? questions.filter((question) => hasMark(question, answers)).length
+        : 0,
+    };
+  });
   const players = marked.filter(({ plays }) => plays);
   return marked.map(({ roll, plays, answered, marks }) => {
     const place =

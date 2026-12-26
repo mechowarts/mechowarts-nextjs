@@ -16,7 +16,7 @@ import type {
 } from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
 import { About, NumberAnswer, Options } from "./question-card";
-import { FixNotice, ReportMistake } from "./report";
+import { FixNotice, ReportAnswer, ReportMistake } from "./report";
 import SaveButton from "./save-button";
 
 /** A finished test: the marks, and the solution of every question. */
@@ -26,11 +26,17 @@ export default function TestResult({ test }: { test: Mock }) {
     <>
       <PageHeader
         eyebrow={test.title}
-        title={`${marks.got} out of ${marks.outOf}`}
+        title={
+          marks
+            ? `${marks.got} out of ${marks.outOf}`
+            : "Your marks come at 10 PM"
+        }
         detail={
-          marks.left
-            ? `Read the solutions and mark your own answers. ${marks.left} left.`
-            : "Read the solutions of the ones that went wrong. A new test brings them back."
+          !marks
+            ? "Tonight’s championship covers this course. When it is over, you see your marks and the solutions here."
+            : marks.left
+              ? `Read the solutions and mark your own answers. ${marks.left} left.`
+              : "Read the solutions of the ones that went wrong. A new test brings them back."
         }
       />
       <ol className="divide-line border-line grid grid-cols-1 divide-y border-y">
@@ -115,6 +121,7 @@ export function SolvedQuestion({
           </div>
         </details>
       )}
+      <ReportAnswer question={question} />
       <FixNotice question={question} />
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
         {children}
@@ -131,10 +138,8 @@ function Marks({
   question: Mock["questions"][number];
 }) {
   const action = useScheduleAction();
-  if (held)
-    return (
-      <p className="text-muted-foreground shrink-0 text-base">Mark at 10 PM</p>
-    );
+  // The title says when they come.
+  if (held) return null;
   if (kind !== "written")
     return (
       <p

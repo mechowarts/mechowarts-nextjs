@@ -53,7 +53,7 @@ Championship
 - **AC-7**: A student gets one attempt of 25 minutes. Answers are saved as they go, survive a reload or a lost connection, and count even if the student never presses Submit.
 - **AC-8**: No correct answer or explanation reaches a student's browser before the championship closes.
 - **AC-9**: After closing, a student sees their mark, their place, every answer with its explanation, and the years it was asked. The first ten places are listed by name. Everyone else sees only their own place.
-- **AC-10**: Everyone who plays can win, because everyone can practise the whole bank. While a championship is open, nobody can open the solutions of the quick questions of its courses or change them, and the page says why.
+- **AC-10**: Everyone who plays can win, because everyone can practise the whole bank. While a championship is open, nobody can open the solutions of the questions of its courses or change them, and the page says why.
 - **AC-11**: A wrong answer key can be corrected after closing. Everyone is marked again and nobody loses XP.
 - **AC-12**: With fewer than 10 usable questions there is no championship that week, and the page says so plainly.
 
@@ -83,7 +83,7 @@ Question beta
 Badges and design
 
 - **AC-17**: Twelve badges can be earned. Each is given once, with its date, and is never taken away. Only the student sees their own badges.
-- **AC-18**: Today and the course pages show no XP, level, league or badge. Today may list the championship as an event on Friday. The message after saving results may say what they earned.
+- **AC-18**: Today and the course pages show no XP, level, league or badge. Today may list the championship as an event on Friday. XP may show where it is earned: inside an open lesson, and while adding semester results.
 - **AC-19**: Every new page works by keyboard, at 320px wide, in dark mode and with reduced motion, and has a page guide and a loading hint.
 
 ## Decision
@@ -130,13 +130,13 @@ The list on Stats called "Series this week" moves to Leagues, so there is one ra
 
 **Change to `design.md`**: replace the line that begins "Do not add mascots, coins, points" with:
 
-> Do not add mascots, coins, confetti or "boss" wording. XP, levels, leagues and badges live in Practice and Profile, never on Today or a course page. Show one of them at a time, as a plain sentence and at most one bar.
+> Do not add mascots, coins, confetti or "boss" wording. XP, levels, leagues and badges live in Practice and Profile, never on Today or a course page. XP may also show where it is earned: inside an open lesson, and while a student adds semester results. The course pages themselves stay free of it. Show one of them at a time, as a plain sentence and at most one bar.
 
 **Key invariants**:
 
 - One total for each roll, and it only grows.
 - A championship has one entry for each student and one paper for each series and day.
-- The solutions of quick questions stay closed while an open championship covers their course.
+- The solutions of a course stay closed while an open championship covers it.
 - Nothing settles twice.
 
 **Security model**: XP and league places are visible inside the app to signed in, approved students. Badges, topic progress, marks and wrong answers stay private to the student. Every student can open the question bank. The answer comes after an attempt. Each part has the details.
@@ -174,7 +174,7 @@ Steps 3 and 4 can start beside step 2, because writing good questions is the slo
 
 - Past papers ask students to derive, define and draw, which a computer cannot mark. Someone must turn each one into a question with one right answer, and some answers will be wrong until a student reports them. This makes reports (step 6) important soon after the first championship.
 - A student who practised a question can win with it. That is the point of practising, and everyone can.
-- For two hours on Friday, some questions of the bank can’t be solved or fixed.
+- For two hours on Friday, nobody can solve or fix questions of the courses the championship covers.
 - Without a scheduled job, no phone alert can go out at 8 PM. Students see the championship in the app.
 - Friends sitting together can still share answers.
 

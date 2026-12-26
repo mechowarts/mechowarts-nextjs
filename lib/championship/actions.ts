@@ -54,7 +54,7 @@ const sent = z.object({
 });
 export type SentAnswers = z.input<typeof sent>;
 
-/** Keeps answers as soon as they are given, and says how long is left. */
+/** Keeps answers as soon as they are given, and says what is saved now. */
 export async function saveAnswers(input: SentAnswers) {
   return runAction((access) => keepAnswers(access, input, false));
 }
@@ -77,7 +77,7 @@ async function keepAnswers(
   const [entry] = await db
     .select({
       id: championshipEntries.championshipId,
-      endsAt: championshipEntries.endsAt,
+      answers: championshipEntries.answers,
       submittedAt: championshipEntries.submittedAt,
     })
     .from(championshipEntries)
@@ -95,12 +95,14 @@ async function keepAnswers(
   if (!entry) throw new ActionError("Start the championship first.", true);
   if (entry.submittedAt)
     throw new ActionError("You have handed in your answers already.", true);
-  const { id, endsAt } = entry;
-  const kept = answers.length ? await fromPaper(id, roll, answers) : {};
+  const { id } = entry;
+  const paper = await readPaper(id, roll);
+  const kept = toQuestions(paper, answers);
   const now = clock();
+  let all = entry.answers;
   if (submit || answers.length) {
     // One statement, so answers that arrive together are all kept.
-    const saved = await db
+    const [saved] = await db
       .update(championshipEntries)
       .set({
         answers: sql`jsonb_strip_nulls(${championshipEntries.answers} || ${JSON.stringify(kept)}::jsonb)`,
@@ -114,48 +116,58 @@ async function keepAnswers(
           gte(championshipEntries.endsAt, new Date(now.getTime() - GRACE)),
         ),
       )
-      .returning({ roll: championshipEntries.roll });
-    if (!saved.length) throw new ActionError("The time is up.", true);
+      .returning({ answers: championshipEntries.answers });
+    if (!saved) throw new ActionError("The time is up.", true);
+    all = saved.answers;
   }
-  return {
-    secondsLeft: Math.max(
-      0,
-      Math.ceil((endsAt.getTime() - now.getTime()) / 1000),
-    ),
-  };
+  return { now: now.getTime(), answers: toPlaces(paper, all) };
 }
 
-/** Turns places on their paper back into questions and options. */
-async function fromPaper(
-  championship: string,
-  roll: string,
-  answers: [n: number, answer: string][],
-) {
+/** The questions of a paper as they stand on this student's own. */
+async function readPaper(championship: string, roll: string) {
   const rows = await getScheduleDb()
     .select({ id: questions.id, choices: questions.choices })
     .from(championshipQuestions)
     .innerJoin(questions, eq(questions.id, championshipQuestions.questionId))
     .where(eq(championshipQuestions.championshipId, championship));
-  const order = questionOrder(
+  return questionOrder(
     championship,
     roll,
     rows.map(({ id }) => id),
-  );
+  ).map((id) => {
+    const { choices } = rows.find((row) => row.id === id)!;
+    return {
+      id,
+      options: choices && optionOrder(championship, roll, id, choices),
+    };
+  });
+}
+type OwnPaper = Awaited<ReturnType<typeof readPaper>>;
+
+/** Turns places on their paper back into questions and options. */
+function toQuestions(paper: OwnPaper, answers: [n: number, answer: string][]) {
   const kept: Record<string, string | null> = {};
   for (const [n, answer] of answers) {
-    const question = rows.find(({ id }) => id === order[n - 1]);
+    const question = paper[n - 1];
     if (!question) throw new ActionError("That question is not on your paper.");
-    const { id, choices } = question;
-    const option =
-      choices && answer
-        ? optionOrder(championship, roll, id, choices)[Number(answer)]
-        : undefined;
-    if (choices && answer && option === undefined)
+    const { id, options } = question;
+    const option = options && answer ? options[Number(answer)] : undefined;
+    if (options && answer && option === undefined)
       throw new ActionError("Pick one of the four.");
     kept[id] = (option === undefined ? answer : String(option)) || null;
   }
   return kept;
 }
+
+/** The other way round. The browser never sees which question it is. */
+const toPlaces = (paper: OwnPaper, answers: Record<string, string>) =>
+  paper.flatMap(({ id, options }, i): [n: number, answer: string][] => {
+    const answer = answers[id];
+    if (!answer) return [];
+    return [
+      [i + 1, options ? String(options.indexOf(Number(answer))) : answer],
+    ];
+  });
 
 /** Marks everyone again, because an answer was corrected since. */
 export async function markAgain(id: string) {

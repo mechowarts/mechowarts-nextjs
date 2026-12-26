@@ -32,6 +32,7 @@ export default function Results({
   roll: string;
 }) {
   const count = questions.length;
+  const played = questions.some(({ answer }) => answer);
   const took =
     players === 1 ? "1 student took part." : `${players} students took part.`;
   return (
@@ -41,7 +42,7 @@ export default function Results({
         title={own ? sentence(own, count) : "The questions of this Friday"}
         detail={
           players < FEWEST_PLAYERS
-            ? `${took} There are places from five students on.`
+            ? `${took} There are places when at least five do.`
             : took
         }
       />
@@ -97,7 +98,7 @@ export default function Results({
               key={question.id}
               number={i + 1}
               question={question}
-              mark={own && <Mark question={question} />}
+              mark={own && <Mark question={question} played={played} />}
             >
               {question.open && (
                 <>
@@ -118,11 +119,15 @@ export default function Results({
 
 function Mark({
   question: { everyoneRight, correct, answer, held },
+  played,
 }: {
   question: Loaded["questions"][number];
+  /** They answered something, so a mark for everyone is theirs too. */
+  played: boolean;
 }) {
   if (held) return null;
-  const right = everyoneRight || correct;
+  const given = everyoneRight && played;
+  const right = given || correct;
   return (
     <p
       className={cn(
@@ -134,7 +139,7 @@ function Mark({
             : "text-muted-foreground",
       )}
     >
-      {everyoneRight
+      {given
         ? "Everyone got this mark"
         : correct
           ? "Right"

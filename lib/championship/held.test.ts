@@ -15,6 +15,8 @@ import {
   undoFix,
 } from "@/lib/questions/community";
 import { finishMock } from "@/lib/questions/mock";
+import { loadMock } from "@/lib/questions/practice";
+import type { ScheduleAccess } from "@/lib/schedule/access";
 import { HELD } from "./rules";
 
 const mocks = vi.hoisted(() => ({
@@ -132,7 +134,8 @@ it.each([
       saveQuestion({
         ...change,
         course: "Math 2227",
-        question: { ...content, askedIn: [] },
+        question: content,
+        exams: { papers: [] },
       }),
   ],
 ])("refuses %s during its championship", async (_, run) => {
@@ -165,4 +168,36 @@ it("does not remember it from a mock test, which would tell how it went", async 
   ];
   expect(await finishMock(id)).toMatchObject({ ok: true });
   expect(mocks.written).toEqual(["mock_tests"]);
+});
+
+it("sends no marks of a finished test before the championship is over", async () => {
+  mocks.tables.mock_tests = [
+    {
+      id,
+      roll: "2408905",
+      title: "Quick test",
+      courseCode: "Math 2227",
+      finishedAt: new Date(),
+      endsAt: new Date(),
+      items: [{ id, outOf: 1, answer: "1", got: 0 }],
+    },
+  ];
+  mocks.tables.questions = [
+    {
+      question: { ...question, papers: [], askedIn: [] },
+      course: { code: "Math 2227", title: "Mathematics", syllabus: "" },
+      right: null,
+      saved: null,
+    },
+  ];
+  const access = { studentId: "student:2408905" } as ScheduleAccess;
+  expect(await loadMock(access, id)).toMatchObject({
+    marks: null,
+    questions: [{ got: null, correct: null, solution: null }],
+  });
+  mocks.tables.held = [];
+  expect(await loadMock(access, id)).toMatchObject({
+    marks: { got: 0, outOf: 1 },
+    questions: [{ got: 0, correct: false }],
+  });
 });

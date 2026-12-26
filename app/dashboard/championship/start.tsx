@@ -7,7 +7,7 @@ import PageHeader from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { startChampionship } from "@/lib/championship/actions";
 import { endOf, MINUTES } from "@/lib/championship/rules";
-import { useServerTime } from "./use-server-time";
+import { useServerTime } from "@/lib/use-server-time";
 
 /** The championship is open: how long they have, and the way in. */
 export default function Start({
@@ -28,9 +28,7 @@ export default function Start({
   const time =
     minutes < 1
       ? "less than a minute"
-      : minutes === 1
-        ? "1 minute"
-        : minutes + " minutes";
+      : `only ${minutes === 1 ? "1 minute" : minutes + " minutes"}`;
   return (
     <>
       <PageHeader
@@ -38,7 +36,7 @@ export default function Start({
         title="The championship is open"
         detail={
           left < MINUTES
-            ? `${count} questions. It closes at 10 PM, so you have only ${time}. You can start once.`
+            ? `${count} questions. It closes at 10 PM, so you have ${time}. You can start once.`
             : `${count} questions in ${MINUTES} minutes. You can start once, and the time runs on when you leave the page.`
         }
         actions={

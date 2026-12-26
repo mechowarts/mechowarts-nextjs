@@ -2,13 +2,19 @@ import "server-only";
 import { and, eq, inArray, max, ne, sql } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import {
+  championshipEntries,
   championshipQuestions,
   championships,
   curriculum,
   questions,
 } from "@/db/schema";
 import { topicsOf } from "@/lib/questions/data";
-import { addDays, dayNameForDate, todayInDhaka } from "@/lib/schedule/dates";
+import {
+  addDays,
+  dayNameForDate,
+  minutesToTime,
+  todayInDhaka,
+} from "@/lib/schedule/dates";
 import type { AgendaItem } from "@/lib/schedule/overview";
 import {
   getClassProgress,
@@ -178,25 +184,51 @@ export function fridayAfter(semester: SemesterOption, friday: string) {
   return null;
 }
 
-/** The championship as a plain event on Today, on the Friday it takes place. */
+/**
+ * The championship as a plain event on Today, on the Friday it takes place. For
+ * a student who has handed in, or whose time ran out, it ended then.
+ */
 export async function championshipToday(
   data: SemesterData | null,
+  roll: string,
   now: Date,
 ): Promise<AgendaItem | null> {
   const today = todayInDhaka(now);
   if (!data || dayNameForDate(today) !== "Fri") return null;
-  if (!(await findChampionship(data.semester.seriesCode, today))) {
+  const written = await findChampionship(data.semester.seriesCode, today);
+  if (!written) {
     if (dayOff(data.semester, today)) return null;
     const { paper } = await planPaper(data, today);
     if (paper.length < SMALLEST_PAPER) return null;
   }
+  const [entry] = written
+    ? await getScheduleDb()
+        .select({
+          endsAt: championshipEntries.endsAt,
+          submittedAt: championshipEntries.submittedAt,
+        })
+        .from(championshipEntries)
+        .where(
+          and(
+            eq(championshipEntries.championshipId, written.id),
+            eq(championshipEntries.roll, roll),
+          ),
+        )
+    : [];
+  const ended = entry && (entry.submittedAt ?? entry.endsAt);
   return {
     id: "championship",
     code: "Online",
     title: "Weekly championship",
     kind: "test",
     time: "20:00",
-    end: "22:00",
+    end:
+      ended && ended <= now
+        ? minutesToTime(
+            20 * 60 +
+              Math.floor((ended.getTime() - timesOf(today).opensAt) / 60_000),
+          )
+        : "22:00",
     room: "",
     teachers: [],
     href: CHAMPIONSHIP,

@@ -1,18 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { serverTime, tick } from "@/lib/use-server-time";
 
-/** Counts the seconds of a test down to zero. */
-export default function useTimeLeft(seconds: number) {
-  const [left, setLeft] = useState(seconds);
-  useEffect(() => {
-    // The clock of the phone may change, but this one only goes forward.
-    const end = performance.now() + seconds * 1000;
-    const timer = setInterval(
-      () => setLeft(Math.max(0, Math.round((end - performance.now()) / 1000))),
-      1000,
-    );
-    return () => clearInterval(timer);
-  }, [seconds]);
-  return left;
+const secondsTo = (end: number, now: number) =>
+  Math.max(0, Math.ceil((end - now) / 1000));
+
+/** Counts the seconds of a test down to zero. Both times are the server's. */
+export default function useTimeLeft(endsAt: number, now: number) {
+  return useSyncExternalStore(
+    tick,
+    () => secondsTo(endsAt, serverTime(now)),
+    () => secondsTo(endsAt, now),
+  );
 }

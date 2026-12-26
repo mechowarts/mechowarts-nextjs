@@ -26,6 +26,7 @@ import {
   questionTries,
 } from "@/db/schema";
 import { heldQuestions } from "@/lib/championship/held";
+import { clock } from "@/lib/clock";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { studentDirectory } from "@/lib/student-directory";
 import { rollOf } from "./change";
@@ -262,12 +263,16 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
         roll: questionReports.roll,
         reason: questionReports.reason,
         note: questionReports.note,
+        state: questionReports.state,
+        reply: questionReports.reply,
+        change: questionFixes.note,
       })
       .from(questionReports)
+      .leftJoin(questionFixes, eq(questionFixes.id, questionReports.fixId))
       .where(
         and(
           inArray(questionReports.questionId, ids),
-          eq(questionReports.state, "open"),
+          or(eq(questionReports.state, "open"), eq(questionReports.roll, roll)),
         ),
       )
       .orderBy(asc(questionReports.createdAt)),
@@ -278,6 +283,8 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
     const row = byId.get(id);
     if (!row) return [];
     const { question, course, right, saved } = row;
+    const about = reports.filter((report) => report.questionId === id);
+    const own = about.findLast((report) => report.roll === roll);
     return [
       {
         row: question,
@@ -289,9 +296,7 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
           topic: topicName(course, question.topicKey),
           topicKey: question.topicKey,
           marks: question.marks,
-          asked: question.papers.length
-            ? askedWhere(question.papers)
-            : question.askedIn.map(String),
+          asked: askedWhere(question),
           unit: question.kind === "number" ? question.unit : null,
           body: drawFormulas(question.body, question.figures),
           choices:
@@ -301,10 +306,21 @@ async function questionViews(access: ScheduleAccess, ids: string[]) {
           /** How it went last time. Nothing when it was never tried. */
           right,
           saved: !!saved,
-          /** It is in a championship right now, so its solution stays closed. */
+          /** A championship covers its course now, so its solution is closed. */
           held: held.has(id),
-          reports: reports
-            .filter((report) => report.questionId === id)
+          /** Taken out of the bank. Nobody answers or reports it any more. */
+          retired: question.state === "retired",
+          /** What came of this student's last report. */
+          answered:
+            own && own.state !== "open" && !held.has(id)
+              ? {
+                  note: own.note,
+                  fixed: own.state === "fixed",
+                  reply: own.reply ?? own.change,
+                }
+              : null,
+          reports: about
+            .filter((report) => report.state === "open")
             // What others wrote may give the answer away.
             .filter((report) => report.roll === roll || !held.has(id))
             .map(({ roll: by, reason, note }) => ({
@@ -449,6 +465,7 @@ export async function loadMistakes(access: ScheduleAccess) {
       .select({
         id: questions.id,
         body: questions.body,
+        code: questions.courseCode,
         course: curriculum.title,
         reasons: sql<string[]>`array_agg(distinct ${questionReports.reason})`,
         // Nobody fixes what only they reported.
@@ -464,7 +481,12 @@ export async function loadMistakes(access: ScheduleAccess) {
           inArray(questions.courseCode, codes),
         ),
       )
-      .groupBy(questions.id, questions.body, curriculum.title)
+      .groupBy(
+        questions.id,
+        questions.body,
+        questions.courseCode,
+        curriculum.title,
+      )
       .orderBy(asc(sql`min(${questionReports.createdAt})`))
       .limit(200),
     db
@@ -533,7 +555,7 @@ export async function listMocks(access: ScheduleAccess) {
     .where(eq(mockTests.roll, rollOf(access)))
     .orderBy(desc(mockTests.startedAt))
     .limit(50);
-  const now = new Date();
+  const now = clock();
   const held = await heldQuestions([
     ...new Set(rows.flatMap(({ items }) => items.map(({ id }) => id))),
   ]);
@@ -541,14 +563,15 @@ export async function listMocks(access: ScheduleAccess) {
     ...row,
     count: items.length,
     running: !finishedAt && endsAt > now,
-    marks: total(items.filter(({ id }) => !held.has(id))),
+    /** Nothing while a championship covers its course. */
+    marks: items.some(({ id }) => held.has(id)) ? null : total(items),
   }));
 }
 export type MockRow = Awaited<ReturnType<typeof listMocks>>[number];
 
 /** The test whose time is running, if there is one. */
 export async function runningMock(access: ScheduleAccess) {
-  const now = Date.now();
+  const now = clock();
   const [mock] = await getScheduleDb()
     .select({
       id: mockTests.id,
@@ -560,15 +583,12 @@ export async function runningMock(access: ScheduleAccess) {
       and(
         eq(mockTests.roll, rollOf(access)),
         isNull(mockTests.finishedAt),
-        gt(mockTests.endsAt, new Date(now)),
+        gt(mockTests.endsAt, now),
       ),
     );
-  if (!mock) return null;
-  const { endsAt, ...rest } = mock;
-  return {
-    ...rest,
-    secondsLeft: Math.round((endsAt.getTime() - now) / 1000),
-  };
+  return mock
+    ? { ...mock, endsAt: mock.endsAt.getTime(), now: now.getTime() }
+    : null;
 }
 
 /**
@@ -582,14 +602,11 @@ export async function loadMock(access: ScheduleAccess, id: string) {
     .from(mockTests)
     .where(and(eq(mockTests.id, id), eq(mockTests.roll, rollOf(access))));
   if (!mock) return null;
-  const now = Date.now();
+  const now = clock().getTime();
   const over = !!mock.finishedAt || mock.endsAt.getTime() <= now;
   const found = await questionViews(
     access,
     mock.items.map((item) => item.id),
-  );
-  const held = new Set(
-    found.filter(({ view }) => view.held).map(({ row }) => row.id),
   );
   return {
     id,
@@ -598,14 +615,19 @@ export async function loadMock(access: ScheduleAccess, id: string) {
     over,
     /** It ran out of time and still has to be marked. */
     unmarked: over && !mock.finishedAt,
-    secondsLeft: Math.max(0, Math.round((mock.endsAt.getTime() - now) / 1000)),
-    marks: total(mock.items.filter((item) => !held.has(item.id))),
+    endsAt: mock.endsAt.getTime(),
+    now,
+    /** Nothing while a championship covers its course. */
+    marks: found.some(({ view }) => view.held) ? null : total(mock.items),
     questions: found.map(({ row, view }) => {
-      const item = mock.items.find((item) => item.id === row.id)!;
+      const at = mock.items.findIndex((item) => item.id === row.id);
+      const item = mock.items[at];
       // Tonight's championship keeps its marks and solutions closed.
       const open = over && !view.held;
       return {
         ...view,
+        /** Its place in the test, which is how it is answered. */
+        n: at + 1,
         outOf: item.outOf,
         answer: item.answer,
         got: open ? item.got : null,

@@ -117,9 +117,10 @@ async function ThisWeek({ access }: { access: ScheduleAccess }) {
   if (next.state === "running")
     return (
       <Paper
+        key={next.friday}
         day={next.friday}
         roll={roll}
-        secondsLeft={next.secondsLeft}
+        now={next.now}
         endsAt={next.endsAt}
         closesAt={next.closesAt}
         questions={next.questions}
@@ -196,6 +197,7 @@ async function ThisWeek({ access }: { access: ScheduleAccess }) {
       </>
     );
   const { covers, count } = next;
+  const fresh = covers.find(({ count, tried }) => tried < count) ?? covers[0];
   return (
     <>
       {next.state === "open" ? (
@@ -207,7 +209,7 @@ async function ThisWeek({ access }: { access: ScheduleAccess }) {
           detail={`${count} questions from past papers, about the topics below. Everyone in your series gets the same ones.`}
           actions={
             <Button asChild>
-              <Link href={covers[0].href}>Practise for Friday</Link>
+              <Link href={fresh.href}>Practise for Friday</Link>
             </Button>
           }
         />
@@ -290,7 +292,7 @@ function Rules() {
         </li>
         <li>
           Results come at 10 PM. Until then, nobody can open the solutions of
-          its questions.
+          its courses.
         </li>
       </ul>
     </section>

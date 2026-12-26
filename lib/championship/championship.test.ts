@@ -11,7 +11,9 @@ import {
   submitChampionship,
 } from "./actions";
 import { loadChampionship, loadResults } from "./data";
+import { heldQuestions } from "./held";
 import { optionOrder, questionOrder } from "./order";
+import { championshipToday } from "./plan";
 import { GRACE, HELD, MINUTES, timesOf } from "./rules";
 import { settleDue } from "./settle";
 
@@ -378,8 +380,11 @@ it("keeps an answer that arrives at 25:03, and refuses it at 25:10", async () =>
     mocks.now = opensAt + minutes(25) + after;
     return saveAnswers({ ...input, answers: [[1, "0"]] });
   };
-  expect(await save(-60_000)).toEqual({ ok: true, data: { secondsLeft: 60 } });
-  expect(await save(3000)).toEqual({ ok: true, data: { secondsLeft: 0 } });
+  for (const after of [-60_000, 3000])
+    expect(await save(after)).toMatchObject({
+      ok: true,
+      data: { now: mocks.now },
+    });
   expect(await save(GRACE + 5000)).toEqual({
     ok: false,
     error: "The time is up.",
@@ -414,6 +419,48 @@ it("saves the original option, and takes an emptied answer back", async () => {
   expect(mocks.asked[0]).toEqual([
     "championship_entries",
     [roll, "24", friday],
+  ]);
+});
+
+it("says everything that is saved, as it stands on their own paper", async () => {
+  written(entry(opensAt, { answers: { "secret-id-3": "2" } }));
+  const page = await loadChampionship(access());
+  if (page.state !== "running") throw new Error(page.state);
+  const shown = page.questions.flatMap(({ n, answer }) =>
+    answer === null ? [] : [[n, answer]],
+  );
+  expect(shown).toHaveLength(1);
+  // Another tab or device asks without an answer of its own.
+  expect(await saveAnswers({ day: friday, answers: [] })).toEqual({
+    ok: true,
+    data: { now: mocks.now, answers: shown },
+  });
+  expect(run("update championship_entries")).toEqual([]);
+});
+
+it("is over on Today once a student has handed in or ran out of time", async () => {
+  const data = { semester: mocks.semester } as unknown as Parameters<
+    typeof championshipToday
+  >[0];
+  const end = async () =>
+    (await championshipToday(data, roll, new Date(mocks.now)))?.end;
+  written();
+  expect(await end()).toBe("22:00");
+  written(entry(opensAt));
+  expect(await end()).toBe("22:00");
+  mocks.now = opensAt + minutes(30);
+  expect(await end()).toBe("20:25");
+  written(
+    entry(opensAt, { submittedAt: new Date(opensAt + minutes(12) + 5000) }),
+  );
+  expect(await end()).toBe("20:12");
+});
+
+it("closes every question of its courses, also the written ones", async () => {
+  await heldQuestions(["w"]);
+  // A condition on the kind would be a third value here.
+  expect(mocks.asked).toEqual([
+    ["questions", ["w", new Date(mocks.now - GRACE).toISOString()]],
   ]);
 });
 

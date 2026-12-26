@@ -9,6 +9,7 @@ import {
   type MockItem,
 } from "@/db/schema";
 import { heldQuestions } from "@/lib/championship/held";
+import { clock } from "@/lib/clock";
 import { ActionError, runAction } from "@/lib/schedule/run-action";
 import { rollOf, type Tx } from "./change";
 import { examName, isRight } from "./marking";
@@ -89,7 +90,7 @@ export async function startMock(input: MockChoice) {
           and(
             eq(mockTests.roll, roll),
             isNull(mockTests.finishedAt),
-            gt(mockTests.endsAt, new Date()),
+            gt(mockTests.endsAt, clock()),
           ),
         );
       if (running)
@@ -115,6 +116,7 @@ export async function startMock(input: MockChoice) {
         choice.kind === "quick"
           ? Math.ceil(items.length * 1.5)
           : Math.min(180, Math.ceil(marks * A_MARK));
+      const now = clock();
       const [mock] = await tx
         .insert(mockTests)
         .values({
@@ -122,7 +124,8 @@ export async function startMock(input: MockChoice) {
           courseCode: choice.course,
           title: name,
           items,
-          endsAt: new Date(Date.now() + minutes * 60_000),
+          startedAt: now,
+          endsAt: new Date(now.getTime() + minutes * 60_000),
         })
         .returning({ id: mockTests.id });
       return mock.id;
@@ -143,41 +146,58 @@ async function holdMock(tx: Tx, roll: string, id: string) {
   return mock;
 }
 
-/** Keeps one answer as soon as it is given. */
-export async function saveMockAnswer(input: {
-  id: string;
-  question: string;
-  answer: string;
-}) {
-  return runAction(async (access) => {
-    const answer = z.string().max(60).safeParse(input.answer);
-    if (!answer.success) throw new ActionError("That answer is too long.");
-    await getScheduleDb().transaction(async (tx) => {
-      const mock = await holdMock(tx, rollOf(access), input.id);
-      if (mock.finishedAt || Date.now() > mock.endsAt.getTime() + GRACE)
-        throw new ActionError("The time is up.", true);
-      await tx
-        .update(mockTests)
-        .set({
-          items: mock.items.map((item) =>
-            item.id === input.question
-              ? { ...item, answer: answer.data.trim() || null }
-              : item,
-          ),
-        })
-        .where(eq(mockTests.id, mock.id));
-    });
-    return undefined;
-  });
+const given = z
+  .array(z.tuple([z.int().min(1), z.string().trim().max(60)]))
+  .max(200);
+type Given = z.input<typeof given>;
+
+/** The test with these answers in it. An empty one takes an answer back. */
+function withAnswers(mock: typeof mockTests.$inferSelect, answers: Given) {
+  const read = given.safeParse(answers);
+  if (!read.success) throw new ActionError("That answer is too long.");
+  if (!read.data.length) return mock.items;
+  if (clock().getTime() > mock.endsAt.getTime() + GRACE)
+    throw new ActionError("The time is up.", true);
+  const sent = new Map(read.data);
+  return mock.items.map((item, i) =>
+    sent.has(i + 1) ? { ...item, answer: sent.get(i + 1) || null } : item,
+  );
 }
 
-/** Marks what the computer can. Doing it twice changes nothing. */
-export async function finishMock(id: string) {
+/** Keeps answers as soon as they are given, and says what is saved now. */
+export async function saveMockAnswers(input: { id: string; answers: Given }) {
+  return runAction((access) =>
+    getScheduleDb().transaction(async (tx) => {
+      const mock = await holdMock(tx, rollOf(access), input.id);
+      if (mock.finishedAt)
+        throw new ActionError("You have finished this test already.", true);
+      const items = withAnswers(mock, input.answers);
+      if (items !== mock.items)
+        await tx
+          .update(mockTests)
+          .set({ items })
+          .where(eq(mockTests.id, mock.id));
+      return {
+        now: clock().getTime(),
+        answers: items.flatMap(({ answer }, i): [number, string][] =>
+          answer === null ? [] : [[i + 1, answer]],
+        ),
+      };
+    }),
+  );
+}
+
+/**
+ * Marks what the computer can, with the answers that were still on their way.
+ * Doing it twice changes nothing.
+ */
+export async function finishMock(id: string, rest: Given = []) {
   return runAction(async (access) => {
     const roll = rollOf(access);
     await getScheduleDb().transaction(async (tx) => {
       const mock = await holdMock(tx, roll, id);
       if (mock.finishedAt) return;
+      const answered = withAnswers(mock, rest);
       const keys = await tx
         .select({
           id: questions.id,
@@ -191,17 +211,17 @@ export async function finishMock(id: string) {
         .where(
           inArray(
             questions.id,
-            mock.items.map((item) => item.id),
+            answered.map((item) => item.id),
           ),
         );
-      const items = mock.items.map((item) => {
+      const items = answered.map((item) => {
         const key = keys.find((key) => key.id === item.id);
         const right = key ? isRight(key, item.answer) : null;
         return right === null ? item : { ...item, got: right ? item.outOf : 0 };
       });
       await tx
         .update(mockTests)
-        .set({ items, finishedAt: new Date() })
+        .set({ items, finishedAt: clock() })
         .where(eq(mockTests.id, id));
       // Only what was answered counts as tried. A question of a championship
       // that is open doesn't: "To try again" would say how it went.

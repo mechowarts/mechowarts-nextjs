@@ -4,50 +4,38 @@ import { useId } from "react";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import ConfirmAction from "@/components/shared/confirm-action";
+import EmptyNote from "@/components/shared/empty-note";
 import { Button } from "@/components/ui/button";
 import { undoFix } from "@/lib/questions/community";
 import { reasons, type Reason } from "@/lib/questions/marking";
 import type { Mistakes } from "@/lib/questions/practice";
 import Gist from "./gist";
 
-/** What students reported in their semester, and what was fixed lately. */
-export default function MistakeList({ open, fixes }: Mistakes) {
+/**
+ * What students reported, first in the course that is open, and what was fixed
+ * lately in all of them.
+ */
+export default function MistakeList({
+  course: { code, title },
+  open,
+  fixes,
+}: Mistakes & { course: { code: string; title: string } }) {
+  const here = open.filter((question) => question.code === code);
   return (
     <>
-      <section
-        aria-labelledby="open-mistakes"
-        className="grid grid-cols-1 gap-3"
-      >
-        <h2 id="open-mistakes" className="text-section">
-          Waiting for someone to look
-        </h2>
-        {open.length ? (
-          <ul className="border-line divide-line divide-y border-y">
-            {open.map(({ id, body, course, reasons: wrong, yours }) => (
-              <li
-                key={id}
-                className="hover:bg-muted relative grid gap-1 py-4 lg:px-2"
-              >
-                <Gist id={id} body={body} />
-                <p className="text-muted-foreground text-sm">
-                  {[
-                    course,
-                    ...wrong.map((reason) => reasons[reason as Reason]),
-                    yours && "Reported by you",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground max-w-prose text-base">
-            Nothing right now. If a question looks wrong, report it from its
-            page.
-          </p>
-        )}
-      </section>
+      {here.length ? (
+        <Reported title={"Reported in " + title} questions={here} />
+      ) : (
+        <EmptyNote title="No reports in this course">
+          If a question looks wrong, report it from its page. Another student
+          looks at it.
+        </EmptyNote>
+      )}
+      <Reported
+        title="Reported in your other courses"
+        questions={open.filter((question) => question.code !== code)}
+        named
+      />
       <Changes
         title="Fixed lately"
         changes={fixes.filter((fix) => fix.fixed)}
@@ -58,6 +46,46 @@ export default function MistakeList({ open, fixes }: Mistakes) {
         changes={fixes.filter((fix) => !fix.fixed)}
       />
     </>
+  );
+}
+
+function Reported({
+  title,
+  questions,
+  named,
+}: {
+  title: string;
+  questions: Mistakes["open"];
+  /** Says which course each one is from. */
+  named?: boolean;
+}) {
+  const heading = useId();
+  if (!questions.length) return null;
+  return (
+    <section aria-labelledby={heading} className="grid grid-cols-1 gap-3">
+      <h2 id={heading} className="text-section">
+        {title}
+      </h2>
+      <ul className="border-line divide-line divide-y border-y">
+        {questions.map(({ id, body, course, reasons: wrong, yours }) => (
+          <li
+            key={id}
+            className="hover:bg-muted relative grid gap-1 py-4 lg:px-2"
+          >
+            <Gist id={id} body={body} />
+            <p className="text-muted-foreground text-sm">
+              {[
+                named && course,
+                ...wrong.map((reason) => reasons[reason as Reason]),
+                yours && "Reported by you",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

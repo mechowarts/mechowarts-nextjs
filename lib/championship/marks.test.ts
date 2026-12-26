@@ -80,4 +80,7 @@ it("gives everyone the mark of a question that was wrong", () => {
   expect([some.marks, none.marks]).toEqual([3, 1]);
   expect(hasMark(questions[9], {})).toBe(true);
   expect(hasMark(questions[8], {})).toBe(false);
+  // Who only opened the paper did not play, so there is nothing to give.
+  const [empty] = markEntries(questions, [entry("3", 0)]);
+  expect(empty).toMatchObject({ marks: 0, xp: 0, place: null });
 });

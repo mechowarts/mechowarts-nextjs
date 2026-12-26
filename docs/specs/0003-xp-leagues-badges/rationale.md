@@ -84,6 +84,6 @@ Topics count for levels and not for leagues. Ticking a topic takes one tap and n
 
 The championship is worth so much because it is the only source that shows someone understood something. It is still limited to about two ordinary weeks of focus, so one missed Friday does not end a student's week.
 
-Everyone who plays can win. The first plan kept people who had seen an answer outside the ranking. Then the bank opened to every student, so that rule would have left out whoever practised most. Now practising is how you win, and only the two hours of the championship are protected: the solutions of the quick questions of its courses stay closed for everyone until 10 PM.
+Everyone who plays can win. The first plan kept people who had seen an answer outside the ranking. Then the bank opened to every student, so that rule would have left out whoever practised most. Now practising is how you win, and only the two hours of the championship are protected: the solutions of its courses stay closed for everyone until 10 PM.
 
 Three leagues are enough for 60 students. With more, most tables would hold only a few people.

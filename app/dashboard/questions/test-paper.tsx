@@ -1,25 +1,24 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   useEffect,
   useEffectEvent,
   useId,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
 import QuestionText from "@/components/questions/question-text";
-import ActionError from "@/components/schedule/action-error";
-import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import ConfirmAction from "@/components/shared/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { countdown, notANumber, readNumber } from "@/lib/questions/marking";
-import { finishMock, saveMockAnswer } from "@/lib/questions/mock";
+import { finishMock, saveMockAnswers } from "@/lib/questions/mock";
 import type { Mock } from "@/lib/questions/practice";
 import { cn } from "@/lib/utils";
 import { Options } from "./question-card";
+import useAnswers from "./use-answers";
 import useTimeLeft from "./use-time-left";
 
 /** Something was typed, but it is no number, so it would get no marks. */
@@ -31,12 +30,15 @@ export function TestBar({
   title,
   left,
   note,
+  urgent,
   children,
 }: {
   title: string;
   left: number;
   /** Something quiet to know, such as a lost connection. */
   note?: ReactNode;
+  /** The note says that something did not work. */
+  urgent?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -57,7 +59,13 @@ export function TestBar({
         </div>
         {children}
       </div>
-      <p role="status" className="text-muted-foreground text-sm">
+      <p
+        role="status"
+        className={cn(
+          "text-sm",
+          urgent ? "text-destructive" : "text-muted-foreground",
+        )}
+      >
         {note}
       </p>
     </div>
@@ -66,49 +74,40 @@ export function TestBar({
 
 /** A test that is running: every question, and the time that is left. */
 export default function TestPaper({ test }: { test: Mock }) {
-  const action = useScheduleAction();
-  const [answers, setAnswers] = useState(
-    () => new Map(test.questions.map(({ id, answer }) => [id, answer ?? ""])),
-  );
-  const [unsaved, setUnsaved] = useState(0);
-  const left = useTimeLeft(test.secondsLeft);
-  const sent = useRef(false);
-  const last = useRef<Promise<unknown>>(Promise.resolve());
-
-  // Lets the last answer arrive before the paper is handed in.
-  const finish = () =>
-    action.run(async () => {
-      await last.current;
-      return finishMock(test.id);
+  const router = useRouter();
+  const { id, now, endsAt } = test;
+  const { answers, stuck, closed, handing, note, urgent, ...paper } =
+    useAnswers({
+      id: "test " + id,
+      saved: test.questions.map(({ n, answer }) => [n, answer ?? ""]),
+      now,
+      save: (answers) => saveMockAnswers({ id, answers }),
+      finish: (answers) => finishMock(id, answers),
     });
-  const handIn = useEffectEvent(() => void finish());
+  const left = useTimeLeft(endsAt, now);
   const over = left <= 0;
+  const handIn = useEffectEvent(() => void paper.handIn());
   useEffect(() => {
-    if (!over || sent.current) return;
-    sent.current = true;
-    handIn();
-  }, [over]);
+    if (over && !stuck) handIn();
+  }, [over, stuck]);
+  // The marks are on the page of the server.
+  useEffect(() => {
+    if (!closed) return;
+    // Next is still busy with the action itself here.
+    const timer = setTimeout(() => router.refresh());
+    return () => clearTimeout(timer);
+  }, [closed, router]);
 
-  function save(question: string, answer: string) {
-    setAnswers(new Map(answers).set(question, answer));
-    // One after another, so an older answer can't arrive last.
-    last.current = last.current
-      .then(() => saveMockAnswer({ id: test.id, question, answer }))
-      .then(
-        (result) => setUnsaved((count) => (result.ok ? 0 : count + 1)),
-        () => setUnsaved((count) => count + 1),
-      );
-  }
-
+  const given = ({ n }: Mock["questions"][number]) => answers.get(n) ?? "";
   const marked = test.questions.filter((q) => q.kind !== "written");
-  const answered = marked.filter((q) => answers.get(q.id)).length;
+  const answered = marked.filter(given).length;
   const missing = marked.length - answered;
   const unread = marked.filter(
-    (q) => q.kind === "number" && isUnread(answers.get(q.id) ?? "", q.unit),
+    (q) => q.kind === "number" && isUnread(given(q), q.unit),
   ).length;
   return (
     <>
-      <TestBar title={test.title} left={left}>
+      <TestBar title={test.title} left={left} note={note} urgent={urgent}>
         <ConfirmAction
           tone="default"
           title="Finish the test?"
@@ -126,28 +125,21 @@ export default function TestPaper({ test }: { test: Mock }) {
             " You can’t go back after this."
           }
           confirm="Finish"
-          onConfirm={() => void finish()}
+          onConfirm={() => void paper.handIn()}
         >
-          <Button disabled={action.pending}>
-            {action.pending ? "Marking…" : "Finish"}
+          <Button disabled={handing || !!closed}>
+            {handing || closed ? "Marking…" : "Finish"}
           </Button>
         </ConfirmAction>
       </TestBar>
-      <ActionError error={action.error} />
-      {!!unsaved && (
-        <p role="alert" className="text-destructive text-base">
-          Your last answer was not saved. Check your connection, then choose it
-          again.
-        </p>
-      )}
       <ol className="divide-line border-line grid grid-cols-1 divide-y border-b">
-        {test.questions.map((question, i) => (
+        {test.questions.map((question) => (
           <li
             key={question.id}
             className="grid max-w-[48rem] grid-cols-1 gap-4 py-8"
           >
             <p className="text-muted-foreground text-sm">
-              Question {i + 1} ·{" "}
+              Question {question.n} ·{" "}
               {question.outOf === 1 ? "1 mark" : question.outOf + " marks"}
             </p>
             <div className="text-lg wrap-anywhere">
@@ -156,19 +148,15 @@ export default function TestPaper({ test }: { test: Mock }) {
             {question.kind === "choice" && (
               <Options
                 question={question}
-                picked={
-                  answers.get(question.id)
-                    ? Number(answers.get(question.id))
-                    : null
-                }
-                onPick={(index) => save(question.id, String(index))}
+                picked={given(question) ? Number(given(question)) : null}
+                onPick={(index) => paper.answer(question.n, String(index))}
               />
             )}
             {question.kind === "number" && (
               <NumberField
                 unit={question.unit}
-                value={answers.get(question.id) ?? ""}
-                onSave={(answer) => save(question.id, answer)}
+                value={given(question)}
+                onSave={(answer) => paper.answer(question.n, answer)}
               />
             )}
           </li>
@@ -188,15 +176,27 @@ export function NumberField({
   onSave: (answer: string) => void;
 }) {
   const [typed, setTyped] = useState(value);
+  const [known, setKnown] = useState(value);
   const field = useId();
+  // Only spaces are no answer.
+  const answer = typed.trim();
+  if (value !== known) {
+    setKnown(value);
+    // It came from another tab or device. What is being typed here stays.
+    if (answer === known) setTyped(value);
+  }
   // Saves a moment after the last key, and when leaving the box.
   useEffect(() => {
-    if (typed === value) return;
-    const timer = setTimeout(() => onSave(typed), 800);
+    if (answer === value) return;
+    const timer = setTimeout(() => onSave(answer), 800);
     return () => clearTimeout(timer);
   });
+  const leave = useEffectEvent(() => {
+    if (answer !== value) onSave(answer);
+  });
+  useEffect(() => () => leave(), []);
   // Not while they type: "-" and "2.5e" are on their way to a number.
-  const unread = typed === value && isUnread(typed, unit);
+  const unread = answer === value && isUnread(answer, unit);
   return (
     <div className="grid max-w-xs gap-2">
       <Label htmlFor={field}>Your answer{unit ? ", in " + unit : ""}</Label>
@@ -208,7 +208,7 @@ export function NumberField({
         autoComplete="off"
         maxLength={60}
         onChange={(event) => setTyped(event.target.value)}
-        onBlur={() => typed !== value && onSave(typed)}
+        onBlur={() => answer !== value && onSave(answer)}
       />
       {unread && (
         <p
