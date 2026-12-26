@@ -15,13 +15,13 @@ Twelve badges mark real milestones. They look like the engraved plates fixed to 
 | Ten hours        | 10 hours of focus in total                                        | `focus_sessions`            |
 | Hundred hours    | 100 hours of focus in total                                       | `focus_sessions`            |
 | Ten steady weeks | Ten weeks with four focus days. They need not be in a row         | `xp_daily`                  |
-| Contender        | You answer at least half of a championship                        | `championship_entries`      |
-| Full marks       | Every answer in a championship is correct                         | `championship_entries`      |
-| Champion         | You come first in a championship with at least 5 ranked students  | `championship_entries`      |
+| Contender        | You answer at least half of the questions of a championship       | `championship_entries`      |
+| Full marks       | You get a mark for every question of a championship               | `championship_entries`      |
+| Champion         | You take first place in a championship with 5 or more players     | `championship_entries`      |
 | Titanium         | You reach the Titanium league                                     | `league_weeks`              |
 | Inspector        | You check 25 questions                                            | `questions.checked_by`      |
 
-Someone outside the ranking cannot earn Full marks or Champion.
+A championship counts once it is marked.
 
 None depends on a class mark or attendance, and none is for a streak that breaks. Focus hours count in full, without the daily limit on XP.
 

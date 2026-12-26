@@ -5,6 +5,7 @@ import { classTestIssue, hasTestSlot, TESTS_PER_TEACHER } from "./class-tests";
 import { splitSyllabus } from "./syllabus";
 import { statuses, type TopicStudyStatus, type TopicStatus } from "./topics";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { after } from "next/server";
 
 import { getScheduleDb } from "@/db";
 import {
@@ -27,6 +28,7 @@ import {
   privateSlideProgress,
   privateTopicProgress,
 } from "@/db/schema";
+import { awardBadges } from "@/lib/badges/data";
 import { rollPattern } from "@/lib/roll-credentials";
 import { approvedRoll, verifiedClerkStudent } from "@/lib/student-directory";
 import { notifySchedulePublished } from "@/lib/notifications/events";
@@ -2563,6 +2565,11 @@ async function writeTopicStudy(
   if (status === "Learned") await earnTopicXp(tx, userId, courseId, keys);
 }
 
+/** Runs once the student has their answer, so saving never waits or fails. */
+function lookForBadges(access: ScheduleAccess) {
+  after(() => awardBadges(access.studentId.replace("student:", "")));
+}
+
 export async function setTopicStudyAction(input: {
   courseId: string;
   topicKey: string;
@@ -2589,6 +2596,7 @@ export async function setTopicStudyAction(input: {
         throw new ActionError("Choose a topic in your active semester.");
       await writeTopicStudy(tx, access.studentId, courseId, [topicKey], status);
     });
+    if (status === "Learned") lookForBadges(access);
     return undefined;
   });
 }
@@ -2661,6 +2669,7 @@ export async function setStudyProgressAction(input: {
           });
       }
     });
+    if (status === "Done") lookForBadges(access);
     return undefined;
   });
 }

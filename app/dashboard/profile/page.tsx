@@ -16,7 +16,9 @@ import {
   toggleDashboardEdit,
 } from "@/lib/schedule/dashboard-access";
 import { getScheduleAccess } from "@/lib/schedule/access";
+import { awardBadges, loadBadges } from "@/lib/badges/data";
 import { loadXp } from "@/lib/xp/data";
+import Badges from "./badges";
 import Level from "./level";
 
 export const metadata = { title: "My profile" };
@@ -27,11 +29,12 @@ export default async function ProfilePage() {
   if (!session?.allowed || session.pendingApproval || !session.profile)
     return null;
   const roll = studentRoll(session.profile);
-  const [rows, access, dashboard, xp] = await Promise.all([
+  const [rows, access, dashboard, xp, badges] = await Promise.all([
     getProfileFieldRows(roll),
     getScheduleAccess(),
     getDashboardAccess(),
     loadXp(roll),
+    awardBadges(roll).then(() => loadBadges(roll)),
   ]);
   const audience = rows.find((r) => r.fieldKey === "profile")?.visibility;
   const initial = {} as Record<
@@ -75,6 +78,7 @@ export default async function ProfilePage() {
           </div>
         </header>
         <Level xp={xp} />
+        <Badges badges={badges} />
       </div>
       <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <StudentProfileForm
