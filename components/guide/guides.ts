@@ -324,23 +324,6 @@ export const guides: Record<string, GuideStep[]> = {
       text: "How to reach them is inside.",
     },
   ],
-  Tutoring: [
-    {
-      target: '[data-guide="ask"]',
-      title: "Stuck on something?",
-      text: "Say what you need. Students of your series and older ones offer to teach it.",
-    },
-    {
-      target: '[data-guide="request"]',
-      title: "Good at this one?",
-      text: "Open it and name your price. Everything the student pays is yours.",
-    },
-    {
-      target: '[data-guide="tutoring-view"]',
-      title: "Follow it here",
-      text: "Yours has your requests, your bids and your lessons.",
-    },
-  ],
   "My profile": [
     {
       target: '[data-guide="audience"]',

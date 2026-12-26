@@ -17,7 +17,7 @@ import { listCourses } from "@/lib/schedule/curriculum";
 import { pickSemester } from "@/lib/schedule/page-data";
 import { getSemesterOptions } from "@/lib/schedule/queries";
 import { requireStudent } from "@/lib/student-session";
-import { taka } from "@/lib/tutoring/words";
+import { taka } from "@/lib/notes/words";
 import NoteFilters from "./note-filters";
 import { AddNote } from "./note-form";
 import NotePage from "./note-page";

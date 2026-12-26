@@ -11,6 +11,9 @@ export const MOST_BYTES = 200 * 1024 * 1024;
 /** One picture on its way to the server. */
 export const MOST_UPLOAD_BYTES = 3 * 1024 * 1024;
 
+export const taka = (amount: number) =>
+  amount.toLocaleString("en-US") + " taka";
+
 /** Sent with every request for a page, so no other site can ask for one. */
 export const PAGE_HEADER = "x-mechowarts-notes";
 

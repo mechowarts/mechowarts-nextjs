@@ -5,7 +5,7 @@ import PageHeader from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import type { NoteView } from "@/lib/notes/data";
 import { isVideo, NOTES, pagesText } from "@/lib/notes/words";
-import { taka } from "@/lib/tutoring/words";
+import { taka } from "@/lib/notes/words";
 import type { NoteFormChoices } from "./note-form";
 import { Buy, Draft, OwnerTools, SellAgain } from "./note-tools";
 import Reader from "./reader";

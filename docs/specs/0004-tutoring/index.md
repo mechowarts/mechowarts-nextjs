@@ -1,7 +1,7 @@
 # 0004. Tutoring between students
 
 **Date**: 2026-12-25
-**Status**: In Progress
+**Status**: Dropped on 2026-12-26. The code and its tables are gone. This page stays as a record.
 **Decision record**: [rationale.md](./rationale.md)
 
 ## Summary

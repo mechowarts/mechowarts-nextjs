@@ -11,9 +11,8 @@ export type Tab = {
   label: string;
   href: string;
   board?: string;
-  /** Who sees it: people who run a series, or look after its content, or
-   * everyone once tutoring is switched on. */
-  only?: "managers" | "content" | "tutoring";
+  /** Who sees it: people who run a series, or look after its content. */
+  only?: "managers" | "content";
 };
 export type Place = {
   label: string;
@@ -74,7 +73,6 @@ export const places: Place[] = [
       { label: "Students", href: "/dashboard/family/students" },
       { label: "Teachers", href: "/dashboard/family/teachers" },
       { label: "Staff", href: "/dashboard/family/staff" },
-      { label: "Tutoring", href: "/dashboard/tutoring", only: "tutoring" },
     ],
   },
 ];

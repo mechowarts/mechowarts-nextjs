@@ -33,7 +33,7 @@ It stops downloads, sharing the link, reading the database, and reading the file
 - **Made in the owner's browser.** The server never needs a program that opens unknown PDFs, which is a common way to attack one.
 - **AES-256-GCM.** Each note has its own key, worked out from `NOTES_KEY` and the note's id. Each page is tied to its note and number, so pages cannot be swapped.
 - **Kept in the database for now.** There is no file service yet. The limit in **AC-12** protects the rest of the app. A file service can replace `note_pages` later without changing anything else.
-- **Paid straight to the owner.** As with tutoring, the app never holds money that belongs to someone else.
+- **Paid straight to the owner.** The app never holds money that belongs to someone else.
 
 ## Data
 

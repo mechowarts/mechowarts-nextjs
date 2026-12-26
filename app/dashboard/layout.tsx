@@ -9,7 +9,6 @@ import { getStudentSession, requireStudent } from "@/lib/student-session";
 import { studentRoll } from "@/lib/student-directory";
 import { activeTimer } from "@/lib/focus/data";
 import { getScheduleAccess } from "@/lib/schedule/access";
-import { tutoringOn } from "@/lib/tutoring/rules";
 import { guestMode } from "@/lib/guest-rules";
 
 export const metadata = {
@@ -38,7 +37,6 @@ export default async function DashboardLayout({
       can={{
         managers: !!access?.isAdmin || !!access?.editableSeries.length,
         content: !!access?.isAdmin || !!access?.contentSeries.length,
-        tutoring: tutoringOn(),
       }}
       guest={guestMode()}
       defaultCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "1"}

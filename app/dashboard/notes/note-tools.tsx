@@ -26,7 +26,7 @@ import {
 } from "@/lib/notes/actions";
 import type { NoteView, OwnNotes } from "@/lib/notes/data";
 import { MOST_PAGES, NOTES, pagesText } from "@/lib/notes/words";
-import { taka } from "@/lib/tutoring/words";
+import { taka } from "@/lib/notes/words";
 import { sendPages } from "./make-pages";
 import NoteForm, { type NoteFormChoices } from "./note-form";
 import Reader from "./reader";
