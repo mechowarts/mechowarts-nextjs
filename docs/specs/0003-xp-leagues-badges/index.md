@@ -1,7 +1,7 @@
 # 0003. XP, leagues, badges and the weekly championship
 
 **Date**: 2026-12-25
-**Status**: In Progress
+**Status**: Accepted
 **Decision record**: [rationale.md](./rationale.md)
 
 ## Summary
@@ -157,8 +157,8 @@ Each step ends with something a student or manager can use.
    - **Added.** Open the bank to every student as a beta: practice, mock tests, pictures, reports and fixes, with questions from the past papers of every semester. Satisfies **AC-22** to **AC-27**
 5. **Done.** Add the championship: draw the paper, take the test, close, mark, show results, and feed the XP into the leagues. Satisfies **AC-6**, **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-12**
 6. **Done.** Add marking again after a correction. Pictures and reports came with the beta. Satisfies **AC-5**, **AC-11**
-7. Add the badges on Profile. Satisfies **AC-17**
-8. Add the notifications, then check every new page. The Friday row on Today, the guide and the hint came with the championship. Satisfies **AC-18**, **AC-19**
+7. **Done.** Add the badges on Profile. Satisfies **AC-17**
+8. **Done.** Add the notifications, then check every new page. The Friday row on Today, the guide and the hint came with the championship. Satisfies **AC-18**, **AC-19**
 
 Steps 3 and 4 can start beside step 2, because writing good questions is the slowest part.
 
@@ -185,7 +185,7 @@ Steps 3 and 4 can start beside step 2, because writing good questions is the slo
 
 ## Follow-up
 
-- [ ] Let Today's button say "Practise convolution", now that practice exists.
+- [x] Let Today's button name the topic to study. It opens its lesson, slide or place in the syllabus.
 - [x] Decide how the championship stays fair when everyone can practise its questions: solutions stay closed while it is open (**AC-10**).
 - [ ] More shared activities for the department league, such as a general quiz or series against series.
 - [ ] Papers for Physics, Mathematics I and English of 1-1, and for the semesters after 2-2.

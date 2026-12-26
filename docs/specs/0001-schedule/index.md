@@ -173,8 +173,8 @@ Build checks passed: `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build`, and `p
 
 ## Follow-up
 
-- [ ] Add `neon-drizzle` conventions to the root `AGENTS.md` Agent skills list. The skill is installed at `.agents/skills/neon-drizzle/`.
-- [ ] Add `drizzle-orm-patterns` conventions to the root `AGENTS.md` Agent skills list. The skill is installed at `.agents/skills/drizzle-orm-patterns/`.
-- [ ] Add `drizzle-orm` conventions to the root `AGENTS.md` Agent skills list. The skill is installed at `.agents/skills/drizzle-orm/`.
+- [x] Add `neon-drizzle` conventions to the root `AGENTS.md` Agent skills list. The skill is installed at `.agents/skills/neon-drizzle/`.
+- [x] Add `drizzle-orm-patterns` conventions to the root `AGENTS.md` Agent skills list. The skill is installed at `.agents/skills/drizzle-orm-patterns/`.
+- [x] Add `drizzle-orm` conventions to the root `AGENTS.md` Agent skills list. The skill is installed at `.agents/skills/drizzle-orm/`.
 - [ ] Recheck Neon MCP options when web search is available. The search tool returned HTTP 402 and no Neon MCP resources were connected, so no MCP server was selected or configured.
-- [ ] Align the root `AGENTS.md` build approach with the scope default through `/sync`.
+- [x] Align the root `AGENTS.md` build approach with the scope default through `/sync`.

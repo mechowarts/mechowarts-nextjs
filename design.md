@@ -75,13 +75,13 @@ One family: **Anek Latin**, with **Anek Bangla** for Bangla text so both match i
 
 Five places, with the same names everywhere. A sidebar on desktop and a bar at the bottom on phones, which never holds more than five. The open place has a `selected` background in both.
 
-| Place    | What it holds                                                                       |
-| -------- | ----------------------------------------------------------------------------------- |
-| Today    | The next thing to do, classes today, the machine, focus days                        |
-| Courses  | Theories, Sessionals, Notes and All semesters, with a page for each course and note |
-| Practice | The focus timer, the question bank, the weekly championship, leagues and stats      |
-| Calendar | The class routine and all exams                                                     |
-| People   | Students, teachers and staff                                                        |
+| Place    | What it holds                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------- |
+| Today    | The next thing to do, classes today, the machine, focus days                                      |
+| Courses  | Theories, Sessionals, Notes, Report cover and All semesters, with a page for each course and note |
+| Practice | The focus timer, the question bank, the weekly championship, leagues and stats                    |
+| Calendar | The class routine and all exams                                                                   |
+| People   | Students, teachers and staff                                                                      |
 
 Profile is not in the list, because your own picture opens it. It holds your details and settings, and the admin pages for people who run a series. Content managers get only Questions there. On desktop your picture, name and email or roll number are at the foot of the sidebar. On phones your picture is at the right end of the top bar.
 

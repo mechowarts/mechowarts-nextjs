@@ -134,4 +134,4 @@ Every lesson was written and then checked a second time by someone who had not w
 
 - [ ] A way to say "something is wrong here" on a lesson, like the one on questions.
 - [ ] English or Bangla for the voice. The words and the voice are apart, so a second language is a second file.
-- [ ] Offer the lessons of a class test on Today, once its topics are known.
+- [x] Offer the lessons of a class test on Today, once its topics are known.

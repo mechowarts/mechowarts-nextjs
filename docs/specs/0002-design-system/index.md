@@ -131,7 +131,7 @@ Mechowarts gets a new design where each semester is a machine and each course is
 ## Follow-up
 
 - [ ] Draw the machines for the other seven semesters.
-- [ ] Design practice questions, starting with EEE 2297, in their own spec.
+- [x] Design practice questions in their own spec: [0003](../0003-xp-leagues-badges/index.md).
 - [ ] Design the group derby in its own spec.
 
 ## Rationale

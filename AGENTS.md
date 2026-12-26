@@ -6,7 +6,7 @@ Student portal for the Department of Mechatronics Engineering, RUET.
 
 - **Language / Runtime**: TypeScript 5, React 19.2 (server components)
 - **Framework**: Next.js 16.2 App Router (Turbopack, `proxy.ts` convention)
-- **Key dependencies**: Clerk (`@clerk/nextjs`), Tailwind CSS v4 + shadcn/ui (Radix), lucide-react, TanStack Query, react-hook-form + zod, zustand
+- **Key dependencies**: Clerk (`@clerk/nextjs`), Tailwind CSS v4 + shadcn/ui (Radix), lucide-react, TanStack Query, zod, zustand, Drizzle ORM on Neon Postgres
 - **Package manager**: pnpm
 
 ## Build approach
@@ -39,7 +39,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`. Specs: `docs/specs/
 - Import through the `@/*` alias. Global styles are `styles/index.css`; design tokens live in `styles/theme.css`; compose classes with `cn()` from `lib/utils`.
 - UI primitives are shadcn components in `components/ui/`; add new ones with the shadcn CLI rather than hand-rolling.
 - `components/dashboard/figma/**` is an unwired prototype: no route imports it and it fails `next build` type checking. Do not extend it; port pieces deliberately.
-- Domain data is in-memory fixtures in `data/`, typed in `types/index.ts`, with shared constants in `constants/index.ts`.
+- Domain data is in Postgres: tables in `db/schema.ts`, migrations in `drizzle/` (`pnpm db:migrate` before the code that needs them goes live). `data/` holds what ships with the app: the curriculum, faculty and staff, and the lessons.
 - Never commit `.env.local`; document every new variable in `.env.example`.
 - Lessons: each is one file in `data/lessons/<course>/`, with its voice in `public/lessons`. Follow `docs/specs/0006-lessons/writing.md`, and run `scripts/lessons/check.mjs`. After changing a `say`, record it again with `scripts/lessons/voice.py`, or the tests fail. Never write a past question into one.
 - Design system: build all UI to `design.md` (art direction and the maximalist product bar); token values live in CSS.
