@@ -4,6 +4,7 @@ import { getScheduleDb } from "@/db";
 import { loadDegree, savedResults } from "@/lib/results/data";
 import { results, showGpa } from "@/lib/results/grades";
 import { getScheduleAccess } from "@/lib/schedule/access";
+import { counted } from "@/lib/schedule/names";
 import { levels } from "@/lib/schedule/topics";
 import { requireStudent } from "@/lib/student-session";
 import ResultSheet from "./result-sheet";
@@ -98,7 +99,7 @@ function summary(courses: { credits: number; elective: boolean }[]) {
   if (optional) taken.push(optional);
   if (!taken.length) return "No courses yet";
   const credits = taken.reduce((sum, course) => sum + course.credits, 0);
-  return `${taken.length} courses · ${credits} credits`;
+  return `${counted(taken.length, "course")} · ${counted(credits, "credit")}`;
 }
 
 function figure(label: string, value: number) {

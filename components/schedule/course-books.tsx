@@ -21,7 +21,6 @@ type Editor = {
   courseId: string;
   semesterId: string;
   seriesCode: string;
-  expectedVersion: number;
 };
 export default function CourseBooks({
   books,
@@ -134,11 +133,11 @@ export default function CourseBooks({
                 maxLength={200}
                 defaultValue={book?.author ?? ""}
               />
-              <Label htmlFor="book-url">HTTPS link (optional)</Label>
+              <Label htmlFor="book-url">Link (optional)</Label>
               <Input
                 id="book-url"
                 name="url"
-                type="url"
+                inputMode="url"
                 maxLength={2048}
                 placeholder="https://"
                 defaultValue={book?.url ?? ""}

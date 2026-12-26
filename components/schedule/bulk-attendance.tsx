@@ -45,7 +45,7 @@ export default function BulkAttendance({
         return [];
       const occurrence = occurrenceId(entry);
       const session = info.sessions?.find((item) => item.id === occurrence);
-      return session
+      return session && session.started !== false
         ? [
             {
               entry,
@@ -109,7 +109,7 @@ export default function BulkAttendance({
         <Button
           variant="ghost"
           size="xs"
-          className="text-action w-full px-1 text-sm"
+          className="text-action h-full w-full px-1 text-sm"
           aria-label="Mark attendance in bulk"
         >
           Attendance
@@ -119,8 +119,9 @@ export default function BulkAttendance({
         <div className="space-y-1 pr-7">
           <DialogTitle>Mark attendance</DialogTitle>
           <DialogDescription>
-            Classes through today in this view. Every class is present by
-            default; select classes to mark them absent or clear an absence.
+            The classes of this view that have started. You count as present in
+            all of them. Tick the ones you missed, or an absent one to take it
+            back.
           </DialogDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +155,7 @@ export default function BulkAttendance({
             ).length;
             return (
               <section key={date}>
-                <label className="border-line flex cursor-pointer items-center gap-3 px-3 py-2 text-sm font-semibold">
+                <label className="border-line flex cursor-pointer items-center gap-3 px-3 py-2 text-sm font-semibold max-lg:min-h-11">
                   <Checkbox
                     disabled={action.pending}
                     checked={
@@ -170,7 +171,7 @@ export default function BulkAttendance({
                   return (
                     <label
                       key={occurrence}
-                      className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 px-3 py-2 text-sm"
+                      className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 px-3 py-2 text-sm max-lg:min-h-11"
                     >
                       <Checkbox
                         disabled={action.pending}

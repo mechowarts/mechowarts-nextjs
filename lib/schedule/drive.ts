@@ -20,13 +20,31 @@ function docPath(kind: DriveFileKind) {
   return null;
 }
 
+/** A link that was copied without its beginning, as some browsers show it. */
+export function webLink(text: string): string;
+export function webLink(text: string | null): string | null;
+export function webLink(text: string | null) {
+  const link = text?.trim();
+  if (!link) return null;
+  return /^[\w-]+(?:\.[\w-]+)+(?:[/?#]|$)/.test(link)
+    ? "https://" + link
+    : link;
+}
+
+/** Why a link can't be used for a slide, or nothing when it can. */
+export function driveLinkIssue(input: string) {
+  if (parseDriveLink(input)) return null;
+  return /\/folders?\//.test(input) || /\/drive\/|\/folderview/.test(input)
+    ? "This is a folder, and students can only read a file here. Open the folder and copy the link of the file itself."
+    : "This is not the link of a file in Google Drive. Press Share in Drive, then Copy link.";
+}
+
 export function parseDriveLink(
   input: string | null | undefined,
 ): DriveLink | null {
   if (typeof input !== "string") return null;
-  let raw = input.trim();
+  const raw = webLink(input);
   if (!raw) return null;
-  if (/^(?:drive|docs)\.google\.com\//i.test(raw)) raw = "https://" + raw;
   let url: URL;
   try {
     url = new URL(raw);
@@ -38,24 +56,26 @@ export function parseDriveLink(
     url = new URL("https://" + url.href.slice("http://".length));
   const host = url.hostname.toLowerCase();
   if (host !== "drive.google.com" && host !== "docs.google.com") return null;
+  // Someone signed in to two accounts gets "/u/1" in the middle.
+  const path = url.pathname.replace(/\/u\/\d+(?=\/)/, "");
 
   let kind: DriveFileKind | null = null;
   let fileId: string | null = null;
   if (host === "docs.google.com") {
-    const match = url.pathname.match(
+    const match = path.match(
       /^\/(document|spreadsheets|presentation)\/d\/([A-Za-z0-9_-]+)/,
     );
     if (!match) return null;
     kind = DOC_KINDS[match[1]];
     fileId = match[2];
   } else {
-    const file = url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)/);
-    const folder = url.pathname.match(/\/folders?\//);
+    const file = path.match(/^\/file\/d\/([A-Za-z0-9_-]+)/);
+    const folder = path.match(/\/folders?\//);
     if (folder) return null;
     if (file) {
       kind = "file";
       fileId = file[1];
-    } else if (url.pathname === "/open" || url.pathname === "/uc") {
+    } else if (path === "/open" || path === "/uc") {
       const id = url.searchParams.get("id") ?? "";
       if (!FILE_ID.test(id)) return null;
       kind = "file";

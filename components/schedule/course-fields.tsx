@@ -3,6 +3,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { CourseView } from "@/lib/schedule/types";
 
+/** What the two kinds of courses are called, everywhere. */
+export const typeNames = { theory: "Theory", lab: "Sessional" } as const;
+
 export function readCourseFields(form: FormData) {
   return {
     title: String(form.get("title")),
@@ -68,7 +71,16 @@ export function CourseFields({
           maxLength={30000}
           className="max-h-96 min-h-40 leading-relaxed"
           defaultValue={course.syllabus ?? ""}
+          aria-describedby={id + "-syllabus-help"}
         />
+        <p
+          id={id + "-syllabus-help"}
+          className="text-muted-foreground max-w-prose text-sm"
+        >
+          Put a colon after a chapter heading. A topic keeps its progress,
+          slides and questions when you fix a letter in it. When you write it
+          anew, it starts without them.
+        </p>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Popover,
   PopoverAnchor,
@@ -13,6 +13,7 @@ import { recordAttendance } from "@/lib/schedule/attendance-action";
 import { occurrenceId } from "@/lib/schedule/attendance";
 import { formatShortDate } from "@/lib/schedule/dates";
 import type { RoutineGridEntry } from "@/lib/schedule/types";
+import { cn } from "@/lib/utils";
 import type { CourseInfo } from "./course-details";
 
 export default function AttendanceButtons({
@@ -45,13 +46,23 @@ export default function AttendanceButtons({
     !semesterId ||
     !session ||
     entry.kind === "test" ||
-    entry.date > today
+    entry.date > today ||
+    session.started === false
   )
     return null;
 
   const Icon = present ? Check : X;
   const label = present ? "Present" : "Absent";
   const action = present ? "Mark absent" : "Mark present";
+  const variant = present ? "secondary" : "destructive";
+  const button = {
+    type: "button" as const,
+    "aria-label": `${label} · ${entry.courseCode} · ${formatShortDate(entry.date)} P${entry.firstPeriod}. ${action}`,
+    title: action,
+    disabled: pending,
+    onClick: toggle,
+  };
+  const icon = <Icon className="size-4" aria-hidden />;
 
   async function toggle() {
     if (!semesterId || pending) return;
@@ -98,20 +109,32 @@ export default function AttendanceButtons({
             entry.firstPeriod
           }
           aria-busy={pending}
-          className="bg-background/80 relative z-10 inline-flex shrink-0 items-center rounded-lg shadow-xs"
+          className="pointer-events-auto relative inline-flex shrink-0 items-center"
         >
-          <Button
-            type="button"
-            aria-label={`${label} · ${entry.courseCode} · ${formatShortDate(entry.date)} P${entry.firstPeriod}. ${action}`}
-            title={action}
-            disabled={pending}
-            onClick={toggle}
-            variant={present ? "secondary" : "destructive"}
-            size={labeled ? "xs" : "icon-xs"}
-          >
-            <Icon className="size-4" aria-hidden />
-            {labeled && label}
-          </Button>
+          {labeled ? (
+            <Button {...button} variant={variant} size="xs">
+              {icon}
+              {label}
+            </Button>
+          ) : (
+            // The mark is small, but a thumb gets 44px around it.
+            <button
+              {...button}
+              className="group/mark -mx-2 -mt-3 -mb-1 px-2 pt-3 pb-1 outline-none disabled:opacity-50 lg:m-0 lg:p-0"
+            >
+              <span
+                className={cn(
+                  buttonVariants({ variant, size: "icon-xs" }),
+                  "bg-background group-focus-visible/mark:ring-primary group-focus-visible/mark:ring-2",
+                  present
+                    ? "border-border group-hover/mark:border-input"
+                    : "border-destructive",
+                )}
+              >
+                {icon}
+              </span>
+            </button>
+          )}
         </div>
       </PopoverAnchor>
       <PopoverContent

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import ConfirmAction from "@/components/shared/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +13,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { savePrivateResultAction } from "@/lib/schedule/actions";
+import {
+  deletePrivateResultAction,
+  savePrivateResultAction,
+} from "@/lib/schedule/actions";
 import { formatScoreCents } from "@/lib/schedule/average";
 import type { PrivateMark } from "@/lib/schedule/types";
 
@@ -24,11 +28,14 @@ export default function ResultEntry({
   kind,
   close,
   result,
+  tooEarly = null,
 }: {
   assessmentId: string;
   kind: "test" | "final";
   close: () => void;
   result: PrivateMark | null;
+  /** Why there can't be marks yet. */
+  tooEarly?: string | null;
 }) {
   const [state, setState] = useState<"score" | "absent">(
     result?.state ?? "score",
@@ -53,6 +60,43 @@ export default function ResultEntry({
       close,
     );
   };
+
+  const remove = result && (
+    <ConfirmAction
+      title="Remove this mark?"
+      description="It is taken out of your average. You can add it again."
+      confirm="Remove"
+      onConfirm={() =>
+        void action.run(
+          () =>
+            deletePrivateResultAction({
+              assessmentId,
+              kind,
+              expectedVersion: result.version,
+            }),
+          close,
+        )
+      }
+    >
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="text-destructive"
+        disabled={action.pending}
+      >
+        Remove mark
+      </Button>
+    </ConfirmAction>
+  );
+  if (tooEarly)
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p className="text-muted-foreground">{tooEarly}</p>
+        {remove}
+        <ActionError error={action.error} />
+      </div>
+    );
 
   return (
     <div className="space-y-2">
@@ -102,11 +146,7 @@ export default function ResultEntry({
         >
           {action.pending ? "Saving…" : "Save marks"}
         </Button>
-        {result ? (
-          <span className="text-muted-foreground pb-2 text-sm">
-            Saved {result.state === "absent" ? "as absent" : "score"}
-          </span>
-        ) : (
+        {remove || (
           <span className="text-muted-foreground pb-2 text-sm">
             Not saved yet
           </span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { ResourceSection, ResourceRow } from "./resource-section";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Choice from "@/components/shared/choice";
 import { Button } from "@/components/ui/button";
@@ -20,10 +20,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { parseDriveLink } from "@/lib/schedule/drive";
+import { driveLinkIssue } from "@/lib/schedule/drive";
 import {
   deleteLectureSlideAction,
   saveLectureSlideAction,
+  swapSlidesAction,
 } from "@/lib/schedule/actions";
 import {
   topicStudySummary,
@@ -42,7 +43,6 @@ type EditorInfo = {
   semesterId: string;
   seriesCode: string;
   courseId: string;
-  expectedVersion: number;
 };
 
 type Resources = {
@@ -126,11 +126,7 @@ function groupChapters(
     const resources = slides.filter((slide) =>
       slide.topicKeys.some((key) => keys.has(key)),
     );
-    if (
-      !resources.length &&
-      !chapter.topics.some((topic) => assigned.has(topic.key))
-    )
-      return [];
+    if (!resources.length) return [];
     for (const resource of resources) placed.add(resource.id);
     const linked = new Set(resources.flatMap((resource) => resource.topicKeys));
     const topicKeys = [...keys].filter(
@@ -164,15 +160,41 @@ export default function LectureSlides({
   teachers,
   topics,
   editor,
+  empty = "No slides yet.",
+  show,
 }: Resources & {
   slides: LectureSlideView[];
   canStudy?: boolean;
   study?: TopicStudy;
   assignments?: Assignment[];
   editor?: EditorInfo;
+  /** What to say while the course has no slides. */
+  empty?: string;
+  /** The slide a link leads to. */
+  show?: string;
 }) {
   const action = useScheduleAction();
   const [editing, setEditing] = useState<LectureSlideView | "new" | null>(null);
+  // The chapter of this slide starts open.
+  const [shown, setShown] = useState(show);
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (show)
+      document
+        .getElementById("slide-" + show)
+        ?.scrollIntoView({ block: "center" });
+  }, [show]);
+
+  /** Opens the chapter of a slide that was just saved. */
+  function reveal(id?: string) {
+    setEditing(null);
+    if (!id) return;
+    setShown(id);
+    setToggled((all) =>
+      Object.fromEntries(Object.entries(all).filter(([, open]) => open)),
+    );
+  }
+
   const taught = new Set([
     ...assignments
       .filter((item) => item.status === "Taught")
@@ -192,12 +214,24 @@ export default function LectureSlides({
         id,
         semesterId: editor.semesterId,
         seriesCode: editor.seriesCode,
-        expectedVersion: editor.expectedVersion,
       }),
     );
   }
 
-  function renderSlide(slide: LectureSlideView) {
+  /** Changes places with the slide above or below it in the chapter. */
+  function move(slide: LectureSlideView, other?: LectureSlideView) {
+    if (!editor || !other) return;
+    return () =>
+      void action.run(() =>
+        swapSlidesAction({ ...editor, slides: [slide.id, other.id] }),
+      );
+  }
+
+  function renderSlide(
+    slide: LectureSlideView,
+    index: number,
+    chapter: LectureSlideView[],
+  ) {
     const keys = slide.topicKeys.filter((key) => labels.has(key));
     const { learned, studying } = topicStudySummary(keys, study ?? new Map());
     const studyStatus =
@@ -211,6 +245,7 @@ export default function LectureSlides({
     return (
       <ResourceRow
         key={slide.id}
+        id={"slide-" + slide.id}
         kind="slide"
         title={slide.title}
         url={slide.driveUrl}
@@ -224,6 +259,8 @@ export default function LectureSlides({
             ? {
                 edit: () => setEditing(slide),
                 remove: () => removeSlide(slide.id),
+                up: move(slide, chapter[index - 1]),
+                down: move(slide, chapter[index + 1]),
                 pending: action.pending,
               }
             : undefined
@@ -232,6 +269,7 @@ export default function LectureSlides({
         <SlideProgress
           slide={{ ...slide, studyStatus }}
           labels={labels}
+          taught={taught}
           editor={editor}
           canStudy={canStudy}
         />
@@ -245,12 +283,8 @@ export default function LectureSlides({
       onAdd={editor && teachers.length ? () => setEditing("new") : undefined}
     >
       <ActionError error={action.error} />
-      {!teachers.length && (
-        <p className="text-muted-foreground text-sm">
-          {editor
-            ? "Assign a teacher in Semester setup before adding slides."
-            : "No lecture slides yet."}
-        </p>
+      {!slides.length && (
+        <p className="text-muted-foreground text-sm">{empty}</p>
       )}
       <div className="flex flex-col gap-8">
         {teachers.map((teacher) => {
@@ -262,6 +296,10 @@ export default function LectureSlides({
             topics,
             assignments,
             resources,
+          );
+          if (!groups.length) return null;
+          const start = groups.find((group) =>
+            group.resources.some((slide) => slide.id === shown),
           );
           return (
             <section key={teacher.id} className="min-w-0">
@@ -279,13 +317,17 @@ export default function LectureSlides({
                 </span>
               </h3>
               <div className="border-line divide-line divide-y border-y">
-                {!groups.length && (
-                  <p className="text-muted-foreground py-3 text-sm">
-                    No chapters or slides assigned yet.
-                  </p>
-                )}
                 {groups.map((group) => (
-                  <Collapsible key={group.key}>
+                  <Collapsible
+                    key={group.key}
+                    open={toggled[teacher.id + group.key] ?? group === start}
+                    onOpenChange={(open) =>
+                      setToggled((all) => ({
+                        ...all,
+                        [teacher.id + group.key]: open,
+                      }))
+                    }
+                  >
                     <h4>
                       <CollapsibleTrigger className="group/chapter flex min-h-12 w-full items-center gap-3 py-3 text-left text-base">
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -335,15 +377,9 @@ export default function LectureSlides({
                       </CollapsibleTrigger>
                     </h4>
                     <CollapsibleContent className="border-line mb-3 border-l-2 pl-4">
-                      {group.resources.length ? (
-                        <ul className="divide-line divide-y">
-                          {group.resources.map(renderSlide)}
-                        </ul>
-                      ) : (
-                        <p className="text-muted-foreground py-3 text-sm">
-                          No resources for this chapter yet.
-                        </p>
-                      )}
+                      <ul className="divide-line divide-y">
+                        {group.resources.map(renderSlide)}
+                      </ul>
                     </CollapsibleContent>
                   </Collapsible>
                 ))}
@@ -359,7 +395,12 @@ export default function LectureSlides({
           teachers={teachers}
           topics={topics}
           slide={editing === "new" ? undefined : editing}
-          close={() => setEditing(null)}
+          version={
+            editing === "new"
+              ? undefined
+              : (slides.find(({ id }) => id === editing.id) ?? editing).version
+          }
+          close={reveal}
         />
       )}
     </ResourceSection>
@@ -372,12 +413,15 @@ function SlideEditor({
   teachers,
   topics,
   slide,
+  version,
   close,
 }: Resources & {
   assignments: Assignment[];
   editor: EditorInfo;
   slide?: LectureSlideView;
-  close: () => void;
+  /** The version the page has now, so a save works after "Load the latest". */
+  version?: number;
+  close: (saved?: string) => void;
 }) {
   const action = useScheduleAction();
   const [teacherId, setTeacherId] = useState(
@@ -401,8 +445,9 @@ function SlideEditor({
 
   function save(form: FormData) {
     const driveUrl = String(form.get("driveUrl")).trim();
-    if (!parseDriveLink(driveUrl)) {
-      action.setError({ message: "Enter a valid Google Drive file link." });
+    const issue = driveLinkIssue(driveUrl);
+    if (issue) {
+      action.setError({ message: issue });
       return;
     }
     void action.run(
@@ -410,12 +455,13 @@ function SlideEditor({
         saveLectureSlideAction({
           ...editor,
           id: slide?.id,
+          version,
           title: String(form.get("title")).trim(),
           driveUrl,
           teacherAssignmentId: String(form.get("teacher")),
           topicKeys: selected,
         }),
-      close,
+      (saved) => close(saved?.id),
     );
   }
 
@@ -499,7 +545,7 @@ function SlideEditor({
               type="button"
               variant="outline"
               size="sm"
-              onClick={close}
+              onClick={() => close()}
               disabled={action.pending}
             >
               Cancel

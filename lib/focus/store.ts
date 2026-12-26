@@ -14,12 +14,21 @@ export type FocusSnapshot = { session: FocusSession | null; now: number };
 
 export const BREAK_MS = 5 * 60_000;
 const BREAK_KEY = "mechowarts:focus-break";
+const CHOICE_KEY = "mechowarts:focus-choice";
+
+export const LENGTHS = [15, 25, 50] as const;
+/** What the student studied last, and for how long. */
+export type FocusChoice = {
+  minutes: (typeof LENGTHS)[number];
+  courseId: string | null;
+};
 
 type FocusState = {
   /** Server time of the newest snapshot. Zero until the browser has one. */
   asOf: number;
   session: FocusSession | null;
   breakEndsAt: number | null;
+  choice: FocusChoice | null;
   /** The countdown that just reached zero, until the next one starts. */
   finished: "focus" | "break" | null;
   /**
@@ -29,6 +38,7 @@ type FocusState = {
   endedId: string | null;
   sync: (snapshot: FocusSnapshot) => void;
   setBreak: (endsAt: number | null) => void;
+  choose: (choice: FocusChoice) => void;
   finish: (kind: "focus" | "break") => void;
 };
 
@@ -38,6 +48,7 @@ export const useFocus = create<FocusState>()((set) => ({
   asOf: 0,
   session: null,
   breakEndsAt: null,
+  choice: null,
   finished: null,
   endedId: null,
   sync: ({ session, now }) =>
@@ -53,6 +64,14 @@ export const useFocus = create<FocusState>()((set) => ({
   setBreak: (breakEndsAt) => {
     saveBreak(breakEndsAt);
     set(breakEndsAt ? { breakEndsAt, finished: null } : { breakEndsAt });
+  },
+  choose: (choice) => {
+    try {
+      localStorage.setItem(CHOICE_KEY, JSON.stringify(choice));
+    } catch {
+      // Without storage it is remembered until the page is reloaded.
+    }
+    set({ choice });
   },
   finish: (finished) => {
     if (finished === "break") {
@@ -84,6 +103,21 @@ export function restoreBreak() {
   } catch {}
   if (endsAt > Date.now() && endsAt <= Date.now() + BREAK_MS)
     useFocus.setState({ breakEndsAt: endsAt });
+}
+
+/** The last choice, so the next session starts the same way. */
+export function restoreChoice() {
+  if (useFocus.getState().choice) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "null");
+    if (LENGTHS.includes(saved?.minutes))
+      useFocus.setState({
+        choice: {
+          minutes: saved.minutes,
+          courseId: typeof saved.courseId === "string" ? saved.courseId : null,
+        },
+      });
+  } catch {}
 }
 
 /** Uses the server's snapshot until the browser has a newer one. */

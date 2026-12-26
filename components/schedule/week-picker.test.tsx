@@ -116,6 +116,45 @@ it.each(["week", "day", "month", "semester"] as const)(
   },
 );
 
+it("gives the keyboard back to the class that was open", async () => {
+  const user = userEvent.setup();
+  render(
+    <WeekOptions value={options}>
+      <RoutineGrid {...grid} date={entry.date} view="week" />
+    </WeekOptions>,
+  );
+  const open = screen
+    .getAllByRole("button")
+    .find((button) => button.textContent?.includes("MTE 2101"))!;
+  await user.click(open);
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(open);
+});
+
+it("says that a class was cancelled, and can bring it back", async () => {
+  const user = userEvent.setup();
+  const onRestore = vi.fn();
+  render(
+    <WeekOptions value={options}>
+      <RoutineGrid
+        {...grid}
+        date={entry.date}
+        view="week"
+        entries={[{ ...entry, cancelled: "change" }]}
+        onRestore={onRestore}
+      />
+    </WeekOptions>,
+  );
+  expect(
+    screen.queryByRole("button", { name: /^(Absent|Present)/ }),
+  ).toBeNull();
+  await user.click(screen.getByRole("button", { name: /cancelled/i }));
+  await user.click(screen.getByRole("button", { name: "Bring it back" }));
+  expect(onRestore).toHaveBeenCalled();
+});
+
 it("saves selected classes in one batch, excluding tests and future dates", async () => {
   const user = userEvent.setup();
   vi.mocked(recordAttendanceBatch).mockResolvedValue({ ok: true });

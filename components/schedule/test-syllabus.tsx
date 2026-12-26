@@ -4,14 +4,14 @@ import SyllabusTopicsPicker from "./syllabus-topics-picker";
 
 export type TestSelection = { slideIds: string[]; topicKeys: string[] };
 
+/** Slides belong to a teacher. A topic can be tested whoever teaches it. */
 export function teacherSelection(
   teacher: TeacherView | undefined,
   selection: Partial<TestSelection>,
 ): TestSelection {
-  const allowed = new Set(teacher?.topicKeys);
   const slides = new Set(teacher?.slides?.map((s) => s.id));
   return {
-    topicKeys: selection.topicKeys?.filter((key) => allowed.has(key)) ?? [],
+    topicKeys: selection.topicKeys ?? [],
     slideIds: selection.slideIds?.filter((id) => slides.has(id)) ?? [],
   };
 }
@@ -27,13 +27,19 @@ export default function TestSyllabus({
   value: TestSelection;
   onChange: (selection: TestSelection) => void;
 }) {
-  const allowed = new Set(teacher?.topicKeys);
-  const chapters = (course?.chapters ?? [])
-    .map((chapter) => ({
-      ...chapter,
-      topics: chapter.topics.filter((topic) => allowed.has(topic.key)),
-    }))
-    .filter((chapter) => chapter.topics.length);
+  const own = new Set(teacher?.topicKeys);
+  const chapters = course?.chapters ?? [];
+  const inCourse = new Set(
+    chapters.flatMap(({ topics }) => topics.map(({ key }) => key)),
+  );
+  const part = (mine: boolean) =>
+    chapters
+      .map((chapter) => ({
+        ...chapter,
+        topics: chapter.topics.filter(({ key }) => own.has(key) === mine),
+      }))
+      .filter((chapter) => chapter.topics.length);
+  const [taught, others] = [part(true), part(false)];
   const slides = teacher?.slides ?? [];
   const { slideIds, topicKeys } = teacherSelection(teacher, value);
   return (
@@ -62,7 +68,7 @@ export default function TestSyllabus({
                         .flatMap((s) => s.topicKeys),
                     );
                     for (const key of slide.topicKeys) {
-                      if (!allowed.has(key) || shared.has(key)) continue;
+                      if (!inCourse.has(key) || shared.has(key)) continue;
                       if (checked) keys.add(key);
                       else keys.delete(key);
                     }
@@ -79,17 +85,12 @@ export default function TestSyllabus({
           </p>
         </fieldset>
       )}
-      {chapters.length ? (
-        <SyllabusTopicsPicker
-          chapters={chapters}
-          value={topicKeys}
-          onChange={(keys) => onChange({ slideIds, topicKeys: keys })}
-        />
-      ) : (
-        <p className="text-muted-foreground text-sm">
-          No topics assigned to this teacher.
-        </p>
-      )}
+      <SyllabusTopicsPicker
+        chapters={taught.length ? taught : others}
+        others={taught.length ? others : []}
+        value={topicKeys}
+        onChange={(keys) => onChange({ slideIds, topicKeys: keys })}
+      />
     </div>
   );
 }

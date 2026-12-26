@@ -10,8 +10,11 @@ import { prepareChime } from "@/lib/focus/chime";
 import { countdown, duration } from "@/lib/focus/format";
 import {
   BREAK_MS,
+  LENGTHS,
+  restoreChoice,
   useFocus,
   useFocusSession,
+  type FocusChoice,
   type FocusSession,
 } from "@/lib/focus/store";
 import type { activeTimer, focusToday, tags } from "@/lib/focus/data";
@@ -90,17 +93,23 @@ export default function FocusTimer({
 }) {
   const router = useRouter();
   const current = useFocusSession({ session: initial, now: serverNow });
-  const { breakEndsAt, finished, endedId, setBreak, sync } = useFocus();
+  const { breakEndsAt, finished, endedId, choice, setBreak, choose, sync } =
+    useFocus();
   // Buttons respond at once. The server's answer replaces this guess.
   const [guess, setGuess] = useState<{ session: FocusSession | null }>();
   const session = guess ? guess.session : current;
   const rest = session ? null : breakEndsAt;
-  const [length, setLength] = useState<15 | 25 | 50>(
-    (initial?.minutes as 15 | 25 | 50) ?? 25,
-  );
-  const [tag, setTag] = useState(initial?.courseId ?? selected ?? "none");
+  // The course in the address comes first, until another one is chosen.
+  const [linked, setLinked] = useState(selected);
+  const last = linked ?? choice?.courseId;
+  const tag = courses.find((c) => c.id === last)?.id ?? null;
+  const length = choice?.minutes ?? 25;
+  const pick = (part: Partial<FocusChoice>) => {
+    setLinked(undefined);
+    choose({ minutes: length, courseId: tag, ...part });
+  };
   const minutes = session?.minutes ?? length;
-  const course = session ? (session.courseId ?? "none") : tag;
+  const course = session ? (session.courseId ?? "none") : (tag ?? "none");
   const [now, setNow] = useState(serverNow);
   const pending = !!guess;
   const [error, setError] = useState("");
@@ -126,6 +135,7 @@ export default function FocusTimer({
   const left =
     session?.pausedMs ??
     (end ? Math.min(total, Math.max(0, end - now)) : total);
+  useEffect(restoreChoice, []);
   useEffect(
     () => sync({ session: initial, now: serverNow }),
     [initial, serverNow, sync],
@@ -177,12 +187,10 @@ export default function FocusTimer({
     }
   }
   const active = !!session || !!rest;
-  const startFocus = () =>
-    run({
-      type: "start",
-      minutes: length,
-      courseId: tag === "none" ? null : tag,
-    });
+  function startFocus() {
+    pick({});
+    void run({ type: "start", minutes: length, courseId: tag });
+  }
   function startBreak() {
     prepareChime();
     setError("");
@@ -198,7 +206,7 @@ export default function FocusTimer({
         label="Studying for"
         className="hover:border-dash border-line max-w-full rounded-full px-4 text-base font-medium"
         value={course}
-        onChange={setTag}
+        onChange={(id) => pick({ courseId: id === "none" ? null : id })}
         disabled={active || pending}
         options={[
           ["none", "General study"],
@@ -225,13 +233,13 @@ export default function FocusTimer({
         aria-label="Session length"
         className={"flex gap-2 " + (active ? "invisible" : "")}
       >
-        {([15, 25, 50] as const).map((m) => (
+        {LENGTHS.map((m) => (
           <button
             type="button"
             key={m}
             aria-pressed={minutes === m}
             disabled={active || pending}
-            onClick={() => setLength(m)}
+            onClick={() => pick({ minutes: m })}
             className="text-muted-foreground aria-pressed:bg-selected aria-pressed:text-action hover:text-ink h-11 rounded-full px-4 text-base aria-pressed:font-semibold"
           >
             {m} min

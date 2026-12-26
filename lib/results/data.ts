@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq, max } from "drizzle-orm";
+import { and, asc, desc, eq, max, ne } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import {
   courses,
@@ -11,7 +11,7 @@ import {
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { todayInDhaka } from "@/lib/schedule/dates";
 import { levels } from "@/lib/schedule/topics";
-import { finishedLevels } from "./grades";
+import { finishedLevels, ownCredits } from "./grades";
 
 type Db = Pick<ReturnType<typeof getScheduleDb>, "select">;
 
@@ -29,7 +29,12 @@ export const savedResults = (db: Db, roll: string) =>
 /** Every course of the eight semesters, and which of them are over. */
 export async function loadDegree(access: ScheduleAccess, now = new Date()) {
   const db = getScheduleDb();
-  const [catalog, series] = await Promise.all([
+  // A draft is hidden from students, so it must not change what they see.
+  const own = and(
+    eq(semesters.seriesCode, access.ownSeries),
+    ne(semesters.state, "draft"),
+  );
+  const [catalog, series, taken] = await Promise.all([
     db
       .select({
         code: curriculum.code,
@@ -49,8 +54,14 @@ export async function loadDegree(access: ScheduleAccess, now = new Date()) {
       .from(semesters)
       .leftJoin(courses, eq(courses.semesterId, semesters.id))
       .leftJoin(finalExams, eq(finalExams.courseId, courses.id))
-      .where(eq(semesters.seriesCode, access.ownSeries))
+      .where(own)
       .groupBy(semesters.id),
+    db
+      .select({ code: courses.code, credits: courses.credits })
+      .from(courses)
+      .innerJoin(semesters, eq(semesters.id, courses.semesterId))
+      .where(own)
+      .orderBy(desc(semesters.firstTeachingDate)),
   ]);
   const active = series.find((semester) => semester.state === "active");
   const finished = finishedLevels(
@@ -59,7 +70,10 @@ export async function loadDegree(access: ScheduleAccess, now = new Date()) {
     todayInDhaka(now),
   );
   return {
-    courses: catalog.map((c) => ({ ...c, credits: Number(c.credits) })),
+    courses: ownCredits(
+      catalog.map((c) => ({ ...c, credits: Number(c.credits) })),
+      taken,
+    ),
     finished: levels.slice(0, finished),
     current: active?.level,
   };

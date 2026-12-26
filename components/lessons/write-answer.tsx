@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { newDrill, tidy, type Drill } from "@/lib/lessons/op-amp";
+import { randomFrom } from "@/lib/lessons/tasks";
 import Equation, { WithNames } from "./equation";
 import OpAmpCircuit from "./op-amp-circuit";
 
@@ -33,18 +34,22 @@ const TOTAL = 8;
 
 /** A new question like the one in the test, to write out and mark. */
 export default function WriteAnswer({
+  seed,
   finished,
   onFinish,
 }: {
+  /** The same seed asks the same questions, in the same order. */
+  seed: number;
   finished: boolean;
   onFinish: () => void;
 }) {
+  const [rand] = useState(() => randomFrom(seed));
   const [drill, setDrill] = useState<Drill>();
   const [open, setOpen] = useState(false);
   const [got, setGot] = useState<number[]>([]);
 
   const start = () => {
-    setDrill(newDrill());
+    setDrill(newDrill(rand));
     setOpen(false);
     setGot([]);
   };

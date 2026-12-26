@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { lessonSteps, questions, questionTries } from "@/db/schema";
@@ -79,10 +80,19 @@ export type LessonQuestion = Awaited<
 /** How many different questions to write are ready at once. */
 const WRITTEN_ROUNDS = 3;
 
+/** Stays the same all day, so an answer on paper still fits after a reload. */
+export const paperSeed = (roll: string, lesson: string, day: string) =>
+  createHash("sha256")
+    .update([roll, lesson, day].join())
+    .digest()
+    .readUInt32BE();
+
 /** Draws the formulas here, so the browser never needs KaTeX. */
 export function readyLesson(
   lesson: RecordedLesson,
   seed = Math.floor(Math.random() * 2 ** 31),
+  /** For the questions to write on paper. */
+  paper = seed,
 ): ReadyLesson {
   const { id, title, scenes, track, viva = [], written = [] } = lesson;
   const draw = (text: string) => drawFormulas(text);
@@ -122,6 +132,7 @@ export function readyLesson(
       ]),
     ),
     seed,
+    paper,
     practice: tasksOf(lesson, seed).map(({ ask, why, ...task }) => {
       const texts = { ask: draw(ask), why: draw(why) };
       switch (task.kind) {
@@ -146,7 +157,7 @@ export function readyLesson(
     }),
     written: Array.from({ length: written.length && WRITTEN_ROUNDS }, (_, i) =>
       written.map((make) => {
-        const { ask, guide, figure } = make(randomFrom(seed + i + 1));
+        const { ask, guide, figure } = make(randomFrom(paper + i + 1));
         return {
           ask: draw(ask),
           guide: guide.map(([marks, text]) => ({ marks, text: draw(text) })),

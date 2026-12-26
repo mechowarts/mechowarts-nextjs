@@ -27,7 +27,6 @@ export default function CourseQuickActions({
     semesterId: string;
     seriesCode: string;
     courseId: string;
-    expectedVersion: number;
   };
   keys: string[];
 }) {

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { randomFrom } from "./tasks";
 import {
   allBuilt,
   builtFrom,
@@ -97,10 +98,9 @@ it("only accepts all circuits together", () => {
 });
 
 it("makes questions that can be done without a calculator", () => {
-  let seed = 7;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rand = randomFrom(7);
   for (let i = 0; i < 500; i++) {
-    const { wanted, circuit, gain } = newDrill(random);
+    const { wanted, circuit, gain } = newDrill(rand);
     const { top, bottom } = circuit.plus as { top: number; bottom: number };
     for (const resistor of [...circuit.minus, top, bottom]) {
       expect(Number.isInteger(resistor)).toBe(true);

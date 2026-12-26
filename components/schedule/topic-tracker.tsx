@@ -6,6 +6,7 @@ import {
   type TopicStatus,
 } from "@/lib/schedule/topics";
 import Choice from "@/components/shared/choice";
+import { TopicMark } from "@/components/shared/topic-row";
 import { updateTopicsAction } from "@/lib/schedule/actions";
 import type { TeacherView } from "@/lib/schedule/types";
 import ActionError from "./action-error";
@@ -46,19 +47,18 @@ export default function TopicTracker({
     courseId: string;
     semesterId: string;
     seriesCode: string;
-    expectedVersion: number;
   };
 }) {
   const action = useScheduleAction();
   const [saved, setSaved] = useState(false);
-  // A change shows at once. It gives way when the refreshed page brings a new
-  // version, which the next save needs anyway.
+  // A change shows at once, and gives way when the refreshed page brings the
+  // saved progress.
   const [change, setChange] = useState<{
-    version?: number;
+    before: Progress[];
     keys: string[];
     values: Change;
   }>();
-  const pending = !!change && change.version === editor?.expectedVersion;
+  const pending = change?.before === progress;
   const byKey = new Map(
     (pending
       ? applyChange(progress, change.keys, change.values)
@@ -69,7 +69,6 @@ export default function TopicTracker({
   const all = chapters.flatMap((c) => c.topics.map((t) => t.key));
   const keys = selected.filter((key) => all.includes(key));
   const chosen = new Set(keys);
-  const target = keys.length ? keys : all;
   function toggle(group: string[]) {
     const remove = group.every((k) => chosen.has(k));
     const next = new Set(keys);
@@ -81,7 +80,7 @@ export default function TopicTracker({
   }
   async function save(keys: string[], values: Change) {
     if (!editor || pending) return;
-    setChange({ version: editor.expectedVersion, keys, values });
+    setChange({ before: progress, keys, values });
     const ok = await action.run(() =>
       updateTopicsAction({ ...editor, keys, ...values }),
     );
@@ -94,8 +93,8 @@ export default function TopicTracker({
       <Choice
         label={"Teacher for " + label}
         className="w-44"
-        placeholder="Mixed teachers"
-        disabled={pending || !teachers.length}
+        placeholder={group.length ? "Mixed teachers" : "Set teacher"}
+        disabled={pending || !teachers.length || !group.length}
         value={owners.size === 1 ? [...owners][0] : "mixed"}
         options={[
           ["", teachers.length ? "Unassigned" : "No teachers"],
@@ -114,19 +113,17 @@ export default function TopicTracker({
             disabled={pending}
             onClick={() => setSelected(keys.length ? [] : all)}
           >
-            {keys.length ? keys.length + " selected · Clear" : "Entire course"}
+            {keys.length ? keys.length + " selected · Clear" : "Select all"}
           </button>
-          {teacherPicker(target, keys.length ? "selection" : "entire course")}
+          {teacherPicker(keys, "selection")}
           <Choice
             label="Set progress"
             placeholder="Set progress"
             className="w-36"
             value="choose"
-            disabled={pending}
+            disabled={pending || !keys.length}
             options={statuses.map((status) => [status, status])}
-            onChange={(status) =>
-              save(target, { status: status as TopicStatus })
-            }
+            onChange={(status) => save(keys, { status: status as TopicStatus })}
           />
           {(pending || saved) && (
             <span role="status">{pending ? "Saving…" : "Saved"}</span>
@@ -196,8 +193,15 @@ export default function TopicTracker({
                       ? teacherPicker([t.key], t.text)
                       : owners.size > 1 && owner(t.key)}
                     {status && (
-                      <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-0.5 text-sm font-medium">
-                        {status}
+                      <span className="flex w-32 items-center gap-2">
+                        <TopicMark done={status === "Taught"} />
+                        <span
+                          className={
+                            status === "Taught" ? "" : "text-muted-foreground"
+                          }
+                        >
+                          {status}
+                        </span>
                       </span>
                     )}
                   </li>

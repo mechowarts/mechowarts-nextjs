@@ -66,6 +66,25 @@ it("can be changed again before the refreshed page arrives", async () => {
   expect(button().getAttribute("aria-label")).toMatch(/^Absent/);
 });
 
+it("is not offered before the class starts", () => {
+  const session = { id: occurrenceId(entry), date: entry.date };
+  const at = (started: boolean) => (
+    <AttendanceButtons
+      entry={entry}
+      today={entry.date}
+      info={{
+        photos: {},
+        semesterId: "term",
+        sessions: [{ ...session, started }],
+      }}
+    />
+  );
+  const { rerender } = render(at(false));
+  expect(screen.queryByRole("button")).toBeNull();
+  rerender(at(true));
+  expect(button().getAttribute("aria-label")).toMatch(/^Present/);
+});
+
 it("goes back to the saved mark when saving fails", async () => {
   const user = userEvent.setup();
   vi.mocked(recordAttendance).mockRejectedValue(new Error("offline"));

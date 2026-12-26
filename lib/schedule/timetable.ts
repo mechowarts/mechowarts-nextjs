@@ -9,6 +9,8 @@ import type { SemesterData, WeeklyMeetingView, CourseView } from "./types";
 
 export const LAB_STARTS = [1, 4, 7];
 export const LAB_PERIODS = 3;
+/** What a theory has each week, however its classes are put together. */
+const THEORY_PERIODS = 3;
 
 export function validLabSlot(firstPeriod: number, periodCount: number) {
   return LAB_STARTS.includes(firstPeriod) && periodCount === LAB_PERIODS;
@@ -36,7 +38,7 @@ export function weeklySlotAvailable(
 }
 
 function weeklyLimit(course: Pick<CourseView, "type" | "credits">) {
-  if (course.type === "theory") return 3;
+  if (course.type === "theory") return THEORY_PERIODS;
   if (alternatingLab(course)) return 1;
   return Infinity;
 }
@@ -83,9 +85,12 @@ export function timetableIssue(data: SemesterData) {
     )
       issues.push(course.code + " (three periods starting at P1, P4 or P7)");
     const count = slots.length;
-    const limit = weeklyLimit(course);
-    if (course.type === "theory" && count !== limit)
-      issues.push(course.code + " (" + count + "/3 classes)");
+    // A double and a single class are the same three periods as three singles.
+    const periods = slots.reduce((sum, m) => sum + m.periodCount, 0);
+    if (course.type === "theory" && periods < THEORY_PERIODS)
+      issues.push(
+        course.code + " (" + periods + "/" + THEORY_PERIODS + " periods)",
+      );
     if (
       alternatingLab(course) &&
       (count !== 1 || !["first", "second"].includes(slots[0].labGroup ?? ""))

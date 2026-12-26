@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { finishReview, finishStep } from "./actions";
 import { tasksOf, twoOf } from "./check";
+import { learnTopics } from "./learned";
 import { lessons } from "./lessons";
 import { saveReview } from "./reviews";
 import type { Task } from "./types";
@@ -8,6 +9,7 @@ import type { Task } from "./types";
 const saved = vi.hoisted(() => new Set<string>());
 vi.mock("server-only", () => ({}));
 vi.mock("./reviews", () => ({ saveReview: vi.fn() }));
+vi.mock("./learned", () => ({ learnTopics: vi.fn(async () => []) }));
 vi.mock("@/lib/schedule/access", () => ({
   getScheduleAccess: async () => ({ studentId: "student:2408001" }),
 }));
@@ -54,14 +56,15 @@ const built = (circuits?: typeof right) =>
     practised: { seed: 1, answers: [], settings: [], circuits },
   });
 
-it("pays a step once", async () => {
+it("pays a step once, and says which topics it completed", async () => {
+  vi.mocked(learnTopics).mockResolvedValueOnce(["LVDT"]);
   expect(await finishStep({ lesson, step: "watch" })).toEqual({
     ok: true,
-    data: { xp: 10 },
+    data: { xp: 10, learned: ["LVDT"] },
   });
   expect(await finishStep({ lesson, step: "watch" })).toEqual({
     ok: true,
-    data: { xp: 0 },
+    data: { xp: 0, learned: [] },
   });
 });
 

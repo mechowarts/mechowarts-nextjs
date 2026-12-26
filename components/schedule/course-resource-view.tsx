@@ -1,9 +1,10 @@
 import { ArrowLeft, CalendarDays, Timer } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import EmptyNote from "@/components/shared/empty-note";
+
 import PageHeader from "@/components/shared/page-header";
 import ProgressTrack from "@/components/shared/progress-track";
+import { clock } from "@/lib/clock";
 import { courseMinutes } from "@/lib/focus/data";
 import { duration } from "@/lib/focus/format";
 import CourseQuickActions from "./course-quick-actions";
@@ -18,13 +19,25 @@ import {
   canEditSeries,
   type ScheduleAccess,
 } from "@/lib/schedule/access";
+import {
+  attendanceStats,
+  courseSessions,
+  labsAttended,
+  ownClasses,
+} from "@/lib/schedule/attendance";
+import { computeCourseAverage } from "@/lib/schedule/average";
 import { getDashboardAccess } from "@/lib/schedule/dashboard-access";
+import { todayInDhaka } from "@/lib/schedule/dates";
+import { counted } from "@/lib/schedule/names";
+import { visibleTests } from "@/lib/schedule/overview";
 import {
   getCourseTeachers,
+  getLearnedTopics,
   getSemesterOptions,
   getLectureSlides,
   getTopicStudy,
   getClassProgress,
+  loadSemesterData,
   semesterCourseIds,
 } from "@/lib/schedule/queries";
 import {
@@ -50,6 +63,9 @@ export type CourseParams = {
   lesson?: string;
   /** "1" when a finished lesson came back. */
   again?: string;
+  /** A slide to open the course at, or a topic of its syllabus. */
+  slide?: string;
+  topic?: string;
 };
 
 export default async function CourseResourceView({
@@ -59,7 +75,15 @@ export default async function CourseResourceView({
   type: "theory" | "lab";
   searchParams: Promise<CourseParams>;
 }) {
-  const { series, level, course, lesson: lessonId, again } = await searchParams;
+  const {
+    series,
+    level,
+    course,
+    lesson: lessonId,
+    again,
+    slide,
+    topic,
+  } = await searchParams;
   await preloadOwnSemesters(series);
   const access = await getDashboardAccess();
   if (!access) redirect("/dashboard");
@@ -85,6 +109,8 @@ export default async function CourseResourceView({
   const db = getScheduleDb();
   const personal =
     here && here.state !== "draft" && access.ownSeries === selectedSeries;
+  /** The semester the student is in now. */
+  const own = personal && here.state === "active" ? here : null;
   // Related rows select their courses with a subquery, so the course list and
   // everything about an opened course load in one round trip.
   const all = here && semesterCourseIds(here.id);
@@ -99,6 +125,8 @@ export default async function CourseResourceView({
     books,
     openedStudy,
     minutes,
+    learnedTopics,
+    data,
   ] = await Promise.all([
     !here || isAdmin
       ? db
@@ -126,7 +154,16 @@ export default async function CourseResourceView({
       : [],
     opened && personal ? getTopicStudy(opened, access.studentId) : undefined,
     opened && personal ? courseMinutes(access.studentId.slice(8), opened) : 0,
+    own && type === "theory"
+      ? getLearnedTopics(semesterCourseIds(own.id), access.studentId)
+      : undefined,
+    // Attendance, class tests and marks.
+    own && (type === "lab" || course)
+      ? loadSemesterData(own, access.studentId, true)
+      : null,
   ]);
+  const now = clock();
+  const classes = data ? ownClasses(data, access.studentId.slice(8)) : [];
   const availableCourses = here
     ? local.map((c) => ({
         ...c,
@@ -139,13 +176,13 @@ export default async function CourseResourceView({
     here.id === semester?.id &&
     canManageContent &&
     here.state !== "archived";
-  const basePath =
-    type === "theory" ? "/dashboard/theories" : "/dashboard/sessionals";
-  const base =
-    basePath +
-    "?" +
-    new URLSearchParams({ series: selectedSeries, level: selected });
-  const dashboard = rows.some((c) => c.code === course) ? course : undefined;
+  const pages = { theory: "/dashboard/theories", lab: "/dashboard/sessionals" };
+  const basePath = pages[type];
+  const query =
+    "?" + new URLSearchParams({ series: selectedSeries, level: selected });
+  const base = basePath + query;
+  const asked = course && availableCourses.find((c) => c.code === course);
+  const dashboard = asked && asked.type === type ? course : undefined;
   const localIds = local
     .filter((row) => row.code === dashboard && row.type === type)
     .map((row) => row.id);
@@ -180,24 +217,56 @@ export default async function CourseResourceView({
         />
       </div>
     );
+  const missing = openCourse
+    ? lessonId && "That lesson is not in this course."
+    : asked
+      ? `${asked.code} is a ${asked.type === "lab" ? "sessional" : "theory"}.`
+      : course && `There is no ${course} in ${selected}.`;
   return (
     <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
+      {missing && (
+        <p role="status" className="bg-selected rounded-md px-4 py-3 text-base">
+          {missing}{" "}
+          {asked && !openCourse && (
+            <Link
+              className="text-action font-semibold hover:underline"
+              href={
+                pages[asked.type] +
+                query +
+                "&course=" +
+                encodeURIComponent(asked.code)
+              }
+            >
+              Open {asked.code}
+            </Link>
+          )}
+        </p>
+      )}
       {openCourse ? renderCourse(openCourse) : renderList()}
     </div>
   );
 
   function counts(c: (typeof rows)[number], opened: boolean) {
-    const chapters = splitSyllabus(c.syllabus ?? null, opened);
+    // It only names the theory a sessional belongs to.
+    const chapters = /^\s*sessional based on/i.test(c.syllabus ?? "")
+      ? []
+      : splitSyllabus(c.syllabus ?? null, opened);
     const topics = chapters.flatMap((ch) => ch.topics);
     const saved = "id" in c ? progress.filter((p) => p.courseId === c.id) : [];
     const done = new Set(
       saved.filter((p) => p.status === "Taught").map((p) => p.topicKey),
     );
+    const known = "id" in c ? learnedTopics?.get(c.id) : undefined;
     return {
       chapters,
       topics,
       saved,
       taught: topics.filter((t) => done.has(t.key)).length,
+      learned: topics.filter((t) => known?.has(t.key)).length,
+      labs:
+        data && type === "lab" && "id" in c
+          ? labsAttended(data, c.id, classes, now)
+          : null,
     };
   }
   function editorFor(c: (typeof rows)[number]) {
@@ -206,23 +275,34 @@ export default async function CourseResourceView({
           courseId: c.id,
           semesterId: semester.id,
           seriesCode: selectedSeries,
-          expectedVersion: semester.version,
         }
       : undefined;
   }
 
   function renderList() {
     const all = rows.map((row) => counts(row, false));
-    const total = all.reduce((sum, c) => sum + c.topics.length, 0);
-    const taught = all.reduce((sum, c) => sum + c.taught, 0);
+    const sum = (count: (c: ReturnType<typeof counts>) => number) =>
+      all.reduce((total, c) => total + count(c), 0);
+    const total = sum((c) => c.topics.length);
+    const labs = sum((c) => c.labs?.total ?? 0);
+    // Everyone takes only one of the electives.
+    const electives = rows.filter((c) => "elective" in c && c.elective).length;
+    const taken = rows.length - Math.max(0, electives - 1);
+    const progress = labs
+      ? `You were at ${sum((c) => c.labs?.done ?? 0)} of ${labs} labs so far.`
+      : !here || !total || type === "lab"
+        ? ""
+        : learnedTopics
+          ? `You learned ${sum((c) => c.learned)} of ${total} topics so far.`
+          : `${sum((c) => c.taught)} of ${total} topics taught so far.`;
     return (
       <>
         <PageHeader
           title={
             rows.length
-              ? rows.length +
+              ? taken +
                 " " +
-                (rows.length === 1
+                (taken === 1
                   ? type === "lab"
                     ? "sessional"
                     : "theory"
@@ -234,9 +314,9 @@ export default async function CourseResourceView({
           detail={
             !rows.length
               ? "Choose another semester to see its courses."
-              : here && total
-                ? taught + " of " + total + " topics taught so far."
-                : undefined
+              : electives > 1
+                ? `${taken - 1} for everyone, and one of the ${electives} electives.`
+                : progress
           }
           actions={pickers}
         />
@@ -251,7 +331,7 @@ export default async function CourseResourceView({
 
   function renderRow(
     c: (typeof rows)[number],
-    { topics, taught }: ReturnType<typeof counts>,
+    { topics, taught, learned, labs }: ReturnType<typeof counts>,
   ) {
     const assigned = "teachers" in c ? c.teachers : [];
     const editor = editorFor(c);
@@ -283,18 +363,27 @@ export default async function CourseResourceView({
               className="text-muted-foreground mt-1.5 text-sm"
             />
           </span>
-          {here && topics.length > 0 ? (
-            <span className="flex flex-col gap-1.5">
-              <span className="text-muted-foreground text-sm tabular-nums">
-                {taught === topics.length
-                  ? "All " + topics.length + " topics taught"
-                  : taught + " of " + topics.length + " topics taught"}
-              </span>
-              <ProgressTrack plain done={taught} total={topics.length} />
-            </span>
+          {labs?.total ? (
+            countBar(labs.done, labs.total, "labs", "attended")
+          ) : here && topics.length > 0 ? (
+            learnedTopics ? (
+              countBar(
+                learned,
+                topics.length,
+                "topics",
+                "learned",
+                editable ? taught + " taught in class" : undefined,
+              )
+            ) : (
+              countBar(taught, topics.length, "topics", "taught")
+            )
           ) : (
             <span className="text-muted-foreground text-sm">
-              {topics.length ? topics.length + " topics" : "No syllabus yet"}
+              {topics.length
+                ? counted(topics.length, "topic")
+                : c.syllabus?.trim()
+                  ? ""
+                  : "No syllabus yet"}
             </span>
           )}
         </Link>
@@ -311,7 +400,7 @@ export default async function CourseResourceView({
   }
 
   function renderCourse(c: (typeof rows)[number]) {
-    const { chapters, topics, saved, taught } = counts(c, true);
+    const { chapters, topics, saved, taught, labs } = counts(c, true);
     const master = catalog.find((row) => row.code === c.code);
     const editor = editorFor(c);
     const assigned = "teachers" in c ? c.teachers : [];
@@ -321,7 +410,15 @@ export default async function CourseResourceView({
       topics.map((topic) => topic.key),
       study ?? new Map(),
     );
-    const active = personal && here.state === "active";
+    const calendar =
+      here && "id" in c
+        ? "/dashboard/schedule/class-routine?" +
+          new URLSearchParams({
+            series: selectedSeries,
+            semester: here.id,
+            course: c.id,
+          })
+        : "";
     return (
       <>
         <div className="flex flex-col gap-4">
@@ -346,47 +443,48 @@ export default async function CourseResourceView({
             }
           />
           <TeacherNames teachers={assigned} empty="" className="text-base" />
+          {data && "id" in c && renderOwnLine(c.id, labs ? "" : calendar)}
           <div
             data-guide="course-tools"
             className="flex flex-wrap items-center gap-2"
           >
-            {active && (
+            {own && (
               <Button asChild>
                 <Link href={"/dashboard/pomodoro?course=" + localIds[0]}>
                   <Timer aria-hidden /> Start focus
                 </Link>
               </Button>
             )}
-            <CourseSyllabus
-              code={c.code}
-              syllabus={c.syllabus}
-              tracked={!!here}
-              chapters={chapters}
-              teachers={assigned}
-              progress={saved}
-              editor={editor}
-              study={study}
-            />
-            {here && "id" in c && (
+            {(topics.length > 0 || !c.syllabus?.trim()) && (
+              <CourseSyllabus
+                key={topic}
+                code={c.code}
+                syllabus={c.syllabus}
+                tracked={!!here}
+                chapters={chapters}
+                teachers={assigned}
+                progress={saved}
+                editor={editor}
+                study={study}
+                tick={own ? localIds[0] : undefined}
+                topic={topic}
+              />
+            )}
+            {calendar && (
               <Button variant="outline" asChild>
-                <Link
-                  href={
-                    "/dashboard/schedule/class-routine?" +
-                    new URLSearchParams({
-                      series: selectedSeries,
-                      semester: here.id,
-                      course: c.id,
-                    })
-                  }
-                >
+                <Link href={calendar}>
                   <CalendarDays aria-hidden /> Its classes
                 </Link>
               </Button>
             )}
-            {canEdit && editor && "id" in c && (
+            {canEdit && editor && semester && "id" in c && (
               <CurriculumEditor
-                course={{ ...c, version: editor.expectedVersion }}
-                semester={{ ...editor, type: c.type }}
+                course={{ ...c, version: semester.version }}
+                semester={{
+                  ...editor,
+                  expectedVersion: semester.version,
+                  type: c.type,
+                }}
               />
             )}
             {editable && isAdmin && master && (
@@ -394,35 +492,94 @@ export default async function CourseResourceView({
             )}
           </div>
         </div>
-        {here && topics.length > 0 && (
-          <div className="grid gap-x-12 gap-y-4 sm:grid-cols-2">
-            {meter("Taught in class", taught, topics.length)}
-            {study && meter("Learned by you", learned, topics.length)}
-          </div>
-        )}
+        {labs?.total
+          ? meter("Labs you were at", labs.done, labs.total, "labs")
+          : here &&
+            topics.length > 0 &&
+            (study
+              ? meter(
+                  "Learned by you",
+                  learned,
+                  topics.length,
+                  "topics",
+                  taught + " taught in class.",
+                )
+              : meter("Taught in class", taught, topics.length, "topics"))}
         <LessonList
           access={viewer}
           course={c.code}
           href={base + "&course=" + encodeURIComponent(c.code)}
         />
-        {"id" in c ? (
-          <LectureSlides
-            slides={courseSlides}
-            study={study}
-            assignments={saved}
-            canStudy={!!active}
-            teachers={assigned}
-            topics={chapters}
-            editor={editor}
-          />
-        ) : (
-          <EmptyNote title="Lecture slides">
-            Slides appear when this course is offered.
-          </EmptyNote>
-        )}
+        <LectureSlides
+          key={slide}
+          slides={courseSlides}
+          study={study}
+          assignments={saved}
+          canStudy={!!own}
+          teachers={assigned}
+          topics={chapters}
+          editor={editor}
+          empty={noSlides(!!editor && !assigned.length)}
+          show={slide}
+        />
         <CourseBooks books={books} editor={editor} />
       </>
     );
+  }
+
+  /**
+   * What the student keeps about this course, each where it is changed. A
+   * sessional has its attendance in the bar below.
+   */
+  function renderOwnLine(id: string, calendar: string) {
+    if (!data) return null;
+    const { attended, recorded } = attendanceStats(
+      courseSessions(data, id, classes, now),
+      todayInDhaka(now),
+      0,
+    );
+    const tests = visibleTests(data).filter(
+      (test) => test.courseId === id && test.state !== "cancelled",
+    );
+    const { displayAverage, recordedCount } = computeCourseAverage(
+      tests.map((test) => test.id),
+      data.results,
+    );
+    const attendance = calendar && recorded > 0;
+    if (!attendance && !tests.length) return null;
+    return (
+      <p className="flex flex-wrap gap-x-5 text-base tabular-nums">
+        {attendance && (
+          <Link href={calendar} className="section-link">
+            You were at {attended} of {recorded}{" "}
+            {recorded === 1 ? "class" : "classes"}
+          </Link>
+        )}
+        {tests.length > 0 && (
+          <Link
+            href="/dashboard/schedule/exam-schedule?board=test"
+            className="section-link"
+          >
+            {displayAverage
+              ? `Class tests: ${displayAverage} of 20 on average`
+              : recordedCount
+                ? `${recordedCount} of ${tests.length} class test marks added`
+                : "Add your class test marks"}
+          </Link>
+        )}
+      </p>
+    );
+  }
+
+  function noSlides(alone: boolean) {
+    if (alone)
+      return canEdit
+        ? "Add a teacher to this course under Semesters first. Then you can add slides."
+        : "This course has no teacher yet. Ask your class representative to add one, then you can add slides.";
+    if (here && here.state !== "archived") return "No slides yet.";
+    return here || levels.indexOf(selected) < levels.indexOf(current)
+      ? "There are no slides from that semester."
+      : "Slides appear when this course starts.";
   }
 }
 
@@ -431,16 +588,44 @@ function credits(value: string | number | null | undefined) {
   return Number(value) + (Number(value) === 1 ? " credit" : " credits");
 }
 
-function meter(label: string, done: number, total: number) {
+function meter(
+  label: string,
+  done: number,
+  total: number,
+  things: string,
+  note?: string,
+) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex max-w-xl flex-col gap-2">
       <p className="flex justify-between gap-2 text-base">
         <span>{label}</span>
         <span className="text-muted-foreground tabular-nums">
-          {done} of {total} topics
+          {done} of {total} {things}
         </span>
       </p>
       <ProgressTrack plain done={done} total={total} />
+      {note && <p className="text-muted-foreground text-sm">{note}</p>}
     </div>
+  );
+}
+
+/** The same for a row of the list. */
+function countBar(
+  done: number,
+  total: number,
+  things: string,
+  what: string,
+  note?: string,
+) {
+  return (
+    <span className="flex flex-col gap-1.5">
+      <span className="text-muted-foreground text-sm tabular-nums">
+        {done === total
+          ? `All ${total} ${things} ${what}`
+          : `${done} of ${total} ${things} ${what}`}
+        {note && " · " + note}
+      </span>
+      <ProgressTrack plain done={done} total={total} />
+    </span>
   );
 }

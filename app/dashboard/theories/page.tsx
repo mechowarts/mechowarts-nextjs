@@ -3,7 +3,7 @@ import CourseResourceView, {
   type CourseParams,
 } from "@/components/schedule/course-resource-view";
 
-export const metadata = { title: "Theories | Mechowarts" };
+export const metadata = { title: "Theories" };
 
 export default async function TheoriesPage({
   searchParams,

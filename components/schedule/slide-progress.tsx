@@ -45,11 +45,14 @@ function classStatus(
 export default function SlideProgress({
   slide,
   labels,
+  taught,
   editor,
   canStudy,
 }: {
   slide: LectureSlideView;
   labels: Map<string, string>;
+  /** Every topic of the course that was taught, with or without this slide. */
+  taught: ReadonlySet<string>;
   editor?: Editor;
   canStudy: boolean;
 }) {
@@ -57,7 +60,7 @@ export default function SlideProgress({
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const keys = slide.topicKeys.filter((key) => labels.has(key));
-  const covered = keys.filter((key) => slide.taughtTopicKeys.includes(key));
+  const covered = keys.filter((key) => taught.has(key));
   const status = classStatus(
     covered.length,
     keys.length,

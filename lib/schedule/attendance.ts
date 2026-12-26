@@ -1,5 +1,6 @@
-import { periodEndTime, utcMilliseconds } from "./dates";
-import { teachingWeekStarts, buildWeekEntries } from "./routine";
+import { utcMilliseconds } from "./dates";
+import { groupOf, groupsOverlap } from "./groups";
+import { teachingWeekStarts, buildWeekEntries, entryTimes } from "./routine";
 import type { RoutineGridEntry, SemesterData } from "./types";
 
 export function semesterClasses(data: SemesterData) {
@@ -15,27 +16,80 @@ export function semesterClasses(data: SemesterData) {
     .filter((entry) => entry.kind !== "test");
 }
 
+/** Every class of the semester for the half a student is in. */
+export function ownClasses(data: SemesterData, roll: string) {
+  if (!data.semester.routinePublishedAt) return [];
+  const group = groupOf(roll);
+  return semesterClasses(data).filter((entry) =>
+    groupsOverlap(group, entry.labGroup),
+  );
+}
+
 export function occurrenceId(entry: RoutineGridEntry) {
   return entry.attendanceId ?? entry.key + "/" + entry.date;
 }
 
-export function finishedBy(
-  entry: Pick<RoutineGridEntry, "date" | "firstPeriod" | "periodCount">,
-  now = new Date(),
-) {
-  return (
-    utcMilliseconds(
-      entry.date,
-      periodEndTime(entry.firstPeriod, entry.periodCount),
-    ) <= now.getTime()
-  );
+type Span = Pick<RoutineGridEntry, "date" | "firstPeriod" | "periodCount">;
+
+export function startedBy(entry: Span, now = new Date()) {
+  return utcMilliseconds(entry.date, entryTimes(entry).start) <= now.getTime();
+}
+
+export function finishedBy(entry: Span, now = new Date()) {
+  return utcMilliseconds(entry.date, entryTimes(entry).end) <= now.getTime();
 }
 export type Session = {
   id: string;
   date: string;
   present?: boolean;
+  /** Attendance can be changed from the start of a class on. */
+  started?: boolean;
+  /** It counts from the end of a class on. */
   finished?: boolean;
 };
+
+/** The classes of one course, and which of them the student missed. */
+export function courseSessions(
+  data: SemesterData,
+  courseId: string,
+  /** Made by `ownClasses`. */
+  classes: RoutineGridEntry[],
+  now = new Date(),
+): Session[] {
+  const marks = new Map(
+    data.attendance
+      ?.filter((row) => row.courseId === courseId)
+      .map((row) => [row.occurrence, row.present]),
+  );
+  return classes
+    .filter((entry) => entry.courseId === courseId)
+    .map((entry) => ({
+      id: occurrenceId(entry),
+      date: entry.date,
+      started: startedBy(entry, now),
+      finished: finishedBy(entry, now),
+      present: marks.get(occurrenceId(entry)),
+    }));
+}
+
+/** The labs of a sessional that a student was at, and how many there are. */
+export function labsAttended(
+  data: SemesterData,
+  courseId: string,
+  classes: RoutineGridEntry[],
+  now = new Date(),
+) {
+  const labs = courseSessions(
+    data,
+    courseId,
+    classes.filter((entry) => !entry.labFinal),
+    now,
+  );
+  return {
+    done: labs.filter((lab) => lab.finished && lab.present !== false).length,
+    total: labs.length,
+  };
+}
 
 export function attendanceStats(
   sessions: Session[],

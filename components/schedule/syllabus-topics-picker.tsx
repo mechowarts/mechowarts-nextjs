@@ -6,24 +6,33 @@ import type { Chapter } from "@/lib/schedule/topics";
 
 export default function SyllabusTopicsPicker({
   chapters,
+  others = [],
   value,
   onChange,
 }: {
   chapters: Chapter[];
+  /** The rest of the syllabus, which another teacher takes. */
+  others?: Chapter[];
   value: string[];
   onChange: (keys: string[]) => void;
 }) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const selected = new Set(value);
-  const matches = chapters.flatMap((chapter) => {
-    const topics = chapter.title.toLowerCase().includes(query)
-      ? chapter.topics
-      : chapter.topics.filter((topic) =>
-          topic.text.toLowerCase().includes(query),
-        );
-    return topics.length ? [{ chapter, topics }] : [];
-  });
+  const total = [...chapters, ...others]
+    .flatMap(({ topics }) => topics)
+    .filter(({ key }) => selected.has(key)).length;
+  const found = (list: Chapter[], rest: boolean) =>
+    list.flatMap((chapter) => {
+      const topics = chapter.title.toLowerCase().includes(query)
+        ? chapter.topics
+        : chapter.topics.filter((topic) =>
+            topic.text.toLowerCase().includes(query),
+          );
+      return topics.length ? [{ chapter, topics, rest }] : [];
+    });
+  const matches = [...found(chapters, false), ...found(others, true)];
+  const firstOther = matches.find(({ rest }) => rest);
   if (!chapters.some((chapter) => chapter.topics.length)) {
     return (
       <p className="text-muted-foreground text-sm">
@@ -44,7 +53,7 @@ export default function SyllabusTopicsPicker({
       <legend className="text-sm font-medium">
         Syllabus topics{" "}
         <span className="text-muted-foreground ml-2 text-sm" aria-live="polite">
-          {selected.size} selected
+          {total} selected
         </span>
       </legend>
       <Input
@@ -63,11 +72,17 @@ export default function SyllabusTopicsPicker({
             No matching topics or chapters.
           </p>
         )}
-        {matches.map(({ chapter, topics }) => {
+        {matches.map((match) => {
+          const { chapter, topics } = match;
           const keys = chapter.topics.map((topic) => topic.key);
           const count = keys.filter((key) => selected.has(key)).length;
           return (
             <div key={keys[0]}>
+              {match === firstOther && (
+                <p className="bg-muted text-muted-foreground px-3 py-2 text-sm">
+                  Other topics of this course
+                </p>
+              )}
               <label className="border-line flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold">
                 <input
                   type="checkbox"

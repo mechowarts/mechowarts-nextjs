@@ -1,4 +1,4 @@
-import { finishedBy, occurrenceId } from "./attendance";
+import { labsAttended } from "./attendance";
 import type { RoutineGridEntry, SemesterData } from "./types";
 
 /** Topic keys the student has learned, by course id. */
@@ -28,7 +28,7 @@ export function courseTopics(course: Course | undefined) {
   return course?.chapters?.flatMap((chapter) => chapter.topics) ?? [];
 }
 
-export function courseHref(course: Course) {
+export function courseHref(course: Pick<Course, "type" | "code">) {
   return (
     (course.type === "lab" ? "/dashboard/sessionals" : "/dashboard/theories") +
     "?course=" +
@@ -48,18 +48,6 @@ export function buildMachine(
   now: Date,
 ) {
   const { level } = data.semester;
-  const missed = new Set(
-    data.attendance
-      ?.filter((row) => !row.present)
-      .map((row) => row.courseId + row.occurrence),
-  );
-  function labs(courseId: string) {
-    const all = classes.filter((e) => e.courseId === courseId && !e.labFinal);
-    const attended = all.filter(
-      (e) => finishedBy(e, now) && !missed.has(courseId + occurrenceId(e)),
-    );
-    return { done: attended.length, total: all.length };
-  }
   function topicCount(course: Course) {
     const topics = courseTopics(course);
     const known = learned.get(course.id);
@@ -78,7 +66,9 @@ export function buildMachine(
       name: part?.name ?? course.title,
       code: course.code,
       unit: lab ? ("labs" as const) : ("topics" as const),
-      ...(lab ? labs(course.id) : topicCount(course)),
+      ...(lab
+        ? labsAttended(data, course.id, classes, now)
+        : topicCount(course)),
     };
   });
   // Numbered parts first, in balloon order. Other courses keep their order.

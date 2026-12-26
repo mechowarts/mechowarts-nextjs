@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readyLesson } from "@/lib/lessons/data";
+import { paperSeed, readyLesson } from "@/lib/lessons/data";
 import { lessons } from "@/lib/lessons/lessons";
 import { RESISTORS } from "@/lib/lessons/op-amp";
 import LessonPlan from "./lesson-plan";
@@ -27,6 +27,7 @@ const show = (props: Partial<Parameters<typeof LessonPlan>[0]> = {}) =>
     <LessonPlan
       lesson={lesson}
       done={[]}
+      back="/course"
       past={<p>The past questions</p>}
       {...props}
     />,
@@ -227,6 +228,40 @@ it("ends with an answer on paper that students mark themselves", async () => {
   expect(screen.getByText("The past questions")).toBeTruthy();
 });
 
+it("says what was learned, and leads on to the next lesson", async () => {
+  finishStep.mockResolvedValue({
+    ok: true,
+    data: { xp: 20, learned: ["Definition", "Working principle"] },
+  });
+  show({
+    lesson: readyLesson(find("dc-motor"), 7),
+    done: ["watch", "build"],
+    past: undefined,
+    next: { href: "/next", title: "Speed control" },
+  });
+  press("Mark my answer");
+  await act(async () => press("I got 0 of 5"));
+  expect(screen.getByRole("status").textContent).toBe(
+    "Finished. You earned 20 XP. Definition and Working principle are ticked as learned in your syllabus.",
+  );
+  const href = (name: string) =>
+    screen.getByRole("link", { name }).getAttribute("href");
+  expect(href("Next lesson")).toBe("/next");
+  expect(href("Back to the course")).toBe("/course");
+});
+
+it("asks the same written question for a whole day", () => {
+  const motor = find("dc-motor");
+  const written = (roll: string, day: string) =>
+    JSON.stringify(
+      readyLesson(motor, undefined, paperSeed(roll, motor.id, day)).written,
+    );
+  const today = written("2408001", "2026-12-26");
+  expect(written("2408001", "2026-12-26")).toBe(today);
+  expect(written("2408001", "2026-12-27")).not.toBe(today);
+  expect(written("2408002", "2026-12-26")).not.toBe(today);
+});
+
 it("builds three circuits, and saves them again when the network fails", async () => {
   finishStep.mockRejectedValueOnce(new Error("offline"));
   finishStep.mockResolvedValue({ ok: true, data: { xp: 20 } });
@@ -248,7 +283,7 @@ it("builds three circuits, and saves them again when the network fails", async (
     );
     await act(async () => press(next));
   }
-  expect(screen.getByRole("alert").textContent).toContain("Could not save");
+  expect(screen.getByRole("alert").textContent).toMatch(/could not reach/);
   await act(async () => press("Save it again"));
   expect(finishStep).toHaveBeenLastCalledWith({
     lesson: lesson.id,

@@ -77,6 +77,8 @@ export type ReadyLesson = {
   track: { src: string; begin: number; seconds: number; lines: Time[] };
   /** The numbers in `practice` come from this. */
   seed: number;
+  /** The numbers in `written` come from this. */
+  paper: number;
   practice: ReadyTask[];
   written: ReadyWritten[];
   viva: { ask: Piece[]; say: Piece[] }[];

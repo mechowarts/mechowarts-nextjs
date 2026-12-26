@@ -3,7 +3,7 @@ import CourseResourceView, {
   type CourseParams,
 } from "@/components/schedule/course-resource-view";
 
-export const metadata = { title: "Sessionals | Mechowarts" };
+export const metadata = { title: "Sessionals" };
 
 export default async function SessionalsPage({
   searchParams,

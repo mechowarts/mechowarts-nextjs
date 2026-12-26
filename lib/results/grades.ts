@@ -1,4 +1,5 @@
 import { RUET_GRADES } from "@/constants";
+import { codeKey } from "@/lib/schedule/names";
 import { levels } from "@/lib/schedule/topics";
 
 /** The grade a student got in each course of one semester, by course code. */
@@ -10,6 +11,27 @@ export type GradeCourse = {
   credits: number;
   elective: boolean;
 };
+
+/**
+ * Counts each course with the credits it had in the series' own semester, so
+ * a later change of the shared curriculum leaves old results alone. `taken`
+ * has the latest semester first, for a course that was taken twice.
+ */
+export function ownCredits(
+  courses: GradeCourse[],
+  taken: { code: string; credits: string | null }[],
+) {
+  const credits = new Map<string, number>();
+  for (const course of taken) {
+    const key = codeKey(course.code);
+    if (course.credits && !credits.has(key))
+      credits.set(key, Number(course.credits));
+  }
+  return courses.map((course) => ({
+    ...course,
+    credits: credits.get(codeKey(course.code)) ?? course.credits,
+  }));
+}
 
 const points = new Map(RUET_GRADES.map(({ letter, gpa }) => [letter, gpa]));
 export const letters = RUET_GRADES.map(({ letter }) => letter);
@@ -107,7 +129,7 @@ export function results(
  * so its students decide for themselves.
  */
 export function finishedLevels(
-  semesters: { level: string; state: "draft" | "active" | "archived" }[],
+  semesters: { level: string; state: string }[],
   lastExam: string | null,
   today: string,
 ) {
@@ -117,10 +139,5 @@ export function finishedLevels(
     return (
       levels.indexOf(active.level) + (lastExam && lastExam < today ? 1 : 0)
     );
-  return Math.max(
-    ...semesters.map(
-      ({ level, state }) =>
-        levels.indexOf(level) + (state === "archived" ? 1 : 0),
-    ),
-  );
+  return Math.max(...semesters.map(({ level }) => levels.indexOf(level) + 1));
 }

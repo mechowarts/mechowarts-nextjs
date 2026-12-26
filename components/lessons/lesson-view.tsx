@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import PageHeader from "@/components/shared/page-header";
+import { clock } from "@/lib/clock";
 import {
   lessonQuestions,
   loadSteps,
+  paperSeed,
   readyLesson,
   readyReview,
   rollOf,
 } from "@/lib/lessons/data";
-import type { RecordedLesson } from "@/lib/lessons/lessons";
+import { lessonsOf, type RecordedLesson } from "@/lib/lessons/lessons";
 import { dueLessons } from "@/lib/lessons/reviews";
+import { finishedLesson } from "@/lib/lessons/topics";
 import type { ScheduleAccess } from "@/lib/schedule/access";
+import { todayInDhaka } from "@/lib/schedule/dates";
 import KeepOpen from "./keep-open";
 import LessonPlan from "./lesson-plan";
 import LessonReview from "./lesson-review";
@@ -68,7 +72,7 @@ function Top({ lesson, back, backTo, detail }: Props & { detail: string }) {
 }
 
 async function WholeLesson(props: Props) {
-  const { access, lesson } = props;
+  const { access, lesson, back } = props;
   const { test = [], final = [] } = lesson.past ?? {};
   const [steps, questions] = await Promise.all([
     loadSteps(access),
@@ -78,13 +82,20 @@ async function WholeLesson(props: Props) {
   ]);
   const those = (ids: string[]) =>
     questions.filter(({ id }) => ids.includes(id));
+  const all = lessonsOf(lesson.course);
+  const next = all
+    .slice(all.findIndex(({ id }) => id === lesson.id) + 1)
+    .find((one) => !finishedLesson(steps, one));
+  const paper = paperSeed(rollOf(access), lesson.id, todayInDhaka(clock()));
   return (
     <>
       <Top {...props} detail={lesson.asked} />
       <LessonPlan
         key={lesson.id}
-        lesson={readyLesson(lesson)}
+        lesson={readyLesson(lesson, undefined, paper)}
         done={steps.get(lesson.id) ?? []}
+        back={back}
+        next={next && { href: back + "&lesson=" + next.id, title: next.title }}
         past={
           questions.length ? (
             <PastQuestions test={those(test)} final={those(final)} />

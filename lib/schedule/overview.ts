@@ -1,12 +1,11 @@
-import { semesterClasses } from "./attendance";
-import { groupsOverlap } from "./groups";
+import { ownClasses } from "./attendance";
+import { groupOf, groupsOverlap } from "./groups";
 import { calendarFinals, teachingWeekStarts } from "./calendar";
-import { buildWeekEntries } from "./routine";
+import { buildWeekEntries, entryTimes } from "./routine";
 import {
   addDays,
   classTestTimeRange,
   weekStartFor,
-  periodEndTime,
   periodStartTime,
 } from "./dates";
 import { namedTeachers, type ShownTeacher } from "./teachers";
@@ -22,6 +21,8 @@ export type AgendaItem = {
   end: string;
   room: string;
   teachers: ShownTeacher[];
+  /** Its own page, for something that is not in the calendar. */
+  href?: string;
 };
 
 type Assessment = AgendaItem & { date: string };
@@ -44,13 +45,11 @@ export function overview(
   roll: string,
   today: string,
 ) {
-  const group = Number(roll.slice(-3)) <= 30 ? "first" : "second";
+  const group = groupOf(roll);
   const visible = data?.semester.routinePublishedAt
     ? { ...data, classTests: visibleTests(data) }
     : null;
-  const classes = (visible ? semesterClasses(visible) : []).filter((e) =>
-    groupsOverlap(group, e.labGroup),
-  );
+  const classes = visible ? ownClasses(visible, roll) : [];
 
   const course = (id: string) => data?.courses.find((c) => c.id === id);
   const assessments: Assessment[] = (
@@ -130,13 +129,14 @@ export function overview(
   return { group, agenda: agendaFor(today), next, classes };
 
   function routineItem(e: RoutineGridEntry): AgendaItem {
+    const { start, end } = entryTimes(e);
     return {
       id: e.key,
       code: e.courseCode,
       title: e.courseTitle,
       kind: e.labFinal ? "Lab final" : routineKinds[e.kind],
-      time: periodStartTime(e.firstPeriod),
-      end: periodEndTime(e.firstPeriod, e.periodCount),
+      time: start,
+      end,
       room: e.room,
       teachers: namedTeachers(e.teacherName, course(e.courseId)?.teachers),
     };

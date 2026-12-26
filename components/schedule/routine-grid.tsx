@@ -12,7 +12,14 @@ import CourseDetails, {
   type CourseInfo,
 } from "./course-details";
 import { BookOpen, FlaskConical } from "lucide-react";
-import { Fragment, useState, type DragEvent } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+} from "react";
 
 import { PERIOD_SLOTS } from "@/constants";
 import {
@@ -30,7 +37,8 @@ import {
 import type { RoutineGridEntry, ScheduleDayName } from "@/lib/schedule/types";
 import type { Vacation } from "@/lib/schedule/types";
 import type { CalendarView } from "@/lib/schedule/calendar";
-import { labLabels } from "@/lib/schedule/groups";
+import { groupsOverlap, labLabels } from "@/lib/schedule/groups";
+import { entryTimes } from "@/lib/schedule/routine";
 import { cn } from "@/lib/utils";
 import TeacherAvatar from "./teacher-avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -71,6 +79,18 @@ const schoolDays: ScheduleDayName[] = ["Sat", "Sun", "Mon", "Tue", "Wed"];
 function slotRowIndex(period: number) {
   return PERIOD_SLOTS.findIndex((slot) => slot.period === period);
 }
+
+const kindNames = { class: "Class", lab: "Lab", test: "Class test" };
+
+/** "P4", or the time of a test that has its own. */
+const slotLabel = (entry: RoutineGridEntry) =>
+  entry.startTime
+    ? formatTime12(entry.startTime)
+    : "P" +
+      entry.firstPeriod +
+      (entry.periodCount > 1
+        ? "–P" + (entry.firstPeriod + entry.periodCount - 1)
+        : "");
 
 type CalendarExam = {
   id: string;
@@ -116,12 +136,17 @@ export default function RoutineGrid({
   onEdit,
   onVacation,
   onAdd,
+  onRestore,
 }: GridData & {
   onVacation?: (vacation: Vacation, originalStart: string) => void;
-  onEdit?: (entry: RoutineGridEntry) => void;
+  /** `from` is what was pressed, so that the keyboard can go back to it. */
+  onEdit?: (entry: RoutineGridEntry, from?: HTMLElement | null) => void;
   onAdd?: (day: ScheduleDayName, firstPeriod: number) => void;
+  /** Brings back a class that was called off. */
+  onRestore?: (change: string) => void;
 }) {
   const [detail, setDetail] = useState<RoutineGridEntry | null>(null);
+  const from = useRef<HTMLElement>(null);
   const visibleDays: (keyof typeof DAY_OFFSETS)[] = weekends
     ? [...schoolDays, "Thu", "Fri"]
     : schoolDays;
@@ -131,10 +156,12 @@ export default function RoutineGrid({
       : visibleDays;
   const vacation = (date: string) =>
     vacations.find((v) => v.start <= date && date <= v.end);
-  const openEntry = (entry: RoutineGridEntry) =>
-    onEdit && !courseInfo[entry.courseId]?.semesterId
-      ? onEdit(entry)
-      : setDetail(entry);
+  const openEntry = (entry: RoutineGridEntry, pressed: HTMLElement) => {
+    from.current = pressed;
+    if (onEdit && !entry.cancelled && !courseInfo[entry.courseId]?.semesterId)
+      onEdit(entry, pressed);
+    else setDetail(entry);
+  };
 
   type DragItem = RoutineGridEntry | { vacation: Vacation; date: string };
   const [drag, setDrag] = useState<DragItem | null>(null);
@@ -231,6 +258,7 @@ export default function RoutineGrid({
   }
   function entryActions(entry: RoutineGridEntry) {
     const info = courseInfo[entry.courseId];
+    if (entry.cancelled) return null;
     if (entry.kind !== "test")
       return <AttendanceButtons entry={entry} info={info} today={today} />;
     const test = info?.tests?.find((item) => "test:" + item.id === entry.key);
@@ -242,11 +270,15 @@ export default function RoutineGrid({
       <span className="shrink-0 text-sm font-medium">{Number(value)} cr</span>
     ) : null;
   }
-  function teacherLine(entry: RoutineGridEntry) {
+  /** Whole names where there is room for them, else as much as fits. */
+  function teacherLine(entry: RoutineGridEntry, roomy: boolean) {
     return (
       <span
         title={entry.teacherName}
-        className="flex min-w-0 items-center gap-1 font-semibold"
+        className={cn(
+          "flex min-w-0 gap-1 font-semibold",
+          roomy ? "flex-col" : "items-center",
+        )}
       >
         {entry.teacherName.split(" / ").map((name, index) => (
           <span key={index} className="flex min-w-0 items-center gap-1">
@@ -255,7 +287,9 @@ export default function RoutineGrid({
               name={name}
               photo={courseInfo[entry.courseId]?.photos[name]}
             />
-            <span className="truncate">{name}</span>
+            <span className={roomy ? "min-w-0 wrap-anywhere" : "truncate"}>
+              {name}
+            </span>
           </span>
         ))}
       </span>
@@ -268,7 +302,7 @@ export default function RoutineGrid({
         (b) =>
           a.day === b.day &&
           b.labGroup &&
-          b.labGroup !== a.labGroup &&
+          !groupsOverlap(a.labGroup, b.labGroup) &&
           periodRangesOverlap(
             a.firstPeriod,
             a.periodCount,
@@ -277,11 +311,8 @@ export default function RoutineGrid({
           ),
       ),
     );
-  const columns = DAYS.map((day) =>
-    parallel.some((e) => e.day === day)
-      ? "repeat(2,minmax(158px,1fr))"
-      : "repeat(2,minmax(84px,1fr))",
-  );
+  // Every day is as wide as the others, also one with two labs at once.
+  const dayWidth = parallel.length ? 200 : 168;
   const attendanceCorner = (
     <BulkAttendance
       entries={entries.filter((entry) => DAYS.includes(entry.day))}
@@ -297,14 +328,133 @@ export default function RoutineGrid({
   const hasExams = DAYS.some((day) =>
     exams.some((exam) => exam.date === addDays(weekStart, DAY_OFFSETS[day])),
   );
-  const firstRow = hasExams ? 3 : 2;
+  // In the lunch break, after P9: tests that no period can hold.
+  const between = entries.filter(
+    (entry) => !entry.firstPeriod && DAYS.includes(entry.day),
+  );
+  const hasTop = hasExams || between.length > 0;
+  const firstRow = hasTop ? 3 : 2;
   const rowTemplate = [
-    "40px",
-    ...(hasExams ? ["auto"] : []),
+    "minmax(40px,auto)",
+    ...(hasTop ? ["auto"] : []),
     ...PERIOD_SLOTS.map((slot) =>
       slot.period < 0 ? "48px" : "minmax(96px,1fr)",
     ),
   ].join(" ");
+  /** One box of the grid. `place` is where it goes, unless it has no period. */
+  function renderEntry(entry: RoutineGridEntry, place?: CSSProperties) {
+    const { cancelled } = entry;
+    const half = parallel.includes(entry);
+    const roomy = half || entry.periodCount > 1 || view === "day";
+    const KindIcon = entry.kind === "lab" ? FlaskConical : BookOpen;
+    const { start, end } = entryTimes(entry);
+    return (
+      <div
+        key={entry.key}
+        style={place}
+        {...(cancelled || !entry.firstPeriod ? {} : draggable(entry))}
+        className={cn(
+          drag && "pointer-events-none",
+          "group relative flex min-h-0 flex-col overflow-hidden border-l-4 px-2 py-1 text-sm",
+          cancelled
+            ? "border-line bg-card text-muted-foreground"
+            : entry.labFinal || entry.kind === "test"
+              ? "text-foreground border-warning bg-warning-surface"
+              : entry.kind === "class"
+                ? "border-primary bg-secondary text-secondary-foreground"
+                : "border-accent-foreground/60 bg-accent text-accent-foreground",
+        )}
+      >
+        <button
+          type="button"
+          aria-label={
+            (onEdit && !cancelled ? "Edit " + entry.kind + " " : "View ") +
+            entry.courseCode +
+            " " +
+            entry.day +
+            " " +
+            (entry.startTime ? slotLabel(entry) : "P" + entry.firstPeriod) +
+            (cancelled ? ", cancelled" : "")
+          }
+          className="hover:ring-primary/40 focus-visible:ring-primary absolute inset-0 z-10 cursor-pointer outline-none ring-inset group-[[draggable=true]]:cursor-grab hover:ring-1 focus-visible:ring-2"
+          onClick={(e) => openEntry(entry, e.currentTarget)}
+          onContextMenu={
+            onEdit
+              ? (e) => {
+                  e.preventDefault();
+                  openEntry(entry, e.currentTarget);
+                }
+              : undefined
+          }
+        />
+        {/* Above the lines between periods, so that none runs through a word. */}
+        <div className="pointer-events-none relative z-[17] flex min-w-0 flex-col gap-0.5 bg-inherit">
+          <div className="flex items-start justify-between gap-1">
+            <span className="flex min-w-0 items-baseline gap-1 font-semibold">
+              <span className={cn("truncate", cancelled && "line-through")}>
+                {entry.courseCode}
+              </span>
+              {!half && !cancelled && creditLabel(entry)}
+            </span>
+            {entry.kind === "test" ? (
+              <strong
+                title="Class test"
+                aria-label="Class test"
+                className="bg-ink text-sheet shrink-0 rounded-xs px-1 text-sm"
+              >
+                CT
+              </strong>
+            ) : (
+              <KindIcon
+                className={cn("size-3.5 shrink-0", half && "mt-1")}
+                aria-label={kindNames[entry.kind]}
+                role="img"
+              />
+            )}
+          </div>
+          {cancelled && <strong>Cancelled</strong>}
+          <p
+            title={entry.courseTitle}
+            className={cn(
+              "font-medium",
+              roomy ? "line-clamp-3 wrap-anywhere hyphens-auto" : "truncate",
+              cancelled ? "line-through" : "text-foreground",
+            )}
+          >
+            {entry.courseTitle}
+          </p>
+          {entry.labFinal && (
+            <strong className="text-warning">Lab final</strong>
+          )}
+          {entry.startTime && (
+            <p className="font-semibold tabular-nums">
+              {formatTimeRange(start, end)}
+            </p>
+          )}
+          {!cancelled && teacherLine(entry, roomy)}
+          {entry.labGroup && (
+            <p className="font-medium">{labLabels[entry.labGroup]}</p>
+          )}
+          {!cancelled && (
+            <div className="flex items-center justify-between gap-1">
+              <p className="text-foreground/80 truncate">
+                {entry.room || "Room not set"}
+              </p>
+              {entryActions(entry)}
+            </div>
+          )}
+          {entry.kind === "test" && entry.topics ? (
+            <p className="text-muted-foreground line-clamp-2">{entry.topics}</p>
+          ) : null}
+          {entry.source === "calendar" ? (
+            <span className="font-semibold opacity-80">
+              Changed for this week
+            </span>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="bg-card h-full">
       {weeks.length ? (
@@ -370,31 +520,41 @@ export default function RoutineGrid({
                           className="flex flex-wrap items-center justify-end gap-0.5"
                         >
                           <button
-                            {...draggable(item)}
+                            {...(item.cancelled ? {} : draggable(item))}
                             className={cn(
-                              "min-w-16 flex-1 rounded-sm px-1 py-0.5 text-left text-sm hover:underline [&[draggable=true]]:cursor-grab",
-                              item.labFinal
-                                ? "bg-warning-surface font-semibold"
-                                : item.kind === "test"
+                              "min-w-16 flex-1 rounded-sm px-1 py-0.5 text-left text-sm hover:underline max-lg:min-h-11 [&[draggable=true]]:cursor-grab",
+                              item.cancelled
+                                ? "text-muted-foreground"
+                                : item.labFinal || item.kind === "test"
                                   ? "bg-warning-surface font-semibold"
                                   : item.kind === "lab"
                                     ? "bg-accent"
                                     : "bg-secondary",
                             )}
-                            onClick={() => openEntry(item)}
+                            onClick={(e) => openEntry(item, e.currentTarget)}
                             onContextMenu={
                               onEdit
                                 ? (e) => {
                                     e.preventDefault();
-                                    openEntry(item);
+                                    openEntry(item, e.currentTarget);
                                   }
                                 : undefined
                             }
                           >
-                            P{item.firstPeriod}{" "}
+                            {item.startTime
+                              ? slotLabel(item)
+                              : "P" + item.firstPeriod}{" "}
                             {item.kind === "test" ? "Class test · " : ""}
                             {item.labFinal && "Lab final · "}
-                            {item.courseCode} {creditLabel(item)}
+                            {item.cancelled ? (
+                              <>
+                                Cancelled · <s>{item.courseCode}</s>
+                              </>
+                            ) : (
+                              <>
+                                {item.courseCode} {creditLabel(item)}
+                              </>
+                            )}
                           </button>
                           {entryActions(item)}
                         </div>
@@ -414,19 +574,18 @@ export default function RoutineGrid({
       ) : (
         <ScrollArea horizontal className="calendar-scroll h-full">
           <div
-            className={cn(
-              "grid min-h-full text-sm",
-              view !== "day" && "min-w-[928px]",
-            )}
+            className="grid min-h-full text-sm"
             style={{
-              gridTemplateColumns: "104px " + columns.join(" "),
+              minWidth:
+                view === "day" ? undefined : 104 + DAYS.length * dayWidth,
+              gridTemplateColumns: `104px repeat(${DAYS.length * 2},minmax(0,1fr))`,
               gridTemplateRows: rowTemplate,
             }}
           >
             <div
               ref={measureCorner}
               data-calendar-corner=""
-              className="bg-card border-border text-muted-foreground sticky top-0 left-0 z-30 flex items-center border-r border-b px-2 py-2 text-sm font-semibold"
+              className="bg-card border-border text-muted-foreground sticky top-0 left-0 z-30 flex items-center border-r border-b px-2 text-sm font-semibold"
             >
               {attendanceCorner}
             </div>
@@ -463,10 +622,10 @@ export default function RoutineGrid({
               );
             })}
 
-            {hasExams && (
+            {hasTop && (
               <>
                 <div className="bg-card sticky left-0 z-20 border-r border-b p-2 text-sm font-semibold">
-                  Exams
+                  {hasExams ? "Exams" : "Tests"}
                 </div>
                 {DAYS.map((day) => (
                   <div
@@ -475,6 +634,9 @@ export default function RoutineGrid({
                     style={{ gridColumn: "span 2" }}
                   >
                     {examsOn(addDays(weekStart, DAY_OFFSETS[day]))}
+                    {between
+                      .filter((entry) => entry.day === day)
+                      .map((entry) => renderEntry(entry))}
                   </div>
                 ))}
               </>
@@ -551,112 +713,14 @@ export default function RoutineGrid({
 
             {entries.map((entry) => {
               const slotIndex = slotRowIndex(entry.firstPeriod);
-              if (slotIndex < 0) return null;
               const dayIndex = DAYS.indexOf(entry.day);
-              if (dayIndex < 0) return null;
-              const KindIcon = entry.kind === "lab" ? FlaskConical : BookOpen;
-              const kindLabel =
-                entry.kind === "lab"
-                  ? "Lab"
-                  : entry.kind === "test"
-                    ? "Class test"
-                    : "Class";
-              const edit = () => openEntry(entry);
-              const style = {
+              if (slotIndex < 0 || dayIndex < 0) return null;
+              return renderEntry(entry, {
                 gridColumn: parallel.includes(entry)
                   ? dayIndex * 2 + (entry.labGroup === "second" ? 3 : 2)
                   : dayIndex * 2 + 2 + " / span 2",
                 gridRow: `${slotIndex + firstRow} / span ${entry.periodCount}`,
-              };
-              return (
-                <div
-                  key={entry.key}
-                  style={style}
-                  {...draggable(entry)}
-                  className={cn(
-                    drag && "pointer-events-none",
-                    "group relative z-[15] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l-4 px-2 py-1 text-sm",
-                    entry.labFinal
-                      ? "text-foreground border-warning bg-warning-surface"
-                      : entry.kind === "class"
-                        ? "border-primary bg-secondary text-secondary-foreground"
-                        : entry.kind === "lab"
-                          ? "border-accent-foreground/60 bg-accent text-accent-foreground"
-                          : "border-warning bg-warning-surface text-foreground",
-                  )}
-                >
-                  <button
-                    type="button"
-                    aria-label={
-                      (onEdit ? "Edit " + entry.kind + " " : "View ") +
-                      entry.courseCode +
-                      " " +
-                      entry.day +
-                      " P" +
-                      entry.firstPeriod
-                    }
-                    className="hover:bg-foreground/5 focus-visible:ring-primary absolute inset-0 z-10 cursor-pointer group-[[draggable=true]]:cursor-grab focus-visible:ring-2 focus-visible:ring-inset"
-                    onClick={edit}
-                    onContextMenu={
-                      onEdit
-                        ? (e) => {
-                            e.preventDefault();
-                            edit();
-                          }
-                        : undefined
-                    }
-                  />
-                  <div className="flex items-start justify-between gap-1">
-                    <span className="flex min-w-0 items-baseline gap-1 font-semibold">
-                      <span className="truncate">{entry.courseCode}</span>
-                      {creditLabel(entry)}
-                    </span>
-                    {entry.kind === "test" ? (
-                      <strong
-                        title="Class test"
-                        aria-label="Class test"
-                        className="bg-ink text-sheet shrink-0 rounded-xs px-1 text-sm"
-                      >
-                        CT
-                      </strong>
-                    ) : (
-                      <KindIcon
-                        className="size-3.5 shrink-0"
-                        aria-label={kindLabel}
-                        role="img"
-                      />
-                    )}
-                  </div>
-                  <p className="text-foreground flex min-w-0 items-center gap-1 font-medium">
-                    <span className="truncate" title={entry.courseTitle}>
-                      {entry.courseTitle}
-                    </span>
-                  </p>
-                  {entry.labFinal && (
-                    <strong className="text-warning">Lab final</strong>
-                  )}
-                  {teacherLine(entry)}
-                  {entry.labGroup && (
-                    <p className="font-medium">{labLabels[entry.labGroup]}</p>
-                  )}
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="text-foreground/80 truncate">
-                      {entry.room || "Room not set"}
-                    </p>
-                    {entryActions(entry)}
-                  </div>
-                  {entry.kind === "test" && entry.topics ? (
-                    <p className="text-muted-foreground line-clamp-2">
-                      {entry.topics}
-                    </p>
-                  ) : null}
-                  {entry.source === "calendar" ? (
-                    <span className="text-sm font-semibold opacity-80">
-                      Changed for this week
-                    </span>
-                  ) : null}
-                </div>
-              );
+              });
             })}
           </div>
         </ScrollArea>
@@ -668,7 +732,13 @@ export default function RoutineGrid({
             if (!v) setDetail(null);
           }}
         >
-          <DialogContent className="gap-4 sm:max-w-lg">
+          <DialogContent
+            className="gap-4 sm:max-w-lg"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              from.current?.focus();
+            }}
+          >
             <div className="space-y-1 pr-9">
               <div className="text-muted-foreground flex items-center gap-2 text-sm">
                 {detail.labFinal && "Lab final · "}
@@ -676,22 +746,39 @@ export default function RoutineGrid({
               </div>
               <DialogTitle>{detail.courseTitle}</DialogTitle>
               <DialogDescription>
-                {detail.kind === "test"
-                  ? "Class test"
-                  : detail.kind === "lab"
-                    ? "Lab"
-                    : "Class"}{" "}
-                · {detail.day}, {formatShortDate(detail.date)} · P
-                {detail.firstPeriod}
-                {detail.periodCount > 1 &&
-                  "–P" + (detail.firstPeriod + detail.periodCount - 1)}
-                {" · "}
-                {detail.room || "Room not set"}
-                {detail.labGroup && " · " + labLabels[detail.labGroup]}
+                {[
+                  kindNames[detail.kind],
+                  detail.day + ", " + formatShortDate(detail.date),
+                  detail.startTime && detail.endTime
+                    ? formatTimeRange(detail.startTime, detail.endTime)
+                    : slotLabel(detail),
+                  detail.room || "Room not set",
+                  detail.labGroup && labLabels[detail.labGroup],
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </DialogDescription>
             </div>
+            {detail.cancelled && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-base">
+                  This class was cancelled. It does not count for attendance.
+                </p>
+                {onRestore && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      onRestore(detail.cancelled!);
+                      setDetail(null);
+                    }}
+                  >
+                    Bring it back
+                  </Button>
+                )}
+              </div>
+            )}
             <div className="min-w-0 space-y-1 text-sm">
-              {teacherLine(detail)}
+              {teacherLine(detail, true)}
               {detail.topics && <p className="break-words">{detail.topics}</p>}
             </div>
             {today && courseInfo[detail.courseId] && (
@@ -700,10 +787,10 @@ export default function RoutineGrid({
                 info={courseInfo[detail.courseId]}
                 today={today}
                 onEdit={
-                  onEdit
+                  onEdit && !detail.cancelled
                     ? () => {
                         setDetail(null);
-                        onEdit(detail);
+                        onEdit(detail, from.current);
                       }
                     : undefined
                 }

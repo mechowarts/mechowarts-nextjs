@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
@@ -35,11 +36,17 @@ export default function LessonPlan({
   lesson: fresh,
   done: before,
   past,
+  back,
+  next: nextLesson,
 }: {
   lesson: ReadyLesson;
   done: Step[];
   /** Questions of real papers, when there are any. */
   past?: ReactNode;
+  /** The page of the course. */
+  back: string;
+  /** The next lesson of the course that is not finished. */
+  next?: { href: string; title: string };
 }) {
   // Saving a step loads the page again. The questions on it have to stay.
   const [lesson] = useState(fresh);
@@ -58,8 +65,23 @@ export default function LessonPlan({
       plan.find((place) => !before.includes(place as Step)) ??
       (past ? "past" : "watch"),
   );
-  /** What was just finished, and what it paid. */
-  const [news, setNews] = useState<{ step: Step; xp: number }>();
+  /** What was just finished, what it paid, and the topics it completed. */
+  const [news, setNews] = useState<{
+    step: Step;
+    xp: number;
+    learned: string[];
+  }>();
+  const result = useRef<HTMLDivElement>(null);
+  // It appears below the lesson, which fills a laptop screen.
+  useEffect(() => {
+    if (news)
+      result.current?.scrollIntoView?.({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "nearest",
+      });
+  }, [news]);
   /** What the server did not get, so that nobody has to do it twice. */
   const [unsaved, setUnsaved] = useState<() => void>();
   const action = useScheduleAction();
@@ -73,7 +95,11 @@ export default function LessonPlan({
       (result) => {
         setUnsaved(undefined);
         setDone((now) => [...new Set([...now, step])]);
-        setNews({ step, xp: result?.xp ?? 0 });
+        setNews({
+          step,
+          xp: result?.xp ?? 0,
+          learned: result?.learned ?? [],
+        });
       },
     );
   };
@@ -159,7 +185,11 @@ export default function LessonPlan({
         lesson.viva.length ? (
           <Viva questions={lesson.viva} onFinish={() => finish("write")} />
         ) : own ? (
-          <WriteAnswer finished={finished} onFinish={() => finish("write")} />
+          <WriteAnswer
+            seed={lesson.paper}
+            finished={finished}
+            onFinish={() => finish("write")}
+          />
         ) : (
           <Written
             questions={lesson.written}
@@ -185,25 +215,48 @@ export default function LessonPlan({
           )}
         </div>
       )}
-      {finished && (
+      {(finished || at === "past") && (
         <div
-          role="status"
-          className="border-line flex flex-wrap items-center justify-between gap-4 border-t pt-4"
+          ref={result}
+          className="border-line flex scroll-mb-24 flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t pt-4 lg:scroll-mb-8"
         >
-          <p className="text-base">
-            {news.xp
-              ? `Finished. You earned ${news.xp} XP.`
-              : "Finished again. This step has already paid its XP."}
+          <p role="status" className="text-base">
+            {finished
+              ? (news.xp
+                  ? `Finished. You earned ${news.xp} XP.`
+                  : "Finished again. This step has already paid its XP.") +
+                nowLearned(news.learned)
+              : nextLesson && "Next lesson: " + nextLesson.title}
           </p>
-          {next && (
+          {next ? (
             <Button onClick={() => open(next)}>
               Next: {names[next].toLowerCase()} <ArrowRight aria-hidden />
             </Button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link href={back} className="section-link text-base">
+                Back to the course
+              </Link>
+              {nextLesson && (
+                <Button asChild>
+                  <Link href={nextLesson.href}>
+                    Next lesson <ArrowRight aria-hidden />
+                  </Link>
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}
     </div>
   );
+}
+
+function nowLearned(topics: string[]) {
+  if (!topics.length) return "";
+  return topics.length > 2
+    ? ` ${topics.length} topics are ticked as learned in your syllabus.`
+    : ` ${topics.join(" and ")} ${topics.length > 1 ? "are" : "is"} ticked as learned in your syllabus.`;
 }
 
 /** Something to play with, if the lesson has it, and then the questions. */

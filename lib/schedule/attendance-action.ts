@@ -5,8 +5,7 @@ import { z } from "zod";
 import { getScheduleDb } from "@/db";
 import { attendance } from "@/db/schema";
 import { getScheduleAccess } from "./access";
-import { occurrenceId, semesterClasses } from "./attendance";
-import { todayInDhaka } from "./dates";
+import { occurrenceId, ownClasses, startedBy } from "./attendance";
 import { getSemesterOptions, loadSemesterData } from "./queries";
 import type { ActionResult } from "./types";
 
@@ -49,15 +48,14 @@ export async function recordAttendanceBatch(
   if (!semester)
     return { ok: false, error: "This semester is not open for attendance." };
   const data = await loadSemesterData(semester, null, true);
-  const today = todayInDhaka();
   // Default present: attendance only records an explicit absence (present=false).
   // Clearing an absence reverts to present (present=null).
   // Present (true) must never be written as a row.
   if (present === true)
     return { ok: false, error: "Cannot mark a class present." };
   const available = new Map(
-    semesterClasses(data)
-      .filter((entry) => entry.date <= today)
+    ownClasses(data, access.studentId)
+      .filter((entry) => startedBy(entry))
       .map((entry) => [occurrenceId(entry), entry.courseId]),
   );
   const occurrences = classes.map((item) => item.occurrence);

@@ -14,7 +14,7 @@ import ProgressTrack from "@/components/shared/progress-track";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Focus stats" };
+export const metadata = { title: "Stats" };
 export default async function FocusStatsPage() {
   await requireStudent();
   const access = await getScheduleAccess();

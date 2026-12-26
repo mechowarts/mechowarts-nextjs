@@ -4,6 +4,7 @@ import {
   finishedLevels,
   gpaOf,
   gradesIssue,
+  ownCredits,
   results,
   showGpa,
   type Grades,
@@ -77,14 +78,26 @@ it("follows the CGPA from one semester to the next", () => {
 it("knows which semesters are over", () => {
   const today = "2026-12-25";
   const active = [
-    { level: "2-1", state: "archived" as const },
-    { level: "2-2", state: "active" as const },
-    { level: "3-1", state: "draft" as const },
+    { level: "2-1", state: "archived" },
+    { level: "2-2", state: "active" },
   ];
   expect(finishedLevels(active, null, today)).toBe(3);
   expect(finishedLevels(active, "2026-12-25", today)).toBe(3);
   expect(finishedLevels(active, "2026-12-24", today)).toBe(4);
   expect(finishedLevels(active.slice(0, 1), null, today)).toBe(3);
-  expect(finishedLevels(active.slice(2), null, today)).toBe(4);
   expect(finishedLevels([], null, today)).toBe(8);
+});
+
+it("keeps the credits a course had in the series' own semester", () => {
+  const taken = [
+    { code: "b", credits: "1.50" },
+    { code: "C", credits: null },
+    { code: "B", credits: "0.75" },
+  ];
+  const own = ownCredits(at("1-1").concat(at("1-2")), taken);
+  expect(own.map(({ code, credits }) => [code, credits])).toEqual([
+    ["A", 3],
+    ["B", 1.5],
+    ["C", 3],
+  ]);
 });

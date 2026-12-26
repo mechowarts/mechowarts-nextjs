@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { choose } from "@/test/choose";
@@ -10,6 +16,8 @@ import {
   saveLectureSlideAction,
   setSlideCoverageAction,
   setStudyProgressAction,
+  setTopicStudyAction,
+  swapSlidesAction,
   updateCourseAction,
 } from "@/lib/schedule/actions";
 import CourseSyllabus from "./course-syllabus";
@@ -23,6 +31,8 @@ vi.mock("@/lib/schedule/actions", () => ({
   saveLectureSlideAction: vi.fn().mockResolvedValue({ ok: true }),
   setSlideCoverageAction: vi.fn().mockResolvedValue({ ok: true }),
   setStudyProgressAction: vi.fn().mockResolvedValue({ ok: true }),
+  setTopicStudyAction: vi.fn().mockResolvedValue({ ok: true }),
+  swapSlidesAction: vi.fn().mockResolvedValue({ ok: true }),
   updateCourseAction: vi.fn().mockResolvedValue({ ok: true }),
 }));
 afterEach(cleanup);
@@ -38,7 +48,6 @@ const editor = {
   courseId: "course",
   seriesCode: "24",
   semesterId: "semester",
-  expectedVersion: 3,
 };
 const course = {
   title: "Instrumentation",
@@ -81,8 +90,9 @@ it("groups by teacher, opens one chapter at a time and lists each matching slide
     screen.getByRole("heading", { level: 3, name: /Dr. Rahman/ }),
   ).toBeTruthy();
   expect(screen.queryByText(slide.title)).toBeNull();
-  // Only the teacher of a chapter lists it.
-  expect(screen.getAllByRole("button", { name: /Robotics/ })).toHaveLength(1);
+  // Nothing to open where there are no slides.
+  expect(screen.queryByRole("heading", { name: /Dr. Ahmed/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Robotics/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: /Sensors/ }));
   expect(screen.getAllByText(slide.title)).toHaveLength(1);
   const topics = within(
@@ -104,8 +114,55 @@ it("groups by teacher, opens one chapter at a time and lists each matching slide
   expect(screen.queryByRole("button", { name: /Edit/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: /Control/ }));
   expect(screen.getAllByText(slide.title)).toHaveLength(2);
-  await user.click(screen.getByRole("button", { name: /Robotics/ }));
-  expect(screen.getByText("No resources for this chapter yet.")).toBeTruthy();
+});
+
+it("opens the chapter of a slide that was just saved and moves slides in it", async () => {
+  const user = userEvent.setup();
+  vi.mocked(saveLectureSlideAction).mockResolvedValueOnce({
+    ok: true,
+    data: { id: "second" },
+  });
+  const props = { teachers, topics: chapters, editor };
+  const first = { ...slide, topicKeys: ["angle"] };
+  const { rerender } = render(<LectureSlides {...props} slides={[first]} />);
+  await user.click(screen.getByRole("button", { name: "Add slide" }));
+  await user.type(screen.getByLabelText("Title"), "Week 2");
+  await user.type(
+    screen.getByLabelText("Google Drive link"),
+    "drive.google.com/file/d/xyz789/view",
+  );
+  await user.click(screen.getByRole("button", { name: "Save slide" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const second = { ...first, id: "second", title: "Week 2", sortOrder: 1 };
+  rerender(<LectureSlides {...props} slides={[first, second]} />);
+  expect(screen.getByText("Week 2")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "More for Week 2" }));
+  expect(screen.queryByRole("button", { name: "Move down" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move up" }));
+  expect(swapSlidesAction).toHaveBeenCalledWith({
+    ...editor,
+    slides: ["second", "slide"],
+  });
+});
+
+it("sends the newest version of a slide with what was typed", async () => {
+  const user = userEvent.setup();
+  const props = { teachers, topics: chapters, editor };
+  const { rerender } = render(<LectureSlides {...props} slides={[slide]} />);
+  await user.click(screen.getByRole("button", { name: /Sensors/ }));
+  await user.click(screen.getByRole("button", { name: "Edit " + slide.title }));
+  await user.type(screen.getByLabelText("Title"), " again");
+  rerender(
+    <LectureSlides
+      {...props}
+      slides={[{ ...slide, title: "Changed", version: 2 }]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Save slide" }));
+  expect(saveLectureSlideAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({ version: 2, title: slide.title + " again" }),
+  );
 });
 
 it("keeps untagged and outdated slides accessible for editing", async () => {
@@ -152,6 +209,48 @@ it("keeps the topic list out of the course page until the syllabus opens", async
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("lets a student tick a topic, and takes the tick back when saving fails", async () => {
+  const user = userEvent.setup();
+  const syllabus = (study: Map<string, "Learned">) => (
+    <CourseSyllabus
+      code={course.code}
+      syllabus={course.syllabus}
+      chapters={chapters}
+      progress={[{ topicKey: "angle", teacherId: null, status: "Taught" }]}
+      teachers={teachers}
+      study={study}
+      tick="course"
+      topic="angle"
+    />
+  );
+  const { rerender } = render(syllabus(new Map()));
+  // A link to a topic opens its chapter and starts at its mark.
+  const mark = screen.getByRole("button", {
+    name: "I know Angular displacement",
+  });
+  expect(document.activeElement).toBe(mark);
+  expect(screen.getByText("Taught in class")).toBeTruthy();
+  const pressed = () => mark.getAttribute("aria-pressed");
+  await user.click(mark);
+  expect(pressed()).toBe("true");
+  expect(screen.getByText(/1 of 1 learned/)).toBeTruthy();
+  expect(setTopicStudyAction).toHaveBeenLastCalledWith({
+    courseId: "course",
+    topicKey: "angle",
+    status: "Learned",
+  });
+  rerender(syllabus(new Map([["angle", "Learned"]])));
+  vi.mocked(setTopicStudyAction).mockResolvedValueOnce({
+    ok: false,
+    error: "No.",
+  });
+  await user.click(mark);
+  expect(setTopicStudyAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({ status: null }),
+  );
+  expect(pressed()).toBe("true");
+});
+
 it("uses original chapter text with independent class and personal markers", async () => {
   const user = userEvent.setup();
   const syllabus =
@@ -192,7 +291,9 @@ it("saves partial coverage or marks the full slide taught", async () => {
     ["speed", "Speed"],
   ]);
   const props = { editor, labels, canStudy: false };
-  const view = render(<SlideProgress {...props} slide={slide} />);
+  const view = render(
+    <SlideProgress {...props} taught={new Set()} slide={slide} />,
+  );
   await user.click(
     screen.getByRole("button", { name: /Class progress.*Planned/ }),
   );
@@ -206,10 +307,7 @@ it("saves partial coverage or marks the full slide taught", async () => {
     taughtWithoutTopics: false,
   });
   view.rerender(
-    <SlideProgress
-      {...props}
-      slide={{ ...slide, taughtTopicKeys: ["angle"] }}
-    />,
+    <SlideProgress {...props} taught={new Set(["angle"])} slide={slide} />,
   );
   await user.click(
     screen.getByRole("button", { name: /Class progress.*In progress/ }),
@@ -224,7 +322,8 @@ it("saves partial coverage or marks the full slide taught", async () => {
   view.rerender(
     <SlideProgress
       {...props}
-      slide={{ ...slide, taughtTopicKeys: ["angle", "speed"] }}
+      taught={new Set(["angle", "speed"])}
+      slide={slide}
     />,
   );
   expect(
@@ -242,6 +341,7 @@ it("saves a private study update without offering class editing", async () => {
         canStudy
         slide={{ ...slide, studyStatus: null }}
         labels={new Map()}
+        taught={new Set()}
       />,
     );
     expect(screen.queryByRole("button", { name: /Class progress/ })).toBeNull();
@@ -268,7 +368,7 @@ it("isolates course and shared curriculum editing and discards cancelled changes
     <>
       <CurriculumEditor
         course={course}
-        semester={{ ...editor, type: "theory" }}
+        semester={{ ...editor, expectedVersion: 3, type: "theory" }}
       />
       <CurriculumEditor course={course} />
     </>,
@@ -397,7 +497,11 @@ it("validates the first slide inside its dialog and saves the selected topic", a
   const link = modal.getByLabelText("Google Drive link");
   await user.type(link, "invalid");
   await user.click(save);
-  expect(modal.getByText(/Enter a valid Google Drive/)).toBeTruthy();
+  expect(modal.getByText(/not the link of a file/)).toBeTruthy();
+  await user.clear(link);
+  await user.type(link, "https://drive.google.com/drive/folders/abc123");
+  await user.click(save);
+  expect(modal.getByText(/This is a folder/)).toBeTruthy();
   await user.clear(link);
   const driveUrl = "https://drive.google.com/file/d/abc123/view";
   await user.type(link, driveUrl);

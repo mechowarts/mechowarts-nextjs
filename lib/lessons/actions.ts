@@ -4,6 +4,7 @@ import { getScheduleDb } from "@/db";
 import { lessonSteps } from "@/db/schema";
 import { ActionError, runAction } from "@/lib/schedule/run-action";
 import { allRight, bothRight } from "./check";
+import { learnTopics } from "./learned";
 import { lessons, STEP_XP, STEPS } from "./lessons";
 import { saveReview } from "./reviews";
 
@@ -56,7 +57,11 @@ export async function finishStep(values: z.input<typeof input>) {
       })
       .onConflictDoNothing()
       .returning({ step: lessonSteps.step });
-    return { xp: added.length ? STEP_XP[step] : 0 };
+    return {
+      xp: added.length ? STEP_XP[step] : 0,
+      /** Topics that this step finished. */
+      learned: await learnTopics(access, lesson),
+    };
   });
 }
 

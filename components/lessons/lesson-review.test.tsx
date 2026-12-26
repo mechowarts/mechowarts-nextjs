@@ -158,7 +158,7 @@ it("saves the same answers again after a problem", async () => {
   press("Next");
   answer(asked());
   await act(async () => press("Finish"));
-  expect(screen.getByRole("alert").textContent).toContain("Could not save");
+  expect(screen.getByRole("alert").textContent).toMatch(/could not reach/);
   expect(screen.getByText("Both questions are right.")).toBeTruthy();
   await act(async () => press("Save it again"));
   expect(finishReview.mock.calls[1]).toEqual(finishReview.mock.calls[0]);

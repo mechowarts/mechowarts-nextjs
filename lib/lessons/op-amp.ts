@@ -3,6 +3,8 @@
  * minus input, each through its own resistor. A plus term goes to the plus
  * input, straight or through a divider. Resistors are in kΩ.
  */
+import type { Rand } from "./types";
+
 export type OpAmp = {
   feedback: number;
   /** From each minus term to the minus input. */
@@ -122,8 +124,7 @@ export type Drill = {
  * New numbers each time, because teachers change them too. Every resistor is
  * a whole number of kΩ, so it can be done without a calculator.
  */
-export function newDrill(random: () => number = Math.random): Drill {
-  const pick = <T>(from: T[]) => from[Math.floor(random() * from.length)];
+export function newDrill({ of: pick }: Rand): Drill {
   const feedback = 60;
   const first = pick([1, 2, 3, 4, 5, 6]);
   const second = pick([1, 2, 3, 4, 5, 6].filter((term) => term !== first));

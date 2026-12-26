@@ -10,12 +10,7 @@ import {
 } from "@/lib/schedule/attendance";
 import { ChevronDown } from "lucide-react";
 import { formatDateLabel } from "@/lib/schedule/dates";
-import { groupsOverlap } from "@/lib/schedule/groups";
-import type {
-  LabGroup,
-  PrivateMark,
-  RoutineGridEntry,
-} from "@/lib/schedule/types";
+import type { PrivateMark, RoutineGridEntry } from "@/lib/schedule/types";
 import {
   Popover,
   PopoverContent,
@@ -29,10 +24,13 @@ export type CourseInfo = {
   photos: Record<string, string | undefined>;
   semesterId?: string;
   periods?: string[];
-  sessions?: (Session & { group?: LabGroup | null })[];
+  /** The classes of the student's own half. */
+  sessions?: Session[];
   tests?: {
     id: string;
     slot: number;
+    /** Only in a course with more than one, because each has their own CT 1. */
+    teacher?: string;
     date: string | null;
     week: number | null;
     topics: string | null;
@@ -41,6 +39,9 @@ export type CourseInfo = {
     canMark: boolean;
   }[];
 };
+
+const testName = ({ slot, teacher }: { slot: number; teacher?: string }) =>
+  "CT " + slot + (teacher ? ", " + teacher : "");
 
 export function CalendarMarks({
   test,
@@ -65,8 +66,8 @@ export function CalendarMarks({
         <Button
           size="xs"
           variant="secondary"
-          className="relative z-10 px-2"
-          aria-label={(score ? "Edit" : "Add") + " marks for CT " + test.slot}
+          className="pointer-events-auto relative px-2"
+          aria-label={(score ? "Edit" : "Add") + " marks for " + testName(test)}
         >
           {score ?? "Add marks"}
         </Button>
@@ -76,7 +77,7 @@ export function CalendarMarks({
         align="end"
       >
         <h3 className="text-sm font-semibold">
-          CT {test.slot} · Private marks
+          {testName(test)} · Private marks
         </h3>
         <ResultEntry
           kind="test"
@@ -101,10 +102,7 @@ export default function CourseDetails({
   onEdit?: () => void;
 }) {
   const [goal, setGoal] = useState("90");
-  const sessions =
-    info.sessions?.filter((session) =>
-      groupsOverlap(entry.labGroup, session.group),
-    ) ?? [];
+  const sessions = info.sessions ?? [];
   const current = sessions.find(
     (session) => session.id === occurrenceId(entry),
   );
@@ -232,7 +230,7 @@ export default function CourseDetails({
                 <div className="py-3 text-sm" key={test.id}>
                   <div className="flex flex-wrap justify-between gap-1 font-medium">
                     <span>
-                      CT {test.slot} ·{" "}
+                      {testName(test)} ·{" "}
                       {past
                         ? "Past"
                         : test.date === today
