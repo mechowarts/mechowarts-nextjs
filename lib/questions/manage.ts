@@ -147,6 +147,7 @@ export async function bankQuestions(
         state: questions.state,
         topicKey: questions.topicKey,
         askedIn: questions.askedIn,
+        papers: questions.papers,
         marks: questions.marks,
         body: questions.body,
         choices: questions.choices,

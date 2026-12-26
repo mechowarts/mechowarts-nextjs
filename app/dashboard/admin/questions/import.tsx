@@ -1,10 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { FileUp } from "lucide-react";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,6 +78,9 @@ export default function ImportQuestions({
   const action = useScheduleAction();
   const [text, setText] = useState("");
   const [report, setReport] = useState<Report>();
+  /** The file whose text is in the box. */
+  const [name, setName] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
   const field = useId();
 
   const change = (next: string) => {
@@ -87,13 +90,14 @@ export default function ImportQuestions({
   };
   async function open(file: File) {
     const problem = refuse(file);
-    // A picture with the wrong name has bytes that no text has.
     const read = problem ? "" : await file.text();
-    if (problem || read.includes("\0"))
-      action.setError({
+    // A picture with the wrong name has bytes that no text has.
+    if (problem || !read.trim() || read.includes("\0"))
+      return action.setError({
         message: problem ?? `“${file.name}” has no text in it.`,
       });
-    else change(read);
+    change(read);
+    setName(file.name);
   }
   function send(save: boolean) {
     let rows: unknown;
@@ -115,12 +119,13 @@ export default function ImportQuestions({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-2">
-        <Label htmlFor={field + "file"}>Open a file</Label>
-        <Input
-          id={field + "file"}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <input
+          ref={input}
           type="file"
           accept=".json,application/json"
+          aria-label="JSON file"
+          hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
             // Choosing the same file again, once it is corrected, reads it too.
@@ -128,6 +133,14 @@ export default function ImportQuestions({
             if (file) void open(file);
           }}
         />
+        <Button variant="outline" onClick={() => input.current?.click()}>
+          <FileUp aria-hidden /> Open a file
+        </Button>
+        {name && text && (
+          <span role="status" className="text-base wrap-anywhere">
+            {name}
+          </span>
+        )}
       </div>
       <div className="grid gap-2">
         <Label htmlFor={field + "text"}>Or paste it here</Label>

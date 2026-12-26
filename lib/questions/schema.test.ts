@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  examsInput,
   figureList,
   questionInput,
   readRow,
@@ -81,7 +82,8 @@ it.each([
   [{ ...choice, question: " " }, "The question is missing."],
   [{ ...choice, options: ["1", "2", "3"] }, "Give exactly four options."],
   [{ ...choice, options: ["1", "1", "2", "3"] }, "Two options are the same."],
-  [{ ...choice, answer: "E" }, "Pick the right option."],
+  [{ ...choice, answer: "E" }, "The answer is “E”. Use A, B, C or D."],
+  [{ ...choice, answer: 2 }, "The answer is “2”. Use A, B, C or D."],
   [{ ...choice, explanation: undefined }, "The solution is missing."],
   [
     { ...choice, answer: undefined },
@@ -110,6 +112,37 @@ it.each([
   [{ ...number, tolerance: 50 }, "The tolerance must be from 0 to 20%."],
 ])("says what is wrong with %j", (row, problem) => {
   expect(readRow(row, "EEE 2297")).toBe(problem);
+});
+
+it("takes the years from the exams, and leaves the exams as they are", () => {
+  const papers = [
+    { exam: "ct" as const, year: 2024, part: "CT 2 Q1(a)" },
+    { exam: "final" as const, year: 2019, part: "6(b)" },
+    { exam: "final" as const, year: 2019, part: "7(a)" },
+  ];
+  expect(examsInput.parse({ papers, marks: 7.5 })).toEqual({
+    papers,
+    askedIn: [2019, 2024],
+    marks: 7.5,
+  });
+  // Of some questions nobody knows more than the year.
+  const year = { exam: null, year: 2016, part: "" };
+  expect(examsInput.parse({ papers: [...papers, year] })).toEqual({
+    papers,
+    askedIn: [2016, 2019, 2024],
+    marks: null,
+  });
+  const problem = (input: object) =>
+    examsInput.safeParse(input).error?.issues[0].message;
+  expect(problem({ papers: [year, year] })).toBe(
+    "The same exam is there twice.",
+  );
+  expect(problem({ papers: [{ ...year, year: 1998 }] })).toBe(
+    "Exam years go from 2010 to 2100.",
+  );
+  expect(problem({ papers: [], marks: 0 })).toBe(
+    "Marks go from 0.5 to 100, in halves.",
+  );
 });
 
 it("keeps only the fields of the chosen kind", () => {

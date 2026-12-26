@@ -14,18 +14,58 @@ const text = (name: string, max: number) =>
     .min(1, `${name} is missing.`)
     .max(max, `${name} is longer than ${max} letters.`);
 
+const year = z
+  .int("Write years as numbers.")
+  .min(YEARS[0], YEAR)
+  .max(YEARS[1], YEAR);
+const once = (years: number[]) => [...new Set(years)].sort();
 const shared = {
   body: text("The question", 4000),
   explanation: text("The solution", 12_000),
   askedIn: z
-    .array(
-      z.int("Write years as numbers.").min(YEARS[0], YEAR).max(YEARS[1], YEAR),
-      "Write years as a list, such as [2019, 2023].",
-    )
+    .array(year, "Write years as a list, such as [2019, 2023].")
     .max(20, "Give at most 20 years.")
     .default([])
-    .transform((years) => [...new Set(years)].sort()),
+    .transform(once),
 };
+const marks = z
+  .number(MARKS)
+  .min(0.5, MARKS)
+  .max(100, MARKS)
+  .multipleOf(0.5, MARKS)
+  .nullish();
+
+/** The exams a question was in, one row each, and what it was worth. */
+export const examsInput = z
+  .object({
+    papers: z
+      .array(
+        z.object({
+          /** Nothing when only the year is known. */
+          exam: z.enum(["final", "ct"], "Choose the exam.").nullable(),
+          year,
+          part: z
+            .string()
+            .trim()
+            .max(40, "The question number is longer than 40 letters."),
+        }),
+      )
+      .max(20, "Give at most 20 exams.")
+      .refine(
+        (all) => new Set(all.map((p) => JSON.stringify(p))).size === all.length,
+        "The same exam is there twice.",
+      ),
+    marks: marks.transform((value) => value ?? null),
+  })
+  // The years come from the rows, so the two can't say different things.
+  .transform(({ papers, marks }) => ({
+    papers: papers.flatMap(({ exam, year, part }) =>
+      exam ? [{ exam, year, part }] : [],
+    ),
+    askedIn: once(papers.map((paper) => paper.year)),
+    marks,
+  }));
+export type ExamsInput = z.input<typeof examsInput>;
 
 /** The pictures of a question, as the form sends them. */
 export const figureList = z
@@ -97,12 +137,7 @@ const importRow = z.object(
     tolerance: z.unknown().optional(),
     unit: z.unknown().optional(),
     explanation: z.unknown().optional(),
-    marks: z
-      .number(MARKS)
-      .min(0.5, MARKS)
-      .max(100, MARKS)
-      .multipleOf(0.5, MARKS)
-      .nullish(),
+    marks,
     askedIn: z.unknown().optional(),
   },
   "This row is not a question.",
@@ -143,6 +178,8 @@ export function readRow(row: unknown, course: string): ImportRow | string {
     typeof answer !== "number"
   )
     return "The answer is missing. Use A, B, C or D, or a number.";
+  if (data.kind === "choice" && optionOf(answer) < 0)
+    return `The answer is “${String(answer).slice(0, 40)}”. Use A, B, C or D.`;
   const question = questionInput.safeParse({
     kind: data.kind,
     body: data.question,

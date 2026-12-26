@@ -1,16 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import type { ReactNode } from "react";
+import { useAskFirst } from "@/components/shared/use-ask-first";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +12,7 @@ import { cn } from "@/lib/utils";
 export default function FormSheet({
   open,
   onOpenChange,
-  about = "",
+  about,
   trigger,
   className,
   children,
@@ -34,46 +25,16 @@ export default function FormSheet({
   className?: string;
   children: ReactNode;
 }) {
-  const typed = useRef(false);
-  const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    typed.current = false;
-  }, [open, about]);
+  const ask = useAskFirst(open, onOpenChange, about);
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && typed.current) setAsking(true);
-        else onOpenChange(next);
-      }}
-    >
+    <Sheet open={open} onOpenChange={ask.onOpenChange}>
       {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
       <SheetContent
         className={cn("overflow-y-auto", className)}
-        onChange={() => {
-          typed.current = true;
-        }}
+        onChange={ask.onChange}
       >
         {children}
-        <AlertDialog open={asking} onOpenChange={setAsking}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Close without saving?</AlertDialogTitle>
-              <AlertDialogDescription>
-                What you typed here will be lost.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep writing</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => onOpenChange(false)}
-              >
-                Close it
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {ask.question}
       </SheetContent>
     </Sheet>
   );

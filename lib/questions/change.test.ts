@@ -1,7 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { questionFixes, questionReports, questions } from "@/db/schema";
+import {
+  questionFixes,
+  questionReports,
+  questions,
+  type PaperRef,
+} from "@/db/schema";
 import { importQuestions, saveQuestion, setQuestionState } from "./actions";
-import { fixQuestion, reportQuestion } from "./community";
+import { fixQuestion, reportQuestion, undoFix } from "./community";
 import { TAKEN_OUT } from "./marking";
 
 const mocks = vi.hoisted(() => ({
@@ -98,8 +103,8 @@ const texts = {
   kind: "written",
   body: stored.body,
   explanation: stored.explanation,
-  askedIn: stored.askedIn,
 };
+const exams = { papers: stored.papers as PaperRef[], marks: 4 };
 const save = (question: object, more: object = {}) =>
   saveQuestion({
     id,
@@ -107,6 +112,7 @@ const save = (question: object, more: object = {}) =>
     course: "EEE 2297",
     topicKey: null,
     question: { ...texts, ...question },
+    exams,
     ...more,
   });
 const written = (table: unknown) =>
@@ -144,40 +150,73 @@ it("pays nothing for answering only their own report", async () => {
   expect(added(questionFixes)).toMatchObject([{ earns: false }]);
 });
 
-it("remembers the years, so undoing brings them back", async () => {
-  await save({ askedIn: [2023] });
+it("changes the exams and marks, and undoing brings them back", async () => {
+  const papers = [{ year: 2023, exam: "ct" as const, part: "CT 1" }];
+  await save({}, { exams: { papers, marks: 6 } });
   expect(written(questions)).toMatchObject([
-    // What this edit does not know about stays.
-    { askedIn: [2023], papers: stored.papers, marks: 4, version: 4 },
+    // Students see the papers, so the years follow them.
+    { papers, askedIn: [2023], marks: 6, version: 4 },
   ]);
-  expect(added(questionFixes)).toMatchObject([
-    { before: { askedIn: [2019], papers: stored.papers, marks: 4 } },
-  ]);
+  const [{ before }] = added(questionFixes) as { before: object }[];
+  expect(before).toMatchObject({
+    papers: stored.papers,
+    askedIn: [2019],
+    marks: 4,
+  });
   expect(await save({})).toMatchObject({ error: "Nothing has changed yet." });
+
+  mocks.sets.length = 0;
+  mocks.rows.set(questions, [{ ...stored, papers, marks: 6, version: 4 }]);
+  mocks.rows.set(questionFixes, [{ questionId: id, version: 4, before }]);
+  expect(await undoFix("3f0c7d1e-2222-4222-8333-444455556666")).toMatchObject({
+    ok: true,
+  });
+  expect(written(questions)).toMatchObject([
+    { papers: stored.papers, askedIn: [2019], marks: 4, version: 5 },
+  ]);
 });
 
-it("keeps a retired question retired when a student fixes it", async () => {
+it("leaves the exams alone when a student fixes a question", async () => {
   mocks.rows.set(questionReports, [{ id: "r", roll: "2408901" }]);
   mocks.rows.set(questionFixes, [{ today: 0 }]);
-  const fix = () =>
-    fixQuestion({
-      id,
-      version: 3,
-      topicKey: null,
-      question: { ...texts, explanation: "Less loss." },
-      figures: [],
-      note: "The reason",
-    });
-  await fix();
-  mocks.rows.set(questions, [{ ...stored, state: "retired" }]);
-  await fix();
-  mocks.rows.set(questions, [{ ...stored, state: "checked" }]);
-  await fix();
+  await fixQuestion({
+    id,
+    version: 3,
+    topicKey: null,
+    question: { ...texts, explanation: "Less loss." },
+    figures: [],
+    note: "The reason",
+  });
+  expect(written(questions)).toMatchObject([
+    { papers: stored.papers, askedIn: [2019], marks: 4 },
+  ]);
+});
+
+it("keeps a retired question retired when it is changed", async () => {
+  for (const state of ["draft", "retired", "checked"]) {
+    mocks.rows.set(questions, [{ ...stored, state }]);
+    await save({ explanation: "Less loss." });
+  }
   expect(written(questions).map(({ state }) => state)).toEqual([
     "draft",
     "retired",
     "draft",
   ]);
+});
+
+it("lets no student fix a retired question", async () => {
+  mocks.rows.set(questions, [{ ...stored, state: "retired" }]);
+  mocks.rows.set(questionReports, [{ id: "r", roll: "2408901" }]);
+  const late = await fixQuestion({
+    id,
+    version: 3,
+    topicKey: null,
+    question: { ...texts, explanation: "Less loss." },
+    figures: [],
+    note: "The reason",
+  });
+  expect(late.error).toContain("taken out of the bank");
+  expect(written(questions)).toEqual([]);
 });
 
 it("answers the open reports of a question that is retired", async () => {
@@ -188,6 +227,13 @@ it("answers the open reports of a question that is retired", async () => {
   mocks.sets.length = 0;
   await setQuestionState({ id, version: 3, state: "draft" });
   expect(written(questionReports)).toEqual([]);
+});
+
+it("says only what is true when somebody was faster", async () => {
+  const late = await setQuestionState({ id, version: 2, state: "draft" });
+  expect(late.error).toBe("Somebody changed this question meanwhile.");
+  const typed = await save({}, { version: 2 });
+  expect(typed.error).toContain("What you typed is still here");
 });
 
 it("takes no report about a retired question", async () => {
@@ -205,6 +251,7 @@ it("names the question that is in the bank already", async () => {
     course: "EEE 2297",
     topicKey: null,
     question: { ...texts, body: "why is it  LAMINATED" },
+    exams,
   });
   expect(result).toEqual({ ok: true, data: { twin: id } });
   expect(added(questions)).toEqual([]);
@@ -221,6 +268,7 @@ it("imports written questions, and shows which rows are left out", async () => {
     { ...row, question: "what is slip" },
     { ...row, question: "Old one", askedIn: [1998] },
     { ...row, question: "Not mine", course: "MTE 1101" },
+    { ...row, question: "Find V in {{circuit}}." },
   ];
   const result = await importQuestions({
     course: "EEE 2297",
@@ -250,6 +298,12 @@ it("imports written questions, and shows which rows are left out", async () => {
         row: 5,
         text: "Not mine",
         problem: "You can’t manage questions of MTE 1101.",
+      },
+      {
+        row: 6,
+        text: "Find V in {{circuit}}.",
+        problem:
+          "Its picture {{circuit}} can’t come with a file. Add this question by hand.",
       },
     ],
   });

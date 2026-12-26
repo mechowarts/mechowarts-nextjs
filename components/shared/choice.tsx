@@ -33,6 +33,7 @@ export default function Choice({
   id,
   placeholder,
   disabled,
+  invalid,
   group,
   className,
 }: {
@@ -46,6 +47,8 @@ export default function Choice({
   /** Shown while no option matches the value. */
   placeholder?: string;
   disabled?: boolean;
+  /** Draws a red line around it. Say beside it what is wrong. */
+  invalid?: boolean;
   /** The heading an option is under, in a long list. */
   group?: (value: string) => string;
   className?: string;
@@ -76,6 +79,7 @@ export default function Choice({
         <SelectTrigger
           id={id}
           aria-label={label}
+          aria-invalid={invalid || undefined}
           className={cn("min-w-0", className)}
         >
           {/* Radix only knows the text once the page has started, so without

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, Plus, X } from "lucide-react";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import Choice from "@/components/shared/choice";
@@ -11,12 +11,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SheetClose } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import type { Figure } from "@/db/schema";
+import type { Figure, PaperRef } from "@/db/schema";
 import { previewQuestion } from "@/lib/questions/community";
 import type { Drawn } from "@/lib/questions/formulas";
 import { letter } from "@/lib/questions/letter";
-import { manageHref } from "@/lib/questions/marking";
+import { askedWhere, manageHref } from "@/lib/questions/marking";
+import type { ExamsInput } from "@/lib/questions/schema";
 import type { ActionResult } from "@/lib/schedule/types";
+import { counted } from "@/lib/schedule/names";
+import { cn } from "@/lib/utils";
 import QuestionText from "./question-text";
 
 export type Topic = { key: string; text: string };
@@ -35,23 +38,44 @@ export type QuestionTexts = {
   unit: string | null;
   explanation: string;
   figures: Figure[];
+  /** Only for someone who may change where it was asked. */
   askedIn?: number[];
+  papers?: PaperRef[];
+  marks?: number | null;
 };
 export type QuestionDraft = {
   topicKey: string | null;
   question: unknown;
+  exams: ExamsInput;
   figures: Figure[];
   form: FormData;
 };
 
 const numberOr = (value: string) => (value.trim() ? Number(value) : undefined);
 const MOST_FIGURES = 8;
+const MOST_EXAMS = 20;
+
+/** An exam it was in, as it is typed. Without a kind, only the year is known. */
+type Exam = {
+  key: number;
+  exam: PaperRef["exam"] | "";
+  year: string;
+  part: string;
+};
+
+function examsOf({ papers = [], askedIn = [] }: Partial<QuestionTexts>) {
+  const years = askedIn.filter((year) => !papers.some((p) => p.year === year));
+  return [
+    ...papers,
+    ...years.map((year) => ({ exam: "" as const, year, part: "" })),
+  ].map((exam, key): Exam => ({ ...exam, key, year: String(exam.year) }));
+}
 
 /** Write a question, or change one whose answer is already open. In a sheet. */
 export default function QuestionForm({
   topics,
   texts,
-  years,
+  asked,
   submit: label = "Save question",
   save,
   reload,
@@ -60,8 +84,8 @@ export default function QuestionForm({
 }: {
   topics: Topic[];
   texts?: QuestionTexts;
-  /** Whether to ask for the years it was in an exam. */
-  years?: boolean;
+  /** Whether to ask which exams it was in, and for how many marks. */
+  asked?: boolean;
   submit?: string;
   /** `version` is the one this person has seen. */
   save: (
@@ -77,6 +101,7 @@ export default function QuestionForm({
   const action = useScheduleAction();
   const [kind, setKind] = useState<Kind>(texts?.kind ?? "choice");
   const [figures, setFigures] = useState(texts?.figures ?? []);
+  const [exams, setExams] = useState(() => examsOf(texts ?? {}));
   const [preview, setPreview] = useState<Drawn>();
   const [drawing, setDrawing] = useState(false);
   /** What somebody else saved while this was being written. */
@@ -101,15 +126,22 @@ export default function QuestionForm({
         tolerancePercent: numberOr(text("tolerance")),
         unit: text("unit"),
         explanation: text("explanation"),
-        askedIn: years
-          ? text("years")
-              .split(/[\s,]+/)
-              .filter(Boolean)
-              .map(Number)
-          : texts?.askedIn,
+      },
+      exams: {
+        marks: numberOr(text("marks")),
+        papers: exams.map(({ exam, year, part }) => ({
+          exam: exam || null,
+          year: Number(year),
+          part: exam && part,
+        })),
       },
     };
   }
+  /** Only one kind of answer is in use. */
+  const only = (one: Kind) => ({
+    disabled: kind !== one,
+    hidden: kind !== one,
+  });
   async function show() {
     const { question, figures } = draft(new FormData(form.current!));
     action.setError(null);
@@ -190,76 +222,77 @@ export default function QuestionForm({
           for bold words and {"{{name}}"} where a picture goes.
         </p>
       </div>
-      {kind === "choice" && (
-        <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">
-            Options. Select the right one.
-          </legend>
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-2"
-            >
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-base">
-                <input
-                  type="radio"
-                  name="right"
-                  value={i}
-                  required
-                  defaultChecked={texts?.answerIndex === i}
-                  aria-label={letter(i) + " is right"}
-                  className="accent-action size-4"
-                />
-                {letter(i)}
-              </label>
-              <Input
-                name="choice"
+      {/* The other kinds stay in the page, so a look at them loses nothing.
+          The browser leaves out what is disabled. */}
+      <fieldset {...only("choice")} className="grid gap-2">
+        <legend className="mb-2 text-sm font-medium">
+          Options. Select the right one.
+        </legend>
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-2"
+          >
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-base">
+              <input
+                type="radio"
+                name="right"
+                value={i}
                 required
-                maxLength={500}
-                aria-label={"Option " + letter(i)}
-                defaultValue={texts?.choices?.[i]}
+                defaultChecked={texts?.answerIndex === i}
+                aria-label={letter(i) + " is right"}
+                className="accent-action size-4"
               />
-            </div>
-          ))}
-        </fieldset>
-      )}
-      {kind === "number" && (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <div className="grid gap-2 max-sm:col-span-2">
-            <Label htmlFor={field + "value"}>Answer</Label>
+              {letter(i)}
+            </label>
             <Input
-              id={field + "value"}
-              name="value"
-              type="number"
-              step="any"
+              name="choice"
               required
-              defaultValue={texts?.answerValue ?? undefined}
+              maxLength={500}
+              aria-label={"Option " + letter(i)}
+              defaultValue={texts?.choices?.[i]}
             />
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor={field + "unit"}>Unit</Label>
-            <Input
-              id={field + "unit"}
-              name="unit"
-              maxLength={20}
-              placeholder="V"
-              defaultValue={texts?.unit ?? undefined}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={field + "tolerance"}>Tolerance, %</Label>
-            <Input
-              id={field + "tolerance"}
-              name="tolerance"
-              type="number"
-              step="any"
-              min={0}
-              max={20}
-              defaultValue={texts?.tolerancePercent ?? 2}
-            />
-          </div>
+        ))}
+      </fieldset>
+      <fieldset
+        {...only("number")}
+        className="grid grid-cols-2 gap-4 sm:grid-cols-3"
+      >
+        <div className="grid gap-2 max-sm:col-span-2">
+          <Label htmlFor={field + "value"}>Answer</Label>
+          <Input
+            id={field + "value"}
+            name="value"
+            type="number"
+            step="any"
+            required
+            defaultValue={texts?.answerValue ?? undefined}
+          />
         </div>
-      )}
+        <div className="grid gap-2">
+          <Label htmlFor={field + "unit"}>Unit</Label>
+          <Input
+            id={field + "unit"}
+            name="unit"
+            maxLength={20}
+            placeholder="V"
+            defaultValue={texts?.unit ?? undefined}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={field + "tolerance"}>Tolerance, %</Label>
+          <Input
+            id={field + "tolerance"}
+            name="tolerance"
+            type="number"
+            step="any"
+            min={0}
+            max={20}
+            defaultValue={texts?.tolerancePercent ?? 2}
+          />
+        </div>
+      </fieldset>
       <div className="grid gap-2">
         <Label htmlFor={field + "why"}>Solution</Label>
         <Textarea
@@ -280,7 +313,12 @@ export default function QuestionForm({
           if (added && body.current) body.current.value += `\n\n{{${added}}}`;
         }}
       />
-      <div className={years ? "grid gap-4 sm:grid-cols-2" : "grid gap-4"}>
+      <div
+        className={cn(
+          "grid gap-4",
+          asked && "sm:grid-cols-[minmax(0,1fr)_7rem]",
+        )}
+      >
         <div className="grid gap-2">
           <Label htmlFor={field + "topic"}>Topic</Label>
           <Choice
@@ -295,18 +333,22 @@ export default function QuestionForm({
             className="w-full"
           />
         </div>
-        {years && (
+        {asked && (
           <div className="grid gap-2">
-            <Label htmlFor={field + "years"}>Years it was asked</Label>
+            <Label htmlFor={field + "marks"}>Marks</Label>
             <Input
-              id={field + "years"}
-              name="years"
-              placeholder="2019, 2023"
-              defaultValue={texts?.askedIn?.join(", ")}
+              id={field + "marks"}
+              name="marks"
+              type="number"
+              min={0.5}
+              max={100}
+              step={0.5}
+              defaultValue={texts?.marks ?? undefined}
             />
           </div>
         )}
       </div>
+      {asked && <Exams exams={exams} onChange={setExams} />}
       {children}
       {preview && (
         <section
@@ -339,8 +381,8 @@ export default function QuestionForm({
                   answerOf(theirs),
                   topics.find((topic) => topic.key === theirs.topicKey)?.text ??
                     "Any topic",
-                  theirs.askedIn?.length &&
-                    "Asked in " + theirs.askedIn.join(", "),
+                  theirs.marks && counted(theirs.marks, "mark"),
+                  ...askedWhere(theirs),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -412,6 +454,90 @@ function DrawnQuestion({ drawn }: { drawn: Drawn }) {
         <QuestionText pieces={drawn.solution} />
       </div>
     </>
+  );
+}
+
+/** Which exams it was in. Students practise by these. */
+function Exams({
+  exams,
+  onChange,
+}: {
+  exams: Exam[];
+  onChange: (exams: Exam[]) => void;
+}) {
+  const change = (key: number, part: Partial<Exam>) =>
+    onChange(exams.map((e) => (e.key === key ? { ...e, ...part } : e)));
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="mb-2 text-sm font-medium">Exams it was in</legend>
+      {exams.map(({ key, exam, year, part }, i) => (
+        <div
+          key={key}
+          className="grid grid-cols-[6rem_minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_8rem_auto]"
+        >
+          <Choice
+            label={`Kind of exam ${i + 1}`}
+            value={exam}
+            onChange={(next) => change(key, { exam: next as Exam["exam"] })}
+            options={[
+              ["final", "Semester final"],
+              ["ct", "Class test"],
+              ["", "Only the year is known"],
+            ]}
+            className="w-full max-sm:col-span-2"
+          />
+          <Input
+            aria-label={`Year of exam ${i + 1}`}
+            type="number"
+            required
+            min={2010}
+            max={2100}
+            placeholder="2023"
+            className="max-sm:row-start-2"
+            value={year}
+            onChange={(event) => change(key, { year: event.target.value })}
+          />
+          <Input
+            aria-label={`Question number in exam ${i + 1}`}
+            maxLength={40}
+            disabled={!exam}
+            placeholder={exam && (exam === "ct" ? "CT 2 Q1" : "6(b)")}
+            className="max-sm:row-start-2"
+            value={exam && part}
+            onChange={(event) => change(key, { part: event.target.value })}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Remove exam ${i + 1}`}
+            onClick={() => onChange(exams.filter((e) => e.key !== key))}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+      ))}
+      {exams.length < MOST_EXAMS && (
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          onClick={() =>
+            onChange([
+              ...exams,
+              {
+                key: Math.max(-1, ...exams.map((e) => e.key)) + 1,
+                exam: "final",
+                year: "",
+                part: "",
+              },
+            ])
+          }
+        >
+          <Plus aria-hidden /> Add an exam
+        </Button>
+      )}
+    </fieldset>
   );
 }
 

@@ -21,8 +21,10 @@ export type Tx = Parameters<
 >[0];
 type Question = typeof questions.$inferSelect;
 
+export const CHANGED = "Somebody changed this question meanwhile.";
 export const STALE =
-  "Somebody changed this question meanwhile. What you typed is still here. Load the latest, check it and save again.";
+  CHANGED +
+  " What you typed is still here. Load the latest, check it and save again.";
 export const DUPLICATE = "This question is already in the bank.";
 
 export const rollOf = (access: ScheduleAccess) => access.studentId.slice(8);
@@ -56,6 +58,11 @@ const texts = (question: QuestionInput) => [
 export const readable = (question: QuestionInput) =>
   texts(question).map(formulaIssue).find(Boolean);
 
+/** The names of the pictures its texts show. */
+export const picturesIn = (question: QuestionInput) => [
+  ...new Set(texts(question).flatMap(figuresIn)),
+];
+
 /** Every answer column, so changing the kind leaves nothing behind. */
 export function columns(question: QuestionInput) {
   const none = {
@@ -79,8 +86,7 @@ export async function readQuestion(input: {
   if (issue) throw new ActionError(issue);
   const sent = figureList.safeParse(input.figures ?? []);
   if (!sent.success) throw new ActionError(sent.error.issues[0].message);
-  const names = new Set(texts(read.data).flatMap(figuresIn));
-  const figures = [...names].map((name) => {
+  const figures = picturesIn(read.data).map((name) => {
     const figure = sent.data.find((f) => f.name === name);
     if (!figure)
       throw new ActionError(`There is no picture called {{${name}}}.`);

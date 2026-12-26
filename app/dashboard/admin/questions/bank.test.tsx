@@ -49,6 +49,7 @@ const question = (
   topic: "Convolution",
   marks: null,
   askedIn: [2019, 2023],
+  papers: [{ exam: "final", year: 2019, part: "6(b)" }],
   body: [body],
   choices: [["3"], ["4"], ["5"], ["6"]],
   reports,
@@ -62,6 +63,7 @@ const report = {
 };
 const answer: Answer = {
   version: 3,
+  state: "draft",
   topicKey: "k",
   kind: "choice",
   body: "First",
@@ -71,9 +73,15 @@ const answer: Answer = {
   tolerancePercent: null,
   unit: null,
   explanation: "Count.",
-  askedIn: [2019],
+  askedIn: [2017, 2019],
+  papers: [{ exam: "final", year: 2019, part: "6(b)" }],
+  marks: 4,
   figures: [],
-  drawn: { body: ["First"], choices: null, solution: ["Count."] },
+  drawn: {
+    body: ["First"],
+    choices: [["3"], ["4"], ["5"], ["6"]],
+    solution: ["Count."],
+  },
 };
 const bank = (
   questions: QuestionView[],
@@ -169,7 +177,7 @@ it("reads no picture and no file that is too big", async () => {
   render(bank([]));
   await user.click(button("Import"));
   const pick = async (file: File) => {
-    await user.upload(screen.getByLabelText("Open a file"), file);
+    await user.upload(screen.getByLabelText("JSON file"), file);
     return (await screen.findByRole("alert")).textContent;
   };
   const picture = new File(["\0"], "photo.png", { type: "image/png" });
@@ -178,7 +186,17 @@ it("reads no picture and no file that is too big", async () => {
   expect(read).not.toHaveBeenCalled();
   const big = new File(["x".repeat(4_300_000)], "all.json");
   expect(await pick(big)).toContain("4.3 MB");
-  expect(screen.getByLabelText("Or paste it here")).toHaveProperty("value", "");
+  expect(await pick(new File([" \n"], "new.json"))).toBe(
+    "“new.json” has no text in it.",
+  );
+  const box = screen.getByLabelText("Or paste it here");
+  expect(box).toHaveProperty("value", "");
+
+  const good = new File(["[1]"], "good.json");
+  await user.upload(screen.getByLabelText("JSON file"), good);
+  expect((await screen.findByRole("status")).textContent).toBe("good.json");
+  expect(box).toHaveProperty("value", "[1]");
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("shows who reported what, and asks if a change answers it", async () => {
@@ -209,6 +227,118 @@ it("shows who reported what, and asks if a change answers it", async () => {
   expect(saveQuestion).toHaveBeenLastCalledWith(
     expect.objectContaining({ answers: ["r1"] }),
   );
+});
+
+it("changes the exams a question was in, and its marks", async () => {
+  const user = userEvent.setup();
+  vi.mocked(showAnswer).mockResolvedValue({ ok: true, data: answer });
+  vi.mocked(saveQuestion).mockResolvedValue({ ok: true });
+  render(bank([question("one", "First")]));
+  await user.click(button(/First/));
+  expect(screen.getByText(/Final 2019, 6\(b\) · 2023$/)).toBeTruthy();
+  await user.click(button("Show the answer"));
+  await user.click(button("Edit"));
+  // Only the year is known of the second one.
+  expect(screen.getByLabelText("Year of exam 2")).toHaveProperty(
+    "value",
+    "2017",
+  );
+  expect(screen.getByLabelText("Question number in exam 2")).toHaveProperty(
+    "disabled",
+    true,
+  );
+  await user.click(button("Save question"));
+  const year = { exam: null, year: 2017, part: "" };
+  const saved = (exams: object) =>
+    expect(saveQuestion).toHaveBeenLastCalledWith(
+      expect.objectContaining({ exams }),
+    );
+  saved({ papers: [...answer.papers, year], marks: 4 });
+
+  await user.click(button(/First/));
+  await user.click(button("Show the answer"));
+  await user.click(button("Edit"));
+  await user.click(button("Remove exam 2"));
+  await user.click(button("Add an exam"));
+  await user.type(screen.getByLabelText("Year of exam 2"), "2024");
+  await user.type(screen.getByLabelText("Question number in exam 2"), "3(a)");
+  await user.clear(screen.getByLabelText("Marks"));
+  await user.click(button("Save question"));
+  saved({
+    papers: [...answer.papers, { exam: "final", year: 2024, part: "3(a)" }],
+    marks: undefined,
+  });
+});
+
+it("keeps the options while another kind of question is looked at", async () => {
+  const user = userEvent.setup();
+  vi.mocked(showAnswer).mockResolvedValue({ ok: true, data: answer });
+  vi.mocked(saveQuestion).mockResolvedValue({ ok: true });
+  render(bank([question("one", "First")]));
+  await user.click(button(/First/));
+  await user.click(button("Show the answer"));
+  await user.click(button("Edit"));
+  await user.type(screen.getByLabelText("Option B"), " V");
+  await user.click(button("Work out a number"));
+  await user.type(screen.getByLabelText("Answer"), "4");
+  await user.click(button("Pick one of four"));
+  await user.click(button("Save question"));
+  expect(saveQuestion).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      question: expect.objectContaining({
+        kind: "choice",
+        choices: ["3", "4 V", "5", "6"],
+        answerIndex: 1,
+        // What belongs to another kind is not sent.
+        answerValue: undefined,
+      }),
+    }),
+  );
+});
+
+it("says that a question is checked, and takes that back", async () => {
+  const user = userEvent.setup();
+  render(bank([{ ...question("one", "First"), state: "checked" }]));
+  await user.click(button(/First/));
+  expect(screen.getByText("This question is checked.")).toBeTruthy();
+  await user.click(button("Take back the check"));
+  expect(setQuestionState).toHaveBeenCalledWith({
+    id: "one",
+    version: 3,
+    state: "draft",
+  });
+});
+
+it("shows a question as it is now when somebody was faster", async () => {
+  const user = userEvent.setup();
+  vi.mocked(setQuestionState).mockResolvedValueOnce({
+    ok: false,
+    error: "Somebody changed this question meanwhile.",
+    stale: true,
+  });
+  vi.mocked(showAnswer).mockResolvedValue({
+    ok: true,
+    data: {
+      ...answer,
+      version: 5,
+      state: "retired",
+      drawn: { ...answer.drawn, body: ["Corrected"] },
+    },
+  });
+  render(bank([{ ...question("one", "First"), state: "checked" }]));
+  await user.click(button(/First/));
+  await user.click(button("Take back the check"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Somebody changed this question meanwhile. This is how it is now.",
+  );
+  expect(screen.getByText("Corrected")).toBeTruthy();
+  expect(screen.getByText(/This question is retired/)).toBeTruthy();
+  await user.click(button("Use it again"));
+  expect(setQuestionState).toHaveBeenLastCalledWith({
+    id: "one",
+    version: 5,
+    state: "draft",
+  });
 });
 
 it("answers a report about a question that is right", async () => {

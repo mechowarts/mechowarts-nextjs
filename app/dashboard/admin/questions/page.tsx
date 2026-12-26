@@ -12,7 +12,7 @@ import {
   findInBank,
   type BankList,
 } from "@/lib/questions/manage";
-import { manageHref } from "@/lib/questions/marking";
+import { manageHref, QUESTIONS } from "@/lib/questions/marking";
 import QuestionBank from "./bank";
 
 export const metadata = { title: "Questions" };
@@ -37,7 +37,16 @@ export default async function QuestionsPage({
   await requireStudent();
   const access = await getScheduleAccess();
   if (!access || (!access.isAdmin && !access.contentSeries.length))
-    return <NoAccess />;
+    return (
+      <NoAccess
+        title="This page is for representatives and content managers"
+        href={QUESTIONS}
+        link="Open the question bank"
+      >
+        They look after the questions of their courses. If you find a mistake,
+        report it in the question bank.
+      </NoAccess>
+    );
   const [courses, asked] = await Promise.all([
     questionCourses(access),
     searchParams,

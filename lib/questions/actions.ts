@@ -5,10 +5,12 @@ import { questionReports, questions, questionSeen } from "@/db/schema";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { ActionError, runAction } from "@/lib/schedule/run-action";
 import {
+  CHANGED,
   changeQuestion,
   columns,
   holdQuestion,
   managed,
+  picturesIn,
   readable,
   readQuestion,
   rollOf,
@@ -19,7 +21,13 @@ import {
 import { questionCourses, topicsOf, type QuestionState } from "./data";
 import { drawQuestion } from "./formulas";
 import { TAKEN_OUT } from "./marking";
-import { readRow, sameText, startOf } from "./schema";
+import {
+  examsInput,
+  readRow,
+  sameText,
+  startOf,
+  type ExamsInput,
+} from "./schema";
 
 const MOST_ROWS = 300;
 
@@ -76,12 +84,15 @@ export async function saveQuestion(input: {
   course: string;
   topicKey: string | null;
   question: unknown;
+  exams: ExamsInput;
   figures?: unknown;
   /** The reports that this change answers. The others stay open. */
   answers?: string[];
 }) {
   return runAction(async (access) => {
     const { question, figures } = await readQuestion(input);
+    const exams = examsInput.safeParse(input.exams);
+    if (!exams.success) throw new ActionError(exams.error.issues[0].message);
     const course = await managedCourse(access, input.course);
     const topicKey = input.topicKey || null;
     if (topicKey && !topicsOf(course).some((t) => t.key === topicKey))
@@ -94,7 +105,12 @@ export async function saveQuestion(input: {
     }
     await getScheduleDb()
       .transaction(async (tx) => {
-        const values = { ...columns(question), topicKey, figures };
+        const values = {
+          ...columns(question),
+          ...exams.data,
+          topicKey,
+          figures,
+        };
         const id = input.id;
         if (!id) {
           const [row] = await tx
@@ -134,7 +150,8 @@ export async function setQuestionState(input: {
       throw new ActionError("Choose draft, checked or retired.");
     await getScheduleDb().transaction(async (tx) => {
       const current = await lockQuestion(tx, access, input.id);
-      if (current.version !== input.version) throw new ActionError(STALE, true);
+      if (current.version !== input.version)
+        throw new ActionError(CHANGED, true);
       const checked = input.state === "checked";
       if (checked) {
         const [seen] = await tx
@@ -187,6 +204,7 @@ export async function showAnswer(id: string) {
       await markSeen(tx, access, [id]);
       return {
         version: question.version,
+        state: question.state,
         topicKey: question.topicKey,
         kind: question.kind,
         body: question.body,
@@ -197,6 +215,8 @@ export async function showAnswer(id: string) {
         unit: question.unit,
         explanation: question.explanation,
         askedIn: question.askedIn,
+        papers: question.papers,
+        marks: question.marks,
         figures: question.figures,
         drawn: drawQuestion(question),
       };
@@ -259,6 +279,11 @@ export async function importQuestions(input: {
         return leaveOut(`${row.course} has no topic called “${row.topic}”.`);
       const issue = readable(row.question);
       if (issue) return leaveOut(issue);
+      const [picture] = picturesIn(row.question);
+      if (picture)
+        return leaveOut(
+          `Its picture {{${picture}}} can’t come with a file. Add this question by hand.`,
+        );
       const key = place(row.course, row.question.body);
       const twin = bank.get(key);
       if (twin) return leaveOut("This question is already in the bank.", twin);

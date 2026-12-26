@@ -112,6 +112,13 @@ it("marks a number within its tolerance, on both sides", () => {
   expect(isRight(key, null)).toBe(false);
   const sum = { ...key, answerValue: 0.1 + 0.2, tolerancePercent: 0 };
   expect(isRight(sum, "0.3")).toBe(true);
+  // A very small answer is not the same as nothing.
+  const small = { ...key, answerValue: 4.7e-12 };
+  expect(isRight(small, "4.7e-12")).toBe(true);
+  expect(isRight(small, "4.75x10^-12")).toBe(true);
+  for (const wrong of ["0", "5e-12", "4.7e-10"])
+    expect(isRight(small, wrong), wrong).toBe(false);
+  expect(isRight({ ...key, answerValue: 0 }, "0.0")).toBe(true);
 });
 
 it("marks a number that was typed with its unit", () => {
@@ -145,11 +152,14 @@ it("adds up marks, and counts what is still to be marked", () => {
 
 it("says where a question was asked, and leaves empty filters out", () => {
   expect(
-    askedWhere([
-      { year: 2019, exam: "final", part: "6(b)" },
-      { year: 2022, exam: "ct", part: "" },
-    ]),
-  ).toEqual(["Final 2019, 6(b)", "Class test 2022"]);
+    askedWhere({
+      papers: [
+        { year: 2019, exam: "final", part: "6(b)" },
+        { year: 2022, exam: "ct", part: "" },
+      ],
+      askedIn: [2017, 2019, 2022],
+    }),
+  ).toEqual(["Final 2019, 6(b)", "Class test 2022", "2017"]);
   expect(questionsHref({ course: "EEE 2297", topic: undefined, n: 2 })).toBe(
     "/dashboard/questions?course=EEE+2297&n=2",
   );

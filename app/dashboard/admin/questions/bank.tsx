@@ -24,7 +24,8 @@ import type {
   BankList,
   QuestionView,
 } from "@/lib/questions/manage";
-import { gist, manageHref, reasons } from "@/lib/questions/marking";
+import { askedWhere, gist, manageHref, reasons } from "@/lib/questions/marking";
+import { counted } from "@/lib/schedule/names";
 import { cn } from "@/lib/utils";
 import ImportQuestions from "./import";
 import QuestionPanel from "./question-panel";
@@ -60,13 +61,9 @@ function title(ready: number) {
   return ready === 1 ? "1 question is ready" : `${ready} questions are ready`;
 }
 
-/** One line about a question: its topic, its marks and the years. */
-const about = ({ topic, marks, askedIn }: QuestionView) =>
-  [
-    topic ?? "Any topic",
-    marks && (marks === 1 ? "1 mark" : marks + " marks"),
-    askedIn.length && "asked in " + askedIn.join(", "),
-  ]
+/** One line about a question: its topic, its marks and where it was asked. */
+const about = ({ topic, marks }: QuestionView, asked: string[]) =>
+  [topic ?? "Any topic", marks && counted(marks, "mark"), ...asked]
     .filter(Boolean)
     .join(" · ");
 
@@ -251,7 +248,12 @@ export default function QuestionBank({
                       )}
                     </span>
                     <span className="text-muted-foreground text-sm wrap-anywhere">
-                      {about(item)}
+                      {about(
+                        item,
+                        item.askedIn.length
+                          ? ["asked in " + item.askedIn.join(", ")]
+                          : [],
+                      )}
                     </span>
                     {!!item.reports.length && (
                       <span className="text-destructive text-sm">
@@ -306,7 +308,7 @@ export default function QuestionBank({
             question={question}
             course={course}
             topics={topics}
-            about={about(question)}
+            about={about(question, askedWhere(question))}
             // Checking many in a row is common, so the next one opens.
             onDone={() =>
               setOpen(index < 0 ? null : (questions[index + 1] ?? null))
@@ -342,9 +344,9 @@ export default function QuestionBank({
             adding && (
               <QuestionForm
                 topics={topics}
-                years
-                save={({ topicKey, question, figures }) =>
-                  saveQuestion({ course, topicKey, question, figures })
+                asked
+                save={({ topicKey, question, exams, figures }) =>
+                  saveQuestion({ course, topicKey, question, exams, figures })
                 }
                 onDone={() => {
                   setAdding(null);

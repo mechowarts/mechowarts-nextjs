@@ -46,14 +46,25 @@ export default function QuestionPanel({
   const action = useScheduleAction();
   const [opened, setOpened] = useState<Answer>();
   const [doing, setDoing] = useState<"edit" | "keep">();
-  const { id, state, reports } = question;
+  const { id, reports } = question;
   // The list may be older than the answer, or the other way round. An answer
   // from before somebody's change is not the answer any more.
   const version = Math.max(question.version, opened?.version ?? 0);
   const answer = opened?.version === version ? opened : undefined;
+  const { state, kind } = answer ?? question;
+  const { body, choices } = answer?.drawn ?? question;
 
   const move = (state: QuestionState) =>
-    void action.run(() => setQuestionState({ id, version, state }), onDone);
+    void action.run(async () => {
+      const result = await setQuestionState({ id, version, state });
+      if (!result.stale) return result;
+      // It may be in another list by now, so loading the page again would not
+      // bring the latest one here.
+      const latest = await showAnswer(id);
+      if (!latest.data) return { ok: false, error: latest.error };
+      setOpened(latest.data);
+      return { ok: false, error: result.error + " This is how it is now." };
+    }, onDone);
 
   if (doing === "edit" && opened)
     return (
@@ -69,14 +80,15 @@ export default function QuestionPanel({
           <QuestionForm
             topics={topics}
             texts={opened}
-            years
-            save={({ topicKey, question, figures, form }, version) =>
+            asked
+            save={({ topicKey, question, exams, figures, form }, version) =>
               saveQuestion({
                 id,
                 version,
                 course,
                 topicKey,
                 question,
+                exams,
                 figures,
                 answers:
                   form.get("answers") === "yes"
@@ -128,19 +140,30 @@ export default function QuestionPanel({
               choice: "Pick one",
               number: "Work out a number",
               written: "Written answer",
-            }[question.kind]
+            }[kind]
           }
         </SheetTitle>
         <SheetDescription>{about}</SheetDescription>
       </SheetHeader>
       <div className="flex flex-col gap-6 px-6 pb-6">
+        {state === "checked" && (
+          <p className="flex items-center gap-2 text-base">
+            <Check aria-hidden className="text-action size-5" />
+            This question is checked.
+          </p>
+        )}
+        {state === "retired" && (
+          <p className="text-base">
+            This question is retired. Students don’t get it any more.
+          </p>
+        )}
         <Reports reports={reports} />
         <div className="text-base wrap-anywhere">
-          <QuestionText pieces={question.body} />
+          <QuestionText pieces={body} />
         </div>
-        {question.choices && (
+        {choices && (
           <ol className="border-line divide-line divide-y border-y text-base">
-            {question.choices.map((choice, i) => {
+            {choices.map((choice, i) => {
               const right = answer?.answerIndex === i;
               return (
                 <li
@@ -196,6 +219,15 @@ export default function QuestionPanel({
           {state === "draft" && answer && !reports.length && (
             <Button disabled={action.pending} onClick={() => move("checked")}>
               <Check aria-hidden /> Mark as checked
+            </Button>
+          )}
+          {state === "checked" && (
+            <Button
+              variant="outline"
+              disabled={action.pending}
+              onClick={() => move("draft")}
+            >
+              Take back the check
             </Button>
           )}
           {state === "retired" && (
