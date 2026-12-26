@@ -3,7 +3,10 @@ import { useState } from "react";
 import { Plus, Send } from "lucide-react";
 import { ToolbarActions } from "@/components/shared/toolbar";
 import { Button } from "@/components/ui/button";
-import { publishSectionAction } from "@/lib/schedule/actions";
+import {
+  deleteCalendarChangeAction,
+  publishSectionAction,
+} from "@/lib/schedule/actions";
 import type {
   SemesterData,
   Vacation,
@@ -35,6 +38,7 @@ export default function ClassRoutineActions({
     entry?: RoutineGridEntry;
     day?: ScheduleDayName;
     firstPeriod?: number;
+    from?: HTMLElement | null;
   } | null>(null);
   const action = useScheduleAction();
   return (
@@ -56,7 +60,7 @@ export default function ClassRoutineActions({
             }
           >
             <Send aria-hidden />
-            Publish routine
+            Publish timetable
           </Button>
         )}
         <Button
@@ -78,8 +82,23 @@ export default function ClassRoutineActions({
         onVacation={(vacation, originalStart) =>
           setEditor({ vacation, originalStart })
         }
-        onEdit={(entry) =>
-          setEditor({ entry, day: entry.day, firstPeriod: entry.firstPeriod })
+        onEdit={(entry, from) =>
+          setEditor({
+            entry,
+            day: entry.day,
+            firstPeriod: entry.firstPeriod || undefined,
+            from,
+          })
+        }
+        onRestore={(id) =>
+          void action.run(() =>
+            deleteCalendarChangeAction({
+              id,
+              semesterId: data.semester.id,
+              seriesCode,
+              expectedVersion: data.semester.version,
+            }),
+          )
         }
         onAdd={(day, firstPeriod) => setEditor({ day, firstPeriod })}
       />

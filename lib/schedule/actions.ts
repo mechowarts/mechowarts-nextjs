@@ -1,11 +1,16 @@
 "use server";
 
 import { labFinalIssue, labFinalOptions } from "./lab-finals";
-import { classTestIssue, hasTestSlot, TESTS_PER_TEACHER } from "./class-tests";
+import {
+  classTestIssue,
+  hasTestSlot,
+  marksIssue,
+  testDate,
+  TESTS_PER_TEACHER,
+} from "./class-tests";
 import { splitSyllabus } from "./syllabus";
 import { statuses, type TopicStudyStatus, type TopicStatus } from "./topics";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
-import { after } from "next/server";
 
 import { getScheduleDb } from "@/db";
 import {
@@ -14,25 +19,25 @@ import {
   classTests,
   courses,
   curriculum,
+  championships,
   teachers,
   finalExams,
   privateResults,
   privateFinalResults,
+  rollAccounts,
   semesters,
   series,
+  seriesRepresentatives,
   studentRoles,
   teacherAssignments,
   weeklyMeetings,
   courseBooks,
   lectureSlides,
   privateSlideProgress,
-  privateTopicProgress,
 } from "@/db/schema";
-import { awardBadges } from "@/lib/badges/data";
 import { rollPattern } from "@/lib/roll-credentials";
 import { approvedRoll, verifiedClerkStudent } from "@/lib/student-directory";
 import { notifySchedulePublished } from "@/lib/notifications/events";
-import { earnTopicXp } from "@/lib/xp/data";
 
 import { canEditContent, type ScheduleAccess } from "./access";
 import { parseScoreToCents, roundedScoreCentsToNumeric } from "./average";
@@ -42,13 +47,16 @@ import {
   classTestTimeRange,
   DAY_OFFSETS,
   dayNameForDate,
+  formatDateLabel,
   isDateString,
   isSchoolDay,
   isTimeString,
   normalizeTime,
+  periodLabel,
   periodRangesOverlap,
   timeToMinutes,
   timeRangesOverlap,
+  todayInDhaka,
   utcMilliseconds,
   validatePeriodSpan,
   weekStartFor,
@@ -62,8 +70,27 @@ import {
   meetingsConflict,
 } from "./timetable";
 import { buildRoutineBaseEntries } from "./routine";
-import { ActionError, errorCode, runAction } from "./run-action";
-import { canonicalDriveUrl, parseDriveLink } from "./drive";
+import { moveCourseTopics, moveQuestionTopics } from "./move-topics";
+import { codeKey, findTeacher, tidy } from "./names";
+import {
+  examTimeIssue,
+  firstDayIssue,
+  semesterDayIssue,
+  sessionIssue,
+} from "./semester-rules";
+import { lookForBadges, writeTopicStudy } from "./topic-study";
+import {
+  ActionError,
+  changedMeanwhile,
+  errorCode,
+  runAction,
+} from "./run-action";
+import {
+  canonicalDriveUrl,
+  driveLinkIssue,
+  parseDriveLink,
+  webLink,
+} from "./drive";
 import type {
   ActionResult,
   CalendarChangeAction,
@@ -114,7 +141,10 @@ async function getSemesterForEdit(
   tx: ScheduleTx,
   semesterId: string,
   seriesCode: string,
-  expectedVersion: number,
+  /** Nothing for slides, books and topics. The timetable does not touch them. */
+  expectedVersion: number | null,
+  /** Only to bring it back. Nothing in an archived semester can change. */
+  allowArchived = false,
 ) {
   const [semester] = await tx
     .select()
@@ -126,14 +156,11 @@ async function getSemesterForEdit(
   if (!semester) {
     throw new ActionError("That semester was not found for this series.");
   }
-  if (semester.state === "archived") {
+  if (semester.state === "archived" && !allowArchived) {
     throw new ActionError("Archived semesters are read only.");
   }
-  if (semester.version !== expectedVersion) {
-    throw new ActionError(
-      "This schedule was changed by someone else. Reload the page to see the latest version before saving again.",
-      true,
-    );
+  if (expectedVersion !== null && semester.version !== expectedVersion) {
+    throw changedMeanwhile("Somebody changed this schedule meanwhile.");
   }
   return semester;
 }
@@ -468,9 +495,10 @@ export async function createSeriesAction(input: {
   return runAction(async (access) => {
     requireAdmin(access);
     const code = String(input.code ?? "").trim();
-    if (!/^\d{2}$/.test(code)) {
+    const last = Number(todayInDhaka().slice(2, 4)) + 1;
+    if (!/^\d{2}$/.test(code) || Number(code) < 10 || Number(code) > last) {
       throw new ActionError(
-        "A series code must be exactly two digits, like 26.",
+        `Enter the last two digits of the year the series started, from 10 to ${last}.`,
       );
     }
     const db = getScheduleDb();
@@ -483,6 +511,39 @@ export async function createSeriesAction(input: {
       throw error;
     }
     return { code, label: seriesLabel(code) };
+  });
+}
+
+/** Only a series that was added by mistake, with nothing in it. */
+export async function deleteSeriesAction(input: {
+  code: string;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireAdmin(access);
+    const code = String(input.code ?? "").trim();
+    await getScheduleDb().transaction(async (tx) => {
+      await lockSeries(tx, code);
+      const holds = [
+        ["a semester", semesters],
+        ["an account", rollAccounts],
+        ["a role", studentRoles],
+        ["a role", seriesRepresentatives],
+        ["a championship", championships],
+      ] as const;
+      for (const [what, table] of holds) {
+        const [row] = await tx
+          .select({ code: table.seriesCode })
+          .from(table)
+          .where(eq(table.seriesCode, code))
+          .limit(1);
+        if (row)
+          throw new ActionError(
+            `Series ${code} has ${what}, so it can’t be deleted.`,
+          );
+      }
+      await tx.delete(series).where(eq(series.code, code));
+    });
+    return undefined;
   });
 }
 
@@ -552,6 +613,34 @@ export async function removeRoleAction(
 
 /* ──────────────────────────── Semester setup actions ───────────────────────── */
 
+function requireSession(value: unknown) {
+  const session = requireText(value, "Academic session", 9);
+  const issue = sessionIssue(session);
+  if (issue) throw new ActionError(issue);
+  return session;
+}
+
+/** A new semester can't start before the one the series is in. */
+async function checkFirstDay(
+  tx: ScheduleTx,
+  seriesCode: string,
+  date: string,
+  semesterId?: string,
+) {
+  const [current] = await tx
+    .select({ id: semesters.id, first: semesters.firstTeachingDate })
+    .from(semesters)
+    .where(
+      and(eq(semesters.seriesCode, seriesCode), eq(semesters.state, "active")),
+    );
+  const issue = firstDayIssue(
+    date,
+    todayInDhaka(),
+    current && current.id !== semesterId ? current.first : null,
+  );
+  if (issue) throw new ActionError(issue);
+}
+
 export async function createSemesterAction(input: {
   seriesCode: string;
   level: string;
@@ -567,14 +656,7 @@ export async function createSemesterAction(input: {
     if (!/^[1-4]-[12]$/.test(level)) {
       throw new ActionError("Level should look like 1-1 or 3-2.");
     }
-    const academicSession = requireText(
-      input.academicSession,
-      "Academic session",
-      9,
-    );
-    if (!isDateString(String(input.firstTeachingDate ?? ""))) {
-      throw new ActionError("Enter a valid first teaching date.");
-    }
+    const academicSession = requireSession(input.academicSession);
     if (input.targetTeachingWeeks !== 13 && input.targetTeachingWeeks !== 14) {
       throw new ActionError("Target teaching weeks must be 13 or 14.");
     }
@@ -587,6 +669,7 @@ export async function createSemesterAction(input: {
         .where(eq(series.code, seriesCode))
         .limit(1);
       if (!seriesRow) throw new ActionError("That series does not exist.");
+      await checkFirstDay(tx, seriesCode, input.firstTeachingDate);
       const [existing] = await tx
         .select()
         .from(semesters)
@@ -600,7 +683,7 @@ export async function createSemesterAction(input: {
         .limit(1);
       if (existing) {
         throw new ActionError(
-          "A semester with that level and academic session already exists for this series.",
+          `${seriesCode} Series already has a semester ${level} for ${academicSession}. Open it from the list.`,
         );
       }
       const [created] = await tx
@@ -652,7 +735,6 @@ export async function createSemesterAction(input: {
 export async function updateSemesterAction(input: {
   semesterId: string;
   seriesCode: string;
-  level: string;
   academicSession: string;
   firstTeachingDate: string;
   targetTeachingWeeks: number;
@@ -660,18 +742,7 @@ export async function updateSemesterAction(input: {
 }): Promise<ActionResult> {
   return runAction(async (access) => {
     requireEditor(access, input.seriesCode);
-    const level = requireText(input.level, "Level", 3);
-    if (!/^[1-4]-[12]$/.test(level)) {
-      throw new ActionError("Level should look like 1-1 or 3-2.");
-    }
-    const academicSession = requireText(
-      input.academicSession,
-      "Academic session",
-      9,
-    );
-    if (!isDateString(String(input.firstTeachingDate ?? ""))) {
-      throw new ActionError("Enter a valid first teaching date.");
-    }
+    const academicSession = requireSession(input.academicSession);
     if (input.targetTeachingWeeks !== 13 && input.targetTeachingWeeks !== 14) {
       throw new ActionError("Target teaching weeks must be 13 or 14.");
     }
@@ -684,26 +755,32 @@ export async function updateSemesterAction(input: {
         input.seriesCode,
         input.expectedVersion,
       );
+      if (input.firstTeachingDate !== semester.firstTeachingDate)
+        await checkFirstDay(
+          tx,
+          input.seriesCode,
+          input.firstTeachingDate,
+          semester.id,
+        );
       const [duplicate] = await tx
         .select()
         .from(semesters)
         .where(
           and(
             eq(semesters.seriesCode, input.seriesCode),
-            eq(semesters.level, level),
+            eq(semesters.level, semester.level),
             eq(semesters.academicSession, academicSession),
           ),
         )
         .limit(1);
       if (duplicate && duplicate.id !== semester.id) {
         throw new ActionError(
-          "Another semester with that level and academic session already exists.",
+          `There is another semester ${semester.level} for ${academicSession} already.`,
         );
       }
       await tx
         .update(semesters)
         .set({
-          level,
           academicSession,
           firstTeachingDate: input.firstTeachingDate,
           targetTeachingWeeks: input.targetTeachingWeeks,
@@ -716,6 +793,7 @@ export async function updateSemesterAction(input: {
   });
 }
 
+/** Makes a draft the current semester, or brings an archived one back. */
 export async function activateSemesterAction(input: {
   semesterId: string;
   seriesCode: string;
@@ -723,8 +801,68 @@ export async function activateSemesterAction(input: {
 }): Promise<ActionResult> {
   return runAction(async (access) => {
     requireEditor(access, input.seriesCode);
-    const db = getScheduleDb();
-    await db.transaction(async (tx) => {
+    await getScheduleDb().transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      const semester = await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+        true,
+      );
+      if (semester.state === "active")
+        throw new ActionError("This is the current semester already.");
+      const [current] = await tx
+        .select({
+          id: semesters.id,
+          published: semesters.routinePublishedAt,
+        })
+        .from(semesters)
+        .where(
+          and(
+            eq(semesters.seriesCode, input.seriesCode),
+            eq(semesters.state, "active"),
+          ),
+        );
+      // One that was made current by mistake goes back to being a draft.
+      if (current)
+        await setSemesterState(
+          tx,
+          current.id,
+          semester.state === "archived" && !current.published
+            ? "draft"
+            : "archived",
+        );
+      await setSemesterState(tx, semester.id, "active");
+    });
+    return undefined;
+  });
+}
+
+async function setSemesterState(
+  tx: ScheduleTx,
+  semesterId: string,
+  state: SemesterState,
+) {
+  await tx
+    .update(semesters)
+    .set({
+      state,
+      version: sql`${semesters.version} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(eq(semesters.id, semesterId));
+}
+
+/** Archives the current semester when there is no new one yet. */
+export async function endSemesterAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    await getScheduleDb().transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
       const semester = await getSemesterForEdit(
         tx,
@@ -732,30 +870,68 @@ export async function activateSemesterAction(input: {
         input.seriesCode,
         input.expectedVersion,
       );
-      if (semester.state !== "draft") {
-        throw new ActionError("Only a draft semester can be activated.");
-      }
-      await tx
-        .update(semesters)
-        .set({
-          state: "archived",
-          version: sql`${semesters.version} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(semesters.seriesCode, input.seriesCode),
-            eq(semesters.state, "active"),
-          ),
+      if (semester.state !== "active")
+        throw new ActionError("Only the current semester can be ended.");
+      await setSemesterState(tx, semester.id, "archived");
+    });
+    return undefined;
+  });
+}
+
+/** Deletes a draft with everything in it, so a wrong one is not in the way. */
+export async function deleteSemesterAction(input: {
+  semesterId: string;
+  seriesCode: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireEditor(access, input.seriesCode);
+    await getScheduleDb().transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      const { id, state } = await getSemesterForEdit(
+        tx,
+        input.semesterId,
+        input.seriesCode,
+        input.expectedVersion,
+      );
+      if (state !== "draft")
+        throw new ActionError("Only a draft can be deleted.");
+      const own = tx
+        .select({ id: courses.id })
+        .from(courses)
+        .where(eq(courses.semesterId, id));
+      // It may have been the current semester for a while.
+      const testMarks = await tx
+        .select({ id: privateResults.classTestId })
+        .from(privateResults)
+        .innerJoin(classTests, eq(classTests.id, privateResults.classTestId))
+        .where(inArray(classTests.courseId, own))
+        .limit(1);
+      const finalMarks = await tx
+        .select({ id: privateFinalResults.finalExamId })
+        .from(privateFinalResults)
+        .innerJoin(
+          finalExams,
+          eq(finalExams.id, privateFinalResults.finalExamId),
+        )
+        .where(inArray(finalExams.courseId, own))
+        .limit(1);
+      if (testMarks.length || finalMarks.length)
+        throw new ActionError(
+          "Students saved marks in this semester, so it can’t be deleted.",
         );
       await tx
-        .update(semesters)
-        .set({
-          state: "active",
-          version: sql`${semesters.version} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(eq(semesters.id, semester.id));
+        .delete(calendarChanges)
+        .where(eq(calendarChanges.semesterId, id));
+      for (const table of [
+        weeklyMeetings,
+        classTests,
+        finalExams,
+        teacherAssignments,
+      ])
+        await tx.delete(table).where(inArray(table.courseId, own));
+      await tx.delete(courses).where(eq(courses.semesterId, id));
+      await tx.delete(semesters).where(eq(semesters.id, id));
     });
     return undefined;
   });
@@ -790,28 +966,28 @@ export async function updateCurriculumAction(
     const { credits, contact, syllabus } = courseDetails(input);
     if (!credits || !contact || !syllabus)
       throw new ActionError("Enter credits, contact time and a syllabus.");
-    const [saved] = await getScheduleDb()
-      .update(curriculum)
-      .set({
-        credits,
-        contact,
-        syllabus,
-        title: requireText(input.title, "Title", 160),
-        updatedAt: new Date(),
-        version: input.expectedVersion + 1,
-      })
-      .where(
-        and(
-          eq(curriculum.code, input.code),
-          eq(curriculum.version, input.expectedVersion),
-        ),
-      )
-      .returning({ code: curriculum.code });
-    if (!saved)
-      throw new ActionError(
-        "The curriculum changed. Reload before editing.",
-        true,
-      );
+    const title = requireText(input.title, "Title", 160);
+    await getScheduleDb().transaction(async (tx) => {
+      const [course] = await tx
+        .select()
+        .from(curriculum)
+        .where(eq(curriculum.code, input.code))
+        .for("update");
+      if (!course || course.version !== input.expectedVersion)
+        throw changedMeanwhile("Somebody changed this course meanwhile.");
+      await moveQuestionTopics(tx, course.code, course.syllabus, syllabus);
+      await tx
+        .update(curriculum)
+        .set({
+          credits,
+          contact,
+          syllabus,
+          title,
+          updatedAt: new Date(),
+          version: course.version + 1,
+        })
+        .where(eq(curriculum.code, course.code));
+    });
     return undefined;
   });
 }
@@ -845,30 +1021,79 @@ export async function updateTeacherProfileAction(input: {
       )
       .returning({ name: teachers.name });
     if (!saved)
-      throw new ActionError(
-        "The teacher directory changed. Reload before editing.",
-        true,
-      );
+      throw changedMeanwhile("Somebody changed this teacher meanwhile.");
     return undefined;
   });
+}
+
+/** Only a teacher that no course uses, such as a name with a slip in it. */
+export async function deleteTeacherProfileAction(input: {
+  name: string;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireAdmin(access);
+    await getScheduleDb().transaction(async (tx) => {
+      const [used] = await tx
+        .select({ id: teacherAssignments.id })
+        .from(teacherAssignments)
+        .where(eq(teacherAssignments.teacherName, input.name))
+        .limit(1);
+      if (used)
+        throw new ActionError(
+          `${input.name} teaches a course, so the name can’t be deleted.`,
+        );
+      await tx.delete(teachers).where(eq(teachers.name, input.name));
+    });
+    return undefined;
+  });
+}
+
+/** The course with this code in the semester, however the code is written. */
+async function courseWithCode(
+  tx: ScheduleTx,
+  semesterId: string,
+  code: string,
+) {
+  const rows = await tx
+    .select({ id: courses.id, code: courses.code })
+    .from(courses)
+    .where(eq(courses.semesterId, semesterId));
+  return rows.find((row) => codeKey(row.code) === codeKey(code));
 }
 
 export async function addCourseAction(input: {
   semesterId: string;
   seriesCode: string;
   code: string;
+  /** Not used when the shared curriculum has the course. */
   title: string;
   type: CourseType;
   expectedVersion: number;
 }): Promise<ActionResult<{ courseId: string }>> {
   return runAction(async (access) => {
     requireEditor(access, input.seriesCode);
-    const code = requireText(input.code, "Course code", 24);
-    const title = requireText(input.title, "Course title", 160);
-    if (input.type !== "theory" && input.type !== "lab") {
-      throw new ActionError("Course type must be theory or lab.");
-    }
+    const code = tidy(requireText(input.code, "Course code", 24));
     const db = getScheduleDb();
+    const known = (await db.select().from(curriculum)).find(
+      (course) => codeKey(course.code) === codeKey(code),
+    );
+    if (!known && input.type !== "theory" && input.type !== "lab") {
+      throw new ActionError("Choose Theory or Sessional.");
+    }
+    const values = known
+      ? {
+          code: known.code,
+          title: known.title,
+          type: known.type,
+          credits: known.credits,
+          contact: known.contact,
+          syllabus: known.syllabus,
+        }
+      : {
+          code,
+          title: requireText(input.title, "Course title", 160),
+          type: input.type,
+        };
     const courseId = await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
       await getSemesterForEdit(
@@ -877,9 +1102,12 @@ export async function addCourseAction(input: {
         input.seriesCode,
         input.expectedVersion,
       );
+      const same = await courseWithCode(tx, input.semesterId, code);
+      if (same)
+        throw new ActionError(`${same.code} is in this semester already.`);
       const [created] = await tx
         .insert(courses)
-        .values({ semesterId: input.semesterId, code, title, type: input.type })
+        .values({ semesterId: input.semesterId, ...values })
         .returning({ id: courses.id });
       await bumpSemesterVersion(tx, input.semesterId);
       return created.id;
@@ -901,10 +1129,11 @@ export async function updateCourseAction(
 ): Promise<ActionResult> {
   return runAction(async (access) => {
     requireEditor(access, input.seriesCode);
-    const code = requireText(input.code, "Course code", 24);
+    const code = tidy(requireText(input.code, "Course code", 24));
     const title = requireText(input.title, "Course title", 160);
+    const details = courseDetails(input);
     if (input.type !== "theory" && input.type !== "lab") {
-      throw new ActionError("Course type must be theory or lab.");
+      throw new ActionError("Choose Theory or Sessional.");
     }
     const db = getScheduleDb();
     await db.transaction(async (tx) => {
@@ -920,6 +1149,9 @@ export async function updateCourseAction(
         input.courseId,
         input.semesterId,
       );
+      const same = await courseWithCode(tx, input.semesterId, code);
+      if (code !== course.code && same && same.id !== course.id)
+        throw new ActionError(`${same.code} is in this semester already.`);
       if (input.type !== course.type) {
         const [meeting] = await tx
           .select({ id: weeklyMeetings.id })
@@ -947,13 +1179,14 @@ export async function updateCourseAction(
           );
         }
       }
+      await moveCourseTopics(tx, course.id, course.syllabus, details.syllabus);
       await tx
         .update(courses)
         .set({
           code,
           title,
           type: input.type,
-          ...courseDetails(input),
+          ...details,
           version: sql`${courses.version} + 1`,
           updatedAt: new Date(),
         })
@@ -1061,16 +1294,50 @@ export async function deleteCourseAction(input: {
   });
 }
 
+/** The name in the directory, so one teacher never gets two. */
+async function teacherToAssign(
+  tx: ScheduleTx,
+  courseId: string,
+  text: string,
+  isNew = false,
+) {
+  const directory = await tx
+    .select({ name: teachers.name, fullName: teachers.fullName })
+    .from(teachers);
+  const name = findTeacher(directory, text)?.name ?? tidy(text);
+  if (!directory.some((teacher) => teacher.name === name)) {
+    // A slip of the hand must not make a teacher for the whole department.
+    if (!isNew)
+      throw new ActionError(
+        `${name} is not in the teacher list. Choose somebody from it, or add a new teacher.`,
+      );
+    await tx.insert(teachers).values({ name });
+  }
+  const [assigned] = await tx
+    .select({ id: teacherAssignments.id })
+    .from(teacherAssignments)
+    .where(
+      and(
+        eq(teacherAssignments.courseId, courseId),
+        eq(teacherAssignments.teacherName, name),
+      ),
+    );
+  if (assigned) throw new ActionError(`${name} teaches this course already.`);
+  return name;
+}
+
 export async function addTeacherAction(input: {
   courseId: string;
   semesterId: string;
   seriesCode: string;
   teacherName: string;
+  /** Somebody who is not in the directory yet. */
+  isNew?: boolean;
   expectedVersion: number;
 }): Promise<ActionResult<{ teacherId: string }>> {
   return runAction(async (access) => {
     requireEditor(access, input.seriesCode);
-    const teacherName = requireText(input.teacherName, "Teacher name", 160);
+    const text = requireText(input.teacherName, "Teacher name", 160);
     const db = getScheduleDb();
     const teacherId = await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
@@ -1081,10 +1348,12 @@ export async function addTeacherAction(input: {
         input.expectedVersion,
       );
       await getCourseForSemester(tx, input.courseId, input.semesterId);
-      await tx
-        .insert(teachers)
-        .values({ name: teacherName })
-        .onConflictDoNothing();
+      const teacherName = await teacherToAssign(
+        tx,
+        input.courseId,
+        text,
+        input.isNew,
+      );
       const [created] = await tx
         .insert(teacherAssignments)
         .values({ courseId: input.courseId, teacherName })
@@ -1102,11 +1371,12 @@ export async function updateTeacherAction(input: {
   semesterId: string;
   seriesCode: string;
   teacherName: string;
+  isNew?: boolean;
   expectedVersion: number;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
     requireEditor(access, input.seriesCode);
-    const teacherName = requireText(input.teacherName, "Teacher name", 160);
+    const text = requireText(input.teacherName, "Teacher name", 160);
     const db = getScheduleDb();
     await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
@@ -1117,14 +1387,16 @@ export async function updateTeacherAction(input: {
         input.expectedVersion,
       );
       await getCourseForSemester(tx, input.courseId, input.semesterId);
-      await tx
-        .insert(teachers)
-        .values({ name: teacherName })
-        .onConflictDoNothing();
       const teacher = await getTeacherForCourse(
         tx,
         input.teacherId,
         input.courseId,
+      );
+      const teacherName = await teacherToAssign(
+        tx,
+        input.courseId,
+        text,
+        input.isNew,
       );
       await tx
         .update(teacherAssignments)
@@ -1187,7 +1459,7 @@ export async function deleteTeacherAction(input: {
         .limit(1);
       if (usedByMeetings.length || usedByTests.length || usedByChanges.length) {
         throw new ActionError(
-          "This teacher is used by routine entries, calendar changes, or class tests. Remove those first.",
+          "This teacher still has classes or tests of this course. Give them to somebody else with Replace, or remove them first.",
         );
       }
       await tx
@@ -1342,15 +1614,14 @@ export async function saveWeeklyMeetingAction(input: {
           ? [...siblings, candidate]
           : [candidate];
       for (const slot of affected) {
-        if (
-          data.weeklyMeetings.some(
-            (m) =>
-              m.id !== slot.id &&
-              meetingsConflict(slot, m, byId, semester.targetTeachingWeeks),
-          )
-        )
+        const clash = data.weeklyMeetings.find(
+          (m) =>
+            m.id !== slot.id &&
+            meetingsConflict(slot, m, byId, semester.targetTeachingWeeks),
+        );
+        if (clash)
           throw new ActionError(
-            "This slot overlaps another class or lab group during the semester.",
+            `This overlaps ${byId.get(clash.courseId)?.code}, ${clash.day} ${periodLabel(clash.firstPeriod, clash.periodCount)}.`,
           );
         for (const change of data.calendarChanges) {
           if (
@@ -1371,9 +1642,7 @@ export async function saveWeeklyMeetingAction(input: {
           const occurrence = entries.find((e) => e.weeklyMeetingId === slot.id);
           if (occurrence && groupsOverlap(occurrence.labGroup, change.labGroup))
             throw new ActionError(
-              "This slot overlaps a calendar exception on " +
-                occurrence.date +
-                ".",
+              `This overlaps ${byId.get(change.courseId ?? "")?.code ?? "a class"} on ${formatDateLabel(occurrence.date)}, which was added in the Calendar.`,
             );
         }
       }
@@ -1385,9 +1654,7 @@ export async function saveWeeklyMeetingAction(input: {
           .where(eq(weeklyMeetings.id, input.id))
           .limit(1);
         if (!existing || !byId.has(existing.courseId)) {
-          throw new ActionError(
-            "That routine entry was not found in this semester.",
-          );
+          throw new ActionError("That class was not found in this semester.");
         }
         await tx
           .update(weeklyMeetings)
@@ -1527,15 +1794,13 @@ export async function addCalendarChangeAction(input: {
 
       if (input.action === "remove") {
         if (!input.weeklyMeetingId) {
-          throw new ActionError("Choose a routine entry to remove.");
+          throw new ActionError("Choose a class to remove.");
         }
         const meeting = data.weeklyMeetings.find(
           (entry) => entry.id === input.weeklyMeetingId,
         );
         if (!meeting || !semesterCourseIds.has(meeting.courseId)) {
-          throw new ActionError(
-            "That routine entry was not found in this semester.",
-          );
+          throw new ActionError("That class was not found in this semester.");
         }
         const [created] = await tx
           .insert(calendarChanges)
@@ -1639,6 +1904,10 @@ export async function addCalendarChangeAction(input: {
       const effectiveDate = targetDate
         ? targetDate
         : addDays(effectiveWeekStart, DAY_OFFSETS[day]);
+      const dayIssue =
+        effectiveDate !== previous?.targetDate &&
+        semesterDayIssue(data, effectiveDate);
+      if (dayIssue) throw new ActionError(dayIssue);
       const labGroup = validateLabGroup(input.labGroup, course.type);
       const values = {
         semesterId: input.semesterId,
@@ -2067,47 +2336,45 @@ export async function saveClassTestAction(input: {
       );
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
 
-      const topicTextByKey = new Map<string, string>();
-      for (const chapter of splitSyllabus(course.syllabus ?? null)) {
-        for (const topic of chapter.topics) {
-          topicTextByKey.set(topic.key, topic.text);
-        }
+      const [existing] = input.id
+        ? await tx
+            .select()
+            .from(classTests)
+            .where(eq(classTests.id, input.id))
+            .limit(1)
+        : [];
+      if (input.id) {
+        if (!existing) throw new ActionError("That class test was not found.");
+        await getCourseForSemester(tx, existing.courseId, input.semesterId);
       }
-      const requestedKeys = input.topicKeys ?? [];
-      if (!Array.isArray(requestedKeys)) {
-        throw new ActionError("Choose topics from the course syllabus.");
-      }
-      const seenKeys = new Set<string>();
-      const topicKeys: string[] = [];
-      for (const key of requestedKeys) {
-        if (typeof key !== "string" || !topicTextByKey.has(key)) {
-          throw new ActionError("Choose topics from this course's syllabus.");
-        }
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-        topicKeys.push(key);
-      }
-      if (topicKeys.length) {
-        const assigned = await tx
-          .select({ key: topicProgress.topicKey })
-          .from(topicProgress)
-          .where(
-            and(
-              eq(topicProgress.courseId, course.id),
-              eq(topicProgress.teacherId, input.teacherAssignmentId),
-              inArray(topicProgress.topicKey, topicKeys),
-            ),
-          );
-        if (assigned.length !== topicKeys.length)
-          throw new ActionError("Choose only topics assigned to this teacher.");
-      }
+
+      const topicTextByKey = syllabusTopicTextByKey(course.syllabus);
+      const requestedKeys = [
+        ...new Set(input.topicKeys ?? existing?.topicKeys ?? []),
+      ];
+      // A topic that left the syllabus stays on a test until its topics change.
+      const sameTopics =
+        existing?.courseId === course.id &&
+        isSameSet(requestedKeys, existing.topicKeys);
+      const topicKeys = sameTopics
+        ? existing.topicKeys
+        : requestedKeys.filter((key) => topicTextByKey.has(key));
+      if (
+        !sameTopics &&
+        requestedKeys.some(
+          (key) =>
+            !topicTextByKey.has(key) && !existing?.topicKeys.includes(key),
+        )
+      )
+        throw new ActionError("Choose topics from this course’s syllabus.");
       if (
         input.slideIds !== undefined &&
         (!Array.isArray(input.slideIds) ||
           input.slideIds.some((id) => typeof id !== "string"))
       )
         throw new ActionError("Choose valid lecture slides.");
-      const slideIds = [...new Set(input.slideIds ?? [])];
+      let slideIds = [...new Set(input.slideIds ?? existing?.slideIds ?? [])];
+      const sameSlides = existing && isSameSet(slideIds, existing.slideIds);
       if (slideIds.length) {
         const owned = await tx
           .select({ id: lectureSlides.id })
@@ -2119,17 +2386,22 @@ export async function saveClassTestAction(input: {
             ),
           );
         const available = new Set(owned.map((s) => s.id));
-        if (slideIds.some((id) => !available.has(id)))
+        if (
+          slideIds.some(
+            (id) => !available.has(id) && !existing?.slideIds.includes(id),
+          )
+        )
           throw new ActionError(
             "Choose slides uploaded for this teacher and course.",
           );
+        slideIds = slideIds.filter((id) => available.has(id));
       }
-      if (input.slideIds !== undefined) slideCount = slideIds.length || null;
-      const topics =
-        topicKeys
-          .map((key) => topicTextByKey.get(key))
-          .filter((text): text is string => !!text)
-          .join("; ") || null;
+      if (sameSlides) slideCount = existing.slideCount;
+      else if (input.slideIds !== undefined)
+        slideCount = slideIds.length || null;
+      const topics = sameTopics
+        ? existing.topics
+        : topicKeys.map((key) => topicTextByKey.get(key)).join("; ") || null;
 
       if (input.state === "confirmed" && confirmedDate) {
         const range = classTestTimeRange({
@@ -2143,6 +2415,16 @@ export async function saveClassTestAction(input: {
             "A confirmed class test needs a complete time.",
           );
         }
+        const issue =
+          (confirmedDate !== existing?.confirmedDate &&
+            semesterDayIssue(
+              await loadSemesterDataFromTx(tx, input.semesterId),
+              confirmedDate,
+            )) ||
+          ((range.startTime !== normalizeTime(existing?.customStartTime) ||
+            range.endTime !== normalizeTime(existing?.customEndTime)) &&
+            examTimeIssue(range.startTime, range.endTime));
+        if (issue) throw new ActionError(issue);
         await assertNoAssessmentOverlap(tx, input.semesterId, {
           date: confirmedDate,
           startTime: range.startTime,
@@ -2185,32 +2467,11 @@ export async function saveClassTestAction(input: {
         cancellationNotice,
       };
 
-      if (input.id) {
-        const [existing] = await tx
-          .select()
-          .from(classTests)
-          .where(eq(classTests.id, input.id))
-          .limit(1);
-        if (!existing) throw new ActionError("That class test was not found.");
-        const [existingCourse] = await tx
-          .select()
-          .from(courses)
-          .where(eq(courses.id, existing.courseId))
-          .limit(1);
-        if (!existingCourse || existingCourse.semesterId !== input.semesterId) {
-          throw new ActionError(
-            "That class test was not found in this semester.",
-          );
-        }
-        const keepLegacyTopics =
-          existing.courseId === input.courseId &&
-          !existing.topicKeys.length &&
-          !topicKeys.length;
+      if (existing) {
         await tx
           .update(classTests)
           .set({
             ...values,
-            topics: keepLegacyTopics ? existing.topics : topics,
             version: sql`${classTests.version} + 1`,
             updatedAt: new Date(),
           })
@@ -2271,6 +2532,10 @@ export async function deleteClassTestAction(input: {
   });
 }
 
+function isSameSet(a: string[], b: string[]) {
+  return a.length === new Set(b).size && a.every((item) => b.includes(item));
+}
+
 function syllabusTopicTextByKey(syllabus: string | null) {
   const map = new Map<string, string>();
   for (const chapter of splitSyllabus(syllabus ?? null)) {
@@ -2281,12 +2546,50 @@ function syllabusTopicTextByKey(syllabus: string | null) {
   return map;
 }
 
+/** A topic that is not taught any more is not taught on any slide either. */
+async function clearCoverage(tx: ScheduleTx, courseId: string, keys: string[]) {
+  const gone = new Set(keys);
+  const slides = await tx
+    .select({ id: lectureSlides.id, keys: lectureSlides.taughtTopicKeys })
+    .from(lectureSlides)
+    .where(eq(lectureSlides.courseId, courseId));
+  for (const slide of slides) {
+    const remaining = slide.keys.filter((key) => !gone.has(key));
+    if (remaining.length !== slide.keys.length)
+      await tx
+        .update(lectureSlides)
+        .set({
+          taughtTopicKeys: remaining,
+          updatedAt: new Date(),
+          version: sql`${lectureSlides.version} + 1`,
+        })
+        .where(eq(lectureSlides.id, slide.id));
+  }
+}
+
+/** Remembers what was taught by itself, so that it outlives its slide. */
+async function keepTaught(tx: ScheduleTx, courseId: string, keys: string[]) {
+  if (!keys.length) return;
+  await tx
+    .insert(topicProgress)
+    .values(
+      keys.map((topicKey) => ({
+        courseId,
+        topicKey,
+        status: "Taught" as const,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [topicProgress.courseId, topicProgress.topicKey],
+      set: { status: "Taught" },
+    });
+}
+
 export async function changeCourseBookAction(
   input: {
     courseId: string;
     semesterId: string;
     seriesCode: string;
-    expectedVersion: number;
   } & (
     | { remove: true; id: string }
     | { remove: false; id?: string; title: string; author: string; url: string }
@@ -2296,12 +2599,7 @@ export async function changeCourseBookAction(
     requireContentEditor(access, input.seriesCode);
     await getScheduleDb().transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
-      await getSemesterForEdit(
-        tx,
-        input.semesterId,
-        input.seriesCode,
-        input.expectedVersion,
-      );
+      await getSemesterForEdit(tx, input.semesterId, input.seriesCode, null);
       await getCourseForSemester(tx, input.courseId, input.semesterId);
       const scope = (id: string) =>
         and(eq(courseBooks.id, id), eq(courseBooks.courseId, input.courseId));
@@ -2310,13 +2608,16 @@ export async function changeCourseBookAction(
           .delete(courseBooks)
           .where(scope(input.id))
           .returning({ id: courseBooks.id });
-        if (!removed) throw new ActionError("Book unavailable.");
+        if (!removed)
+          throw new ActionError("Somebody already removed this book.");
       } else {
         const title = requireText(input.title, "Book title", 200);
         const author = optionalText(input.author, 200);
-        const url = optionalText(input.url, 2048);
+        const url = webLink(optionalText(input.url, 2048));
         if (url && (!URL.canParse(url) || new URL(url).protocol !== "https:"))
-          throw new ActionError("Enter a valid HTTPS link.");
+          throw new ActionError(
+            "That is not a link. Copy it from the address bar of your browser.",
+          );
         const fields = { title, author, url };
         if (input.id) {
           const [updated] = await tx
@@ -2324,13 +2625,13 @@ export async function changeCourseBookAction(
             .set(fields)
             .where(scope(input.id))
             .returning({ id: courseBooks.id });
-          if (!updated) throw new ActionError("Book unavailable.");
+          if (!updated)
+            throw new ActionError("Somebody removed this book meanwhile.");
         } else
           await tx
             .insert(courseBooks)
             .values({ ...fields, courseId: input.courseId });
       }
-      await bumpSemesterVersion(tx, input.semesterId);
     });
   });
 }
@@ -2344,31 +2645,42 @@ export async function saveLectureSlideAction(input: {
   title: string;
   driveUrl: string;
   topicKeys?: string[];
-  expectedVersion: number;
+  /** The version of the slide that was edited. */
+  version?: number;
 }): Promise<ActionResult<{ id: string }>> {
   return runAction(async (access) => {
     requireContentEditor(access, input.seriesCode);
     const title = requireText(input.title, "Slide title", 160);
     const parsedLink = parseDriveLink(input.driveUrl);
-    if (!parsedLink) {
-      throw new ActionError("Enter a valid Google Drive link.");
-    }
+    if (!parsedLink) throw new ActionError(driveLinkIssue(input.driveUrl)!);
     const driveUrl = canonicalDriveUrl(parsedLink);
     const db = getScheduleDb();
     const savedId = await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
-      await getSemesterForEdit(
-        tx,
-        input.semesterId,
-        input.seriesCode,
-        input.expectedVersion,
-      );
+      await getSemesterForEdit(tx, input.semesterId, input.seriesCode, null);
       const course = await getCourseForSemester(
         tx,
         input.courseId,
         input.semesterId,
       );
       await getTeacherForCourse(tx, input.teacherAssignmentId, input.courseId);
+      const others = await tx
+        .select({
+          id: lectureSlides.id,
+          title: lectureSlides.title,
+          driveUrl: lectureSlides.driveUrl,
+        })
+        .from(lectureSlides)
+        .where(eq(lectureSlides.courseId, course.id));
+      const same = others.find(
+        (slide) =>
+          slide.id !== input.id &&
+          parseDriveLink(slide.driveUrl)?.fileId === parsedLink.fileId,
+      );
+      if (same)
+        throw new ActionError(
+          "This file is already in the course, as “" + same.title + "”.",
+        );
       const topicTextByKey = syllabusTopicTextByKey(course.syllabus);
       const requestedKeys = input.topicKeys ?? [];
       if (!Array.isArray(requestedKeys)) {
@@ -2423,12 +2735,22 @@ export async function saveLectureSlideAction(input: {
           .from(lectureSlides)
           .where(eq(lectureSlides.id, input.id))
           .limit(1);
-        if (!slide) throw new ActionError("That lecture slide was not found.");
+        if (!slide)
+          throw new ActionError("Somebody removed this slide meanwhile.");
         if (slide.courseId !== input.courseId) {
           throw new ActionError(
             "That lecture slide belongs to a different course.",
           );
         }
+        if (input.version !== undefined && slide.version !== input.version)
+          throw changedMeanwhile("Somebody changed this slide meanwhile.");
+        await keepTaught(
+          tx,
+          course.id,
+          slide.taughtTopicKeys.filter(
+            (key) => topicTextByKey.has(key) && !topicKeys.includes(key),
+          ),
+        );
         await tx
           .update(lectureSlides)
           .set({
@@ -2444,7 +2766,6 @@ export async function saveLectureSlideAction(input: {
             updatedAt: new Date(),
           })
           .where(eq(lectureSlides.id, slide.id));
-        await bumpSemesterVersion(tx, input.semesterId);
         return slide.id;
       }
       const [existing] = await tx
@@ -2465,10 +2786,48 @@ export async function saveLectureSlideAction(input: {
           sortOrder,
         })
         .returning({ id: lectureSlides.id });
-      await bumpSemesterVersion(tx, input.semesterId);
       return created.id;
     });
     return { id: savedId };
+  });
+}
+
+/** Two slides of a course change places. */
+export async function swapSlidesAction(input: {
+  seriesCode: string;
+  semesterId: string;
+  courseId: string;
+  slides: [string, string];
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    requireContentEditor(access, input.seriesCode);
+    await getScheduleDb().transaction(async (tx) => {
+      await lockSeries(tx, input.seriesCode);
+      await getSemesterForEdit(tx, input.semesterId, input.seriesCode, null);
+      const course = await getCourseForSemester(
+        tx,
+        input.courseId,
+        input.semesterId,
+      );
+      const rows = await tx
+        .select({ id: lectureSlides.id, sortOrder: lectureSlides.sortOrder })
+        .from(lectureSlides)
+        .where(eq(lectureSlides.courseId, course.id))
+        .orderBy(asc(lectureSlides.sortOrder), asc(lectureSlides.createdAt));
+      const [a, b] = input.slides.map((id) =>
+        rows.findIndex((row) => row.id === id),
+      );
+      if (!(a >= 0 && b >= 0))
+        throw new ActionError("Somebody removed one of these slides.");
+      const order = rows.with(a, rows[b]).with(b, rows[a]);
+      for (const [place, { id, sortOrder }] of order.entries())
+        if (sortOrder !== place)
+          await tx
+            .update(lectureSlides)
+            .set({ sortOrder: place })
+            .where(eq(lectureSlides.id, id));
+    });
+    return undefined;
   });
 }
 
@@ -2476,7 +2835,6 @@ export async function setSlideCoverageAction(input: {
   seriesCode: string;
   semesterId: string;
   courseId: string;
-  expectedVersion: number;
   slideId: string;
   keys: string[];
   taughtWithoutTopics: boolean;
@@ -2485,12 +2843,7 @@ export async function setSlideCoverageAction(input: {
     requireContentEditor(access, input.seriesCode);
     await getScheduleDb().transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
-      await getSemesterForEdit(
-        tx,
-        input.semesterId,
-        input.seriesCode,
-        input.expectedVersion,
-      );
+      await getSemesterForEdit(tx, input.semesterId, input.seriesCode, null);
       const course = await getCourseForSemester(
         tx,
         input.courseId,
@@ -2516,6 +2869,22 @@ export async function setSlideCoverageAction(input: {
         (valid.size && input.taughtWithoutTopics)
       )
         throw new ActionError("Choose only topics linked to this slide.");
+      // A topic that is taught is taught everywhere, and the same for one
+      // that is not.
+      const off = [...valid].filter((key) => !input.keys.includes(key));
+      await clearCoverage(tx, course.id, off);
+      if (off.length)
+        await tx
+          .update(topicProgress)
+          .set({ status: "Planned" })
+          .where(
+            and(
+              eq(topicProgress.courseId, course.id),
+              eq(topicProgress.status, "Taught"),
+              inArray(topicProgress.topicKey, off),
+            ),
+          );
+      await keepTaught(tx, course.id, [...new Set(input.keys)]);
       await tx
         .update(lectureSlides)
         .set({
@@ -2525,49 +2894,9 @@ export async function setSlideCoverageAction(input: {
           version: sql`${lectureSlides.version} + 1`,
         })
         .where(eq(lectureSlides.id, slide.id));
-      await bumpSemesterVersion(tx, input.semesterId);
     });
     return undefined;
   });
-}
-
-async function writeTopicStudy(
-  tx: ScheduleTx,
-  userId: string,
-  courseId: string,
-  keys: string[],
-  status: TopicStudyStatus | null,
-  preserveLearned = false,
-) {
-  const table = privateTopicProgress;
-  if (status === null) {
-    await tx
-      .delete(table)
-      .where(
-        and(
-          eq(table.userId, userId),
-          eq(table.courseId, courseId),
-          inArray(table.topicKey, keys),
-        ),
-      );
-    return;
-  }
-  const insert = tx
-    .insert(table)
-    .values(keys.map((topicKey) => ({ userId, courseId, topicKey, status })));
-  if (preserveLearned && status === "Studying")
-    await insert.onConflictDoNothing();
-  else
-    await insert.onConflictDoUpdate({
-      target: [table.userId, table.courseId, table.topicKey],
-      set: { status },
-    });
-  if (status === "Learned") await earnTopicXp(tx, userId, courseId, keys);
-}
-
-/** Runs once the student has their answer, so saving never waits or fails. */
-function lookForBadges(access: ScheduleAccess) {
-  after(() => awardBadges(access.studentId.replace("student:", "")));
 }
 
 export async function setTopicStudyAction(input: {
@@ -2678,27 +3007,21 @@ export async function deleteLectureSlideAction(input: {
   id: string;
   semesterId: string;
   seriesCode: string;
-  expectedVersion: number;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
     requireContentEditor(access, input.seriesCode);
     const db = getScheduleDb();
     await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
-      await getSemesterForEdit(
-        tx,
-        input.semesterId,
-        input.seriesCode,
-        input.expectedVersion,
-      );
+      await getSemesterForEdit(tx, input.semesterId, input.seriesCode, null);
       const [slide] = await tx
         .select()
         .from(lectureSlides)
         .where(eq(lectureSlides.id, input.id))
         .limit(1);
-      if (!slide) throw new ActionError("That lecture slide was not found.");
+      if (!slide) throw new ActionError("Somebody already removed this slide.");
       const [course] = await tx
-        .select({ id: courses.id })
+        .select({ id: courses.id, syllabus: courses.syllabus })
         .from(courses)
         .where(
           and(
@@ -2711,8 +3034,13 @@ export async function deleteLectureSlideAction(input: {
         throw new ActionError(
           "That lecture slide was not found in this semester.",
         );
+      const syllabus = syllabusTopicTextByKey(course.syllabus);
+      await keepTaught(
+        tx,
+        course.id,
+        slide.taughtTopicKeys.filter((key) => syllabus.has(key)),
+      );
       await tx.delete(lectureSlides).where(eq(lectureSlides.id, slide.id));
-      await bumpSemesterVersion(tx, input.semesterId);
     });
     return undefined;
   });
@@ -2738,6 +3066,13 @@ export async function saveLabFinalsAction(input: {
       const issue = labFinalIssue(labFinalOptions(data), input.plan);
       if (issue) throw new ActionError(issue);
       const { finals, viva } = input.plan;
+      const before = data.semester.labFinals?.viva;
+      const vivaIssue =
+        viva &&
+        ((viva.date !== before?.date && semesterDayIssue(data, viva.date)) ||
+          examTimeIssue(viva.first, viva.first) ||
+          examTimeIssue(viva.second, viva.second));
+      if (vivaIssue) throw new ActionError(vivaIssue);
       await tx
         .update(semesters)
         .set({
@@ -2777,19 +3112,17 @@ export async function saveFinalExamAction(input: {
   expectedVersion: number;
 }): Promise<ActionResult<{ id: string }>> {
   return runAction(async (access) => {
-    requireAdmin(access);
+    requireEditor(access, input.seriesCode);
     if (!isDateString(String(input.examDate ?? ""))) {
-      throw new ActionError("Enter a valid final exam date.");
+      throw new ActionError("Choose the date of the exam.");
     }
     const start = normalizeTime(input.startTime);
     const end = normalizeTime(input.endTime);
     if (!start || !end || !isTimeString(start) || !isTimeString(end)) {
-      throw new ActionError("Enter valid final exam start and end times.");
+      throw new ActionError("Set when the exam starts and ends.");
     }
     if (timeToMinutes(end) <= timeToMinutes(start)) {
-      throw new ActionError(
-        "Final exam end time must be after the start time.",
-      );
+      throw new ActionError("The exam must end after it starts.");
     }
     const room = optionalText(input.room, 80);
     const db = getScheduleDb();
@@ -2811,18 +3144,20 @@ export async function saveFinalExamAction(input: {
           "Semester exams are only available for theory courses.",
         );
 
-      let existingId: string | null = null;
+      const [existing] = input.id
+        ? await tx
+            .select()
+            .from(finalExams)
+            .where(eq(finalExams.id, input.id))
+            .limit(1)
+        : [];
+      const existingId = existing?.id;
       if (input.id) {
-        const [existing] = await tx
-          .select()
-          .from(finalExams)
-          .where(eq(finalExams.id, input.id))
-          .limit(1);
-        if (!existing) throw new ActionError("That final exam was not found.");
+        if (!existing)
+          throw new ActionError("That semester exam was not found.");
         await getCourseForSemester(tx, existing.courseId, input.semesterId);
         if (existing.courseId !== input.courseId)
           throw new ActionError("This exam belongs to another course.");
-        existingId = existing.id;
       } else {
         const [existingForCourse] = await tx
           .select()
@@ -2835,12 +3170,22 @@ export async function saveFinalExamAction(input: {
           );
       }
 
+      const issue =
+        (input.examDate !== existing?.examDate &&
+          semesterDayIssue(
+            await loadSemesterDataFromTx(tx, input.semesterId),
+            input.examDate,
+          )) ||
+        ((start !== normalizeTime(existing?.startTime) ||
+          end !== normalizeTime(existing?.endTime)) &&
+          examTimeIssue(start, end));
+      if (issue) throw new ActionError(issue);
       await assertNoAssessmentOverlap(tx, input.semesterId, {
         date: input.examDate,
         startTime: start,
         endTime: end,
         kind: "final",
-        excludeFinalId: existingId ?? undefined,
+        excludeFinalId: existingId,
       });
 
       if (existingId) {
@@ -2886,7 +3231,7 @@ export async function deleteFinalExamAction(input: {
   expectedVersion: number;
 }): Promise<ActionResult> {
   return runAction(async (access) => {
-    requireAdmin(access);
+    requireEditor(access, input.seriesCode);
     const db = getScheduleDb();
     await db.transaction(async (tx) => {
       await lockSeries(tx, input.seriesCode);
@@ -2901,7 +3246,7 @@ export async function deleteFinalExamAction(input: {
         .from(finalExams)
         .where(eq(finalExams.id, input.id))
         .limit(1);
-      if (!exam) throw new ActionError("That final exam was not found.");
+      if (!exam) throw new ActionError("That semester exam was not found.");
       await getCourseForSemester(tx, exam.courseId, input.semesterId);
       const [saved] = await tx
         .select({ id: privateFinalResults.finalExamId })
@@ -2962,6 +3307,9 @@ export async function savePrivateResultAction(input: {
         .select({
           semester: semesters,
           published: assessment.published,
+          examDate: final ? finalExams.examDate : classTests.confirmedDate,
+          plannedWeek: final ? sql<null>`null` : classTests.plannedWeek,
+          plannedDay: final ? sql<null>`null` : classTests.plannedDay,
           cancelled: final
             ? sql<boolean>`false`
             : eq(classTests.state, "cancelled"),
@@ -2987,6 +3335,16 @@ export async function savePrivateResultAction(input: {
         );
       if (row.cancelled)
         throw new ActionError("Cancelled tests do not accept marks.");
+      const issue = marksIssue(
+        row.examDate ??
+          testDate(await loadSemesterDataFromTx(tx, row.semester.id), {
+            confirmedDate: null,
+            plannedWeek: row.plannedWeek,
+            plannedDay: row.plannedDay,
+          }),
+        todayInDhaka(),
+      );
+      if (issue) throw new ActionError(issue);
       const table = final ? privateFinalResults : privateResults;
       const idColumn = final
         ? privateFinalResults.finalExamId
@@ -3002,9 +3360,8 @@ export async function savePrivateResultAction(input: {
         .limit(1);
       const current = existing?.version ?? 0;
       if (current !== input.expectedVersion)
-        throw new ActionError(
-          "Your marks changed elsewhere. Reload before saving again.",
-          true,
+        throw changedMeanwhile(
+          "You changed these marks on another page or device.",
         );
       const values = {
         clerkUserId: access.studentId,
@@ -3029,10 +3386,52 @@ export async function savePrivateResultAction(input: {
   });
 }
 
+/** Takes a saved mark away, for one that was typed under the wrong test. */
+export async function deletePrivateResultAction(input: {
+  kind: "test" | "final";
+  assessmentId: string;
+  expectedVersion: number;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    const final = input.kind === "final";
+    const table = final ? privateFinalResults : privateResults;
+    const idColumn = final
+      ? privateFinalResults.finalExamId
+      : privateResults.classTestId;
+    const assessment = final ? finalExams : classTests;
+    const db = getScheduleDb();
+    const [row] = await db
+      .select({ state: semesters.state })
+      .from(assessment)
+      .innerJoin(courses, eq(courses.id, assessment.courseId))
+      .innerJoin(semesters, eq(semesters.id, courses.semesterId))
+      .where(eq(assessment.id, input.assessmentId))
+      .limit(1);
+    if (row?.state !== "active")
+      throw new ActionError(
+        "Results can only be changed in the active semester.",
+      );
+    const [removed] = await db
+      .delete(table)
+      .where(
+        and(
+          eq(table.clerkUserId, access.studentId),
+          eq(idColumn, input.assessmentId),
+          eq(table.version, input.expectedVersion),
+        ),
+      )
+      .returning({ version: table.version });
+    if (!removed)
+      throw changedMeanwhile(
+        "You changed these marks on another page or device.",
+      );
+    return undefined;
+  });
+}
+
 export async function updateTopicsAction(input: {
   seriesCode: string;
   semesterId: string;
-  expectedVersion: number;
   courseId: string;
   keys: string[];
   teacherId?: string | null;
@@ -3052,7 +3451,7 @@ export async function updateTopicsAction(input: {
         tx,
         input.semesterId,
         input.seriesCode,
-        input.expectedVersion,
+        null,
       );
       const options = await tx
         .select()
@@ -3077,7 +3476,7 @@ export async function updateTopicsAction(input: {
         keys.length > valid.size ||
         keys.some((k) => !valid.has(k))
       )
-        throw new ActionError("Reload to see the latest syllabus.");
+        throw changedMeanwhile("Somebody changed the syllabus meanwhile.");
       if (teacherId !== undefined) {
         const selected = new Set(keys);
         const linked = await tx
@@ -3100,25 +3499,8 @@ export async function updateTopicsAction(input: {
               "” before changing their teacher.",
           );
       }
-      if (status && status !== "Taught") {
-        const selected = new Set(keys);
-        const slides = await tx
-          .select({ id: lectureSlides.id, keys: lectureSlides.taughtTopicKeys })
-          .from(lectureSlides)
-          .where(eq(lectureSlides.courseId, courseId));
-        for (const slide of slides) {
-          const remaining = slide.keys.filter((key) => !selected.has(key));
-          if (remaining.length !== slide.keys.length)
-            await tx
-              .update(lectureSlides)
-              .set({
-                taughtTopicKeys: remaining,
-                updatedAt: new Date(),
-                version: sql`${lectureSlides.version} + 1`,
-              })
-              .where(eq(lectureSlides.id, slide.id));
-        }
-      }
+      if (status && status !== "Taught")
+        await clearCoverage(tx, courseId, keys);
       await tx
         .insert(topicProgress)
         .values(
@@ -3128,7 +3510,6 @@ export async function updateTopicsAction(input: {
           target: [topicProgress.courseId, topicProgress.topicKey],
           set: { teacherId, status },
         });
-      await bumpSemesterVersion(tx, semester.id);
     });
     return undefined;
   });

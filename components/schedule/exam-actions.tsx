@@ -17,7 +17,8 @@ import {
   DialogHeader,
 } from "@/components/ui/dialog";
 import { formatScoreCents, type AverageSummary } from "@/lib/schedule/average";
-import { startsIn } from "@/lib/schedule/dates";
+import { marksIssue, testDate } from "@/lib/schedule/class-tests";
+import { startsIn, todayInDhaka } from "@/lib/schedule/dates";
 import { useNow } from "@/lib/use-now";
 import type {
   ExamViewData,
@@ -30,6 +31,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import ClassTestEditorSheet from "./class-test-editor-sheet";
+import EmptyBoard from "./empty-board";
+import FinalEditorSheet from "./final-editor-sheet";
 import LabFinalsBoard from "./lab-finals-board";
 import WeeklyTemplate from "./weekly-template";
 import ExamTableView from "./exam-table-view";
@@ -88,7 +92,10 @@ type Props = {
   view: ExamViewData;
   editorData: SemesterData | null;
   finalMarks: Record<string, PrivateMark | null>;
-  isAdmin: boolean;
+  /** The series they are in, so the marks and averages are their own. */
+  personal: boolean;
+  /** They see everything, also what is not published. */
+  seesAll?: boolean;
   active: boolean;
 };
 
@@ -105,12 +112,13 @@ function Board({
   view,
   editorData,
   finalMarks,
-  isAdmin,
+  personal,
+  seesAll = false,
   active,
 }: Props & { viewMode: (typeof boards)[number] }) {
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [wantsList, setWantsList] = useState(false);
-  const list = !editorData && wantsList;
+  const [editing, setEditing] = useState<Selection | null>(null);
+  const [list, setList] = useState(false);
   const trigger = useRef<HTMLElement | null>(null);
   function open(kind: Kind, id: string) {
     trigger.current =
@@ -147,24 +155,34 @@ function Board({
     : undefined;
   // The same short note beside a test in the list and in its grid square.
   const now = useNow(view.serverNowMs);
+  const today = todayInDhaka(new Date(now));
   const times = new Map(view.upcoming.map((item) => [item.id, item]));
   const pastIds = new Set(view.past.map((item) => item.id));
   function note(kind: Kind, id: string) {
     const entry = byId.get(kind + id);
     const time = times.get(id);
     if (time) return startsIn(now, time);
-    if (isAdmin || !entry) return "";
+    if (!personal || !entry) return "";
     if (entry.result) return "My marks · " + markText(entry.result, kind);
     return pastIds.has(id) && active ? "Add marks" : "";
   }
   const averages =
     viewMode === "test" &&
-    !isAdmin &&
+    personal &&
     view.markGroups.some((group) => group.average.recordedCount > 0);
-  const calendarEntry =
+  const test =
     selected?.kind === "test"
-      ? routineData?.classTests.find((test) => test.id === selected.id)
-      : routineData?.finalExams.find((exam) => exam.id === selected?.id);
+      ? routineData.classTests.find((item) => item.id === selected.id)
+      : undefined;
+  const exam =
+    selected?.kind === "final"
+      ? routineData.finalExams.find((item) => item.id === selected.id)
+      : undefined;
+  const calendarEntry = test ?? exam;
+  const tooEarly = marksIssue(
+    test ? testDate(routineData, test) : (exam?.examDate ?? null),
+    today,
+  );
   const slides =
     calendarEntry && "teacherAssignmentId" in calendarEntry
       ? routineData.courses
@@ -176,7 +194,7 @@ function Board({
       : [];
   return (
     <>
-      {!editorData && viewMode !== "lab-finals" && (
+      {viewMode !== "lab-finals" && (
         <ToolbarActions>
           {averages && !list && (
             <Popover>
@@ -196,7 +214,7 @@ function Board({
           <Button
             variant="outline"
             data-guide="view"
-            onClick={() => setWantsList(!list)}
+            onClick={() => setList(!list)}
           >
             {list ? (
               <>
@@ -214,10 +232,9 @@ function Board({
       )}
       {viewMode === "classes" &&
       !routineData.semester.routinePublishedAt &&
-      !editorData ? (
-        <p className="text-muted-foreground p-4 text-sm">
-          The class routine has not been published yet.
-        </p>
+      !editorData &&
+      !seesAll ? (
+        <EmptyBoard board="classes" semester={routineData.semester} />
       ) : viewMode === "classes" ? (
         <WeeklyTemplate
           data={editorData ?? routineData}
@@ -226,13 +243,13 @@ function Board({
         />
       ) : viewMode === "lab-finals" ? (
         <LabFinalsBoard
-          key={routineData.semester.version}
           data={editorData ?? routineData}
           editable={!!editorData}
         />
       ) : list ? (
         <AssessmentList
           board={viewMode}
+          semester={routineData.semester}
           view={view}
           entries={byId}
           open={open}
@@ -244,11 +261,27 @@ function Board({
           key={viewMode}
           data={editorData ?? routineData}
           board={viewMode as "test" | "final"}
+          today={today}
           onView={editorData ? undefined : open}
-          note={editorData ? undefined : note}
+          onMarks={personal && active ? open : undefined}
+          note={note}
         />
       )}
-      {!editorData && selected && (
+      {editorData && editing?.kind === "test" && (
+        <ClassTestEditorSheet
+          data={editorData}
+          editing={editorData.classTests.find(({ id }) => id === editing.id)}
+          close={() => setEditing(null)}
+        />
+      )}
+      {editorData && editing?.kind === "final" && (
+        <FinalEditorSheet
+          data={editorData}
+          editing={editorData.finalExams.find(({ id }) => id === editing.id)}
+          close={() => setEditing(null)}
+        />
+      )}
+      {selected && (
         <Dialog
           open
           onOpenChange={(open) => {
@@ -286,7 +319,21 @@ function Board({
                 {slide.title}
               </a>
             ))}
-            {!isAdmin && (
+            {editorData && (
+              <Button
+                variant="outline"
+                className="self-start"
+                onClick={() => {
+                  close();
+                  setEditing({ kind: selected.kind, id: selected.id });
+                }}
+              >
+                {selected.kind === "test"
+                  ? "Edit class test"
+                  : "Edit semester exam"}
+              </Button>
+            )}
+            {personal && (
               <div className="bg-popover sticky -bottom-6 -mb-6 flex flex-col gap-3 border-t pt-3 pb-6">
                 <h3 className="font-semibold">
                   My marks{" "}
@@ -298,6 +345,7 @@ function Board({
                     kind={selected.kind}
                     assessmentId={selected.id}
                     result={selected.result}
+                    tooEarly={tooEarly}
                     close={close}
                   />
                 ) : (
@@ -359,6 +407,7 @@ function Averages({ groups }: { groups: ExamViewData["markGroups"] }) {
 
 function AssessmentList({
   board,
+  semester,
   view,
   entries,
   open,
@@ -366,6 +415,7 @@ function AssessmentList({
   showAverages,
 }: {
   board: Kind;
+  semester: SemesterData["semester"];
   view: ExamViewData;
   entries: Map<string, Entry>;
   open: (kind: Kind, id: string) => void;
@@ -390,15 +440,10 @@ function AssessmentList({
       ? [{ title: "Cancelled", items: view.cancelledTests }]
       : []),
   ].filter((group) => group.items.length);
+  if (!groups.length) return <EmptyBoard board={board} semester={semester} />;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4.5 py-6 lg:px-7.5">
       <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
-        {!groups.length && (
-          <p role="status" className="text-muted-foreground py-8 text-center">
-            No {board === "test" ? "class tests" : "semester exams"} to show for
-            this semester.
-          </p>
-        )}
         {showAverages && <Averages groups={view.markGroups} />}
         {groups.map(({ title, items }) => (
           <section key={title}>

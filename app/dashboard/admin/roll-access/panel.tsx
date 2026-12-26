@@ -4,8 +4,9 @@ import { getScheduleAccess } from "@/lib/schedule/access";
 import Users from "./users";
 import PageHeader from "@/components/shared/page-header";
 import AdminPanel from "@/components/admin/admin-panel";
-import { getRoleAssignments } from "@/lib/schedule/admin-data";
+import { getEmptySeries, getRoleAssignments } from "@/lib/schedule/admin-data";
 import { isScheduleAdminEmail } from "@/lib/schedule/config";
+import { isWaiting } from "@/lib/roll-rules";
 import { registeredUsers } from "@/lib/student-directory";
 
 export const metadata = { title: "Users" };
@@ -15,13 +16,12 @@ export default async function RollAccessPage() {
   const access = await getScheduleAccess();
   if (!access || (!access.isAdmin && !access.editableSeries.length))
     return <NoAccess />;
-  const [{ users, incomplete }, roles] = await Promise.all([
+  const [{ users, incomplete }, roles, empty] = await Promise.all([
     registeredUsers(access.isAdmin ? null : access.editableSeries),
     getRoleAssignments(access.editableSeries),
+    access.isAdmin ? getEmptySeries() : [],
   ]);
-  const pending = users.filter(
-    (user) => user.account?.approved === false,
-  ).length;
+  const pending = users.filter(isWaiting).length;
   const administrator =
     users.find(
       (user) =>
@@ -50,10 +50,12 @@ export default async function RollAccessPage() {
         administrator={administrator}
         incomplete={incomplete}
         admin={access.isAdmin}
+        me={access.studentId.slice("student:".length)}
       >
         {access.isAdmin && (
           <AdminPanel
             series={access.configuredSeriesCodes}
+            empty={empty}
             roles={roles}
             users={users}
           />

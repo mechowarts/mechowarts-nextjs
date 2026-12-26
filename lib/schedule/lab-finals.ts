@@ -22,8 +22,13 @@ export function labFinalOptions(data: SemesterData) {
     .sort(
       (a, b) => a.date.localeCompare(b.date) || a.firstPeriod - b.firstPeriod,
     );
-  const rows = data.courses
-    .filter((course) => course.type === "lab")
+  // A lab without a weekly class, such as Industrial Training, has no final.
+  const labs = data.courses.filter((course) => course.type === "lab");
+  const weekly = new Set(
+    entries.filter((e) => e.kind === "lab").map((e) => e.courseId),
+  );
+  const rows = labs
+    .filter((course) => weekly.has(course.id))
     .flatMap((course) =>
       labGroups.map((group) => ({
         course,
@@ -36,6 +41,7 @@ export function labFinalOptions(data: SemesterData) {
     );
   return {
     rows,
+    leftOut: labs.filter((course) => !weekly.has(course.id)),
     earliestViva:
       lastDay && weeks.length === data.semester.targetTeachingWeeks
         ? addDays(lastDay, 1)

@@ -1,5 +1,10 @@
 import { teachingWeekStarts } from "./calendar";
-import { addDays, classTestTimeRange, DAY_OFFSETS } from "./dates";
+import {
+  addDays,
+  classTestTimeRange,
+  DAY_OFFSETS,
+  formatDateLabel,
+} from "./dates";
 import { buildWeekEntries } from "./routine";
 import type { ClassTestView, ScheduleDayName, SemesterData } from "./types";
 
@@ -27,25 +32,53 @@ export function testCounts(tests: ClassTestView[]) {
   return counts;
 }
 
-export function classTestIssue(data: SemesterData) {
+/** Teachers who have fewer tests than they need, such as "MTE 2205 · FRB (1/2)". */
+export function missingTests(data: SemesterData) {
   const counts = testCounts(data.classTests);
-  const issues: string[] = [];
-  const theory = data.courses.filter((course) => course.type === "theory");
-  if (!theory.length)
-    return "Add theory courses and teachers before publishing class tests.";
-  for (const course of theory) {
-    if (!course.teachers.length) issues.push(course.code + " (no teacher)");
-    for (const teacher of course.teachers) {
-      const count = counts.get(teacher.id) ?? 0;
-      if (count !== TESTS_PER_TEACHER)
-        issues.push(
-          course.code + " · " + teacher.teacherName + " (" + count + "/2)",
+  return data.courses
+    .filter((course) => course.type === "theory")
+    .flatMap((course) => {
+      if (!course.teachers.length) return [course.code + " (no teacher)"];
+      return course.teachers
+        .map((teacher) => ({ teacher, count: counts.get(teacher.id) ?? 0 }))
+        .filter(({ count }) => count < TESTS_PER_TEACHER)
+        .map(
+          ({ teacher, count }) =>
+            `${course.code} · ${teacher.teacherName} (${count}/${TESTS_PER_TEACHER})`,
         );
-    }
-  }
-  return issues.length
-    ? "Schedule two class tests per teacher before publishing. " +
-        issues.join(", ")
+    });
+}
+
+/** Dates come in one by one, so one test is enough to publish them. */
+export function classTestIssue(data: SemesterData) {
+  const theory = new Set(
+    data.courses.filter((c) => c.type === "theory").map((c) => c.id),
+  );
+  return data.classTests.some(
+    (test) => theory.has(test.courseId) && hasTestSlot(test),
+  )
+    ? null
+    : "Plan at least one class test before you publish them.";
+}
+
+/** The day of a test: the confirmed one, or the one it is planned for. */
+export function testDate(
+  data: SemesterData,
+  test: Pick<ClassTestView, "confirmedDate" | "plannedWeek" | "plannedDay">,
+  weeks = teachingWeekStarts(data),
+) {
+  const week = test.plannedWeek && weeks[test.plannedWeek - 1];
+  return (
+    test.confirmedDate ??
+    (week ? addDays(week, DAY_OFFSETS[test.plannedDay ?? "Sat"]) : null)
+  );
+}
+
+/** Why nobody can have marks for a test or an exam yet, or null. */
+export function marksIssue(date: string | null, today: string) {
+  if (!date) return "This test has no date yet. Add your marks after it.";
+  return today < date
+    ? `It is on ${formatDateLabel(date)}. Add your marks after it.`
     : null;
 }
 
@@ -59,12 +92,7 @@ export function chronologicalTests(data: SemesterData) {
     : [];
   const scheduled = data.classTests.flatMap((test) => {
     if (!theory.has(test.courseId) || !hasTestSlot(test)) return [];
-    const week = test.plannedWeek && weeks[test.plannedWeek - 1];
-    const date =
-      test.confirmedDate ??
-      (week && test.plannedDay
-        ? addDays(week, DAY_OFFSETS[test.plannedDay])
-        : "9999-12-31");
+    const date = testDate(data, test, weeks) ?? "9999-12-31";
     return [
       {
         test,

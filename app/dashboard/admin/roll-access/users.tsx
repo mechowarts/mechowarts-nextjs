@@ -20,11 +20,11 @@ import { ROLE_LABELS } from "@/constants";
 import { cn } from "@/lib/utils";
 import AssignRole from "@/components/admin/assign-role";
 import { resetRollPassword } from "@/lib/roll-actions";
+import { isWaiting } from "@/lib/roll-rules";
 import type { RoleAssignment } from "@/lib/schedule/types";
 import type { RegisteredUser } from "@/lib/student-directory";
 import RollReview from "./roll-review";
 
-const isPending = (user: RegisteredUser) => user.account?.approved === false;
 function signIn(user: RegisteredUser) {
   if (!user.account) return "Google";
   return user.google ? "Google and roll login" : "Roll login";
@@ -37,6 +37,7 @@ export default function Users({
   administrator,
   incomplete,
   admin,
+  me,
   children,
 }: {
   users: RegisteredUser[];
@@ -45,6 +46,8 @@ export default function Users({
   administrator: string | null;
   incomplete: boolean;
   admin: boolean;
+  /** The roll number of whoever is looking. */
+  me: string;
   /** Who runs each series. It sits beside the accounts on wide screens. */
   children?: ReactNode;
 }) {
@@ -55,14 +58,14 @@ export default function Users({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [opened, setOpened] = useState("");
-  const pending = users.filter(isPending);
-  const approved = users.filter((user) => !isPending(user));
+  const pending = users.filter(isWaiting);
+  const known = users.filter((user) => !isWaiting(user));
   const words = search.trim().toLowerCase();
-  const found = approved.filter((user) =>
+  const found = known.filter((user) =>
     (user.name + " " + user.roll).toLowerCase().includes(words),
   );
   const rows = found.filter((user) => user.roll.startsWith(series));
-  const codes = [...new Set(approved.map((user) => user.roll.slice(0, 2)))]
+  const codes = [...new Set(known.map((user) => user.roll.slice(0, 2)))]
     .sort()
     .reverse();
   return (
@@ -87,27 +90,33 @@ export default function Users({
             Check the name and roll against the student’s ID before you approve.
           </p>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
-            {pending.map(({ roll, name, image, account }) => (
+            {pending.map((user) => (
               <li
-                key={roll}
+                key={user.roll}
                 className="border-dash flex flex-col gap-4 rounded-xl border border-dashed p-4"
               >
                 <div className="flex items-center gap-3">
                   <TeacherAvatar
                     size="md"
-                    name={name}
-                    photo={image ?? undefined}
+                    name={user.name}
+                    photo={user.image ?? undefined}
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-base font-semibold wrap-anywhere">
-                      {name}
+                      {user.name}
                     </p>
                     <p className="text-muted-foreground text-sm tabular-nums">
-                      {roll}
+                      {user.roll}
                     </p>
                   </div>
                 </div>
-                {account && <RollReview id={account.id} approved={false} />}
+                {user.account?.shared && (
+                  <p className="text-sm">
+                    Another account used this roll before. Approving opens its
+                    marks and messages, so make sure it is the same student.
+                  </p>
+                )}
+                <RollReview user={user} admin={admin} own={user.roll === me} />
               </li>
             ))}
           </ul>
@@ -166,7 +175,7 @@ export default function Users({
           </ul>
         ) : (
           <p className="text-muted-foreground border-line border-y py-6 text-base">
-            {approved.length ? "No matching users." : "No accounts yet."}
+            {known.length ? "No matching users." : "No accounts yet."}
           </p>
         )}
       </section>
@@ -242,6 +251,7 @@ export default function Users({
 
   function renderUser(user: RegisteredUser) {
     const { roll, account } = user;
+    const revoked = account?.approved === false;
     const held = roles.filter((role) => role.roll === roll);
     const duties = [
       ...(roll === administrator ? ["Admin"] : []),
@@ -254,9 +264,11 @@ export default function Users({
       <PersonCard
         name={user.name}
         photo={user.image}
+        unfinished={revoked}
         detail={
           <>
             {roll}
+            {revoked && <span className="block">Login taken away</span>}
             {duties.map((duty) => (
               <span key={duty} className="text-ink block font-medium">
                 {duty.split(", ")[0]}
@@ -306,9 +318,13 @@ export default function Users({
               <KeyRound aria-hidden /> Reset password
             </Button>
           )}
-          {account && (
-            <RollReview id={account.id} approved hasRole={held.length > 0} />
-          )}
+          <RollReview
+            key={account?.id}
+            user={user}
+            admin={admin}
+            own={roll === me}
+            hasRole={held.length > 0}
+          />
         </div>
       </PersonCard>
     );

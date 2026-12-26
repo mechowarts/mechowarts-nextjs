@@ -12,11 +12,9 @@ export async function getDashboardAccess() {
   return {
     ...access,
     isAdmin: false,
+    readsAll: true,
     editableSeries: [],
     contentSeries: [],
-    series: access.ownSeriesConfigured
-      ? access.series.filter((option) => option.code === access.ownSeries)
-      : access.series,
   };
 }
 

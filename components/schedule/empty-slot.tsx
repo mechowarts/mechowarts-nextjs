@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/popover";
 import type { CourseView } from "@/lib/schedule/types";
 import { cn } from "@/lib/utils";
+import { typeNames } from "./course-fields";
 
 export function EmptySlot({
   label,
@@ -76,7 +77,7 @@ export function CourseSlot({
               }}
             >
               <span>
-                {course.code} · {course.type === "lab" ? "Lab" : "Theory"}
+                {course.code} · {typeNames[course.type]}
               </span>
               <span className="text-muted-foreground max-w-full truncate text-sm">
                 {course.title}

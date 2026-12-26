@@ -8,11 +8,14 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Plus, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { DirectoryEntry } from "@/components/admin/teacher-directory";
-import { CourseFields, readCourseFields } from "./course-fields";
+import AddCourse, { type CatalogCourse } from "./add-course";
+import AssignTeacher from "./assign-teacher";
+import { CourseFields, readCourseFields, typeNames } from "./course-fields";
+import SemesterState from "./semester-state";
 import ConfirmAction from "@/components/shared/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +29,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  activateSemesterAction,
-  addCourseAction,
   addTeacherAction,
   deleteCourseAction,
   deleteTeacherAction,
@@ -36,6 +37,8 @@ import {
   updateTeacherAction,
 } from "@/lib/schedule/actions";
 import { formatDateLabel } from "@/lib/schedule/dates";
+import { counted } from "@/lib/schedule/names";
+import { firstDayRange } from "@/lib/schedule/semester-rules";
 import type { CourseType, SemesterData } from "@/lib/schedule/types";
 
 import { cn } from "@/lib/utils";
@@ -45,19 +48,26 @@ import TeacherNames from "./teacher-names";
 import { useScheduleAction } from "./use-schedule-action";
 
 function semesterStateLabel(state: string) {
-  if (state === "active") return "Active";
+  if (state === "active") return "Current";
   if (state === "draft") return "Draft";
   return "Archived";
 }
 
 export default function SemesterSetup({
   directory,
+  catalog,
   data,
+  current,
+  today,
   seriesCode,
   children,
 }: {
   directory: DirectoryEntry[];
+  catalog: CatalogCourse[];
   data: SemesterData;
+  /** The semester the series is in, when that is another one. */
+  current: SemesterData | null;
+  today: string;
   seriesCode: string;
   /** More buttons beside the semester's own. */
   children?: ReactNode;
@@ -65,23 +75,17 @@ export default function SemesterSetup({
   const semester = data.semester;
   const archived = semester.state === "archived";
 
-  const [level, setLevel] = useState(semester.level);
   const [session, setSession] = useState(semester.academicSession);
   const [firstDate, setFirstDate] = useState(semester.firstTeachingDate);
   const [targetWeeks, setTargetWeeks] = useState(
     String(semester.targetTeachingWeeks),
   );
 
-  const [newCourseCode, setNewCourseCode] = useState("");
-  const [newCourseTitle, setNewCourseTitle] = useState("");
-  const [newCourseType, setNewCourseType] = useState<CourseType>("theory");
-
   const [details, setDetails] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState(false);
+  const [added, setAdded] = useState("");
   const [saved, setSaved] = useState(false);
   const action = useScheduleAction();
-  const courseAction = useScheduleAction();
+  const days = firstDayRange(today, current?.semester.firstTeachingDate);
 
   const saveSemester = async () => {
     setSaved(false);
@@ -89,7 +93,6 @@ export default function SemesterSetup({
       updateSemesterAction({
         semesterId: semester.id,
         seriesCode,
-        level,
         academicSession: session,
         firstTeachingDate: firstDate,
         targetTeachingWeeks: Number(targetWeeks),
@@ -102,39 +105,6 @@ export default function SemesterSetup({
     }
   };
 
-  const activate = async () => {
-    await action.run(() =>
-      activateSemesterAction({
-        semesterId: semester.id,
-        seriesCode,
-        expectedVersion: semester.version,
-      }),
-    );
-  };
-
-  const addCourse = async () => {
-    setAdded(false);
-    const ok = await courseAction.run(
-      () =>
-        addCourseAction({
-          semesterId: semester.id,
-          seriesCode,
-          code: newCourseCode,
-          title: newCourseTitle,
-          type: newCourseType,
-          expectedVersion: semester.version,
-        }),
-      () => {
-        setNewCourseCode("");
-        setNewCourseTitle("");
-        setNewCourseType("theory");
-      },
-    );
-    if (ok) {
-      setAdded(true);
-      setAdding(false);
-    }
-  };
   const waiting = data.courses.filter((c) => !c.teachers.length).length;
   return (
     <div className="flex flex-col gap-10">
@@ -177,7 +147,6 @@ export default function SemesterSetup({
               onOpenChange={(open) => {
                 if (action.pending) return;
                 if (open) {
-                  setLevel(semester.level);
                   setSession(semester.academicSession);
                   setFirstDate(semester.firstTeachingDate);
                   setTargetWeeks(String(semester.targetTeachingWeeks));
@@ -196,20 +165,14 @@ export default function SemesterSetup({
                 <DialogHeader>
                   <DialogTitle>Semester details</DialogTitle>
                   <DialogDescription>
-                    {seriesCode} Series · {semester.academicSession}
+                    {seriesCode} Series, semester {semester.level}. The level
+                    can’t change
+                    {semester.state === "draft"
+                      ? ", so delete this draft if it is wrong."
+                      : "."}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="setup-level">Level</Label>
-                    <Input
-                      id="setup-level"
-                      value={level}
-                      onChange={(event) => setLevel(event.target.value)}
-                      placeholder="1-1"
-                      disabled={archived}
-                    />
-                  </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="setup-session">Academic session</Label>
                     <Input
@@ -217,7 +180,6 @@ export default function SemesterSetup({
                       value={session}
                       onChange={(event) => setSession(event.target.value)}
                       placeholder="2025-2026"
-                      disabled={archived}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -227,18 +189,14 @@ export default function SemesterSetup({
                     <Input
                       id="setup-first-date"
                       type="date"
+                      {...days}
                       value={firstDate}
                       onChange={(event) => setFirstDate(event.target.value)}
-                      disabled={archived}
                     />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="setup-weeks">Target teaching weeks</Label>
-                    <Select
-                      value={targetWeeks}
-                      onValueChange={setTargetWeeks}
-                      disabled={archived}
-                    >
+                    <Select value={targetWeeks} onValueChange={setTargetWeeks}>
                       <SelectTrigger id="setup-weeks" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
@@ -259,19 +217,13 @@ export default function SemesterSetup({
               </DialogContent>
             </Dialog>
           )}
-          {semester.state === "draft" ? (
-            <ConfirmAction
-              title="Make this the current semester?"
-              description="Students see it from now on. The semester that is current today moves to the archive."
-              confirm="Activate"
-              onConfirm={() => void activate()}
-            >
-              <Button type="button" disabled={action.pending}>
-                Activate semester
-              </Button>
-            </ConfirmAction>
-          ) : null}
           {children}
+          <SemesterState
+            data={data}
+            current={current}
+            today={today}
+            action={action}
+          />
         </div>
         {!details && <ActionError error={action.error} />}
       </div>
@@ -284,84 +236,14 @@ export default function SemesterSetup({
                 ? waiting +
                   (waiting === 1 ? " course has" : " courses have") +
                   " no teacher yet."
-                : data.courses.length + " courses, all with a teacher."}
+                : data.courses.length
+                  ? counted(data.courses.length, "course") +
+                    ", all with a teacher."
+                  : "No courses yet."}
             </p>
           </div>
           {!archived && (
-            <Dialog
-              open={adding}
-              onOpenChange={(open) => {
-                if (courseAction.pending) return;
-                courseAction.setError(null);
-                setAdding(open);
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button variant="outline">
-                  <Plus aria-hidden />
-                  Add course
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Add a course</DialogTitle>
-                  <DialogDescription>
-                    Only this semester will change.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-2">
-                  <div className="space-y-1">
-                    <Label htmlFor="new-course-code">Code</Label>
-                    <Input
-                      id="new-course-code"
-                      value={newCourseCode}
-                      onChange={(event) => setNewCourseCode(event.target.value)}
-                      placeholder="ME 301"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="new-course-title">Title</Label>
-                    <Input
-                      id="new-course-title"
-                      value={newCourseTitle}
-                      onChange={(event) =>
-                        setNewCourseTitle(event.target.value)
-                      }
-                      placeholder="Thermodynamics"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="new-course-type">Type</Label>
-                    <Select
-                      value={newCourseType}
-                      onValueChange={(value) =>
-                        setNewCourseType(value as CourseType)
-                      }
-                    >
-                      <SelectTrigger id="new-course-type" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="theory">Theory</SelectItem>
-                          <SelectItem value="lab">Lab</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={addCourse}
-                  disabled={courseAction.pending}
-                >
-                  Add course
-                </Button>
-
-                <ActionError error={courseAction.error} />
-              </DialogContent>
-            </Dialog>
+            <AddCourse data={data} catalog={catalog} onAdded={setAdded} />
           )}
         </div>
         {(["theory", "lab"] as const).map((type) => {
@@ -388,7 +270,7 @@ export default function SemesterSetup({
         })}
         {added && (
           <p role="status" className="text-primary text-sm">
-            Course added.
+            {added} added.
           </p>
         )}
       </section>
@@ -441,7 +323,7 @@ function CourseCard({
             <span className="text-muted-foreground block text-sm">
               {[
                 course.code,
-                course.credits && Number(course.credits) + " credits",
+                course.credits && counted(Number(course.credits), "credit"),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -504,8 +386,10 @@ function CourseCard({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value="theory">Theory</SelectItem>
-                        <SelectItem value="lab">Sessional</SelectItem>
+                        <SelectItem value="theory">
+                          {typeNames.theory}
+                        </SelectItem>
+                        <SelectItem value="lab">{typeNames.lab}</SelectItem>
                       </SelectGroup>
                     </SelectContent>
                   </Select>
@@ -550,7 +434,7 @@ function CourseCard({
                   </Button>
                   <ConfirmAction
                     title={"Delete " + course.code + "?"}
-                    description="Its classes, tests and semester exam are deleted with it."
+                    description="Its classes, class tests, semester exam, slides and books are deleted with it. Students lose their learned topics and attendance in it."
                     confirm="Delete course"
                     onConfirm={() =>
                       void action.run(() => deleteCourseAction(ids))
@@ -586,92 +470,64 @@ function CourseCard({
                   >
                     Replace
                   </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={action.pending}
-                    onClick={() =>
-                      action.run(
+                  <ConfirmAction
+                    title={`Remove ${t.teacherName} from ${course.code}?`}
+                    description={
+                      (t.slides?.length
+                        ? `${counted(t.slides.length, "slide")} of this teacher ${t.slides.length === 1 ? "is" : "are"} deleted too. `
+                        : "") +
+                      (t.topicKeys?.length
+                        ? `${counted(t.topicKeys.length, "topic")} ${t.topicKeys.length === 1 ? "has" : "have"} no teacher then.`
+                        : "Other courses stay as they are.")
+                    }
+                    confirm="Remove"
+                    onConfirm={() =>
+                      void action.run(
                         () => deleteTeacherAction({ ...ids, teacherId: t.id }),
-                        () => setReplacing(""),
+                        () => {
+                          setReplacing("");
+                          setNotice(t.teacherName + " removed.");
+                        },
                       )
                     }
                   >
-                    Remove
-                  </Button>
+                    <Button size="xs" variant="ghost" disabled={action.pending}>
+                      Remove
+                    </Button>
+                  </ConfirmAction>
                 </>
               )}
             </div>
           ))}
           {!archived && (
-            <form
+            <AssignTeacher
               key={replacing}
-              className="flex flex-col gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const input = String(new FormData(form).get("teacher")).trim();
-                const teacherName =
-                  directory.find(
-                    (t) =>
-                      t.name.toLowerCase() === input.toLowerCase() ||
-                      t.fullName?.toLowerCase() === input.toLowerCase(),
-                  )?.name ?? input;
-                const success = () => {
-                  form.reset();
-                  setReplacing("");
-                  setNotice("Teacher assignment saved.");
-                };
-                if (replacing)
-                  void action.run(
-                    () =>
-                      updateTeacherAction({
-                        ...ids,
-                        teacherId: replacing,
-                        teacherName,
-                      }),
-                    success,
-                  );
-                else
-                  void action.run(
-                    () => addTeacherAction({ ...ids, teacherName }),
-                    success,
-                  );
+              id={course.id + "-teacher"}
+              directory={directory}
+              replaces={
+                course.teachers.find((t) => t.id === replacing)?.teacherName
+              }
+              pending={action.pending}
+              onCancel={() => setReplacing("")}
+              onAssign={(teacherName, isNew, done) => {
+                setNotice("");
+                const assignment = { ...ids, teacherName, isNew };
+                void action.run(
+                  () =>
+                    replacing
+                      ? updateTeacherAction({
+                          ...assignment,
+                          teacherId: replacing,
+                        })
+                      : addTeacherAction(assignment),
+                  () => {
+                    done();
+                    setReplacing("");
+                    setNotice("Teacher assignment saved.");
+                  },
+                );
               }}
-            >
-              <Label htmlFor={course.id + "-teacher"}>
-                {replacing
-                  ? "Replace " +
-                    course.teachers.find((t) => t.id === replacing)
-                      ?.teacherName +
-                    " on this course, including classes and tests"
-                  : "Assign a teacher"}
-              </Label>
-              <div className="flex flex-wrap gap-2">
-                <Input
-                  id={course.id + "-teacher"}
-                  name="teacher"
-                  list="teachers"
-                  required
-                  maxLength={160}
-                  className="max-w-sm"
-                  placeholder="Search the directory or type a new name"
-                />
-                <Button size="sm" variant="secondary" disabled={action.pending}>
-                  {replacing ? "Replace teacher" : "Assign"}
-                </Button>
-                {replacing && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    type="button"
-                    onClick={() => setReplacing("")}
-                  >
-                    Cancel
-                  </Button>
-                )}
-              </div>
-            </form>
+            />
           )}
         </div>
       </DialogContent>

@@ -41,6 +41,8 @@ import {
   timeRangeToPeriods,
   timeToMinutes,
   minutesToTime,
+  periodEndTime,
+  periodStartTime,
   validatePeriodSpan,
   formatDateLabel,
 } from "@/lib/schedule/dates";
@@ -51,11 +53,19 @@ import {
   splitLab,
 } from "@/lib/schedule/groups";
 import {
+  classClashes,
+  plannedBetween,
+  testClashes,
+} from "@/lib/schedule/clashes";
+import { listed } from "@/lib/schedule/names";
+import {
   LAB_STARTS,
   LAB_PERIODS,
   remainingLabGroup,
   weeklySlotAvailable,
 } from "@/lib/schedule/timetable";
+import ClashNote from "./clash-note";
+import { typeNames } from "./course-fields";
 import MeetingTeacherPicker from "./meeting-teacher-picker";
 import LabGroupPicker from "./lab-group-picker";
 import TestSyllabus, {
@@ -86,6 +96,8 @@ type Props = {
     day?: ScheduleDayName;
     firstPeriod?: number;
     courseId?: string;
+    /** What was pressed, when that is no longer what has the focus. */
+    from?: HTMLElement | null;
   };
   weeklyOnly?: boolean;
   weekStart: string;
@@ -93,6 +105,9 @@ type Props = {
 };
 export default function RoutineEntryDialog(props: Props) {
   const entry = props.initial.entry;
+  const [from] = useState(
+    () => props.initial.from ?? (document.activeElement as HTMLElement | null),
+  );
   const [template, setTemplate] = useState<Template | "vacation">(
     props.initial.vacation
       ? "vacation"
@@ -109,7 +124,13 @@ export default function RoutineEntryDialog(props: Props) {
         if (!open) props.close();
       }}
     >
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent
+        className="sm:max-w-xl"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          from?.focus();
+        }}
+      >
         <DialogHeader className="pr-9">
           <DialogTitle>
             {props.weeklyOnly && entry
@@ -117,7 +138,12 @@ export default function RoutineEntryDialog(props: Props) {
               : props.initial.vacation
                 ? "Edit vacation"
                 : entry
-                  ? "Edit " + (template === "test" ? "class test" : template)
+                  ? "Edit " +
+                    (template === "test"
+                      ? "class test"
+                      : template === "lab"
+                        ? "sessional"
+                        : template)
                   : "Add entry"}
           </DialogTitle>
           <DialogDescription className="sr-only">
@@ -155,9 +181,9 @@ export default function RoutineEntryDialog(props: Props) {
                 {t === "class"
                   ? "Class"
                   : t === "test"
-                    ? "Exam"
+                    ? "Class test"
                     : t === "lab"
-                      ? "Lab"
+                      ? typeNames.lab
                       : "Vacation"}
               </Button>
             ))}
@@ -300,6 +326,19 @@ function EntryFields({
     validatePeriodSpan(Number(firstPeriod), n),
   );
   const targetDate = addDays(weekStart, DAY_OFFSETS[day]);
+  const slot = {
+    teachers: [teacherId, second].flatMap((id) => teacherLabel(id) ?? []),
+    room,
+    day,
+    date: weeklyOnly ? null : targetDate,
+    start: custom ? start : periodStartTime(Number(firstPeriod)),
+    end: custom ? end : periodEndTime(Number(firstPeriod), Number(periodCount)),
+  };
+  const clashes = !firstPeriod
+    ? []
+    : exam
+      ? testClashes(data, slot, courseId)
+      : classClashes(data, slot, meeting?.id ?? entry?.key);
   const base = {
     semesterId: semester.id,
     seriesCode: semester.seriesCode,
@@ -461,7 +500,7 @@ function EntryFields({
             <SelectContent>
               {courses.map((course) => (
                 <SelectItem key={course.id} value={course.id}>
-                  {course.code} · {course.title} ({course.type})
+                  {course.code} · {course.title}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -651,6 +690,7 @@ function EntryFields({
         </div>
       </div>
 
+      <ClashNote notes={clashes} />
       {exam && (
         <TestSyllabus
           key={teacherId}
@@ -662,7 +702,7 @@ function EntryFields({
       )}
       {!teachers.length && (
         <p className="text-muted-foreground">
-          Add a matching course and teacher in Semester setup.
+          Add a matching course and teacher in Semesters.
         </p>
       )}
       {!weeklyOnly &&
@@ -732,6 +772,9 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
   const action = useScheduleAction();
   const [editing, setEditing] = useState(initial.vacation);
   const date = addDays(weekStart, DAY_OFFSETS[initial.day ?? "Sat"]);
+  const [typed, setTyped] = useState<{ start?: string; end?: string }>({});
+  const { start, end } = { start: date, end: date, ...editing, ...typed };
+  const planned = plannedBetween(data, start, end);
   const base = {
     semesterId: semester.id,
     seriesCode: semester.seriesCode,
@@ -777,6 +820,7 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
               name={field}
               id={field}
               type="date"
+              onChange={(e) => setTyped({ ...typed, [field]: e.target.value })}
               defaultValue={
                 editing
                   ? field === "start"
@@ -788,6 +832,15 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
           </div>
         ))}
       </div>
+      <ClashNote
+        notes={
+          planned.length
+            ? [
+                `These days also have ${listed(planned)}. A vacation does not move them.`,
+              ]
+            : []
+        }
+      />
       <Button disabled={action.pending}>
         {action.pending
           ? "Saving…"
@@ -802,6 +855,7 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
           disabled={action.pending}
           onClick={() => {
             setEditing(undefined);
+            setTyped({});
             action.setError(null);
           }}
         >
@@ -824,6 +878,7 @@ function VacationFields({ data, initial, weekStart, close }: Props) {
               disabled={action.pending}
               onClick={() => {
                 setEditing(v);
+                setTyped({});
                 action.setError(null);
               }}
             >

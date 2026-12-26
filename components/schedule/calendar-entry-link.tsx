@@ -65,7 +65,7 @@ export default function CalendarEntryLink({
   if (date && !isSchoolDay(dayNameForDate(date))) query.set("weekends", "1");
   return (
     <Link
-      className="text-primary inline-flex w-fit items-center gap-1.5 py-1 text-sm font-medium underline underline-offset-4"
+      className="text-primary inline-flex w-fit items-center gap-1.5 py-1 text-sm font-medium underline underline-offset-4 max-lg:min-h-11"
       href={"/dashboard/schedule/class-routine?" + query}
     >
       <CalendarDays aria-hidden className="size-4" />

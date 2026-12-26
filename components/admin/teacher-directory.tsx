@@ -3,22 +3,28 @@
 import faculty from "@/data/ruet-faculty.json";
 import { ArrowUpRight, ExternalLink } from "lucide-react";
 import { useState } from "react";
-import Choice from "@/components/shared/choice";
+import ConfirmAction from "@/components/shared/confirm-action";
 import PageHeader from "@/components/shared/page-header";
 import FilterPills from "@/components/shared/filter-pills";
 import PersonCard from "@/components/shared/person-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { updateTeacherProfileAction } from "@/lib/schedule/actions";
+import {
+  deleteTeacherProfileAction,
+  updateTeacherProfileAction,
+} from "@/lib/schedule/actions";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
+import ProfilePicker from "./profile-picker";
 
 export type DirectoryEntry = {
   name: string;
   fullName: string | null;
   version: number;
   ruetProfile?: string | null;
+  /** No course has them, so the name can go. */
+  unused?: boolean;
 };
 
 const profiles = new Map(faculty.map((p) => [p.profile, p]));
@@ -132,6 +138,7 @@ export default function TeacherDirectory({
   function editForm(t: DirectoryEntry) {
     return (
       <form
+        key={t.name}
         className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -167,23 +174,37 @@ export default function TeacherDirectory({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="teacher-profile">RUET profile</Label>
-          <Choice
+          <ProfilePicker
             id="teacher-profile"
             name="profile"
-            label="RUET profile"
-            className="w-full"
             defaultValue={t.ruetProfile ?? ""}
-            options={[
-              ["", "Not chosen"],
-              ...faculty.map(
-                (p) => [p.profile, p.fullName + " · " + p.department] as const,
-              ),
-            ]}
           />
         </div>
         <Button disabled={action.pending}>
           {action.pending ? "Saving…" : "Save"}
         </Button>
+        {t.unused && (
+          <ConfirmAction
+            title={`Delete ${t.name}?`}
+            description="No course has this teacher. The name leaves the list."
+            confirm="Delete"
+            onConfirm={() =>
+              void action.run(
+                () => deleteTeacherProfileAction({ name: t.name }),
+                () => setEditing(""),
+              )
+            }
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive"
+              disabled={action.pending}
+            >
+              Delete teacher
+            </Button>
+          </ConfirmAction>
+        )}
       </form>
     );
   }

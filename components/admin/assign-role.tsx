@@ -25,12 +25,12 @@ const roles: { value: StudentRole; description: string }[] = [
   {
     value: "cr",
     description:
-      "Runs the series: semester setup, routine, tests, course content and roll approvals.",
+      "Runs the series: semesters, timetable, tests, course content and roll approvals.",
   },
   {
     value: "cm",
     description:
-      "Manages lecture slides, books, topic progress and championship questions only.",
+      "Manages lecture slides, books, topic progress and practice questions.",
   },
 ];
 

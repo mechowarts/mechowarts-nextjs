@@ -75,7 +75,7 @@ export default function CurriculumEditor({
           </DialogTitle>
           <DialogDescription>
             {semester
-              ? "Changes apply to this semester. Use a colon after chapter headings. Renaming a topic resets its progress."
+              ? "Changes apply to this semester."
               : "Changes apply to the shared curriculum and future drafts. Existing semesters keep their own copy."}
           </DialogDescription>
         </DialogHeader>

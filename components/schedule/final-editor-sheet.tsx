@@ -27,6 +27,7 @@ import {
   saveFinalExamAction,
 } from "@/lib/schedule/actions";
 import { normalizeTime } from "@/lib/schedule/dates";
+import { EXAM_HOURS, semesterDays } from "@/lib/schedule/semester-rules";
 import type { FinalExamView, SemesterData } from "@/lib/schedule/types";
 
 import ActionError from "./action-error";
@@ -38,7 +39,10 @@ export default function FinalEditorSheet({
   data,
   initialDate,
   initialCourseId,
+  onMarks,
 }: {
+  /** Opens the editor's own marks in this exam. */
+  onMarks?: () => void;
   editing?: FinalExamView;
   close: () => void;
   data: SemesterData;
@@ -114,13 +118,23 @@ export default function FinalEditorSheet({
             Edit {label.toLowerCase()}
           </SheetDescription>
           {editing && <CalendarEntryLink data={data} entry={editing} />}
+          {onMarks && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start"
+              onClick={onMarks}
+            >
+              My marks
+            </Button>
+          )}
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6">
           {!courses.length ? (
             <p>
               {data.courses.length
-                ? "No eligible courses remaining."
-                : "Add a course in Semester setup first."}
+                ? "Every theory has its semester exam already."
+                : "Add a course in Semesters first."}
             </p>
           ) : (
             <>
@@ -144,21 +158,23 @@ export default function FinalEditorSheet({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="final-date">Date</Label>
                   <Input
                     id="final-date"
                     type="date"
+                    {...semesterDays(data)}
                     value={examDate}
                     onChange={(event) => setExamDate(event.target.value)}
                   />
                 </div>
-                <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:col-span-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="final-start">Start</Label>
                     <Input
                       id="final-start"
                       type="time"
+                      {...EXAM_HOURS}
                       value={startTime}
                       onChange={(event) => setStartTime(event.target.value)}
                     />
@@ -168,6 +184,7 @@ export default function FinalEditorSheet({
                     <Input
                       id="final-end"
                       type="time"
+                      {...EXAM_HOURS}
                       value={endTime}
                       onChange={(event) => setEndTime(event.target.value)}
                     />

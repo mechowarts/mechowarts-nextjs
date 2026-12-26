@@ -17,6 +17,8 @@ export interface ScheduleAccess {
   studentId: string;
   email: string;
   isAdmin: boolean;
+  /** The administrator while editing is off. They still read everything. */
+  readsAll?: boolean;
   ownSeries: string;
   ownSeriesConfigured: boolean;
   series: SeriesOption[];

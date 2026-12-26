@@ -102,6 +102,7 @@ describe("isArchived and isReadOnly (AC-6, AC-8)", () => {
       configuredSeriesCodes: ["24"],
     },
     canEdit: false,
+    readsAll: false,
     seriesOptions: [{ code: "24", label: "24 Series" }],
     selectedSeries: "24",
     selectedSeriesLabel: "24 Series",

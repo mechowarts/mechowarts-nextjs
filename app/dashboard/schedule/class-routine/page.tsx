@@ -11,7 +11,7 @@ import NoAccess from "@/components/dashboard/no-access";
 import CalendarNavigation from "@/components/schedule/calendar-navigation";
 import { WeekOptions } from "@/components/schedule/week-picker";
 import ClassRoutineActions from "@/components/schedule/class-routine-actions";
-import { alternatingLab, groupsOverlap } from "@/lib/schedule/groups";
+import { alternatingLab, groupOf, groupsOverlap } from "@/lib/schedule/groups";
 import RoutineGrid from "@/components/schedule/routine-grid";
 import EmptyNote from "@/components/shared/empty-note";
 import {
@@ -29,12 +29,8 @@ import {
   isArchived,
 } from "@/lib/schedule/page-data";
 import { labFinalIssue, labFinalOptions } from "@/lib/schedule/lab-finals";
-import {
-  finishedBy,
-  occurrenceId,
-  semesterClasses,
-} from "@/lib/schedule/attendance";
-import { buildWeekEntries } from "@/lib/schedule/routine";
+import { courseSessions, ownClasses } from "@/lib/schedule/attendance";
+import { buildWeekEntries, cancelledEntries } from "@/lib/schedule/routine";
 import { requireStudent } from "@/lib/student-session";
 
 function value(value: string | string[] | undefined) {
@@ -65,14 +61,29 @@ export default async function ClassRoutinePage({
       </div>
     );
 
-  const { canEdit, seriesOptions, selectedSeries, semesterOptions, data } =
-    context;
+  const {
+    canEdit,
+    readsAll,
+    seriesOptions,
+    selectedSeries,
+    semesterOptions,
+    data,
+  } = context;
+  const { studentId, ownSeries, isAdmin } = context.access;
   const initialWeek = defaultWeekStart(data, value(params.week));
+  const own =
+    !isAdmin && ownSeries === selectedSeries ? groupOf(studentId) : null;
+  // Students start on their own half. Whoever plans the week needs both.
+  const home = canEdit ? null : own;
   const requested = value(params.group);
   const group =
-    requested === "first" || requested === "second" ? requested : null;
+    requested === "first" || requested === "second"
+      ? requested
+      : requested === "all"
+        ? null
+        : home;
   const today = todayInDhaka();
-  const visible = data && (data.semester.routinePublishedAt || canEdit);
+  const visible = data && (data.semester.routinePublishedAt || readsAll);
   const mode = value(params.view);
   const view: CalendarView =
     mode === "month" || mode === "semester" || mode === "day" ? mode : "week";
@@ -87,9 +98,9 @@ export default async function ClassRoutinePage({
     visible && data
       ? {
           ...data,
-          finalExams: calendarFinals(data, canEdit),
+          finalExams: calendarFinals(data, readsAll),
           classTests:
-            canEdit || data.semester.testsPublishedAt
+            readsAll || data.semester.testsPublishedAt
               ? data.classTests
               : data.classTests.filter((t) => t.published),
         }
@@ -132,16 +143,20 @@ export default async function ClassRoutinePage({
         : [];
   const teaching = calendar ? teachingWeekStarts(calendar) : [];
   const all = calendar
-    ? (weeks.length ? weeks.map((w) => w.week) : [weekStart]).flatMap((start) =>
-        buildWeekEntries(start, calendar, teaching),
+    ? (weeks.length ? weeks.map((w) => w.week) : [weekStart]).flatMap(
+        (start) => {
+          const entries = buildWeekEntries(start, calendar, teaching);
+          return [
+            ...entries,
+            ...cancelledEntries(start, calendar, entries, teaching),
+          ];
+        },
       )
     : [];
-  const personal =
-    calendar &&
-    !context.access.isAdmin &&
-    context.access.ownSeries === selectedSeries &&
-    calendar.semester.routinePublishedAt;
-  const sessions = personal ? semesterClasses(calendar) : [];
+  const personal = calendar && own && calendar.semester.routinePublishedAt;
+  // Attendance is about the classes of their own half, whoever is shown.
+  const classes = personal ? ownClasses(calendar, studentId) : [];
+  const now = new Date();
   const marks = new Map(
     calendar?.results.map((result) => [result.classTestId, result]),
   );
@@ -161,29 +176,14 @@ export default async function ClassRoutinePage({
             personal && calendar?.semester.state === "active"
               ? calendar.semester.id
               : undefined,
-          sessions: sessions
-            .filter(
-              (entry) =>
-                entry.courseId === c.id && groupsOverlap(group, entry.labGroup),
-            )
-            .map((entry) => ({
-              id: occurrenceId(entry),
-              finished: finishedBy(entry),
-              date: entry.date,
-              group: entry.labGroup,
-              present: calendar?.attendance?.find(
-                (row) =>
-                  row.courseId === c.id &&
-                  row.occurrence === occurrenceId(entry),
-              )?.present,
-            })),
+          sessions: courseSessions(calendar!, c.id, classes, now),
           periods: calendar!.weeklyMeetings
             .filter(
               (meeting) =>
                 meeting.courseId === c.id &&
                 (alternatingLab(c) ||
                   c.labSwitchAfterWeek ||
-                  groupsOverlap(group, meeting.labGroup)),
+                  groupsOverlap(own ?? group, meeting.labGroup)),
             )
             .map(
               (meeting) =>
@@ -203,6 +203,11 @@ export default async function ClassRoutinePage({
               return {
                 id: test.id,
                 slot: test.slotNumber,
+                teacher:
+                  c.teachers.length > 1
+                    ? c.teachers.find((t) => t.id === test.teacherAssignmentId)
+                        ?.teacherName
+                    : undefined,
                 date: test.confirmedDate,
                 week: test.plannedWeek,
                 topics: test.topics,
@@ -295,6 +300,8 @@ export default async function ClassRoutinePage({
           semester={data?.semester}
           week={visible ? weekStart : undefined}
           group={group}
+          own={own}
+          home={home}
           showGroups={
             !!group ||
             all.some((e) => e.labGroup === "first" || e.labGroup === "second")
@@ -330,7 +337,7 @@ export default async function ClassRoutinePage({
             </div>
           ) : !visible ? (
             <div className="px-4.5 lg:px-7.5">
-              <EmptyNote title="The class routine is not ready yet">
+              <EmptyNote title="The timetable is not ready yet">
                 It appears here when your class representative publishes it.
               </EmptyNote>
             </div>

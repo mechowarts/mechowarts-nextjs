@@ -1,7 +1,8 @@
 import "server-only";
 import { chronologicalTests } from "./class-tests";
 
-import { and, asc, desc, eq, inArray, type SQLWrapper } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, type SQLWrapper } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { cache } from "react";
 
 import { getScheduleDb } from "@/db";
@@ -26,10 +27,17 @@ import {
 
 import faculty from "@/data/ruet-faculty.json";
 import { numericStringToCents } from "./average";
-import { normalizeTime } from "./dates";
+import {
+  classTestTimeRange,
+  dayNameForDate,
+  normalizeTime,
+  periodEndTime,
+  periodStartTime,
+} from "./dates";
 import { splitSyllabus } from "./syllabus";
 import { mergeClassProgress } from "./topics";
 import type {
+  BusySlot,
   CalendarChangeAction,
   ClassTestState,
   CourseType,
@@ -428,6 +436,7 @@ export async function loadSemesterData(
       firstPeriod: row.firstPeriod,
       periodCount: row.periodCount,
       room: row.room,
+      createdAt: row.createdAt.toISOString(),
     })),
     classTests: testRows.map((row) => ({
       id: row.id,
@@ -473,6 +482,78 @@ export async function loadSemesterData(
     })),
   };
   return { ...data, classTests: chronologicalTests(data) };
+}
+
+/** When the other series have their teachers and rooms, to warn about. */
+export async function getBusyElsewhere(
+  seriesCode: string,
+): Promise<BusySlot[]> {
+  const db = getScheduleDb();
+  const second = alias(teacherAssignments, "second_teacher");
+  const others = and(
+    eq(semesters.state, "active"),
+    ne(semesters.seriesCode, seriesCode),
+  );
+  const [classes, tests] = await Promise.all([
+    db
+      .select({
+        series: semesters.seriesCode,
+        code: courses.code,
+        teacher: teacherAssignments.teacherName,
+        second: second.teacherName,
+        room: weeklyMeetings.room,
+        day: weeklyMeetings.day,
+        firstPeriod: weeklyMeetings.firstPeriod,
+        periodCount: weeklyMeetings.periodCount,
+      })
+      .from(weeklyMeetings)
+      .innerJoin(courses, eq(courses.id, weeklyMeetings.courseId))
+      .innerJoin(semesters, eq(semesters.id, courses.semesterId))
+      .innerJoin(
+        teacherAssignments,
+        eq(teacherAssignments.id, weeklyMeetings.teacherAssignmentId),
+      )
+      .leftJoin(second, eq(second.id, weeklyMeetings.secondTeacherAssignmentId))
+      .where(others),
+    db
+      .select({
+        series: semesters.seriesCode,
+        code: courses.code,
+        teacher: teacherAssignments.teacherName,
+        test: classTests,
+      })
+      .from(classTests)
+      .innerJoin(courses, eq(courses.id, classTests.courseId))
+      .innerJoin(semesters, eq(semesters.id, courses.semesterId))
+      .innerJoin(
+        teacherAssignments,
+        eq(teacherAssignments.id, classTests.teacherAssignmentId),
+      )
+      .where(and(others, eq(classTests.state, "confirmed"))),
+  ]);
+  return [
+    ...classes.map((row) => ({
+      what: `${row.code} of ${row.series} Series`,
+      teachers: [row.teacher, row.second ?? []].flat(),
+      room: row.room,
+      day: row.day,
+      start: periodStartTime(row.firstPeriod),
+      end: periodEndTime(row.firstPeriod, row.periodCount),
+    })),
+    ...tests.flatMap(({ series, code, teacher, test }) => {
+      const times = classTestTimeRange(test);
+      if (!times || !test.confirmedDate) return [];
+      return {
+        what: `The class test in ${code} of ${series} Series`,
+        teachers: [teacher],
+        room: test.room,
+        day: dayNameForDate(test.confirmedDate),
+        date: test.confirmedDate,
+        start: times.startTime,
+        end: times.endTime,
+      };
+    }),
+  ];
 }
 
 export async function listSeriesOptions(): Promise<SeriesOption[]> {

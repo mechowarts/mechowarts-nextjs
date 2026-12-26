@@ -30,6 +30,7 @@ import {
 import {
   SCHOOL_DAYS,
   formatDateLabel,
+  formatTimeRange,
   weekStartFor,
   dayNameForDate,
   isSchoolDay,
@@ -39,12 +40,15 @@ import {
   periodEndTime,
   validatePeriodSpan,
 } from "@/lib/schedule/dates";
+import { testClashes } from "@/lib/schedule/clashes";
+import { EXAM_HOURS } from "@/lib/schedule/semester-rules";
 import type {
   ScheduleDayName,
   ClassTestView,
   SemesterData,
 } from "@/lib/schedule/types";
 
+import ClashNote from "./clash-note";
 import TeacherAvatar from "./teacher-avatar";
 import TestSyllabus, {
   teacherSelection,
@@ -63,8 +67,11 @@ export default function ClassTestEditorSheet({
   data,
   initialWeek,
   initialDay,
+  onMarks,
 }: {
   quiz?: boolean;
+  /** Opens the editor's own marks in this test. */
+  onMarks?: () => void;
   editing?: ClassTestView;
   close: () => void;
   data: SemesterData;
@@ -159,6 +166,24 @@ export default function ClassTestEditorSheet({
   const countOptions = PERIOD_OPTIONS.filter((n) =>
     validatePeriodSpan(Number(periodStart), n),
   );
+  const custom = timeMode === "custom";
+  const clashes =
+    date && timeMode !== "unset"
+      ? testClashes(
+          data,
+          {
+            teachers: teacher ? [teacher.teacherName] : [],
+            room,
+            day: dayNameForDate(date),
+            date,
+            start: custom ? customStart : periodStartTime(Number(periodStart)),
+            end: custom
+              ? customEnd
+              : periodEndTime(Number(periodStart), Number(periodCount)),
+          },
+          courseId,
+        )
+      : [];
   const dayPicker = (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="planned-day">Planned day</Label>
@@ -242,6 +267,16 @@ export default function ClassTestEditorSheet({
             Edit schedule and syllabus
           </SheetDescription>
           {editing && <CalendarEntryLink data={data} entry={editing} />}
+          {onMarks && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start"
+              onClick={onMarks}
+            >
+              My marks
+            </Button>
+          )}
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -331,7 +366,7 @@ export default function ClassTestEditorSheet({
                   : "Enter a teaching week to see the date."}
               {meeting && (
                 <span className="block text-sm">
-                  Routine ·{" "}
+                  Timetable ·{" "}
                   {periodLabel(meeting.firstPeriod, meeting.periodCount)} ·{" "}
                   {meeting.room}
                 </span>
@@ -399,12 +434,13 @@ export default function ClassTestEditorSheet({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:col-span-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="test-custom-start">Start time</Label>
                   <Input
                     id="test-custom-start"
                     type="time"
+                    {...EXAM_HOURS}
                     value={customStart}
                     onChange={(event) => setCustomStart(event.target.value)}
                   />
@@ -414,6 +450,7 @@ export default function ClassTestEditorSheet({
                   <Input
                     id="test-custom-end"
                     type="time"
+                    {...EXAM_HOURS}
                     value={customEnd}
                     onChange={(event) => setCustomEnd(event.target.value)}
                   />
@@ -429,6 +466,9 @@ export default function ClassTestEditorSheet({
                 placeholder="L-201"
               />
             </div>
+            <div className="empty:hidden sm:col-span-2">
+              <ClashNote notes={clashes} />
+            </div>
             <TestSyllabus
               key={teacherId}
               course={selectedCourse}
@@ -441,11 +481,11 @@ export default function ClassTestEditorSheet({
             {timeMode === "unset"
               ? "Set a time to confirm this test."
               : timeMode === "period"
-                ? `Periods ${periodLabel(Number(periodStart), Number(periodCount))} · ${periodStartTime(Number(periodStart))} to ${periodEndTime(Number(periodStart), Number(periodCount))}`
-                : "Custom times are used as entered, in Asia/Dhaka."}
+                ? `${periodLabel(Number(periodStart), Number(periodCount))} · ${formatTimeRange(periodStartTime(Number(periodStart)), periodEndTime(Number(periodStart), Number(periodCount)))}`
+                : formatTimeRange(customStart, customEnd)}
           </p>
           {!teacherId && (
-            <p>Assign a teacher to a theory course in Semester setup first.</p>
+            <p>Assign a teacher to a course in Semesters first.</p>
           )}
           <ActionError error={editAction.error} />
         </div>

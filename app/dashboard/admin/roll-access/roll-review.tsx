@@ -1,67 +1,103 @@
 "use client";
 import ConfirmAction from "@/components/shared/confirm-action";
 import { useActionState, useRef } from "react";
-import { Ban } from "lucide-react";
+import { Ban, Trash2 } from "lucide-react";
 import { reviewRoll } from "@/lib/roll-actions";
+import { decisionIssue, type RollDecision } from "@/lib/roll-rules";
+import type { RegisteredUser } from "@/lib/student-directory";
 import { Button } from "@/components/ui/button";
 
 export default function RollReview({
-  id,
-  approved,
+  user: { name, roll, google, account },
+  admin,
+  own = false,
   hasRole = false,
 }: {
-  id: string;
-  approved: boolean;
+  user: RegisteredUser;
+  admin: boolean;
+  own?: boolean;
   hasRole?: boolean;
 }) {
   const [error, submit, busy] = useActionState(reviewRoll, "");
   const submitButton = useRef<HTMLButtonElement>(null);
-  const label = approved ? "Revoke login" : "Reject";
+  if (!account) return null;
+  const may = (decision: RollDecision) =>
+    !decisionIssue(decision, account, { admin, own });
+  const words = {
+    revoke: {
+      label: "Revoke login",
+      title: "Take away the login of " + name + "?",
+      description:
+        "They are signed out everywhere and have to wait for approval again. Their marks and progress stay, and you can approve them again at any time." +
+        (google ? " They can still sign in with Google." : "") +
+        (hasRole
+          ? " Their role stays with the roll number until an administrator removes it."
+          : ""),
+    },
+    reject: {
+      label: "Reject",
+      title: "Reject " + name + "?",
+      description:
+        "This removes the request for roll " +
+        roll +
+        ". The student can ask again.",
+    },
+    delete: {
+      label: "Delete account",
+      title: "Delete the account of " + name + "?",
+      description:
+        "Marks, progress and messages stay with roll " +
+        roll +
+        ". Whoever registers this roll next gets them, so check who it is before anyone approves them.",
+    },
+  };
+  // At most one of them, since each needs the one before it.
+  const against = (["revoke", "reject", "delete"] as const).find(may);
+  if (!against && !may("approve")) return null;
   return (
     <form
       action={submit}
       className={
-        "flex flex-wrap items-center gap-2" + (approved ? "" : " *:flex-1")
+        "flex flex-wrap items-center gap-2" +
+        (account.approved ? "" : " *:flex-1")
       }
     >
-      <input type="hidden" name="id" value={id} />
-      {!approved && (
+      <input type="hidden" name="id" value={account.id} />
+      {may("approve") && (
         <Button size="sm" disabled={busy} name="decision" value="approve">
-          Approve
+          {account.used ? "Approve again" : "Approve"}
         </Button>
       )}
-      <button
-        type="submit"
-        hidden
-        formNoValidate
-        ref={submitButton}
-        name="decision"
-        value={approved ? "revoke" : "reject"}
-      />
-      <ConfirmAction
-        title={approved ? "Revoke this login?" : "Reject this request?"}
-        description={
-          approved
-            ? "This ends all sessions. Registering again creates a new account without the previous marks." +
-              (hasRole
-                ? " Their role stays with the roll number until an administrator removes it."
-                : "")
-            : "The student will need to request access again."
-        }
-        confirm={label}
-        onConfirm={() => submitButton.current?.click()}
-      >
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="text-danger"
-          disabled={busy}
-        >
-          {approved && <Ban aria-hidden />}
-          {label}
-        </Button>
-      </ConfirmAction>
+      {against && (
+        <>
+          <button
+            type="submit"
+            hidden
+            formNoValidate
+            ref={submitButton}
+            name="decision"
+            value={against}
+          />
+          <ConfirmAction
+            title={words[against].title}
+            description={words[against].description}
+            confirm={words[against].label}
+            onConfirm={() => submitButton.current?.click()}
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="text-danger"
+              disabled={busy}
+            >
+              {against === "revoke" && <Ban aria-hidden />}
+              {against === "delete" && <Trash2 aria-hidden />}
+              {words[against].label}
+            </Button>
+          </ConfirmAction>
+        </>
+      )}
       {error && (
         <p role="alert" className="text-destructive basis-full text-sm">
           {error}

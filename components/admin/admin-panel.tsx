@@ -15,7 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROLE_LABELS } from "@/constants";
-import { createSeriesAction, removeRoleAction } from "@/lib/schedule/actions";
+import {
+  createSeriesAction,
+  deleteSeriesAction,
+  removeRoleAction,
+} from "@/lib/schedule/actions";
 import type { RoleAssignment } from "@/lib/schedule/types";
 import type { RegisteredUser } from "@/lib/student-directory";
 
@@ -26,10 +30,13 @@ import AssignRole from "./assign-role";
 
 export default function AdminPanel({
   series,
+  empty = [],
   roles,
   users,
 }: {
   series: string[];
+  /** Series with nothing in them, which can be deleted. */
+  empty?: string[];
   roles: RoleAssignment[];
   users: RegisteredUser[];
 }) {
@@ -37,12 +44,10 @@ export default function AdminPanel({
   const [notice, setNotice] = useState("");
   const action = useScheduleAction();
   const people = new Map(users.map((user) => [user.roll, user]));
-  const assigned = series
-    .map((code) => ({
-      code,
-      members: roles.filter((role) => role.seriesCode === code),
-    }))
-    .filter((group) => group.members.length);
+  const groups = series.map((code) => ({
+    code,
+    members: roles.filter((role) => role.seriesCode === code),
+  }));
   return (
     <section data-guide="roles" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -76,20 +81,46 @@ export default function AdminPanel({
           {notice}
         </p>
       )}
-      {!assigned.length ? (
+      {!series.length ? (
         <p className="text-muted-foreground border-line border-y py-6 text-base">
-          {series.length
-            ? "Nobody has a role yet. Assign a class representative by roll number."
-            : "Add a series to get started."}
+          Add a series to get started.
         </p>
       ) : (
         <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
-          {assigned.map(({ code, members }) => (
+          {groups.map(({ code, members }) => (
             <section key={code} className="border-line rounded-xl border p-4">
               <h3 className="text-ink mb-2 text-base font-semibold">
                 {code} Series
               </h3>
-              <ul className="grid gap-1">
+              {!members.length && (
+                <p className="text-muted-foreground text-base">
+                  Nobody has a role yet.
+                </p>
+              )}
+              {empty.includes(code) && (
+                <ConfirmAction
+                  title={`Delete ${code} Series?`}
+                  description="It has no semester, account or role. You can add it again."
+                  confirm="Delete"
+                  onConfirm={() => {
+                    setNotice("");
+                    void action.run(
+                      () => deleteSeriesAction({ code }),
+                      () => setNotice(`${code} Series is deleted.`),
+                    );
+                  }}
+                >
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive -ml-3"
+                    disabled={action.pending}
+                  >
+                    Delete series
+                  </Button>
+                </ConfirmAction>
+              )}
+              <ul className="grid gap-1 empty:hidden">
                 {members.map(({ roll, role }) => {
                   const label = ROLE_LABELS[role];
                   const person = people.get(roll);
@@ -182,10 +213,13 @@ export default function AdminPanel({
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
+              const code = String(form.get("code"));
               void action.run(
-                () => createSeriesAction({ code: String(form.get("code")) }),
+                () => createSeriesAction({ code }),
                 () => {
-                  setNotice("Series added. You can now assign roles for it.");
+                  setNotice(
+                    `${code} Series is added. Assign a class representative, or add its first semester on Semesters.`,
+                  );
                   setCreating(false);
                 },
               );

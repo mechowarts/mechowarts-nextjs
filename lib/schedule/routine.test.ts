@@ -1,8 +1,11 @@
 import { timetableIssue } from "./timetable";
 import {
+  courseSessions,
   finishedBy,
   attendanceStats,
+  labsAttended,
   occurrenceId,
+  ownClasses,
   semesterClasses,
 } from "./attendance";
 import {
@@ -18,6 +21,7 @@ import {
   applyTestReplacements,
   buildRoutineBaseEntries,
   buildWeekEntries,
+  cancelledEntries,
   getTeachingWeekSummary,
   weekHasTeachingClass,
 } from "./routine";
@@ -132,6 +136,43 @@ describe("personal attendance", () => {
       canMiss: 0,
     });
   });
+  it("gives a student the classes of their own half, whoever looks", () => {
+    const data = baseData();
+    data.semester.targetTeachingWeeks = 1;
+    const lab = data.weeklyMeetings[2];
+    data.weeklyMeetings = [
+      data.weeklyMeetings[0],
+      { ...lab, labGroup: "first" },
+      { ...lab, id: "m4", day: "Tue", labGroup: "second" },
+    ];
+    const days = (roll: string) =>
+      ownClasses(data, roll).map((entry) => entry.day);
+    expect(days("2408030")).toEqual(["Sat", "Mon"]);
+    expect(days("2408031")).toEqual(["Sat", "Tue"]);
+    data.semester.routinePublishedAt = null;
+    expect(ownClasses(data, "2408030")).toEqual([]);
+  });
+
+  it("offers a lab from its start and counts it from its end", () => {
+    const data = baseData();
+    data.semester.targetTeachingWeeks = 2;
+    const classes = ownClasses(data, "2408001");
+    const at = (time: string) => new Date("2026-12-14T" + time + "+06:00");
+    // Monday, P4 and P5: 10:50 AM to 12:30 PM.
+    const first = (time: string) =>
+      courseSessions(data, "c2", classes, at(time))[0];
+    expect(first("10:49")).toMatchObject({ started: false, finished: false });
+    expect(first("10:50")).toMatchObject({ started: true, finished: false });
+    expect(labsAttended(data, "c2", classes, at("10:50"))).toEqual({
+      done: 0,
+      total: 2,
+    });
+    const { id } = first("12:30");
+    expect(labsAttended(data, "c2", classes, at("12:30")).done).toBe(1);
+    data.attendance = [{ courseId: "c2", occurrence: id, present: false }];
+    expect(labsAttended(data, "c2", classes, at("12:30")).done).toBe(0);
+  });
+
   it("waits for the last period of a lab before counting it", () => {
     const lab = { date: today, firstPeriod: 1, periodCount: 3 };
     const finished = finishedBy(lab, new Date(today + "T10:29:00+06:00"));
@@ -327,6 +368,53 @@ describe("applyTestReplacements (AC-4)", () => {
       firstPeriod: 3,
       topics: "First law",
     });
+  });
+
+  it("shows a test outside the periods with its time, beside every class", () => {
+    const evening = {
+      ...confirmedTest,
+      periodStart: null,
+      periodCount: null,
+      customStartTime: "17:15",
+      customEndTime: "18:00",
+    };
+    const sunday = buildWeekEntries(
+      "2026-12-12",
+      baseData({ classTests: [evening] }),
+    ).filter((entry) => entry.date === "2026-12-13");
+    expect(sunday.map(({ kind }) => kind).sort()).toEqual(["class", "test"]);
+    expect(sunday.find(({ kind }) => kind === "test")).toMatchObject({
+      startTime: "17:15",
+      endTime: "18:00",
+      firstPeriod: 0,
+      periodCount: 0,
+    });
+  });
+
+  it("keeps a cancelled class in its place, until something replaces it", () => {
+    const data = baseData({
+      calendarChanges: [
+        {
+          id: "off",
+          weekStartDate: "2026-12-12",
+          action: "remove",
+          weeklyMeetingId: "m2",
+        } as SemesterData["calendarChanges"][number],
+      ],
+    });
+    const week = (weekStart: string) => {
+      const entries = buildWeekEntries(weekStart, data);
+      return cancelledEntries(weekStart, data, entries);
+    };
+    expect(week("2026-12-12")).toMatchObject([
+      { cancelled: "off", date: "2026-12-13", firstPeriod: 3 },
+    ]);
+    expect(week("2026-12-19")).toEqual([]);
+    // It is not a class any more, so attendance never sees it.
+    data.semester.targetTeachingWeeks = 1;
+    expect(ownClasses(data, "2408001")).toHaveLength(2);
+    data.classTests = [confirmedTest];
+    expect(week("2026-12-12")).toEqual([]);
   });
 
   it("leaves the repeating lecture in place on every later week", () => {
@@ -614,13 +702,16 @@ it("prefers the selected teacher's class and respects an explicit weekday", () =
   ).toMatchObject({ day: "Sat", firstPeriod: 1, periodCount: 2 });
 });
 
-it("requires three theory meetings and swaps both lab slots after the selected teaching week", () => {
+it("requires three theory periods and swaps both lab slots after the selected teaching week", () => {
   const data = baseData();
   const lab = data.courses[1];
   lab.credits = "1.50";
   const slot = data.weeklyMeetings[2];
   slot.labGroup = "first";
   slot.periodCount = 3;
+  // A double and a single period, then two singles
+  expect(timetableIssue(data)).not.toContain("periods)");
+  data.weeklyMeetings[0].periodCount = 1;
   expect(timetableIssue(data)).toContain("2/3");
   data.weeklyMeetings.push({
     ...data.weeklyMeetings[1],

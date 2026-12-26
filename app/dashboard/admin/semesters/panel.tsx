@@ -1,14 +1,16 @@
 import PageHeader from "@/components/shared/page-header";
 import EmptyNote from "@/components/shared/empty-note";
 import { Button } from "@/components/ui/button";
-import { asc, eq } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import Link from "next/link";
 import NoAccess from "@/components/dashboard/no-access";
 import { getScheduleDb } from "@/db";
 import { teachers, curriculum } from "@/db/schema";
 import { requireStudent } from "@/lib/student-session";
 import { getScheduleAccess } from "@/lib/schedule/access";
+import { todayInDhaka } from "@/lib/schedule/dates";
 import { getSchedulePageContext } from "@/lib/schedule/page-data";
+import { loadSemesterData } from "@/lib/schedule/queries";
 import SchedulePickers from "@/components/schedule/schedule-pickers";
 import NewSemesterButton from "@/components/schedule/new-semester-button";
 import SemesterSetup from "@/components/schedule/semester-setup";
@@ -42,7 +44,7 @@ export default async function SemesterPage({
         ? access.ownSeries
         : access.editableSeries[0];
   const db = getScheduleDb();
-  const [context, directory, electives] = await Promise.all([
+  const [context, directory, catalog] = await Promise.all([
     getSchedulePageContext({ series: selectedSeries, semester }, access),
     db
       .select({
@@ -57,13 +59,24 @@ export default async function SemesterPage({
         level: curriculum.level,
         code: curriculum.code,
         title: curriculum.title,
+        type: curriculum.type,
+        credits: curriculum.credits,
+        elective: curriculum.elective,
       })
       .from(curriculum)
-      .where(eq(curriculum.elective, true))
       .orderBy(asc(curriculum.code)),
   ]);
   if (!context?.canEdit) return <NoAccess />;
   const { data, semesterOptions, seriesOptions } = context;
+  const today = todayInDhaka();
+  const active = semesterOptions.find(({ state }) => state === "active");
+  const latest =
+    active ?? semesterOptions.find(({ state }) => state === "archived");
+  // Changing the current semester says what happens to the one before it.
+  const current =
+    data && active && active.id !== data.semester.id
+      ? await loadSemesterData(active, null, true)
+      : null;
   const query = new URLSearchParams({
     series: selectedSeries,
     semester: data?.semester.id ?? "",
@@ -92,9 +105,14 @@ export default async function SemesterPage({
               selectedSemesterId={data?.semester.id ?? null}
             />
             <NewSemesterButton
-              key={selectedSeries}
+              key={selectedSeries + (latest?.id ?? "")}
               seriesCode={selectedSeries}
-              electives={electives}
+              electives={catalog
+                .filter((course) => course.elective)
+                .map(({ level, code, title }) => ({ level, code, title }))}
+              latest={latest}
+              today={today}
+              quiet={!!data && data.semester.state !== "active"}
             />
           </>
         }
@@ -103,8 +121,11 @@ export default async function SemesterPage({
         <SemesterSetup
           key={data.semester.id}
           data={data}
+          current={current}
+          today={today}
           seriesCode={selectedSeries}
           directory={directory}
+          catalog={catalog}
         >
           <Button asChild variant="outline">
             <Link href={"/dashboard/schedule/exam-schedule?" + query}>

@@ -43,6 +43,8 @@ export default function CalendarNavigation({
   weekTitle,
   showGroups,
   group,
+  own,
+  home,
 }: {
   filters: CalendarFilters;
   courses: { id: string; code: string; title: string }[];
@@ -59,6 +61,10 @@ export default function CalendarNavigation({
   weekTitle: string;
   showGroups: boolean;
   group: string | null;
+  /** The half of the student. */
+  own: string | null;
+  /** The half that shows when the address names none. */
+  home: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -69,7 +75,7 @@ export default function CalendarNavigation({
       week: target,
       view: mode,
     });
-    if (g) query.set("group", g);
+    if (g !== home) query.set("group", g ?? "all");
     if (f.weekends) query.set("weekends", "1");
     for (const key of ["kind", "teacher", "course"] as const)
       if (f[key]) query.set(key, f[key]);
@@ -111,7 +117,7 @@ export default function CalendarNavigation({
     filters.kind,
     filters.course,
     filters.teacher,
-    group,
+    group !== home,
     filters.weekends,
   ].filter(Boolean).length;
   return (
@@ -161,7 +167,7 @@ export default function CalendarNavigation({
               const values = new FormData(e.currentTarget);
               const get = (key: string) => String(values.get(key) ?? "");
               router.push(
-                href(date, get("group"), view, {
+                href(date, showGroups ? get("group") || null : group, view, {
                   weekends: values.has("weekends"),
                   course: get("course"),
                   kind: get("kind"),
@@ -203,8 +209,13 @@ export default function CalendarNavigation({
               {showGroups &&
                 field("Lab group", "group", group ?? "", [
                   ["", "All rolls"],
-                  ["first", labLabels.first],
-                  ["second", labLabels.second],
+                  ...(["first", "second"] as const).map(
+                    (g) =>
+                      [
+                        g,
+                        labLabels[g] + (g === own ? ", your half" : ""),
+                      ] as const,
+                  ),
                 ])}
               <label className="flex min-h-11 items-center gap-3 text-base">
                 <Checkbox name="weekends" defaultChecked={filters.weekends} />
@@ -217,7 +228,7 @@ export default function CalendarNavigation({
                 variant="ghost"
                 onClick={() => {
                   router.push(
-                    href(date, null, view, {
+                    href(date, home, view, {
                       weekends: false,
                       course: "",
                       teacher: "",

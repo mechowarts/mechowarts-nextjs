@@ -1,10 +1,18 @@
 "use client";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 import type { ActionErrorState } from "./use-schedule-action";
 
+/**
+ * Says what went wrong, without a title that could be wrong. When somebody
+ * changed the same thing meanwhile, its button brings their version and
+ * leaves what was typed where it is.
+ */
 export default function ActionError({
   error,
   className,
@@ -12,21 +20,32 @@ export default function ActionError({
   error: ActionErrorState | null;
   className?: string;
 }) {
+  const router = useRouter();
+  const [loading, load] = useTransition();
+  const [loaded, setLoaded] = useState<ActionErrorState | null>(null);
   if (!error) return null;
+  const latest = loaded === error && !loading;
   return (
     <Alert variant="destructive" className={className}>
-      <AlertTitle>Could not save</AlertTitle>
       <AlertDescription>
-        <p>{error.message}</p>
-        {error.stale ? (
+        <p>
+          {latest
+            ? "The latest version is loaded. Check it and try again."
+            : error.message}
+        </p>
+        {error.stale && !latest ? (
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="mt-2"
-            onClick={() => window.location.reload()}
+            className="text-foreground"
+            disabled={loading}
+            onClick={() => {
+              setLoaded(error);
+              load(() => router.refresh());
+            }}
           >
-            Reload page
+            {loading ? "Loading…" : "Load the latest"}
           </Button>
         ) : null}
       </AlertDescription>

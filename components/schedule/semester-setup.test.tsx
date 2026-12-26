@@ -47,7 +47,10 @@ vi.mock("@/lib/schedule/actions", () => ({
   addTeacherAction: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 const data: SemesterData = {
   semester: {
     id: "semester",
@@ -92,7 +95,7 @@ it("keeps setup and semester creation off the routine toolbar", () => {
     screen
       .getAllByRole("button")
       .map((b) => b.getAttribute("aria-label") ?? b.textContent),
-  ).toEqual(["Publish routine", "Add entry"]);
+  ).toEqual(["Publish timetable", "Add entry"]);
 });
 it("saves semester-specific details and reuses a teacher from the directory", async () => {
   const user = userEvent.setup();
@@ -101,6 +104,9 @@ it("saves semester-specific details and reuses a teacher from the directory", as
       data={data}
       seriesCode="24"
       directory={[{ name: "FRB", fullName: "Faisal Rahman Badal", version: 1 }]}
+      catalog={[]}
+      current={null}
+      today="2026-11-10"
     />,
   );
   await user.click(screen.getByRole("button", { name: /MTE 2205/ }));
@@ -198,11 +204,11 @@ it("shows an individual entry to a student without editing controls", async () =
 it("switches templates and confirms an exam at the selected period", async () => {
   render(<ClassRoutineActions data={editable} seriesCode="24" grid={grid} />);
   fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
-  fireEvent.click(screen.getByRole("button", { name: "Lab" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sessional" }));
   expect(
     screen.getByRole("combobox", { name: "Periods" }).textContent,
   ).toContain("3");
-  fireEvent.click(screen.getByRole("button", { name: "Exam" }));
+  fireEvent.click(screen.getByRole("button", { name: "Class test" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm test" }));
   expect(saveClassTestAction).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -272,7 +278,6 @@ it("assigns an entire chapter without overwriting statuses", async () => {
         seriesCode: "24",
         semesterId: "s",
         courseId: "c",
-        expectedVersion: 1,
       }}
     />,
   );
@@ -281,7 +286,6 @@ it("assigns an entire chapter without overwriting statuses", async () => {
     seriesCode: "24",
     semesterId: "s",
     courseId: "c",
-    expectedVersion: 1,
     keys: ["a", "b"],
     teacherId: "t",
   });
@@ -334,7 +338,6 @@ it("lets editors assign selected topics across chapters together", async () => {
         seriesCode: "24",
         semesterId: "s",
         courseId: "c",
-        expectedVersion: 1,
       }}
     />,
   );
@@ -462,13 +465,16 @@ const examData: SemesterData = {
   ],
 };
 function exams(admin: boolean, schedule = examData) {
+  // The test and the exam are over, so their marks can be added.
+  const now = Date.parse("2027-03-01T12:00:00+06:00");
+  vi.spyOn(Date, "now").mockReturnValue(now);
   return (
     <ExamActions
       routineData={schedule}
       active
-      isAdmin={admin}
+      personal={!admin}
       editorData={admin ? schedule : null}
-      view={buildExamView(schedule, Date.parse("2026-12-10"))}
+      view={buildExamView(schedule, now)}
       finalMarks={{ exam: { state: "score", scoreCents: 7250, version: 2 } }}
     />
   );

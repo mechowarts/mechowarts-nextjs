@@ -1,5 +1,6 @@
 import Link from "next/link";
 import NoAccess from "@/components/dashboard/no-access";
+import { locate } from "@/components/dashboard/places";
 
 import ExamActions from "@/components/schedule/exam-actions";
 import EmptyNote from "@/components/shared/empty-note";
@@ -15,13 +16,18 @@ function value(input: string | string[] | undefined) {
   return Array.isArray(input) ? input[0] : input;
 }
 
-export const metadata = { title: "Routine" };
-
-export default async function ExamSchedulePage({
-  searchParams,
-}: {
+type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+};
+
+export async function generateMetadata({ searchParams }: Props) {
+  const board = value((await searchParams).board) ?? "";
+  const path = "/dashboard/schedule/exam-schedule";
+  const { tab } = locate(path + (board && "?board=" + board));
+  return { title: tab?.label ?? "Timetable" };
+}
+
+export default async function ExamSchedulePage({ searchParams }: Props) {
   await requireStudent();
   const params = await searchParams;
   const context = await getSchedulePageContext({
@@ -40,6 +46,7 @@ export default async function ExamSchedulePage({
   const {
     access,
     canEdit,
+    readsAll,
     seriesOptions,
     semesterOptions,
     selectedSeries,
@@ -112,11 +119,11 @@ export default async function ExamSchedulePage({
   const visible = {
     ...data,
     classTests:
-      canEdit || data.semester.testsPublishedAt
+      readsAll || data.semester.testsPublishedAt
         ? data.classTests
         : data.classTests.filter((t) => t.published),
     finalExams:
-      canEdit || data.semester.finalsPublishedAt
+      readsAll || data.semester.finalsPublishedAt
         ? data.finalExams
         : data.finalExams.filter((e) => e.published),
   };
@@ -142,6 +149,22 @@ export default async function ExamSchedulePage({
           </span>
         </div>
       ) : null}
+
+      {data.semester.state === "draft" && !canEdit && (
+        <p className="border-line bg-selected border-b px-4.5 py-3 text-sm lg:px-7.5">
+          <span className="font-semibold">Draft.</span>{" "}
+          <span className="text-muted-foreground">
+            Students don’t see it. To change it, turn on editing in{" "}
+            <Link
+              className="underline underline-offset-2"
+              href="/dashboard/profile"
+            >
+              your profile
+            </Link>
+            .
+          </span>
+        </p>
+      )}
 
       <ExamActions
         routineData={{
@@ -180,17 +203,18 @@ export default async function ExamSchedulePage({
             }),
           ),
           weeklyMeetings:
-            canEdit || data.semester.routinePublishedAt
+            readsAll || data.semester.routinePublishedAt
               ? data.weeklyMeetings
               : [],
           calendarChanges:
-            canEdit || data.semester.routinePublishedAt
+            readsAll || data.semester.routinePublishedAt
               ? data.calendarChanges
               : [],
         }}
         key={data.semester.id}
         view={view}
-        isAdmin={access.isAdmin}
+        personal={!access.isAdmin && access.ownSeries === selectedSeries}
+        seesAll={readsAll}
         active={data.semester.state === "active"}
         editorData={canEdit && !archived ? { ...data, results: [] } : null}
         finalMarks={Object.fromEntries(

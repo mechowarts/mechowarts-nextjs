@@ -4,7 +4,11 @@ import { useState, useSyncExternalStore, type DragEvent } from "react";
 import { CalendarPlus, ClipboardList, GraduationCap, Send } from "lucide-react";
 import Choice from "@/components/shared/choice";
 import { ToolbarActions } from "@/components/shared/toolbar";
-import { classTestIssue, chronologicalTests } from "@/lib/schedule/class-tests";
+import {
+  classTestIssue,
+  chronologicalTests,
+  missingTests,
+} from "@/lib/schedule/class-tests";
 import { routineEntryStyle } from "./routine-entry-style";
 import { CourseSlot, EmptySlot } from "./empty-slot";
 import TeacherAvatar from "./teacher-avatar";
@@ -33,6 +37,7 @@ import {
   isDateString,
   dayNameForDate,
   isSchoolDay,
+  todayInDhaka,
   weekStartFor,
 } from "@/lib/schedule/dates";
 import type {
@@ -43,6 +48,7 @@ import type {
 } from "@/lib/schedule/types";
 import { cn } from "@/lib/utils";
 import ActionError from "./action-error";
+import EmptyBoard from "./empty-board";
 import ClassTestEditorSheet from "./class-test-editor-sheet";
 import FinalEditorSheet from "./final-editor-sheet";
 import { useScheduleAction } from "./use-schedule-action";
@@ -63,6 +69,27 @@ type EditorState =
       date?: string;
       courseId?: string;
     };
+
+/** What an editor should know about a board that is not finished. */
+function BoardHint({ empty, missing }: { empty: boolean; missing: string[] }) {
+  if (empty)
+    return (
+      <p role="status" className="text-muted-foreground px-4.5 py-3 text-sm">
+        Nothing is planned yet. Press an empty square to add the first one.
+      </p>
+    );
+  if (!missing.length) return null;
+  return (
+    <details className="border-line border-b px-4.5 py-3 text-sm">
+      <summary className="cursor-pointer">
+        Fewer than two tests ({missing.length})
+      </summary>
+      <p className="text-muted-foreground mt-1 max-w-prose">
+        {missing.join(", ")}
+      </p>
+    </details>
+  );
+}
 
 function revealWeek(node: HTMLTableCellElement | null) {
   node?.scrollIntoView?.({ inline: "end", block: "nearest" });
@@ -120,12 +147,18 @@ function weekHasEntries<T extends { week: string }>(
 export default function ExamTableView({
   data,
   board,
+  today = todayInDhaka(),
   onView,
+  onMarks,
   note,
 }: {
   data: SemesterData;
   board?: "test" | "final";
+  today?: string;
+  /** Opens an entry to read it. Without this the board can be edited. */
   onView?: (kind: "test" | "final", id: string) => void;
+  /** Opens an entry for the marks of somebody who also edits it. */
+  onMarks?: (kind: "test" | "final", id: string) => void;
   /** A few words under an entry, such as "In 2 days" or a mark. */
   note?: (kind: "test" | "final", id: string) => string;
 }) {
@@ -138,14 +171,8 @@ export default function ExamTableView({
   const [addedWeeks, setAddedWeeks] = useState<string[]>([]);
   const action = useScheduleAction();
   const testBoard = !finalsBoard;
-  const startWeekKey = `mechowarts:schedule:start-week:test:${data.semester.id}`;
+  const [startWeek, setStartWeek] = useState<string>();
   const examStartKey = `mechowarts:schedule:start-week:final:${data.semester.id}`;
-  const savedStartWeek = useStoredPreference(startWeekKey);
-  const parsedStartWeek = Number(savedStartWeek);
-  const startWeek =
-    savedStartWeek && Number.isInteger(parsedStartWeek) && parsedStartWeek > 0
-      ? parsedStartWeek
-      : 1;
   const examStart = useStoredPreference(examStartKey);
   function publishTests() {
     const issue = classTestIssue(data);
@@ -199,12 +226,6 @@ export default function ExamTableView({
     classTests: tests,
   });
   const teachingWeeks = allWeeks.filter((column) => column.number !== null);
-  const firstWeek = testBoard
-    ? teachingWeeks.find((column) => column.number === startWeek)
-    : undefined;
-  const testWeeksFromStart = firstWeek
-    ? allWeeks.filter((column) => column.week >= firstWeek.week)
-    : allWeeks;
   const theoryCourses = data.courses.filter(
     (course) => course.type === "theory",
   );
@@ -222,8 +243,13 @@ export default function ExamTableView({
     { ...data, finalExams: assessments },
     addedWeeks.at(-1) ?? savedWeek,
   );
+  const placedFinalWeeks = new Set(
+    assessments.map((exam) => weekStartFor(exam.examDate)),
+  );
   const afterClasses = finalColumns.filter(
-    (column) => column.week > (lastTeachingWeek ?? ""),
+    (column) =>
+      column.week > (lastTeachingWeek ?? "") ||
+      placedFinalWeeks.has(column.week),
   );
   const firstExamWeek = finalsBoard
     ? (afterClasses.find((column) => column.week === examStart) ??
@@ -264,13 +290,22 @@ export default function ExamTableView({
   const placedTestWeeks = new Set(
     [...testsByCell.keys()].map((key) => key.split("|")[0]),
   );
+  const missing = missingTests({ ...data, classTests: tests });
   const allTestsPlaced =
-    tests.length > 0 &&
-    unscheduledTests.length === 0 &&
-    !classTestIssue({ ...data, classTests: tests });
-  const testWeeks = allTestsPlaced
-    ? weekHasEntries(testWeeksFromStart, placedTestWeeks)
-    : testWeeksFromStart;
+    tests.length > 0 && unscheduledTests.length === 0 && !missing.length;
+  const possibleWeeks = allTestsPlaced
+    ? weekHasEntries(allWeeks, placedTestWeeks)
+    : allWeeks;
+  // It opens at this week, and shows everything again when the tests are over.
+  const thisWeek = weekStartFor(today);
+  const firstWeek =
+    possibleWeeks.find((column) => column.week === startWeek) ??
+    possibleWeeks.find((column) => column.week >= thisWeek) ??
+    possibleWeeks[0];
+  const testWeeks =
+    board && firstWeek
+      ? possibleWeeks.filter((column) => column.week >= firstWeek.week)
+      : possibleWeeks;
   const finalsByCell = new Map<string, FinalExamView[]>();
   const sortedFinals = assessments.sort(
     (left, right) =>
@@ -279,9 +314,6 @@ export default function ExamTableView({
       (courses.get(left.courseId)?.code ?? "").localeCompare(
         courses.get(right.courseId)?.code ?? "",
       ),
-  );
-  const placedFinalWeeks = new Set(
-    assessments.map((exam) => weekStartFor(exam.examDate)),
   );
   const allFinalsPlaced =
     assessments.length > 0 &&
@@ -495,6 +527,13 @@ export default function ExamTableView({
     );
   }
 
+  function marksOf(kind: "test" | "final", id: string) {
+    return () => {
+      setEditor(null);
+      onMarks?.(kind, id);
+    };
+  }
+
   function noteLine(kind: "test" | "final", id: string) {
     const text = note?.(kind, id);
     return (
@@ -542,7 +581,7 @@ export default function ExamTableView({
       >
         <span className="flex w-full items-center gap-1">
           <span className="min-w-0 flex-1 truncate font-semibold">{code}</span>
-          <span className="shrink-0 text-sm font-semibold">Final</span>
+          <span className="shrink-0 text-sm font-semibold">Exam</span>
         </span>
         <span className="text-muted-foreground block max-w-full truncate text-sm">
           {finalShortTime(exam)}
@@ -552,6 +591,9 @@ export default function ExamTableView({
       </button>
     );
   }
+
+  if (onView && board && !(finalsBoard ? assessments : tests).length)
+    return <EmptyBoard board={board} semester={data.semester} />;
 
   return (
     <div
@@ -573,32 +615,37 @@ export default function ExamTableView({
             className="max-sm:max-w-50"
             onChange={(value) => savePreference(examStartKey, value)}
           />
-          <Button
-            variant="outline"
-            onClick={() => {
-              const lastVisible = examWeeks.at(-1);
-              const next = lastVisible
-                ? addDays(lastVisible.week, 7)
-                : firstExamWeek.week;
-              setAddedWeeks((previous) => [...previous, next]);
-            }}
-          >
-            <CalendarPlus aria-hidden />
-            Show next week
-          </Button>
+          {!onView && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                const lastVisible = examWeeks.at(-1);
+                const next = lastVisible
+                  ? addDays(lastVisible.week, 7)
+                  : firstExamWeek.week;
+                setAddedWeeks((previous) => [...previous, next]);
+              }}
+            >
+              <CalendarPlus aria-hidden />
+              Show next week
+            </Button>
+          )}
         </ToolbarActions>
       )}
       {testBoard && (
         <ToolbarActions>
-          <Choice
-            label="Starting week"
-            value={String(firstWeek?.number ?? 1)}
-            options={teachingWeeks.map((column) => [
-              String(column.number),
-              "From " + column.label,
-            ])}
-            onChange={(value) => savePreference(startWeekKey, value)}
-          />
+          {board && possibleWeeks.length > 1 && (
+            <Choice
+              label="Starting week"
+              value={firstWeek.week}
+              options={possibleWeeks.map((column) => [
+                column.week,
+                "From " +
+                  (column.number === null ? column.range : column.label),
+              ])}
+              onChange={setStartWeek}
+            />
+          )}
           {!onView && !data.semester.testsPublishedAt && (
             <Button
               type="button"
@@ -618,6 +665,12 @@ export default function ExamTableView({
         </p>
       )}
       <ActionError error={action.error} />
+      {!onView && board && (
+        <BoardHint
+          empty={!(finalsBoard ? assessments : tests).length}
+          missing={testBoard ? missing : []}
+        />
+      )}
 
       {!finalsBoard && (
         <section
@@ -917,6 +970,9 @@ export default function ExamTableView({
           initialWeek={editor.week}
           initialDay={editor.day}
           close={() => setEditor(null)}
+          onMarks={
+            onMarks && editor.editing && marksOf("test", editor.editing.id)
+          }
         />
       )}
       {editor?.kind === "final" && (
@@ -929,6 +985,9 @@ export default function ExamTableView({
           initialDate={editor.date}
           initialCourseId={editor.courseId}
           close={() => setEditor(null)}
+          onMarks={
+            onMarks && editor.editing && marksOf("final", editor.editing.id)
+          }
         />
       )}
     </div>

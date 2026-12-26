@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import EmptyNote from "@/components/shared/empty-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,12 +19,14 @@ import {
   periodLabel,
 } from "@/lib/schedule/dates";
 import { labLabels } from "@/lib/schedule/groups";
+import { listed } from "@/lib/schedule/names";
 import {
   labGroups,
   labFinalIssue,
   labFinalOptions,
 } from "@/lib/schedule/lab-finals";
-import type { SemesterData, LabViva } from "@/lib/schedule/types";
+import { semesterDays, EXAM_HOURS } from "@/lib/schedule/semester-rules";
+import type { LabFinals, LabViva, SemesterData } from "@/lib/schedule/types";
 import ActionError from "./action-error";
 import CalendarEntryLink from "./calendar-entry-link";
 import TeacherNames from "./teacher-names";
@@ -31,6 +34,9 @@ import { useScheduleAction } from "./use-schedule-action";
 import { cn } from "@/lib/utils";
 
 const blank: LabViva = { date: "", first: "", second: "", room: "" };
+
+/** What was chosen, and the version it was saved over once it is saved. */
+type Draft = { finals: LabFinals["finals"]; viva: LabViva; over?: number };
 
 export default function LabFinalsBoard({
   data,
@@ -41,17 +47,28 @@ export default function LabFinalsBoard({
 }) {
   const { semester } = data;
   const options = useMemo(() => labFinalOptions(data), [data]);
-  const { rows, earliestViva } = options;
+  const { rows, earliestViva, leftOut } = options;
   const saved = semester.labFinals;
-  const [finals, setFinals] = useState(
-    () =>
-      saved?.finals.filter((f) =>
-        rows.some((r) => r.course.id === f.courseId && r.group === f.group),
-      ) ?? [],
-  );
-  const [viva, setViva] = useState(saved?.viva ?? blank);
+  const [draft, setDraft] = useState<Draft>();
+  const kept = draft?.over !== undefined && draft.over !== semester.version;
+  // The saved plan shows until something is chosen, and again once a new
+  // version has arrived after saving.
+  const { finals, viva } =
+    draft && !kept
+      ? draft
+      : {
+          finals:
+            saved?.finals.filter((f) =>
+              rows.some(
+                (r) => r.course.id === f.courseId && r.group === f.group,
+              ),
+            ) ?? [],
+          viva: saved?.viva ?? blank,
+        };
+  const change = (next: Partial<Draft>) =>
+    setDraft({ finals, viva, ...next, over: undefined });
   const action = useScheduleAction();
-  const [success, setSuccess] = useState(false);
+  const success = draft?.over !== undefined;
   const plan = {
     finals,
     viva: Object.values(viva).some(Boolean) ? viva : null,
@@ -63,13 +80,22 @@ export default function LabFinalsBoard({
   const ready = complete && !!earliestViva;
   if (!rows.length)
     return (
-      <p className="text-muted-foreground p-4 text-sm">
-        No labs this semester.
-      </p>
+      <div className="px-4.5 lg:px-7.5">
+        {leftOut.length ? (
+          <EmptyNote title="No lab has a class yet">
+            {editable
+              ? "Add the labs to the timetable first. Then you can choose the week of each final."
+              : "The lab finals show up here when the labs are on the timetable."}
+          </EmptyNote>
+        ) : (
+          <EmptyNote title="No labs this semester">
+            The other exams are on the tabs beside this one.
+          </EmptyNote>
+        )}
+      </div>
     );
   function update(field: keyof LabViva, value: string) {
-    setSuccess(false);
-    setViva((prev) => ({ ...prev, [field]: value }));
+    change({ viva: { ...viva, [field]: value } });
   }
   return (
     <form
@@ -77,16 +103,15 @@ export default function LabFinalsBoard({
       onSubmit={async (event) => {
         event.preventDefault();
         if (!editable || issue || action.pending) return;
-        setSuccess(
-          await action.run(() =>
-            saveLabFinalsAction({
-              semesterId: semester.id,
-              seriesCode: semester.seriesCode,
-              expectedVersion: semester.version,
-              plan,
-            }),
-          ),
+        const ok = await action.run(() =>
+          saveLabFinalsAction({
+            semesterId: semester.id,
+            seriesCode: semester.seriesCode,
+            expectedVersion: semester.version,
+            plan,
+          }),
         );
+        if (ok) setDraft({ finals, viva, over: semester.version });
       }}
     >
       <div data-guide="lab-finals" className="min-h-0 flex-1 overflow-auto">
@@ -99,7 +124,7 @@ export default function LabFinalsBoard({
           ))}
         </div>
         {data.courses
-          .filter((c) => c.type === "lab")
+          .filter((c) => rows.some((row) => row.course.id === c.id))
           .map((course) => (
             <div
               key={course.id}
@@ -144,8 +169,7 @@ export default function LabFinalsBoard({
                                 group,
                                 slot: key,
                               });
-                            setFinals(next);
-                            setSuccess(false);
+                            change({ finals: next });
                           }}
                         >
                           <SelectTrigger
@@ -162,7 +186,7 @@ export default function LabFinalsBoard({
                                 ? "Week " + slot.week
                                 : choices.length
                                   ? "Choose week"
-                                  : "No slots"}
+                                  : "No class yet"}
                             </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
@@ -199,7 +223,9 @@ export default function LabFinalsBoard({
                           variant="outline"
                           size="sm"
                           onClick={() =>
-                            setFinals(finals.filter((f) => f !== current))
+                            change({
+                              finals: finals.filter((f) => f !== current),
+                            })
                           }
                         >
                           Clear unavailable slot
@@ -210,6 +236,13 @@ export default function LabFinalsBoard({
                 })}
             </div>
           ))}
+        {leftOut.length > 0 && (
+          <p className="text-muted-foreground border-b p-3">
+            {listed(leftOut.map(({ code }) => code))}{" "}
+            {leftOut.length === 1 ? "has" : "have"} no class in the timetable,
+            so {leftOut.length === 1 ? "it is" : "they are"} left out here.
+          </p>
+        )}
         <section className="space-y-3 p-4">
           <h2 className="font-semibold">Viva for all labs</h2>
           {editable ? (
@@ -228,6 +261,7 @@ export default function LabFinalsBoard({
                   <Input
                     type="date"
                     min={earliestViva ?? undefined}
+                    max={semesterDays(data).max}
                     value={viva.date}
                     onChange={(e) => update("date", e.target.value)}
                   />
@@ -237,6 +271,7 @@ export default function LabFinalsBoard({
                     {labLabels[group]} start time
                     <Input
                       type="time"
+                      {...EXAM_HOURS}
                       value={viva[group]}
                       onChange={(e) => update(group, e.target.value)}
                     />
@@ -256,10 +291,7 @@ export default function LabFinalsBoard({
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => {
-                    setViva(blank);
-                    setSuccess(false);
-                  }}
+                  onClick={() => change({ viva: blank })}
                 >
                   Clear viva
                 </Button>

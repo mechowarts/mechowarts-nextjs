@@ -3,7 +3,11 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import AdminPanel from "@/components/admin/admin-panel";
-import { assignRoleAction, removeRoleAction } from "@/lib/schedule/actions";
+import {
+  assignRoleAction,
+  deleteSeriesAction,
+  removeRoleAction,
+} from "@/lib/schedule/actions";
 import type { RoleAssignment } from "@/lib/schedule/types";
 import type { RegisteredUser } from "@/lib/student-directory";
 import Users from "./users";
@@ -17,6 +21,7 @@ vi.mock("@/lib/schedule/actions", () => ({
   assignRoleAction: vi.fn().mockResolvedValue({ ok: true }),
   removeRoleAction: vi.fn().mockResolvedValue({ ok: true }),
   createSeriesAction: vi.fn(),
+  deleteSeriesAction: vi.fn().mockResolvedValue({ ok: true }),
 }));
 afterEach(() => {
   cleanup();
@@ -24,19 +29,20 @@ afterEach(() => {
 });
 
 const base = { image: null, google: false, account: null };
+const used = { approved: true, used: true, shared: false };
 const users: RegisteredUser[] = [
   { ...base, roll: "2308002", name: "Rafi Ahmed", google: true },
   {
     ...base,
     roll: "2408001",
     name: "Anika Rahman",
-    account: { id: "a", approved: true },
+    account: { id: "a", ...used },
   },
   {
     ...base,
     roll: "2408003",
     name: "Nabil Khan",
-    account: { id: "n", approved: false },
+    account: { id: "n", approved: false, used: false, shared: false },
   },
   { ...base, roll: "2408020", name: "Site Admin", google: true },
 ];
@@ -48,6 +54,7 @@ const list = {
   roles,
   series: ["23", "24"],
   administrator: "2408020",
+  me: "2408020",
   incomplete: false,
 };
 const row = (name: string) =>
@@ -99,10 +106,50 @@ it("hides role and password controls from representatives", async () => {
   expect(screen.getByText(/could not be loaded/)).toBeTruthy();
 });
 
+it("never offers to take away your own login", async () => {
+  render(<Users {...list} admin={false} me="2408001" />);
+  await userEvent.setup().click(row("Anika Rahman").getByRole("button"));
+  expect(screen.queryByRole("button", { name: "Revoke login" })).toBeNull();
+});
+
+it("names the student, and leaves deleting a used account to the administrator", async () => {
+  const user = userEvent.setup();
+  const revoked = {
+    ...base,
+    roll: "2408004",
+    name: "Oishi Roy",
+    account: { id: "o", approved: false, used: true, shared: false },
+  };
+  const { rerender } = render(<Users {...list} admin users={[revoked]} />);
+  // It is not a new request.
+  expect(screen.queryByText("Waiting for approval")).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Oishi Roy/ }));
+  expect(screen.getByRole("button", { name: "Approve again" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Delete account" }));
+  const sure = screen.getByRole("alertdialog", {
+    name: "Delete the account of Oishi Roy?",
+  });
+  expect(sure.textContent).toContain("registers this roll next gets them");
+  await user.keyboard("{Escape}");
+
+  rerender(<Users {...list} admin={false} users={[revoked]} />);
+  expect(screen.getByRole("button", { name: "Approve again" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Delete|Reject/ })).toBeNull();
+});
+
+it("warns when a new request would open somebody else's marks", () => {
+  const shared = {
+    ...users[2],
+    account: { ...users[2].account!, shared: true },
+  };
+  render(<Users {...list} admin={false} users={[shared]} />);
+  expect(screen.getByText(/make sure it is the same student/)).toBeTruthy();
+});
+
 it("assigns a content manager by typing a roll number", async () => {
   const user = userEvent.setup();
   render(<AdminPanel series={["23", "24"]} roles={[]} users={users} />);
-  expect(screen.queryByText("24 Series")).toBeNull();
+  expect(screen.getAllByText("Nobody has a role yet.")).toHaveLength(2);
   await user.click(screen.getByRole("button", { name: "Assign role" }));
   const roll = screen.getByLabelText("Roll number");
   await user.type(roll, "2408003");
@@ -154,4 +201,21 @@ it("removes a role after confirmation, even without a matching user", async () =
   expect(removeRoleAction).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Remove" }));
   expect(removeRoleAction).toHaveBeenCalledWith(roles[0]);
+});
+
+it("deletes a series only while nothing is in it", async () => {
+  const user = userEvent.setup();
+  render(
+    <AdminPanel
+      series={["24", "99"]}
+      empty={["99"]}
+      roles={roles}
+      users={[]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Delete series" }));
+  const question = within(screen.getByRole("alertdialog"));
+  expect(question.getByText("Delete 99 Series?")).toBeTruthy();
+  await user.click(question.getByRole("button", { name: "Delete" }));
+  expect(deleteSeriesAction).toHaveBeenCalledWith({ code: "99" });
 });

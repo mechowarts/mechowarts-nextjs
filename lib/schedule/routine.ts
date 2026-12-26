@@ -1,4 +1,4 @@
-import { scheduledGroup } from "./groups";
+import { groupsOverlap, scheduledGroup } from "./groups";
 import {
   addDays,
   classTestTimeRange,
@@ -7,7 +7,9 @@ import {
   dayNameForDate,
   daysBetween,
   isSchoolDay,
+  periodEndTime,
   periodRangesOverlap,
+  periodStartTime,
   timeRangeToPeriods,
   weekStartFor,
 } from "./dates";
@@ -110,11 +112,54 @@ export function buildRoutineBaseEntries(
   );
 }
 
+/** Weekly classes that were called off, unless something else is there now. */
+export function cancelledEntries(
+  weekStart: string,
+  data: SemesterData,
+  entries: RoutineGridEntry[],
+  teaching = teachingWeekStarts(data),
+): RoutineGridEntry[] {
+  return collectEntries(
+    weekStart,
+    data,
+    teaching.indexOf(weekStart) + 1,
+    true,
+  ).filter(
+    (off) =>
+      !entries.some(
+        (entry) =>
+          entry.date === off.date &&
+          groupsOverlap(entry.labGroup, off.labGroup) &&
+          periodRangesOverlap(
+            entry.firstPeriod,
+            entry.periodCount,
+            off.firstPeriod,
+            off.periodCount,
+          ),
+      ),
+  );
+}
+
+/** When an entry starts and ends. */
+export function entryTimes(
+  entry: Pick<
+    RoutineGridEntry,
+    "firstPeriod" | "periodCount" | "startTime" | "endTime"
+  >,
+) {
+  return {
+    start: entry.startTime ?? periodStartTime(entry.firstPeriod),
+    end: entry.endTime ?? periodEndTime(entry.firstPeriod, entry.periodCount),
+  };
+}
+
 // Counting teaching weeks must not itself depend on teacher rotations.
 function collectEntries(
   weekStart: string,
   data: SemesterData,
   ordinal: number,
+  /** Only the weekly classes that were called off, instead of the others. */
+  calledOff = false,
 ) {
   const lookups = buildLookups(data);
   const entries: RoutineGridEntry[] = [];
@@ -127,18 +172,12 @@ function collectEntries(
       data.semester.vacations?.some((v) => v.start <= date && date <= v.end)
     )
       continue;
-    const removedForWeek = changes.some(
+    const removed = changes.find(
       (c) =>
         c.action === "remove" &&
         c.weeklyMeetingId === meeting.id &&
-        c.weekStartDate === weekStart,
-    );
-    const removedForDate = changes.some(
-      (c) =>
-        c.action === "remove" &&
-        c.weeklyMeetingId === meeting.id &&
-        c.targetDate &&
-        weekStartFor(c.targetDate) === weekStart,
+        (c.weekStartDate === weekStart ||
+          (c.targetDate && weekStartFor(c.targetDate) === weekStart)),
     );
     const replaced = changes.some(
       (c) =>
@@ -146,7 +185,7 @@ function collectEntries(
         c.originalDate &&
         weekStartFor(c.originalDate) === weekStart,
     );
-    if (removedForWeek || removedForDate || replaced) continue;
+    if (replaced || !!removed !== calledOff) continue;
     const second = meeting.secondTeacherAssignmentId;
     const switched =
       second && meeting.switchWeek && ordinal >= meeting.switchWeek;
@@ -169,6 +208,7 @@ function collectEntries(
       }
       entries.push({
         ...entry,
+        ...(removed && { cancelled: removed.id }),
         weeklyMeetingId: meeting.id,
         labGroup: scheduledGroup(
           lookups.courseById.get(meeting.courseId),
@@ -178,6 +218,8 @@ function collectEntries(
       });
     }
   }
+
+  if (calledOff) return entries;
 
   const weekEnd = addDays(weekStart, 6);
   for (const change of changes) {
@@ -263,13 +305,14 @@ export function applyTestReplacements(
       continue;
     const day = dayNameForDate(test.confirmedDate);
     if (!isSchoolDay(day)) continue;
-    const range = testPeriodRange(test);
-    if (!range) continue;
+    const times = classTestTimeRange(test);
     const course = courseById.get(test.courseId);
-    if (!course) continue;
+    if (!times || !course) continue;
+    // A test in the break or after P9 has no period and replaces no class.
+    const range = testPeriodRange(test) ?? { firstPeriod: 0, periodCount: 0 };
 
     entries = entries.filter((entry) => {
-      if (entry.date !== test.confirmedDate) return true;
+      if (entry.date !== test.confirmedDate || !range.periodCount) return true;
       return !periodRangesOverlap(
         entry.firstPeriod,
         entry.periodCount,
@@ -290,8 +333,11 @@ export function applyTestReplacements(
       room: test.room ?? "",
       day,
       date: test.confirmedDate,
-      firstPeriod: range.firstPeriod,
-      periodCount: range.periodCount,
+      ...range,
+      ...(times.usesCustom && {
+        startTime: times.startTime,
+        endTime: times.endTime,
+      }),
       topics: test.topics,
       slideCount: test.slideCount ?? null,
     });

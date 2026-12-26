@@ -22,6 +22,14 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { createSemesterAction } from "@/lib/schedule/actions";
+import {
+  firstDayIssue,
+  firstDayRange,
+  nextSemester,
+  sessionIssue,
+} from "@/lib/schedule/semester-rules";
+import { levels } from "@/lib/schedule/topics";
+import type { SemesterOption } from "@/lib/schedule/types";
 
 import ActionError from "./action-error";
 import { useScheduleAction } from "./use-schedule-action";
@@ -31,16 +39,22 @@ export default function NewSemesterSheet({
   onOpenChange,
   seriesCode,
   electives,
+  latest,
+  today,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   seriesCode: string;
   electives: { level: string; code: string; title: string }[];
+  /** The latest semester of the series. The new one follows it. */
+  latest?: SemesterOption;
+  today: string;
 }) {
-  const [level, setLevel] = useState("1-1");
-  const [session, setSession] = useState(
-    "20" + seriesCode + "-" + (2001 + Number(seriesCode)),
-  );
+  const [suggested] = useState(() => nextSemester(seriesCode, latest));
+  const [level, setLevel] = useState(suggested.level);
+  const [session, setSession] = useState(suggested.session);
+  const current =
+    latest?.state === "active" ? latest.firstTeachingDate : undefined;
   const [firstDate, setFirstDate] = useState("");
   const [targetWeeks, setTargetWeeks] = useState("13");
   const [electiveCode, setElectiveCode] = useState("");
@@ -49,6 +63,9 @@ export default function NewSemesterSheet({
   const router = useRouter();
 
   const submit = async () => {
+    const issue =
+      sessionIssue(session.trim()) ?? firstDayIssue(firstDate, today, current);
+    if (issue) return action.setError({ message: issue });
     const ok = await action.run(
       () =>
         createSemesterAction({
@@ -80,8 +97,8 @@ export default function NewSemesterSheet({
         <SheetHeader>
           <SheetTitle>New semester</SheetTitle>
           <SheetDescription>
-            This creates a draft semester for the selected series. Activate it
-            when the routine and assessments are ready.
+            This makes a draft that students don’t see. Activate it when its
+            teachers and timetable are ready.
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 space-y-4 overflow-y-auto px-6 pb-6">
@@ -101,16 +118,7 @@ export default function NewSemesterSheet({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {[
-                      "1-1",
-                      "1-2",
-                      "2-1",
-                      "2-2",
-                      "3-1",
-                      "3-2",
-                      "4-1",
-                      "4-2",
-                    ].map((l) => (
+                    {levels.map((l) => (
                       <SelectItem key={l} value={l}>
                         {l}
                       </SelectItem>
@@ -135,6 +143,7 @@ export default function NewSemesterSheet({
               <Input
                 id="new-semester-first-date"
                 type="date"
+                {...firstDayRange(today, current)}
                 value={firstDate}
                 onChange={(event) => setFirstDate(event.target.value)}
               />

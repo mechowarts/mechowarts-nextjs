@@ -9,8 +9,19 @@ const stateLabels = {
   draft: "Draft",
   archived: "Archived",
 } satisfies Record<SemesterOption["state"], string>;
-export function semesterLabel(semester: SemesterOption) {
-  return semester.level + " · " + stateLabels[semester.state];
+/** Two semesters of one level are told apart by their session. */
+export function semesterLabel(
+  semester: SemesterOption,
+  all: SemesterOption[] = [],
+) {
+  return [
+    semester.level,
+    all.filter(({ level }) => level === semester.level).length > 1 &&
+      semester.academicSession,
+    stateLabels[semester.state],
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** The series and semester on screen. Hidden when there is nothing to choose. */
@@ -56,7 +67,7 @@ export default function SchedulePickers({
           value={selectedSemesterId ?? ""}
           options={semesterOptions.map((semester) => [
             semester.id,
-            semesterLabel(semester),
+            semesterLabel(semester, semesterOptions),
           ])}
           onChange={(semester) => go({ series: selectedSeries, semester })}
           className={className}

@@ -3,6 +3,7 @@ import "server-only";
 import { canEditSeries, type ScheduleAccess } from "./access";
 import { getDashboardAccess } from "./dashboard-access";
 import {
+  getBusyElsewhere,
   loadSemesterData,
   getSemesterOptions,
   preloadSemesters,
@@ -14,6 +15,8 @@ import type { SemesterData, SemesterOption, SeriesOption } from "./types";
 export interface SchedulePageContext {
   access: ScheduleAccess;
   canEdit: boolean;
+  /** Drafts and what is not published show too. */
+  readsAll: boolean;
   seriesOptions: SeriesOption[];
   selectedSeries: string;
   selectedSeriesLabel: string;
@@ -76,25 +79,31 @@ export async function getSchedulePageContext(
   const canEdit = selectedSeries
     ? canEditSeries(access, selectedSeries)
     : false;
+  const readsAll = canEdit || !!access.readsAll;
   const semesterOptions = selectedSeries
-    ? await getSemesterOptions(selectedSeries, canEdit)
+    ? await getSemesterOptions(selectedSeries, readsAll)
     : [];
   const selectedSemester = pickSemester(semesterOptions, input.semester);
-  const data = selectedSemester
-    ? await loadSemesterData(
-        selectedSemester,
-        access.isAdmin || access.ownSeries !== selectedSeries
-          ? null
-          : access.studentId,
-        input.routineOnly,
-        input.includeFinals,
-        canEdit || !input.routineOnly,
-      )
-    : null;
+  const plans = canEdit && selectedSemester?.state !== "archived";
+  const [data, elsewhere] = await Promise.all([
+    selectedSemester
+      ? loadSemesterData(
+          selectedSemester,
+          access.isAdmin || access.ownSeries !== selectedSeries
+            ? null
+            : access.studentId,
+          input.routineOnly,
+          input.includeFinals,
+          canEdit || !input.routineOnly,
+        )
+      : null,
+    plans ? getBusyElsewhere(selectedSeries) : undefined,
+  ]);
 
   return {
     access,
     canEdit,
+    readsAll,
     seriesOptions: access.series,
     selectedSeries,
     selectedSeriesLabel: selectedSeries
@@ -102,7 +111,7 @@ export async function getSchedulePageContext(
       : "Series not configured",
     semesterOptions,
     selectedSemester,
-    data,
+    data: data && { ...data, elsewhere },
   };
 }
 

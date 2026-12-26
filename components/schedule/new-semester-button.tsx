@@ -5,28 +5,33 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import type { SemesterOption } from "@/lib/schedule/types";
 import NewSemesterSheet from "./new-semester-sheet";
 
 export default function NewSemesterButton({
-  seriesCode,
-  electives,
+  quiet = false,
+  ...props
 }: {
   seriesCode: string;
   electives: { level: string; code: string; title: string }[];
+  /** The latest semester of the series. The new one follows it. */
+  latest?: SemesterOption;
+  today: string;
+  /** Something else is the next step on this page. */
+  quiet?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant={quiet ? "outline" : "default"}
+        onClick={() => setOpen(true)}
+      >
         <CalendarPlus aria-hidden />
         New semester
       </Button>
-      <NewSemesterSheet
-        open={open}
-        onOpenChange={setOpen}
-        seriesCode={seriesCode}
-        electives={electives}
-      />
+      <NewSemesterSheet open={open} onOpenChange={setOpen} {...props} />
     </>
   );
 }

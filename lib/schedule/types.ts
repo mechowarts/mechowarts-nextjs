@@ -93,6 +93,8 @@ export interface CalendarChangeView {
   firstPeriod: number | null;
   periodCount: number | null;
   room: string | null;
+  /** When it was made. */
+  createdAt?: string;
 }
 
 export interface ClassTestView {
@@ -156,7 +158,22 @@ export interface LectureSlideView {
   version: number;
 }
 
+/** A class or test that takes teachers and a room at some time. */
+export type BusySlot = {
+  /** "MTE 1105 of 25 Series" */
+  what: string;
+  teachers: string[];
+  room: string | null;
+  day: string;
+  /** Missing for a class that comes back every week. */
+  date?: string | null;
+  start: string;
+  end: string;
+};
+
 export interface SemesterData {
+  /** What the other series have, for whoever plans this one. */
+  elsewhere?: BusySlot[];
   attendance?: { courseId: string; occurrence: string; present: boolean }[];
   semester: SemesterOption;
   courses: CourseView[];
@@ -169,6 +186,11 @@ export interface SemesterData {
 
 export interface RoutineGridEntry {
   labFinal?: boolean;
+  /** The calendar change that called it off. Only the calendar shows it then. */
+  cancelled?: string;
+  /** Only for a class test with times of its own. Outside P1 to P9 it has no period. */
+  startTime?: string;
+  endTime?: string;
   attendanceId?: string;
   originalDate?: string;
   teacherAssignmentId?: string;

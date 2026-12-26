@@ -18,7 +18,10 @@ import {
   saveWeeklyMeetingAction,
   saveClassTestAction,
   saveFinalExamAction,
+  saveLabFinalsAction,
+  deletePrivateResultAction,
 } from "@/lib/schedule/actions";
+import { labFinalIssue, labFinalOptions } from "@/lib/schedule/lab-finals";
 import type { SemesterData } from "@/lib/schedule/types";
 
 const route = vi.hoisted(() => ({ board: "" }));
@@ -34,14 +37,23 @@ vi.mock("@/lib/schedule/actions", () => ({
   deleteClassTestAction: vi.fn().mockResolvedValue({ ok: true }),
   deleteFinalExamAction: vi.fn(),
   savePrivateResultAction: vi.fn(),
+  deletePrivateResultAction: vi.fn().mockResolvedValue({ ok: true }),
+  saveLabFinalsAction: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
-afterEach(cleanup);
+const scroll = HTMLElement.prototype.scrollIntoView;
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  HTMLElement.prototype.scrollIntoView = scroll;
+});
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
   vi.mocked(saveClassTestAction).mockResolvedValue({ ok: true });
   vi.mocked(saveFinalExamAction).mockResolvedValue({ ok: true });
+  vi.mocked(saveLabFinalsAction).mockResolvedValue({ ok: true });
+  vi.mocked(deletePrivateResultAction).mockResolvedValue({ ok: true });
 });
 
 const data: SemesterData = {
@@ -131,6 +143,13 @@ function cell(section: HTMLElement, week: string, day: string): HTMLElement {
   return target;
 }
 
+const firstDay = data.semester.firstTeachingDate;
+/** The same semester with its exam after the classes. */
+const examLater: SemesterData = {
+  ...data,
+  finalExams: [{ ...data.finalExams[0], examDate: "2027-02-16" }],
+};
+
 it("renders class tests and semester exams by day and week", () => {
   render(<ExamTableView data={data} />);
   const tests = screen.getByRole("region", { name: "Class tests table" });
@@ -146,7 +165,7 @@ it("renders class tests and semester exams by day and week", () => {
   const exams = screen.getByRole("region", { name: "Semester exams table" });
   const examCell = cell(exams, "2026-12-19", "Tue");
   expect(within(examCell).getByText("MTE 2205")).toBeTruthy();
-  expect(within(examCell).getByText("Final")).toBeTruthy();
+  expect(within(examCell).getByText("Exam")).toBeTruthy();
 });
 
 const withClasses: SemesterData = {
@@ -165,7 +184,7 @@ const withClasses: SemesterData = {
 };
 it("converts the selected class on that date into a test with its teacher, room and periods", async () => {
   const user = userEvent.setup();
-  render(<ExamTableView board="test" data={withClasses} />);
+  render(<ExamTableView today={firstDay} board="test" data={withClasses} />);
   await user.click(
     screen.getByRole("button", { name: "Add class test Monday Week 3" }),
   );
@@ -197,6 +216,7 @@ it("hides earlier weeks without moving their tests into Unscheduled or resetting
   try {
     render(
       <ExamTableView
+        today={firstDay}
         board="test"
         data={{
           ...withClasses,
@@ -234,32 +254,22 @@ it("hides earlier weeks without moving their tests into Unscheduled or resetting
   }
 });
 
-it("blocks publication until each theory teacher has two scheduled tests", async () => {
+it("publishes with one test and notes who still has fewer than two", async () => {
   const user = userEvent.setup();
   const { rerender } = render(
-    <ExamTableView board="test" data={withClasses} />,
+    <ExamTableView
+      today={firstDay}
+      board="test"
+      data={{ ...withClasses, classTests: [] }}
+    />,
   );
   await user.click(screen.getByRole("button", { name: "Publish class tests" }));
   expect(publishSectionAction).not.toHaveBeenCalled();
-  expect(screen.getByRole("alert").textContent).toContain("FRB (1/2)");
-  expect(screen.getByRole("alert").textContent).toContain("MHR (0/2)");
-  rerender(
-    <ExamTableView
-      board="test"
-      data={{
-        ...withClasses,
-        courses: [data.courses[0]],
-        classTests: [
-          ...data.classTests,
-          {
-            ...data.classTests[0],
-            id: "second",
-            confirmedDate: "2026-11-30",
-            slotNumber: 2,
-          },
-        ],
-      }}
-    />,
+  expect(screen.getByRole("alert").textContent).toMatch(/at least one/);
+  expect(screen.getByRole("status").textContent).toMatch(/Nothing is planned/);
+  rerender(<ExamTableView today={firstDay} board="test" data={withClasses} />);
+  expect(screen.getByRole("group").textContent).toContain(
+    "MTE 2205 · FRB (1/2), MTE 2207 · MHR (0/2)",
   );
   await user.click(screen.getByRole("button", { name: "Publish class tests" }));
   expect(publishSectionAction).toHaveBeenCalledWith({
@@ -272,7 +282,7 @@ it("blocks publication until each theory teacher has two scheduled tests", async
 
 it("removes a class test from its settings", async () => {
   const user = userEvent.setup();
-  render(<ExamTableView board="test" data={withClasses} />);
+  render(<ExamTableView today={firstDay} board="test" data={withClasses} />);
   await user.click(screen.getByTitle(/Class test 1/));
   await user.click(screen.getByRole("button", { name: "Remove from slot" }));
   expect(deleteClassTestAction).not.toHaveBeenCalled();
@@ -396,7 +406,12 @@ it("starts semester exams after teaching and hides earlier exam weeks", async ()
   const scroll = HTMLElement.prototype.scrollIntoView;
   HTMLElement.prototype.scrollIntoView = vi.fn();
   try {
-    render(<ExamTableView board="final" data={data} />);
+    // An exam in a week with classes is not lost.
+    const { unmount } = render(<ExamTableView board="final" data={data} />);
+    expect(screen.getByText("Week 6")).toBeTruthy();
+    expect(screen.getByTitle(/Semester exam/)).toBeTruthy();
+    unmount();
+    render(<ExamTableView board="final" data={examLater} />);
     expect(screen.queryByText("Week 13")).toBeNull();
     expect(screen.getByText("Week 14")).toBeTruthy();
     screen.getByRole("combobox", { name: "Starting week" }).focus();
@@ -448,7 +463,7 @@ it("shows a single weekly template with parallel labs across their periods", asy
   );
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", {
-      name: /MTE 2205.*Lab/,
+      name: /MTE 2205.*Sessional/,
     }),
   );
   const dialog = within(screen.getByRole("dialog"));
@@ -531,7 +546,7 @@ it("opens settings in place, searches teachers, and moves a weekly entry without
   });
 });
 
-it("selects only the teacher's slide topics and saves manual exclusions", async () => {
+it("offers the teacher's topics first, then the others, and saves manual exclusions", async () => {
   const user = userEvent.setup();
   const topics = Array.from({ length: 11 }, (_, i) => ({
     key: "k" + i,
@@ -560,22 +575,29 @@ it("selects only the teacher's slide topics and saves manual exclusions", async 
       },
     ],
   };
-  const { unmount } = render(<ExamTableView board="test" data={enriched} />);
+  const { unmount } = render(
+    <ExamTableView today={firstDay} board="test" data={enriched} />,
+  );
   expect(
     screen.queryByRole("button", { name: "Add class test Sunday Week 2" }),
   ).toBeNull();
   await user.click(screen.getByTitle(/Class test 1/));
-  expect(screen.queryByLabelText("Topic 10")).toBeNull();
+  expect(
+    screen
+      .getByText("Other topics of this course")
+      .compareDocumentPosition(screen.getByLabelText("Topic 10")),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   await user.click(screen.getByRole("checkbox", { name: "Lecture 1" }));
-  expect(screen.getByText("10 selected")).toBeTruthy();
-  for (const i of [7, 8, 9])
+  expect(screen.getByText("11 selected")).toBeTruthy();
+  for (const i of [7, 8, 9, 10])
     await user.click(screen.getByLabelText("Topic " + i));
   expect(screen.getByText("7 selected")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Save test" }));
   expect(saveClassTestAction).toHaveBeenCalledWith(
     expect.objectContaining({
       slideIds: ["slides"],
-      topicKeys: teacher.topicKeys.slice(0, 7),
+      // "sensor" left the syllabus, which the server sorts out.
+      topicKeys: ["sensor", ...teacher.topicKeys.slice(0, 7)],
     }),
   );
   unmount();
@@ -583,6 +605,7 @@ it("selects only the teacher's slide topics and saves manual exclusions", async 
     vi.mocked(saveClassTestAction).mock.calls[0][0];
   render(
     <ExamTableView
+      today={firstDay}
       board="test"
       data={{
         ...enriched,
@@ -661,7 +684,9 @@ it("remembers the chosen starting week for semester exams", async () => {
   const scroll = HTMLElement.prototype.scrollIntoView;
   HTMLElement.prototype.scrollIntoView = vi.fn();
   try {
-    const { unmount } = render(<ExamTableView board="final" data={data} />);
+    const { unmount } = render(
+      <ExamTableView board="final" data={examLater} />,
+    );
     expect(screen.getByText("Week 14")).toBeTruthy();
     screen.getByRole("combobox", { name: "Starting week" }).focus();
     await user.keyboard("{Enter}{ArrowDown}{Enter}");
@@ -673,7 +698,7 @@ it("remembers the chosen starting week for semester exams", async () => {
       ),
     ).not.toBeNull();
     unmount();
-    render(<ExamTableView board="final" data={data} />);
+    render(<ExamTableView board="final" data={examLater} />);
     expect(screen.queryByText("Week 14")).toBeNull();
     expect(screen.getByText("Week 15")).toBeTruthy();
   } finally {
@@ -681,20 +706,25 @@ it("remembers the chosen starting week for semester exams", async () => {
   }
 });
 
-it("remembers the chosen starting week for class tests", async () => {
+it("opens class tests at this week and starts at the week in the picker", async () => {
   const user = userEvent.setup();
   const scroll = HTMLElement.prototype.scrollIntoView;
   HTMLElement.prototype.scrollIntoView = vi.fn();
   try {
-    const { unmount } = render(<ExamTableView board="test" data={data} />);
-    screen.getByRole("combobox", { name: "Starting week" }).focus();
-    await user.keyboard("{Enter}{ArrowDown}{Enter}");
-    expect(screen.queryByText("Week 1")).toBeNull();
-    expect(screen.getByText("Week 2")).toBeTruthy();
-    unmount();
-    render(<ExamTableView board="test" data={data} />);
-    expect(screen.queryByText("Week 1")).toBeNull();
-    expect(screen.getByText("Week 2")).toBeTruthy();
+    const first = () => screen.getAllByRole("columnheader")[1].textContent;
+    const picker = () =>
+      screen.getByRole("combobox", { name: "Starting week" });
+    render(<ExamTableView today="2026-12-02" board="test" data={data} />);
+    expect(first()).toContain("Week 3");
+    expect(picker().textContent).toBe("From Week 3");
+    picker().focus();
+    await user.keyboard("{Enter}{ArrowUp}{Enter}");
+    expect(first()).toContain("Week 2");
+    expect(picker().textContent).toBe("From Week 2");
+    // When the tests are over, all of them show again.
+    cleanup();
+    render(<ExamTableView today="2027-05-02" board="test" data={data} />);
+    expect(first()).toContain("Week 1");
   } finally {
     HTMLElement.prototype.scrollIntoView = scroll;
   }
@@ -723,7 +753,7 @@ it("hides empty class test weeks once every test is placed", () => {
       },
     ],
   };
-  render(<ExamTableView board="test" data={placed} />);
+  render(<ExamTableView today={firstDay} board="test" data={placed} />);
   const tests = screen.getByRole("region", { name: "Class tests table" });
   const headers = within(tests).getAllByRole("columnheader");
   expect(headers).toHaveLength(3);
@@ -790,7 +820,7 @@ it("fills a single lab cell and limits lab creation and drops to three-period bl
   await user.click(
     screen.getByRole("button", { name: "Add class or lab Wed P7" }),
   );
-  await user.click(screen.getByRole("button", { name: /MTE 2205.*Lab/ }));
+  await user.click(screen.getByRole("button", { name: /MTE 2205.*Sessional/ }));
   expect(screen.getByLabelText("Periods").textContent).toBe("3");
   expect(screen.getByLabelText("Periods").hasAttribute("disabled")).toBe(true);
 });
@@ -864,7 +894,7 @@ it("counts all rolls as a complete lab and reserves a second slot only for the o
     screen.getByRole("button", { name: "Add class or lab Wed P1" }),
   );
   expect(within(screen.getByRole("dialog")).queryByText(/MTE 2205/)).toBeNull();
-  await user.click(screen.getByRole("button", { name: /MTE 2207.*Lab/ }));
+  await user.click(screen.getByRole("button", { name: /MTE 2207.*Sessional/ }));
   expect(screen.getByLabelText("Course").textContent).toContain("MTE 2207");
   await user.keyboard("{Escape}");
   rerender(
@@ -883,7 +913,7 @@ it("counts all rolls as a complete lab and reserves a second slot only for the o
   await user.click(
     screen.getByRole("button", { name: "Add class or lab Wed P1" }),
   );
-  await user.click(screen.getByRole("button", { name: /MTE 2205.*Lab/ }));
+  await user.click(screen.getByRole("button", { name: /MTE 2205.*Sessional/ }));
   const group = screen.getByLabelText("Lab group");
   expect(group.textContent).toContain("2nd 30");
   expect(group.hasAttribute("disabled")).toBe(true);
@@ -894,7 +924,7 @@ function student(schedule: SemesterData, now: string) {
   return (
     <ExamActions
       active
-      isAdmin={false}
+      personal
       routineData={schedule}
       editorData={null}
       view={buildExamView(schedule, Date.parse(now))}
@@ -935,6 +965,7 @@ it("shows the best-three average with how it was counted", () => {
     })),
   });
   const now = "2026-11-23T12:00:00+06:00";
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
   const { rerender } = render(student(result(2), now));
   expect(screen.getAllByRole("button", { name: /My marks/ })).toHaveLength(2);
   const average = () => screen.getByRole("dialog").textContent;
@@ -949,11 +980,12 @@ it("shows the best-three average with how it was counted", () => {
 });
 
 it("adds a weekend row only when something is scheduled there", () => {
-  render(<ExamTableView board="test" data={data} />);
+  render(<ExamTableView today={firstDay} board="test" data={data} />);
   expect(screen.queryByRole("rowheader", { name: /Thu/ })).toBeNull();
   cleanup();
   render(
     <ExamTableView
+      today={firstDay}
       board="test"
       data={{
         ...data,
@@ -968,4 +1000,184 @@ it("adds a weekend row only when something is scheduled there", () => {
     />,
   );
   expect(screen.getByRole("rowheader", { name: /Thu/ })).toBeTruthy();
+});
+
+it("tells a student why a board is empty", () => {
+  const empty = { ...data, classTests: [], finalExams: [] };
+  const board = (semester: Partial<SemesterData["semester"]>, name: string) => {
+    cleanup();
+    const element = student(
+      { ...empty, semester: { ...data.semester, ...semester } },
+      "2026-11-20T12:00:00+06:00",
+    );
+    route.board = name;
+    render(element);
+    return document.body.textContent;
+  };
+  expect(board({}, "test")).toContain("not published yet");
+  expect(board({ testsPublishedAt: "2026-11-17" }, "test")).toContain(
+    "No class test is planned yet",
+  );
+  expect(board({}, "final")).toContain("No semester exam has a date yet");
+  expect(screen.queryByText("Show next week")).toBeNull();
+  expect(board({}, "classes")).toContain("The timetable is not published yet");
+});
+
+it("keeps marks away from a test that has not happened, and takes a wrong one back", async () => {
+  const user = userEvent.setup();
+  const before = "2026-11-20T12:00:00+06:00";
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(before));
+  try {
+    render(student(data, before));
+    await user.click(screen.getByRole("button", { name: /MTE 2205/ }));
+    expect(screen.queryByLabelText("Score out of 20")).toBeNull();
+    expect(
+      screen.getByText("It is on Sun, 22 Nov 2026. Add your marks after it."),
+    ).toBeTruthy();
+    cleanup();
+
+    const marked: SemesterData = {
+      ...data,
+      results: [
+        { classTestId: "test", state: "score", scoreCents: 1900, version: 4 },
+      ],
+    };
+    render(student(marked, before));
+    await user.click(screen.getByRole("button", { name: /MTE 2205/ }));
+    await user.click(screen.getByRole("button", { name: "Remove mark" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    expect(deletePrivateResultAction).toHaveBeenCalledWith({
+      kind: "test",
+      assessmentId: "test",
+      expectedVersion: 4,
+    });
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it("gives a representative the list, the averages and their own marks", async () => {
+  const user = userEvent.setup();
+  route.board = "test";
+  const now = "2026-11-23T12:00:00+06:00";
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+  try {
+    const marked: SemesterData = {
+      ...data,
+      results: [
+        { classTestId: "test", state: "score", scoreCents: 1500, version: 1 },
+      ],
+    };
+    render(
+      <ExamActions
+        active
+        personal
+        routineData={marked}
+        editorData={{ ...marked, results: [] }}
+        view={buildExamView(marked, Date.parse(now))}
+        finalMarks={{}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "My averages" })).toBeTruthy();
+    // The square opens the editor, and from there their own marks.
+    await user.click(screen.getByTitle(/Class test 1/));
+    await user.click(screen.getByRole("button", { name: "My marks" }));
+    expect(screen.getByDisplayValue("15")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Show list" }));
+    await user.click(screen.getByRole("button", { name: /MTE 2205/ }));
+    await user.click(screen.getByRole("button", { name: "Edit class test" }));
+    expect(screen.getByRole("button", { name: "Save test" })).toBeTruthy();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+const lab = {
+  id: "lab",
+  code: "MTE 2206",
+  title: "Sensors Sessional",
+  type: "lab" as const,
+  credits: "1.50",
+  teachers: [{ id: "t9", courseId: "lab", teacherName: "FRB" }],
+};
+const labs: SemesterData = {
+  ...data,
+  courses: [
+    lab,
+    { ...lab, id: "training", code: "MTE 3100", title: "Industrial Training" },
+  ],
+  weeklyMeetings: [
+    {
+      id: "weekly",
+      courseId: "lab",
+      teacherAssignmentId: "t9",
+      day: "Sat",
+      firstPeriod: 1,
+      periodCount: 3,
+      room: "Lab 1",
+      labGroup: null,
+    },
+  ],
+};
+
+it("leaves a lab without a weekly class out of the lab finals", () => {
+  const { rows, leftOut, earliestViva } = labFinalOptions(labs);
+  expect(rows.map(({ course, group }) => course.code + " " + group)).toEqual([
+    "MTE 2206 first",
+    "MTE 2206 second",
+  ]);
+  expect(leftOut.map(({ code }) => code)).toEqual(["MTE 3100"]);
+  const finals = rows.map(({ course, group, choices }) => ({
+    courseId: course.id,
+    group,
+    slot: choices[0].key,
+  }));
+  expect(
+    labFinalIssue(labFinalOptions(labs), {
+      finals,
+      viva: {
+        date: earliestViva!,
+        first: "09:00",
+        second: "11:00",
+        room: "Lab 1",
+      },
+    }),
+  ).toBeNull();
+});
+
+it("keeps a chosen lab final when somebody else changes the semester", async () => {
+  const user = userEvent.setup();
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  route.board = "lab-finals";
+  const board = (version: number) => {
+    const schedule = { ...labs, semester: { ...labs.semester, version } };
+    return (
+      <ExamActions
+        active
+        personal={false}
+        routineData={schedule}
+        editorData={schedule}
+        view={buildExamView(schedule, Date.parse("2026-11-20"))}
+        finalMarks={{}}
+      />
+    );
+  };
+  const { rerender } = render(board(2));
+  expect(screen.getByText(/MTE 3100 has no class/)).toBeTruthy();
+  const week = () =>
+    screen.getByRole("combobox", { name: "MTE 2206 1st 30 final week" });
+  week().focus();
+  await user.keyboard("{Enter}{ArrowDown}{Enter}");
+  const chosen = week().textContent;
+  expect(chosen).toMatch(/^Week/);
+  rerender(board(3));
+  expect(week().textContent).toBe(chosen);
+  await user.click(screen.getByRole("button", { name: "Save lab finals" }));
+  expect(saveLabFinalsAction).toHaveBeenCalledWith(
+    expect.objectContaining({ expectedVersion: 3 }),
+  );
+  expect(screen.getByText("Saved")).toBeTruthy();
+  rerender(board(4));
+  expect(screen.getByText("Saved")).toBeTruthy();
 });

@@ -11,6 +11,14 @@ export class ActionError extends Error {
   }
 }
 
+/** Two people changed the same thing. What this one typed stays on the page. */
+export function changedMeanwhile(what: string) {
+  return new ActionError(
+    `${what} What you typed is still here. Load the latest, check it and save again.`,
+    true,
+  );
+}
+
 export function errorCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object") return undefined;
   const record = error as { code?: unknown; cause?: unknown };
