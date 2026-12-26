@@ -6,13 +6,14 @@ XP comes from four things: a higher CGPA, focused time, learned topics and the c
 
 ## What earns XP
 
-| Source         | XP                                                                                   | Counts in a league |
-| -------------- | ------------------------------------------------------------------------------------ | ------------------ |
-| `focus`        | 1 for each finished minute, up to 120 a day                                          | Yes                |
-| `steady`       | 50, on the fourth focus day of a week                                                | Yes                |
-| `topic`        | 10, the first time a topic is learned                                                | No                 |
-| `championship` | Up to 1,500. See [Championship](./0002-championship.md)                              | Yes                |
-| `cgpa`         | 2,000 to 3,000 for a semester that raises the CGPA. See [Results](./0005-results.md) | No                 |
+| Source         | XP                                                                                              | Counts in a league |
+| -------------- | ----------------------------------------------------------------------------------------------- | ------------------ |
+| `focus`        | 1 for each finished minute, up to 120 a day                                                     | Yes                |
+| `steady`       | 50, on the fourth focus day of a week                                                           | Yes                |
+| `topic`        | 10, the first time a topic is learned                                                           | No                 |
+| `lesson`       | 10 to watch it, 20 to build and 20 to write, once each. See [Lessons](../0006-lessons/index.md) | No                 |
+| `championship` | Up to 1,500. See [Championship](./0002-championship.md)                                         | Yes                |
+| `cgpa`         | 2,000 to 3,000 for a semester that raises the CGPA. See [Results](./0005-results.md)            | No                 |
 
 An ordinary week is about 300 to 400 XP from focus. An ordinary championship is about 700, so it is worth roughly two weeks of focus.
 
@@ -39,6 +40,7 @@ The right hand column assumes about 1,100 XP a week for 26 teaching weeks a year
 - `focus`: finished sessions grouped by roll and Dhaka day of `ends_at`, as `least(120, sum(minutes))`.
 - `steady`: 50 on the fourth separate focus day of each week that has one.
 - `topic`: 10 for each row of `topic_xp`, on `earned_on`.
+- `lesson`: 10 or 20 for each row of `lesson_steps`, on `earned_on`.
 - `championship`: `championship_entries.xp`, on the day of the championship, once it is settled. This source joins the view in build step 5.
 - `cgpa`: `semester_results.xp`, on the day it was earned.
 

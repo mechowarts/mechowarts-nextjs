@@ -120,6 +120,7 @@ Profile is not in the list, because your own picture opens it. It holds your det
 - **Question list:** one row for each question, with its formulas drawn, its topic and the years it was asked. Answers are never in the list. A row opens a side panel, where seeing the answer is its own step.
 - **Question to practise:** where it was asked in one quiet line, the question at reading size, then one button. The solution opens below it, never beside it. Drawings sit on white in both themes, and open on their own to zoom in.
 - **Questions to read:** the whole paper or topic under each other, numbered, with one button that stays on top to open or close every solution. Each question keeps its own small buttons below it: solution, save, report.
+- **Lesson:** a flat stage with a thin line around it: the formula on top, one drawing, and the words that are said below it. Point at a part by fading the others. Only what moves in the drawing is teal, such as a current. One step of the lesson is open at a time. Course pages list lessons by chapter, and only the chapter with the next lesson is open.
 - **Running test:** the name, the time left and Finish stay on top while the questions scroll. No guide opens over it.
 - **Dialog and side panel:** one shared height limit, 88% of the screen, with the actions always visible. Full screen on phones.
 - **Select, card, badge and table:** use the shared component in `components/ui/`. Do not style a raw element. For a simple list of options use `Choice`, which also shows its value while the page loads. A lint rule blocks raw selects, custom text sizes and capital letter labels.
@@ -150,7 +151,7 @@ Profile is not in the list, because your own picture opens it. It holds your det
 
 ## Motion
 
-When a topic is finished, its segment and its part fill once, in 300ms. That is the only celebration. Menus and dialogs may fade or slide for up to 200ms. The light of a page guide may take 350ms to move, and pulses twice. With reduced motion, changes are instant.
+When a topic is finished, its segment and its part fill once, in 300ms. That is the only celebration. In a lesson the drawing may change with the voice, and a current may run along a wire. Menus and dialogs may fade or slide for up to 200ms. The light of a page guide may take 350ms to move, and pulses twice. With reduced motion, changes are instant.
 
 ## Accessibility
 

@@ -5,6 +5,7 @@ const sources = {
   focus: "Focus time",
   steady: "Four focus days",
   topic: "Topics learned",
+  lesson: "Lessons",
   cgpa: "Higher CGPA",
   report: "Mistakes you found",
   fix: "Questions you fixed",

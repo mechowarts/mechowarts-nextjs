@@ -1,3 +1,6 @@
 .next
 node_modules
 pnpm-lock.yaml
+
+# Written by scripts/lessons/voice.py
+data/lessons/times.json

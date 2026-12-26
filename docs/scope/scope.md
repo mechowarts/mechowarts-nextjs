@@ -15,6 +15,7 @@ _These are recommendations to keep your build orderly. You can skip anything tha
 | 2   | XP, leagues, badges and the weekly championship | Slice 2 | in-progress |
 | 3   | Tutoring between students                       | Slice 3 | in-progress |
 | 4   | Notes                                           | Slice 3 | in-progress |
+| 5   | Lessons                                         | Slice 4 | in-progress |
 
 ## Slice 1: Schedule
 
@@ -88,6 +89,25 @@ Students share their notes by course, with the slides, books and videos that go 
 - [ ] Test it: `/test Notes`
       Spec [0005](../specs/0005-notes/index.md)
       Code [lib/notes](../../lib/notes)
+
+## Slice 4: Learn it, then do it
+
+### 5. Lessons · in-progress
+
+Short narrated lessons on the course pages, one for each topic of the syllabus, as deep as past class tests and finals ask. Each has something to do and the real questions after it. Labs get lessons that prepare for the bench and the viva.
+**Done when:** Every course of the semester has its lessons, a student has checked them, and the finals only need the short version of what was learned before.
+
+- [x] Design it (spec): Lessons
+- [ ] Build it: `/develop Lessons`
+  - [x] One lesson from start to end, with its voice, playable, past questions and XP (AC-1 to AC-9)
+  - [x] Lessons for the five theory courses, on their pages (AC-4 to AC-6, AC-11)
+  - [x] Lessons for the four sessionals, with a viva (AC-10)
+  - [ ] A student reads the lessons of each course before its first class test
+  - [ ] Bring back finished lessons after a few days
+- [ ] Verify it: `/check verify Lessons`
+- [ ] Test it: `/test Lessons`
+      Spec [0006](../specs/0006-lessons/index.md)
+      Code [lib/lessons](../../lib/lessons)
 
 ## Legend
 

@@ -13,7 +13,11 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import CourseBooks from "./course-books";
 import { curriculum, courses, courseBooks } from "@/db/schema";
-import { canEditContent, canEditSeries } from "@/lib/schedule/access";
+import {
+  canEditContent,
+  canEditSeries,
+  type ScheduleAccess,
+} from "@/lib/schedule/access";
 import { getDashboardAccess } from "@/lib/schedule/dashboard-access";
 import {
   getCourseTeachers,
@@ -30,24 +34,35 @@ import {
 } from "@/lib/schedule/page-data";
 import { levels, visibleLevel, topicStudySummary } from "@/lib/schedule/topics";
 import { splitSyllabus } from "@/lib/schedule/syllabus";
+import { lessonsOf } from "@/lib/lessons/lessons";
+import LessonList from "@/components/lessons/lesson-list";
+import LessonView from "@/components/lessons/lesson-view";
 import CourseSyllabus from "./course-syllabus";
 import CurriculumEditor from "@/components/admin/curriculum-editor";
 import { Button } from "@/components/ui/button";
 import LectureSlides from "./lecture-slides";
 import TeacherNames from "./teacher-names";
 
+export type CourseParams = {
+  series?: string;
+  level?: string;
+  course?: string;
+  lesson?: string;
+};
+
 export default async function CourseResourceView({
   type,
   searchParams,
 }: {
   type: "theory" | "lab";
-  searchParams: Promise<{ series?: string; level?: string; course?: string }>;
+  searchParams: Promise<CourseParams>;
 }) {
-  const { series, level, course } = await searchParams;
+  const { series, level, course, lesson: lessonId } = await searchParams;
   await preloadOwnSemesters(series);
   const access = await getDashboardAccess();
   if (!access) redirect("/dashboard");
   const { isAdmin } = access;
+  const viewer: ScheduleAccess = access;
   const seriesOptions = access.series;
   const selectedSeries = pickSeries(access, series);
   const canEdit = !!selectedSeries && canEditSeries(access, selectedSeries);
@@ -149,6 +164,19 @@ export default async function CourseResourceView({
     </>
   );
   const openCourse = rows.find((row) => row.code === dashboard);
+  const lesson =
+    openCourse && lessonsOf(openCourse.code).find(({ id }) => id === lessonId);
+  if (lesson)
+    return (
+      <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
+        <LessonView
+          access={access}
+          lesson={lesson}
+          back={base + "&course=" + encodeURIComponent(lesson.course)}
+          backTo={openCourse.title}
+        />
+      </div>
+    );
   return (
     <div className="mx-auto flex max-w-[70rem] flex-col gap-8">
       {openCourse ? renderCourse(openCourse) : renderList()}
@@ -224,6 +252,7 @@ export default async function CourseResourceView({
   ) {
     const assigned = "teachers" in c ? c.teachers : [];
     const editor = editorFor(c);
+    const lessons = lessonsOf(c.code).length;
     return (
       <li key={c.code} className="flex items-center gap-2">
         <Link
@@ -240,6 +269,7 @@ export default async function CourseResourceView({
                 c.code,
                 credits(c.credits),
                 "elective" in c && c.elective && "Elective",
+                lessons && lessons + (lessons === 1 ? " lesson" : " lessons"),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -367,6 +397,11 @@ export default async function CourseResourceView({
             {study && meter("Learned by you", learned, topics.length)}
           </div>
         )}
+        <LessonList
+          access={viewer}
+          course={c.code}
+          href={base + "&course=" + encodeURIComponent(c.code)}
+        />
         {"id" in c ? (
           <LectureSlides
             slides={courseSlides}

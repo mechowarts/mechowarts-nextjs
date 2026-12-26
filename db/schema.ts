@@ -719,6 +719,25 @@ export const semesterResults = pgTable(
   ],
 );
 /**
+ * What a student finished in a lesson. A row is written once and never changed,
+ * so each step pays once. The lessons themselves are in `data/lessons`.
+ */
+export const lessonSteps = pgTable(
+  "lesson_steps",
+  {
+    roll: varchar("roll", { length: 7 }).notNull(),
+    lesson: varchar("lesson", { length: 80 }).notNull(),
+    step: text("step", { enum: ["watch", "build", "write"] }).notNull(),
+    earnedOn: date("earned_on")
+      .default(sql`((now() at time zone 'Asia/Dhaka')::date)`)
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roll, t.lesson, t.step] }),
+    check("lesson_step_known", sql`${t.step} in ('watch','build','write')`),
+  ],
+);
+/**
  * Every point of XP, counted from the real records. Days are in Dhaka and a
  * week starts on Saturday. Always filter it by roll.
  */
@@ -726,7 +745,7 @@ export const xpDaily = pgView("xp_daily", {
   roll: varchar("roll", { length: 7 }).notNull(),
   day: date("day").notNull(),
   source: text("source", {
-    enum: ["focus", "steady", "topic", "cgpa", "report", "fix"],
+    enum: ["focus", "steady", "topic", "lesson", "cgpa", "report", "fix"],
   }).notNull(),
   amount: integer("amount").notNull(),
 }).as(sql`
@@ -743,6 +762,9 @@ export const xpDaily = pgView("xp_daily", {
   ) numbered where nth = 4
   union all
   select roll, earned_on, 'topic', 10 * count(*)::int from topic_xp group by 1, 2
+  union all
+  select roll, earned_on, 'lesson', sum(case step when 'watch' then 10 else 20 end)::int
+  from lesson_steps group by 1, 2
   union all
   select roll, earned_on, 'cgpa', xp from semester_results where xp > 0
   union all

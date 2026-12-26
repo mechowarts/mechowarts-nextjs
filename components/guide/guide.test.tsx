@@ -40,6 +40,7 @@ it("has a guide of up to four steps for every page in the menu", () => {
     "Course",
     "One question",
     "Reading questions",
+    "Open lesson",
     "Open notes",
     "Chat",
   ]) {
@@ -54,6 +55,9 @@ it("names the guide and picks a hint from the address", () => {
   expect(guideName("/dashboard/theories?course=EEE+2297")).toBe("Course");
   expect(guideName("/dashboard/notes?course=EEE+2297")).toBe("Notes");
   expect(guideName("/dashboard/notes?note=1")).toBe("Open notes");
+  expect(guideName("/dashboard/theories?course=EEE+2297&lesson=a")).toBe(
+    "Open lesson",
+  );
   const bank = "/dashboard/questions?course=EEE+2297";
   expect(guideName(bank + "&view=mistakes")).toBe("Question bank");
   expect(guideName(bank + "&topic=a&n=2")).toBe("One question");

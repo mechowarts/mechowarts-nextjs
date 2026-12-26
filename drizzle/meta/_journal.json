@@ -232,6 +232,13 @@
       "when": 1798214090768,
       "tag": "0032_question_saves",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798227025142,
+      "tag": "0033_lessons",
+      "breakpoints": true
     }
   ]
 }

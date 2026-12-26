@@ -122,6 +122,11 @@ export const guides: Record<string, GuideStep[]> = {
       text: "Start focus counts your time towards it. Syllabus shows what has been taught.",
     },
     {
+      target: '[data-guide="lesson"]',
+      title: "Short lessons",
+      text: "They cover the syllabus, as deep as past class tests and finals ask.",
+    },
+    {
       target: '[aria-label="Lecture slides"]',
       title: "Mark what you finish",
       text: "Open a chapter and set your progress on a slide. Its topics fill your machine.",
@@ -142,6 +147,18 @@ export const guides: Record<string, GuideStep[]> = {
       target: '[data-guide="timer"]',
       title: "Then start",
       text: "The timer keeps going while you use other pages.",
+    },
+  ],
+  "Open lesson": [
+    {
+      target: '[data-guide="lesson-stage"]',
+      title: "Watch, then answer",
+      text: "It stops now and then to ask you something. The words are below the drawing, so you can watch without sound.",
+    },
+    {
+      target: '[data-guide="lesson-steps"]',
+      title: "Then do it yourself",
+      text: "Practise it, write an answer, and try the questions of past papers. Each step earns XP once.",
     },
   ],
   "Question bank": [
@@ -430,6 +447,7 @@ export function guideName(address: string) {
     (params.get("n") || params.get("question"))
   )
     return "One question";
+  if (place?.label === "Courses" && params.get("lesson")) return "Open lesson";
   if (place?.label === "Courses" && params.get("course")) return "Course";
   return tab?.label ?? place?.label ?? "";
 }

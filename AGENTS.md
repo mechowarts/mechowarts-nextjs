@@ -41,6 +41,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`. Specs: `docs/specs/
 - `components/dashboard/figma/**` is an unwired prototype: no route imports it and it fails `next build` type checking. Do not extend it; port pieces deliberately.
 - Domain data is in-memory fixtures in `data/`, typed in `types/index.ts`, with shared constants in `constants/index.ts`.
 - Never commit `.env.local`; document every new variable in `.env.example`.
+- Lessons: each is one file in `data/lessons/<course>/`, with its voice in `public/lessons`. Follow `docs/specs/0006-lessons/writing.md`, and run `scripts/lessons/check.mjs`. After changing a `say`, record it again with `scripts/lessons/voice.py`, or the tests fail. Never write a past question into one.
 - Design system: build all UI to `design.md` (art direction and the maximalist product bar); token values live in CSS.
 
 ## Agent skills

@@ -44,3 +44,25 @@
     transform: translateX(300%);
   }
 }
+
+/* Dots that run along a wire in a lesson, to show where the current goes. */
+.lesson-current {
+  animation: lesson-current 700ms linear infinite;
+}
+@keyframes lesson-current {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-current {
+    animation: none;
+  }
+}
+
+/* A little smaller on a phone, so that nearly every formula of a lesson fits. */
+@media (width < 64rem) {
+  .lesson .katex {
+    font-size: 1.1em;
+  }
+}

@@ -12,7 +12,7 @@ const FIRST_WEEK = "2026-12-19";
 const FIRST_PLACES = 20;
 
 type Source = (typeof xpDaily.$inferSelect)["source"];
-/** Topics are left out, because students tick them for themselves. */
+/** Topics and lessons are left out, because students mark them themselves. */
 const SERIES_SOURCES: Source[] = ["focus", "steady", "report", "fix"];
 /** What means the same in every year. Add shared activities here. */
 const SHARED_SOURCES: Source[] = ["focus", "report", "fix"];

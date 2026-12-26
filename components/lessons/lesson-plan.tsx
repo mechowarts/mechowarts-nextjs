@@ -1,0 +1,238 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { ArrowRight, Check } from "lucide-react";
+import ActionError from "@/components/schedule/action-error";
+import { useScheduleAction } from "@/components/schedule/use-schedule-action";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { finishStep } from "@/lib/lessons/actions";
+import type { Practised } from "@/lib/lessons/check";
+import type { ReadyLesson, Step } from "@/lib/lessons/lessons";
+import type { Values } from "@/lib/lessons/types";
+import { cn } from "@/lib/utils";
+import BuildCircuit from "./build-circuit";
+import EquationScene from "./equation-to-circuit";
+import Player from "./player";
+import Practice from "./practice";
+import Viva from "./viva";
+import WriteAnswer from "./write-answer";
+import Written from "./written";
+
+/** Brings the playables of every course, so it waits until they are needed. */
+const Play = dynamic(() => import("./play"), {
+  loading: () => <Skeleton className="h-96 rounded-xl" />,
+});
+
+/** The first lesson has a stage, circuits and an answer of its own. */
+const OWN = "equation-to-circuit";
+
+type Place = Step | "past";
+
+/** The steps of a lesson, one at a time. */
+export default function LessonPlan({
+  lesson: fresh,
+  done: before,
+  past,
+}: {
+  lesson: ReadyLesson;
+  done: Step[];
+  /** Questions of real papers, when there are any. */
+  past?: ReactNode;
+}) {
+  // Saving a step loads the page again. The questions on it have to stay.
+  const [lesson] = useState(fresh);
+  const own = lesson.id === OWN;
+  const names: Record<Place, string> = {
+    watch: "Watch",
+    build: own ? "Build" : "Practise",
+    write: lesson.viva.length ? "Viva" : "Write",
+    past: "Past questions",
+  };
+  const plan: Place[] = ["watch", "build", "write"];
+  if (past) plan.push("past");
+  const [done, setDone] = useState<Place[]>(before);
+  const [at, setAt] = useState<Place>(
+    () =>
+      plan.find((place) => !before.includes(place as Step)) ??
+      (past ? "past" : "watch"),
+  );
+  /** What was just finished, and what it paid. */
+  const [news, setNews] = useState<{ step: Step; xp: number }>();
+  /** What the server did not get, so that nobody has to do it twice. */
+  const [unsaved, setUnsaved] = useState<() => void>();
+  const action = useScheduleAction();
+  // Decided once, so that finishing the lesson does not swap it for its recap.
+  const [remember] = useState(before.includes("watch"));
+
+  const finish = (step: Step, practised?: Practised) => {
+    setUnsaved(() => () => finish(step, practised));
+    void action.run(
+      () => finishStep({ lesson: lesson.id, step, practised }),
+      (result) => {
+        setUnsaved(undefined);
+        setDone((now) => [...new Set([...now, step])]);
+        setNews({ step, xp: result?.xp ?? 0 });
+      },
+    );
+  };
+  const open = (place: Place) => {
+    setAt(place);
+    setNews(undefined);
+  };
+  const finished = news?.step === at;
+  const next = plan[plan.indexOf(at) + 1];
+
+  return (
+    <div className="lesson grid grid-cols-1 gap-6">
+      <ol
+        data-guide="lesson-steps"
+        aria-label="Steps of this lesson"
+        className="no-scrollbar border-line flex gap-1 overflow-x-auto border-b"
+      >
+        {plan.map((place, i) => (
+          <li key={place}>
+            <button
+              type="button"
+              aria-current={place === at ? "step" : undefined}
+              onClick={() => open(place)}
+              className={cn(
+                "-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-base whitespace-nowrap max-lg:gap-1.5 max-lg:px-1.5",
+                place === at
+                  ? "border-action text-action font-semibold"
+                  : "hover:border-line border-transparent",
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "flex size-5 items-center justify-center rounded-xs border-[1.5px] text-sm font-normal tabular-nums",
+                  done.includes(place)
+                    ? "border-earned bg-earned text-white dark:text-black"
+                    : "border-dash text-ink border-dashed",
+                )}
+              >
+                {done.includes(place) ? (
+                  <Check className="size-3.5" strokeWidth={3} />
+                ) : (
+                  i + 1
+                )}
+              </span>
+              {place === "watch" && remember ? "Remember" : names[place]}
+              {done.includes(place) && <span className="sr-only">, done</span>}
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      {at === "watch" ? (
+        <Player
+          lesson={lesson}
+          Scene={own ? EquationScene : undefined}
+          from={remember ? lesson.recap : 0}
+          finished={finished}
+          onFinish={() => finish("watch")}
+        />
+      ) : at === "build" ? (
+        own ? (
+          <BuildCircuit
+            hints={lesson.goals.map(({ hint }) => hint)}
+            finished={finished}
+            onFinish={(circuits) =>
+              finish("build", {
+                seed: lesson.seed,
+                answers: [],
+                settings: [],
+                circuits,
+              })
+            }
+          />
+        ) : (
+          <Practise
+            lesson={lesson}
+            finished={finished}
+            onFinish={(practised) => finish("build", practised)}
+          />
+        )
+      ) : at === "write" ? (
+        lesson.viva.length ? (
+          <Viva questions={lesson.viva} onFinish={() => finish("write")} />
+        ) : own ? (
+          <WriteAnswer finished={finished} onFinish={() => finish("write")} />
+        ) : (
+          <Written
+            questions={lesson.written}
+            finished={finished}
+            onFinish={() => finish("write")}
+          />
+        )
+      ) : (
+        past
+      )}
+
+      {action.error && (
+        <div className="grid justify-items-start gap-2">
+          <ActionError error={action.error} />
+          {unsaved && (
+            <Button
+              variant="outline"
+              disabled={action.pending}
+              onClick={unsaved}
+            >
+              Save it again
+            </Button>
+          )}
+        </div>
+      )}
+      {finished && (
+        <div
+          role="status"
+          className="border-line flex flex-wrap items-center justify-between gap-4 border-t pt-4"
+        >
+          <p className="text-base">
+            {news.xp
+              ? `Finished. You earned ${news.xp} XP.`
+              : "Finished again. This step has already paid its XP."}
+          </p>
+          {next && (
+            <Button onClick={() => open(next)}>
+              Next: {names[next].toLowerCase()} <ArrowRight aria-hidden />
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Something to play with, if the lesson has it, and then the questions. */
+function Practise({
+  lesson: { id, goals, practice, seed },
+  finished,
+  onFinish,
+}: {
+  lesson: ReadyLesson;
+  finished: boolean;
+  onFinish: (practised: Practised) => void;
+}) {
+  const [settings, setSettings] = useState<Values[]>([]);
+  if (goals.length && !settings.length)
+    return (
+      <Play
+        id={id}
+        goals={goals}
+        onDone={(all) => {
+          setSettings(all);
+          if (!practice.length) onFinish({ seed, answers: [], settings: all });
+        }}
+      />
+    );
+  return (
+    <Practice
+      tasks={practice}
+      finished={finished}
+      onFinish={(answers) => onFinish({ seed, answers, settings })}
+    />
+  );
+}

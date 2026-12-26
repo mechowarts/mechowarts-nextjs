@@ -7,7 +7,15 @@ import Level from "./level";
 afterEach(cleanup);
 const xp = (
   total: number,
-  week = { focus: 0, steady: 0, topic: 0, cgpa: 0, report: 0, fix: 0 },
+  week = {
+    focus: 0,
+    steady: 0,
+    topic: 0,
+    lesson: 0,
+    cgpa: 0,
+    report: 0,
+    fix: 0,
+  },
 ) => ({
   total,
   week,
@@ -21,6 +29,7 @@ it("shows the level, what is left, and only the sources that earned", () => {
         focus: 1240,
         steady: 0,
         topic: 20,
+        lesson: 50,
         cgpa: 2140,
         report: 0,
         fix: 0,
@@ -33,6 +42,7 @@ it("shows the level, what is left, and only the sources that earned", () => {
   expect(screen.getByText("360 XP to level 12")).toBeTruthy();
   expect(screen.getByText("1,240 XP")).toBeTruthy();
   expect(screen.getByText("Higher CGPA")).toBeTruthy();
+  expect(screen.getByText("50 XP")).toBeTruthy();
   expect(screen.queryByText(/Four focus days/)).toBeNull();
 });
 
