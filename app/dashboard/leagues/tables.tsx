@@ -3,8 +3,10 @@ import PersonAvatar from "@/components/schedule/teacher-avatar";
 import EmptyNote from "@/components/shared/empty-note";
 import PageHeader from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { settleDue } from "@/lib/championship/settle";
+import { clock } from "@/lib/clock";
 import { loadDepartmentLeague, loadLeague } from "@/lib/leagues/data";
-import { tierName } from "@/lib/leagues/rules";
+import { ordinal, tierName } from "@/lib/leagues/rules";
 import {
   addDays,
   daysBetween,
@@ -12,7 +14,7 @@ import {
   todayInDhaka,
 } from "@/lib/schedule/dates";
 import { cn } from "@/lib/utils";
-import { ordinal, outlook } from "./standing";
+import { outlook } from "./standing";
 
 type Row = Awaited<ReturnType<typeof loadDepartmentLeague>>["first"][number];
 
@@ -21,7 +23,7 @@ const number = (value: number) => value.toLocaleString("en-US");
 /** The week, and how much of it is left. It ends when Friday does. */
 function weekLine(week: string) {
   const end = addDays(week, 6);
-  const left = daysBetween(todayInDhaka(), end);
+  const left = daysBetween(todayInDhaka(clock()), end);
   return `${formatShortDate(week)} to ${formatShortDate(end)} · ends ${
     left === 0 ? "tonight" : left === 1 ? "tomorrow" : `in ${left} days`
   }`;
@@ -93,6 +95,7 @@ const nobody = (where: string) => (
 );
 
 export async function SeriesLeague({ roll }: { roll: string }) {
+  await settleDue(roll.slice(0, 2));
   const { week, tier, rows, upFrom, safeFrom } = await loadLeague(roll);
   const own = rows.find((row) => row.roll === roll);
   const name = tierName(tier);
@@ -133,10 +136,11 @@ export async function SeriesLeague({ roll }: { roll: string }) {
         nobody(name)
       )}
       <p className="text-muted-foreground max-w-prose text-sm">
-        Focus time and four focus days in a week count, and so do mistakes you
-        find or fix in the question bank. Learned topics raise your level but
-        don’t count here. Your series sees your name, level and XP, never what
-        you studied. Everyone starts from zero on Saturday.
+        Focus time, four focus days in a week and the championship on Friday
+        count, and so do mistakes you find or fix in the question bank. Learned
+        topics raise your level but don’t count here. Your series sees your
+        name, level and XP, never what you studied. Everyone starts from zero on
+        Saturday.
       </p>
     </>
   );

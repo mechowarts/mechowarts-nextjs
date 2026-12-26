@@ -65,6 +65,30 @@ it("shows the next teaching day once today is over", () => {
   );
 });
 
+it("opens an evening event on its own page, next to the classes of tomorrow", () => {
+  vi.setSystemTime(at("12:00"));
+  render(
+    <Agenda
+      today={today}
+      items={[
+        item("ME 1", "09:00", "10:00"),
+        { ...item("Online", "20:00", "22:00"), href: "/championship" },
+      ]}
+      next={{ date: "2026-12-26", items: [item("ME 3", "08:00", "08:50")] }}
+      serverNow={at("12:00")}
+      until={utcMilliseconds("2026-12-25", "00:00")}
+      calendar="/calendar?week="
+      empty="Nothing today."
+    />,
+  );
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual([
+    "/calendar?week=2026-12-24&view=day",
+    "/championship",
+    "/calendar?week=2026-12-26&view=day",
+  ]);
+});
+
 it("reloads a page left open overnight", () => {
   vi.setSystemTime(at("23:59"));
   agenda(at("23:59"));

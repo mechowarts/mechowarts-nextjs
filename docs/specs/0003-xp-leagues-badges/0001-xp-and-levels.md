@@ -41,7 +41,7 @@ The right hand column assumes about 1,100 XP a week for 26 teaching weeks a year
 - `steady`: 50 on the fourth separate focus day of each week that has one.
 - `topic`: 10 for each row of `topic_xp`, on `earned_on`.
 - `lesson`: 10 or 20 for each row of `lesson_steps`, on `earned_on`.
-- `championship`: `championship_entries.xp`, on the day of the championship, once it is settled. This source joins the view in build step 5.
+- `championship`: `championship_entries.xp`, on the day of the championship, once it is marked.
 - `cgpa`: `semester_results.xp`, on the day it was earned.
 
 Always filter the view by `roll`, so the existing `focus_student` index is used.

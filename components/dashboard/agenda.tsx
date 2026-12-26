@@ -55,7 +55,7 @@ export default function Agenda({
         <AgendaRow
           key={item.id}
           item={item}
-          href={calendar + today + "&view=day"}
+          href={item.href ?? calendar + today + "&view=day"}
           done={done}
           status={
             live
@@ -71,7 +71,8 @@ export default function Agenda({
           {empty}
         </p>
       )}
-      {next && timed.every((e) => e.done) && (
+      {/* An event in the evening doesn't hide the classes of tomorrow. */}
+      {next && timed.every((e) => e.done || e.item.href) && (
         <div className="mt-5">
           <h3 className="text-ink mb-2 text-base font-semibold">
             {formatDateLabel(next.date)}

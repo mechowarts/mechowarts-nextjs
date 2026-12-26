@@ -1,7 +1,20 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, like, lt, max, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  like,
+  lt,
+  max,
+  min,
+  sql,
+} from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import { leagueWeeks, xpDaily } from "@/db/schema";
+import { championships, leagueWeeks, xpDaily } from "@/db/schema";
+import { clock } from "@/lib/clock";
 import { addDays, todayInDhaka, weekStartFor } from "@/lib/schedule/dates";
 import { studentDirectory } from "@/lib/student-directory";
 import { loadLevels } from "@/lib/xp/data";
@@ -26,8 +39,11 @@ const SHARED_SOURCES: Source[] = ["focus", "report", "fix"];
 type Db = Pick<ReturnType<typeof getScheduleDb>, "select" | "selectDistinctOn">;
 const ofSeries = (series: string) => like(xpDaily.roll, series + "%");
 
-/** Closes the finished weeks of one series. Safe to run at any time. */
-export async function settleLeagues(series: string, now = new Date()) {
+/**
+ * Closes the finished weeks of one series. Safe to run at any time. Pages call
+ * `settleDue`, which marks the championships first.
+ */
+export async function settleLeagues(series: string, now = clock()) {
   const thisWeek = weekStartFor(todayInDhaka(now));
   const db = getScheduleDb();
   const nextWeek = async (db: Db) => {
@@ -44,7 +60,19 @@ export async function settleLeagues(series: string, now = new Date()) {
     );
     // Another visit may have closed them while this one waited.
     const from = await nextWeek(tx);
-    if (from >= thisWeek) return;
+    // A closed week never changes, so it waits until its championship is marked.
+    const [waiting] = await tx
+      .select({ day: min(championships.day) })
+      .from(championships)
+      .where(
+        and(
+          eq(championships.seriesCode, series),
+          isNull(championships.settledAt),
+          lt(championships.day, thisWeek),
+        ),
+      );
+    const until = waiting?.day ? weekStartFor(waiting.day) : thisWeek;
+    if (from >= until) return;
     const days = await tx
       .select({
         roll: xpDaily.roll,
@@ -57,7 +85,7 @@ export async function settleLeagues(series: string, now = new Date()) {
           ofSeries(series),
           inArray(xpDaily.source, SERIES_SOURCES),
           gte(xpDaily.day, from),
-          lt(xpDaily.day, thisWeek),
+          lt(xpDaily.day, until),
         ),
       );
     if (!days.length) return;
@@ -122,11 +150,13 @@ async function withPeople<T extends Ranked>(rows: T[]) {
   }));
 }
 
-/** The league this student is in, as it stands now. Always their own series. */
-export async function loadLeague(roll: string, now = new Date()) {
+/**
+ * The league this student is in, as it stands now. Always their own series.
+ * Run `settleDue` first.
+ */
+export async function loadLeague(roll: string, now = clock()) {
   const series = roll.slice(0, 2);
   const week = weekStartFor(todayInDhaka(now));
-  await settleLeagues(series, now);
   const [scores, tiers] = await Promise.all([
     thisWeeksXp(week, SERIES_SOURCES, series),
     currentTiers(getScheduleDb(), series),
@@ -140,7 +170,7 @@ export async function loadLeague(roll: string, now = new Date()) {
 }
 
 /** The first places in the department, and this student's if it is lower. */
-export async function loadDepartmentLeague(roll: string, now = new Date()) {
+export async function loadDepartmentLeague(roll: string, now = clock()) {
   const week = weekStartFor(todayInDhaka(now));
   const ranked = rank(await thisWeeksXp(week, SHARED_SOURCES));
   const rows = await withPeople(

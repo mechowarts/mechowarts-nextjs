@@ -2,10 +2,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadDepartmentLeague, loadLeague } from "@/lib/leagues/data";
-import { standings } from "@/lib/leagues/rules";
+import { ordinal, standings } from "@/lib/leagues/rules";
 import { DepartmentLeague, SeriesLeague } from "./tables";
-import { ordinal, outlook } from "./standing";
+import { outlook } from "./standing";
 
+vi.mock("@/lib/championship/settle", () => ({ settleDue: vi.fn() }));
 vi.mock("@/lib/leagues/data", () => ({
   loadLeague: vi.fn(),
   loadDepartmentLeague: vi.fn(),

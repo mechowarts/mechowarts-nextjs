@@ -1,5 +1,9 @@
 import Today from "@/components/dashboard/today";
+import { championshipToday } from "@/lib/championship/plan";
+import { clock } from "@/lib/clock";
 import { focusDays } from "@/lib/focus/data";
+import { loadSteps } from "@/lib/lessons/data";
+import { whereToLearn } from "@/lib/lessons/topics";
 import { practiceCourses } from "@/lib/questions/practice";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { teachingWeekStarts } from "@/lib/schedule/calendar";
@@ -20,7 +24,8 @@ import {
 import { planToday } from "@/lib/schedule/today";
 import { requireStudent } from "@/lib/student-session";
 
-export const metadata = { title: "Today" };
+// The name of the site is only added to the pages below this one.
+export const metadata = { title: { absolute: "Today | Mechowarts" } };
 
 export default async function DashboardPage() {
   await requireStudent();
@@ -28,15 +33,17 @@ export default async function DashboardPage() {
   const access = await getScheduleAccess();
   if (!access) return null;
   const roll = access.studentId.slice(8);
-  const now = new Date();
+  const now = clock();
   const today = todayInDhaka(now);
-  const [semester, days, bank] = await Promise.all([
+  const [semester, days, bank, steps] = await Promise.all([
     loadSemester(access),
     focusDays(roll, now),
     practiceCourses(access),
+    loadSteps(access),
   ]);
   const questions = new Map(bank.map((course) => [course.code, course.count]));
   const data = semester?.data ?? null;
+  const championship = await championshipToday(data, now);
   const learned = semester?.learned ?? new Map<string, Set<string>>();
   const { group, agenda, next, classes } = overview(data, roll, today);
   const week = data
@@ -52,10 +59,11 @@ export default async function DashboardPage() {
         agenda,
         next,
         questions,
+        learnAt: (course, topic) => whereToLearn(course, topic, steps),
         now: now.getTime(),
       })}
       today={today}
-      agenda={agenda}
+      agenda={championship ? [...agenda, championship] : agenda}
       next={next}
       serverNow={now.getTime()}
       calendar={"/dashboard/schedule/class-routine?group=" + group + "&week="}
@@ -80,7 +88,7 @@ async function loadSemester(
   const active = options.find((s) => s.state === "active");
   if (!active) return null;
   const [data, learned] = await Promise.all([
-    loadSemesterData(active, access.studentId, true, true),
+    loadSemesterData(active, access.studentId, true, true, true),
     getLearnedTopics(semesterCourseIds(active.id), access.studentId),
   ]);
   return { data, learned };

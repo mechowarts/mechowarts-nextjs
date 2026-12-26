@@ -1,12 +1,5 @@
 import { tierName } from "@/lib/leagues/rules";
 
-export function ordinal(place: number) {
-  const last = place % 10;
-  const teen = place % 100 > 10 && place % 100 < 14;
-  const ending = teen ? "th" : (["th", "st", "nd", "rd"][last] ?? "th");
-  return place + ending;
-}
-
 /** What the student's place means for them, in one sentence. */
 export function outlook({
   own,

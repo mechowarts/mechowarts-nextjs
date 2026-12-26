@@ -28,6 +28,8 @@ export type TodayPlan = {
 };
 
 const LONGEST_BUTTON_TOPIC = 36;
+/** "Definition" or "Linearity" could be about anything. */
+const LONGEST_BARE_TOPIC = 20;
 const focus = { label: "Start a focus session", href: "/dashboard/pomodoro" };
 
 export function planToday({
@@ -36,6 +38,7 @@ export function planToday({
   agenda,
   next,
   questions,
+  learnAt = courseHref,
   now,
 }: {
   data: SemesterData | null;
@@ -44,6 +47,8 @@ export function planToday({
   next: { date: string; items: AgendaItem[] } | null;
   /** How many past questions each course has, by its code. */
   questions?: ReadonlyMap<string, number>;
+  /** Where a topic can be learned. */
+  learnAt?: (course: Course, topicKey: string) => string;
   now: number;
 }): TodayPlan {
   const today = todayInDhaka(new Date(now));
@@ -64,7 +69,10 @@ export function planToday({
 
   const test = nextTest(data, now);
   if (test)
-    return { ...plan, ...planTest(test, learned, today, now, questions) };
+    return {
+      ...plan,
+      ...planTest(test, learned, today, now, learnAt, questions),
+    };
 
   const upcoming = nextItem(agenda, next, today, now);
   if (!upcoming)
@@ -146,6 +154,7 @@ function planTest(
   learned: LearnedTopics,
   today: string,
   now: number,
+  learnAt: (course: Course, topicKey: string) => string,
   questions?: ReadonlyMap<string, number>,
 ) {
   const { course, date, time } = test;
@@ -213,6 +222,8 @@ function planTest(
   // The last topic of a syllabus sentence keeps its full stop.
   const topic = left[0].text.replace(/\.$/, "");
   const short = topic.length <= LONGEST_BUTTON_TOPIC;
+  const bare =
+    topic.length <= LONGEST_BARE_TOPIC && topic.split(" ").length < 3;
   return {
     title,
     detail:
@@ -228,10 +239,13 @@ function planTest(
     progress,
     nextTopic: short ? null : topic,
     button: {
-      label: "Study " + (short ? topic : "the next topic"),
-      href: "/dashboard/pomodoro?course=" + course.id,
+      label:
+        "Study " +
+        (short ? topic : "the next topic") +
+        (bare ? " in " + course.code : ""),
+      href: learnAt(course, left[0].key),
     },
-    link: { label: "See all topics", href },
+    link: { ...focus, href: focus.href + "?course=" + course.id },
     until,
   };
 }

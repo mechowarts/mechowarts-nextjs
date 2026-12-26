@@ -8,7 +8,7 @@ Each series has three weekly leagues, and the whole department shares one for fo
 
 - The leagues are Aluminium, Steel and Titanium. Everyone starts in Aluminium.
 - The week runs from Saturday to Friday. The championship on Friday evening is the big finish.
-- The score is this week's XP from `focus`, `steady` and `championship`. Topics are left out, because nobody checks them.
+- The score is this week's XP from `focus`, `steady`, `championship`, and mistakes found and fixed in the question bank. Topics are left out, because nobody checks them.
 - Only students with XP this week are listed. A quiet student is never shown at the bottom with a zero.
 - Students with equal XP share a place.
 
@@ -40,9 +40,9 @@ The league of a student today is `next_tier` of their latest row, or Aluminium.
 | ---------------------------- | ----------- | ----------------------------------------------------- | -------------------- |
 | `loadLeague(roll)`           | roll        | tier, rows with place, name, level and XP, both lines | The student's series |
 | `loadDepartmentLeague(roll)` | roll        | first 20 and your own place                           | Any approved student |
-| `settleLeagues(series, now)` | series code | weeks closed                                          | Server only          |
+| `settleLeagues(series, now)` | series code | nothing, it closes weeks                              | Server only          |
 
-`settleLeagues` takes a lock for the series, then closes finished weeks in order, starting from the week of the launch (a date in code). It runs after the championships are settled. Existing rows are never changed.
+`settleLeagues` takes a lock for the series, then closes finished weeks in order, starting from the week of the launch (a date in code). Pages call `settleDue` from `lib/championship/settle.ts`, which marks championships first. A week whose championship is not marked yet stays open until it is. Existing rows are never changed.
 
 ## Value sourcing
 

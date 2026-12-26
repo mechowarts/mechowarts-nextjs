@@ -8,6 +8,14 @@ const SMALLEST_TO_DROP = 5;
 export type Score = { roll: string; xp: number };
 export type Ranked<T extends Score = Score> = T & { place: number };
 
+/** 1st, 2nd, 3rd, 4th */
+export function ordinal(place: number) {
+  const last = place % 10;
+  const teen = place % 100 > 10 && place % 100 < 14;
+  const ending = teen ? "th" : (["th", "st", "nd", "rd"][last] ?? "th");
+  return place + ending;
+}
+
 /** Highest XP first. Equal XP shares a place. */
 export function rank<T extends Score>(scores: T[]): Ranked<T>[] {
   const sorted = scores.toSorted(

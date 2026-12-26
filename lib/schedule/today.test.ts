@@ -98,6 +98,7 @@ function plan(
     learned,
     agenda,
     next,
+    learnAt: (_, topic) => "/learn/" + topic,
     now: at(date, time),
   });
 }
@@ -110,11 +111,23 @@ describe("Today with a class test ahead", () => {
         "3 of 6 topics are ready. Do 2 today and you will finish on time.",
       progress: { done: 3, total: 6 },
       button: {
-        label: "Study Convolution",
+        // The name alone could be about any course.
+        label: "Study Convolution in EEE 2297",
+        href: "/learn/" + keys[3],
+      },
+      link: {
+        label: "Start a focus session",
         href: "/dashboard/pomodoro?course=signals",
       },
-      link: { href: "/dashboard/theories?course=EEE%202297" },
     });
+  });
+
+  it("leaves the course out when the topic says enough", () => {
+    const source = data();
+    source.courses[1].chapters = splitSyllabus("Sampling of a signal.");
+    const topicKeys = courseTopics(source.courses[1]).map((t) => t.key);
+    source.classTests = [{ ...test, topicKeys }];
+    expect(plan(source).button?.label).toBe("Study Sampling of a signal");
   });
 
   it("asks for at least one topic a day", () => {

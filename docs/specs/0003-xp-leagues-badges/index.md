@@ -24,7 +24,7 @@ Students earn XP (points that never reset) for a higher CGPA, focused study, lea
 - A player is a roll number, never a login. Someone who uses both the Google and the roll login has one total.
 - XP is read only from the `xp_daily` view. No page adds up points in its own way.
 - A day is a day in Dhaka. A week runs from Saturday to Friday, as `weekStartFor` already does.
-- There is no scheduled job. `settleDue()` finishes anything overdue when someone next opens the app. It closes championships first, then leagues.
+- There is no scheduled job. `settleDue()` finishes anything overdue when someone next opens the app. It marks championships first, then closes league weeks.
 - Settling is safe to repeat. Two people opening the app at the same second get one result.
 - Total XP never goes down. The one exception is a fix to a question that a manager undoes.
 
@@ -35,7 +35,7 @@ Students earn XP (points that never reset) for a higher CGPA, focused study, lea
 - As a student, I want my study to add up to something so that I keep going through the semester.
 - As a student, I want a weekly test on what my next exams cover so that I practise real questions early.
 - As a student, I want to compare this week with my series so that a slow start last month does not matter.
-- As a content manager, I want to prepare and check questions in one place so that the championship is correct and fair.
+- As a content manager, I want to prepare and correct questions in one place so that the championship is correct and fair.
 
 **Acceptance criteria**:
 
@@ -49,11 +49,11 @@ XP and levels
 Championship
 
 - **AC-5**: Managers can add, import, check and retire questions. Every question that is not retired can appear in a championship. Checking is optional, and students can report a wrong answer.
-- **AC-6**: Each active semester has a championship on Friday from 8 PM to 10 PM, with up to 20 questions chosen from the exams of the next 14 days. A Friday inside a vacation is skipped.
+- **AC-6**: Each series with an active semester has a championship on Friday from 8 PM to 10 PM, with up to 20 questions chosen from the exams of the next 14 days. A Friday inside a vacation or before the semester is skipped.
 - **AC-7**: A student gets one attempt of 25 minutes. Answers are saved as they go, survive a reload or a lost connection, and count even if the student never presses Submit.
 - **AC-8**: No correct answer or explanation reaches a student's browser before the championship closes.
 - **AC-9**: After closing, a student sees their mark, their place, every answer with its explanation, and the years it was asked. The first ten places are listed by name. Everyone else sees only their own place.
-- **AC-10**: Someone who has seen the answer of a question in the paper can still play, but is outside the ranking.
+- **AC-10**: Everyone who plays can win, because everyone can practise the whole bank. While a championship is open, nobody can open the solutions of the quick questions of its courses or change them, and the page says why.
 - **AC-11**: A wrong answer key can be corrected after closing. Everyone is marked again and nobody loses XP.
 - **AC-12**: With fewer than 10 usable questions there is no championship that week, and the page says so plainly.
 
@@ -98,19 +98,19 @@ A Postgres view (a saved query that acts like a table) turns focus sessions, lea
 
 **Data model sketch**: ten new tables and one view. Each part holds the fields of its own.
 
-| Table                    | Key                          | Belongs to                 | Part         |
-| ------------------------ | ---------------------------- | -------------------------- | ------------ |
-| `topic_xp`               | roll, course, topic          | a student                  | XP           |
-| `questions`              | id                           | a curriculum course        | Championship |
-| `question_seen`          | question, roll               | a question                 | Championship |
-| `question_reports`       | question, roll               | a question                 | Championship |
-| `championships`          | id, one per semester and day | a semester                 | Championship |
-| `championship_questions` | championship, position       | a championship, a question | Championship |
-| `championship_entries`   | championship, roll           | a championship             | Championship |
-| `league_weeks`           | roll, week                   | a student                  | Leagues      |
-| `student_badges`         | roll, badge                  | a student                  | Badges       |
-| `semester_results`       | roll, level                  | a student                  | Results      |
-| `xp_daily` (view)        | roll, day, source, amount    | reads the tables above     | XP           |
+| Table                    | Key                        | Belongs to                 | Part         |
+| ------------------------ | -------------------------- | -------------------------- | ------------ |
+| `topic_xp`               | roll, course, topic        | a student                  | XP           |
+| `questions`              | id                         | a curriculum course        | Championship |
+| `question_seen`          | question, roll             | a question                 | Championship |
+| `question_reports`       | question, roll             | a question                 | Championship |
+| `championships`          | id, one per series and day | a series                   | Championship |
+| `championship_questions` | championship, position     | a championship, a question | Championship |
+| `championship_entries`   | championship, roll         | a championship             | Championship |
+| `league_weeks`           | roll, week                 | a student                  | Leagues      |
+| `student_badges`         | roll, badge                | a student                  | Badges       |
+| `semester_results`       | roll, level                | a student                  | Results      |
+| `xp_daily` (view)        | roll, day, source, amount  | reads the tables above     | XP           |
 
 `question_figures`, `question_fixes`, `question_tries` and `mock_tests` belong to the question beta. [0006](./0006-question-beta.md) lists their fields.
 
@@ -135,7 +135,8 @@ The list on Stats called "Series this week" moves to Leagues, so there is one ra
 **Key invariants**:
 
 - One total for each roll, and it only grows.
-- A championship has one entry for each student and one paper for each semester and day.
+- A championship has one entry for each student and one paper for each series and day.
+- The solutions of quick questions stay closed while an open championship covers their course.
 - Nothing settles twice.
 
 **Security model**: XP and league places are visible inside the app to signed in, approved students. Badges, topic progress, marks and wrong answers stay private to the student. Every student can open the question bank. The answer comes after an attempt. Each part has the details.
@@ -154,10 +155,10 @@ Each step ends with something a student or manager can use.
 4. **Done.** Draft the first 50 questions for each of the five theories of 2-2 in a private file, and import them. Nobody has to check them first. Satisfies **AC-5**, **AC-12**
    - **Added.** Show all eight semesters on Courses, take the results, work out the CGPA, and pay for a rise. Satisfies **AC-20**, **AC-21**
    - **Added.** Open the bank to every student as a beta: practice, mock tests, pictures, reports and fixes, with questions from the past papers of every semester. Satisfies **AC-22** to **AC-27**
-5. **Waits until the beta has shown that the answers can be trusted.** Add the championship: draw the paper, take the test, close, mark, show results, and feed the XP into the leagues. Satisfies **AC-6**, **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-12**
-6. Add marking again after a correction. Pictures and reports came with the beta. Satisfies **AC-5**, **AC-11**
+5. **Done.** Add the championship: draw the paper, take the test, close, mark, show results, and feed the XP into the leagues. Satisfies **AC-6**, **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-12**
+6. **Done.** Add marking again after a correction. Pictures and reports came with the beta. Satisfies **AC-5**, **AC-11**
 7. Add the badges on Profile. Satisfies **AC-17**
-8. Add the notifications, the Friday row on Today, and the guides and hints, then check every new page. Satisfies **AC-18**, **AC-19**
+8. Add the notifications, then check every new page. The Friday row on Today, the guide and the hint came with the championship. Satisfies **AC-18**, **AC-19**
 
 Steps 3 and 4 can start beside step 2, because writing good questions is the slowest part.
 
@@ -172,19 +173,20 @@ Steps 3 and 4 can start beside step 2, because writing good questions is the slo
 **Negative / tradeoffs**:
 
 - Past papers ask students to derive, define and draw, which a computer cannot mark. Someone must turn each one into a question with one right answer, and some answers will be wrong until a student reports them. This makes reports (step 6) important soon after the first championship.
-- Anyone who checks questions gives up their place in papers that use them.
+- A student who practised a question can win with it. That is the point of practising, and everyone can.
+- For two hours on Friday, some questions of the bank can’t be solved or fixed.
 - Without a scheduled job, no phone alert can go out at 8 PM. Students see the championship in the app.
 - Friends sitting together can still share answers.
 
 **Neutral**:
 
-- Practice grows from two tabs to four.
+- Practice grows from two tabs to five.
 - KaTeX (a library that draws formulas) becomes a new dependency.
 
 ## Follow-up
 
 - [ ] Let Today's button say "Practise convolution", now that practice exists.
-- [ ] Decide how the championship stays fair when everyone can practise its questions (**AC-10** no longer works as written).
+- [x] Decide how the championship stays fair when everyone can practise its questions: solutions stay closed while it is open (**AC-10**).
 - [ ] More shared activities for the department league, such as a general quiz or series against series.
 - [ ] Papers for Physics, Mathematics I and English of 1-1, and for the semesters after 2-2.
 - [ ] Ask the students who typed the question analyses before using their work, and credit them.

@@ -16,7 +16,7 @@ It comes before the championship. A championship needs answers that can be trust
 
 ## Practice
 
-Questions are practised by topic, by past paper, or through the whole course, one at a time. The most asked ones of a topic come first. The number is in the address, so a reload stays in place, and a list opens at its first new question. The answer and solution are sent only after an attempt, or when a student who is reading asks for them. `question_tries` keeps how the last attempt went, for that student alone.
+Questions are practised by topic, by past paper, or through the whole course, one at a time. While a [championship](./0002-championship.md) that covers the course is open, the solutions of its quick questions stay closed and nobody can change them. The most asked ones of a topic come first. The number is in the address, so a reload stays in place, and a list opens at its first new question. The answer and solution are sent only after an attempt, or when a student who is reading asks for them. `question_tries` keeps how the last attempt went, for that student alone.
 
 ## Reading, saving and searching
 

@@ -8,6 +8,7 @@ it.each([
   ["/dashboard/semesters", "Courses", "All semesters"],
   ["/dashboard/report-cover", "Courses", "Report cover"],
   ["/dashboard/leagues?view=department", "Practice", "Leagues"],
+  ["/dashboard/championship?day=2027-01-01", "Practice", "Championship"],
   ["/dashboard/pomodoro/stats", "Practice", "Stats"],
   ["/dashboard/questions?course=x&topic=y", "Practice", "Question bank"],
   ["/dashboard/schedule/exam-schedule", "Calendar", "Timetable"],
