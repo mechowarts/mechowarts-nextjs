@@ -62,6 +62,24 @@ export default function NotePage({
               <Draft note={note} />
             ) : (
               <>
+                {note.mine && note.state === "published" && (
+                  <section className="border-line grid gap-2 border-y py-6">
+                    <h2 className="text-section">
+                      Your notes are on sale for {taka(note.price!)}
+                    </h2>
+                    <p className="text-muted-foreground max-w-prose text-base">
+                      Everyone can see the first page. When someone pays, the
+                      bell tells you, and you confirm it under{" "}
+                      <Link
+                        href={NOTES + "?view=yours"}
+                        className="text-action underline max-lg:-my-2.5 max-lg:inline-block max-lg:py-2.5"
+                      >
+                        Yours
+                      </Link>
+                      .
+                    </p>
+                  </section>
+                )}
                 {note.mine && note.state === "archived" && (
                   <SellAgain id={note.id} pages={note.pages.length} />
                 )}
@@ -181,5 +199,6 @@ function status(note: NoteView) {
   if (note.state === "draft") return "Only you can see it until you publish";
   if (note.purchase?.state === "paid") return pages + ", yours to read";
   if (note.state === "archived") return pages + ", not on sale";
+  if (note.mine) return `On sale for ${taka(note.price)}, ${pages}`;
   return pages + ", " + taka(note.price);
 }

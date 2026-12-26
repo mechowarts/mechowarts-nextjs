@@ -70,6 +70,6 @@ export const getStudentSession = cache(async () => {
 export const requireStudent = cache(async () => {
   const session = await getStudentSession();
   if (!session && guestMode()) redirect("/sign-in");
-  if (!session) return (await auth()).redirectToSignIn();
-  if (!session.allowed) redirect("/sign-in");
+  // Clerk adds the address of this page, and the sign in page leads back to it.
+  if (!session?.allowed) return (await auth()).redirectToSignIn();
 });

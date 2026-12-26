@@ -41,7 +41,7 @@ it("opens the chapter with the next lesson", () => {
 it("says which lessons can wait until the final", () => {
   show("MTE 2205");
   const row = screen.getByRole("link", { name: /The 555 timer/, hidden: true });
-  expect(within(row).getByText(/only finals ask it/)).toBeTruthy();
+  expect(within(row).getByText(/^Only finals ask it · /)).toBeTruthy();
 });
 
 it("shows a short course as one list", () => {

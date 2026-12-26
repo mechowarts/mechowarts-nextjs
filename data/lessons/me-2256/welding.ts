@@ -303,7 +303,7 @@ const lesson: Lesson = {
           "Run the long bead",
           "Chip off the slag",
         ],
-        "You tack with the arc, so the shield comes first. The tacks hold the plates before the long bead pulls on them.",
+        "You tack with the arc, so the shield has to be down before. The tacks hold the plates before the long bead pulls on them.",
       ),
       sort(
         rand,

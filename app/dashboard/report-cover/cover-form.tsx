@@ -211,6 +211,7 @@ export default function CoverForm({
   }));
   const seen = Math.min(shown, covers.length - 1);
   const unprinted = tools ? printIssue(covers, tools.missing) : "";
+  const unnamed = covers.filter(({ topic }) => !topic.trim()).length;
   const canShare =
     typeof navigator.canShare === "function" &&
     navigator.canShare({
@@ -676,6 +677,15 @@ export default function CoverForm({
           {problem && (
             <p role="alert" className="text-destructive text-base">
               {problem}
+            </p>
+          )}
+          {!!unnamed && (
+            <p className="text-muted-foreground text-base">
+              {covers.length > 1
+                ? `${unnamed} of ${covers.length} covers have no `
+                : "This cover has no "}
+              {lab ? "name of the experiment" : "topic"} yet, so that line is
+              left out.
             </p>
           )}
           <div className="flex flex-wrap gap-3">

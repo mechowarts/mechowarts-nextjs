@@ -163,7 +163,7 @@ export const guides: Record<string, GuideStep[]> = {
     {
       target: '[data-guide="lesson-steps"]',
       title: "Then do it yourself",
-      text: "Practise it, write an answer, and try the questions of past papers. A finished lesson ticks its topics in your syllabus.",
+      text: "Practise it, write an answer, and try the questions of past papers. A topic is ticked in your syllabus once all its lessons are done.",
     },
   ],
   "Question bank": [
@@ -180,7 +180,7 @@ export const guides: Record<string, GuideStep[]> = {
     {
       target: '[data-guide="question-views"]',
       title: "Help make it right",
-      text: "Mistakes lists what students reported. Fix one and you earn XP.",
+      text: "Reported lists what students think is wrong. Fix one and you earn XP.",
     },
   ],
   "Reading questions": [
@@ -318,8 +318,8 @@ export const guides: Record<string, GuideStep[]> = {
   Students: [
     {
       target: search,
-      title: "Find anyone",
-      text: "Search by name, roll, or a detail they share, such as a blood group.",
+      title: "Find a classmate",
+      text: "Search by name, roll or blood group. Only students who share their profile are here, but everyone is in Chat.",
     },
     {
       target: person,

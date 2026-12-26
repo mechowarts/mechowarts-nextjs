@@ -15,8 +15,8 @@ export function decisionIssue(
     case "approve":
       return approved ? "This student is already approved." : "";
     case "revoke":
-      if (by.own) return "You can’t take away your own login.";
-      return approved ? "" : "This login is already taken away.";
+      if (by.own) return "You can’t take away your own approval.";
+      return approved ? "" : "This student is not approved any more.";
     case "reject":
       if (approved) return "This student is already approved.";
       return used
@@ -25,7 +25,9 @@ export function decisionIssue(
     case "delete":
       if (!by.admin) return "Only the administrator can delete an account.";
       if (by.own) return "You can’t delete your own account.";
-      return approved ? "Revoke the login before you delete the account." : "";
+      return approved
+        ? "Take away the approval before you delete the account."
+        : "";
     default:
       return "Choose an action.";
   }

@@ -8,6 +8,7 @@ import {
   deleteSeriesAction,
   removeRoleAction,
 } from "@/lib/schedule/actions";
+import { reviewRoll } from "@/lib/roll-actions";
 import type { RoleAssignment } from "@/lib/schedule/types";
 import type { RegisteredUser } from "@/lib/student-directory";
 import Users from "./users";
@@ -71,7 +72,7 @@ it("lists Google and roll users together with the actions that apply", async () 
   const panel = within(screen.getByRole("dialog", { name: "Rafi Ahmed" }));
   expect(panel.getByText("Google")).toBeTruthy();
   expect(panel.getByText("Student")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Reset|Revoke/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Reset|Take away/ })).toBeNull();
   expect(screen.getByRole("button", { name: "Assign role" })).toBeTruthy();
   await user.keyboard("{Escape}");
 
@@ -80,7 +81,7 @@ it("lists Google and roll users together with the actions that apply", async () 
   await user.click(
     representative.getByRole("button", { name: /Anika Rahman/ }),
   );
-  for (const name of ["Assign role", "Reset password", "Revoke login"])
+  for (const name of ["Assign role", "Reset password", "Take away approval"])
     expect(screen.getByRole("button", { name })).toBeTruthy();
   await user.keyboard("{Escape}");
 
@@ -91,7 +92,7 @@ it("lists Google and roll users together with the actions that apply", async () 
   expect(row("Site Admin").getByText("Admin")).toBeTruthy();
   await user.click(row("Site Admin").getByRole("button"));
   expect(
-    screen.queryByRole("button", { name: /Assign|Reset|Revoke/ }),
+    screen.queryByRole("button", { name: /Assign|Reset|Take away/ }),
   ).toBeNull();
 });
 
@@ -101,7 +102,9 @@ it("hides role and password controls from representatives", async () => {
   expect(
     screen.queryByRole("button", { name: /Assign role|Reset password/ }),
   ).toBeNull();
-  expect(screen.getByRole("button", { name: "Revoke login" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Take away approval" }),
+  ).toBeTruthy();
   await userEvent.setup().keyboard("{Escape}");
   expect(screen.getByText(/could not be loaded/)).toBeTruthy();
 });
@@ -109,7 +112,9 @@ it("hides role and password controls from representatives", async () => {
 it("never offers to take away your own login", async () => {
   render(<Users {...list} admin={false} me="2408001" />);
   await userEvent.setup().click(row("Anika Rahman").getByRole("button"));
-  expect(screen.queryByRole("button", { name: "Revoke login" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Take away approval" }),
+  ).toBeNull();
 });
 
 it("names the student, and leaves deleting a used account to the administrator", async () => {
@@ -135,6 +140,46 @@ it("names the student, and leaves deleting a used account to the administrator",
   rerender(<Users {...list} admin={false} users={[revoked]} />);
   expect(screen.getByRole("button", { name: "Approve again" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Delete|Reject/ })).toBeNull();
+});
+
+it("says that the account and its role are gone", async () => {
+  const user = userEvent.setup();
+  const gone = {
+    ...users[1],
+    account: { ...users[1].account!, approved: false },
+  };
+  vi.mocked(reviewRoll).mockResolvedValue("");
+  const { rerender } = render(<Users {...list} admin users={[gone]} />);
+  await user.click(row("Anika Rahman").getByRole("button"));
+  await user.click(screen.getByRole("button", { name: "Delete account" }));
+  const sure = within(screen.getByRole("alertdialog"));
+  expect(
+    sure.getByText(/role as class representative is taken away too/),
+  ).toBeTruthy();
+  await user.click(sure.getByRole("button", { name: "Delete account" }));
+  expect(
+    await screen.findByText(
+      "The account of Anika Rahman (2408001) was deleted.",
+    ),
+  ).toBeTruthy();
+
+  rerender(<Users {...list} admin users={[{ ...gone, google: true }]} />);
+  await user.click(row("Anika Rahman").getByRole("button"));
+  await user.click(screen.getByRole("button", { name: "Delete account" }));
+  expect(
+    screen.getByText(/sign in with Google and stay class representative/),
+  ).toBeTruthy();
+});
+
+it("warns when a new request would get the role of an old account", () => {
+  const { rerender } = render(<Users {...list} admin />);
+  expect(screen.queryByText(/This roll is still/)).toBeNull();
+  rerender(
+    <Users {...list} admin roles={[{ ...roles[0], roll: "2408003" }]} />,
+  );
+  expect(
+    screen.getByText(/still class representative\. Approving gives/),
+  ).toBeTruthy();
 });
 
 it("warns when a new request would open somebody else's marks", () => {

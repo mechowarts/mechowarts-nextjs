@@ -21,6 +21,7 @@ import {
   type Time,
 } from "@/lib/lessons/timeline";
 import { cn } from "@/lib/utils";
+import { ABOVE_TABS, bringIntoView, useInView } from "./bring-into-view";
 import QuickCheck from "./quick-check";
 import Stage from "./stage";
 
@@ -38,6 +39,7 @@ export default function Player({
   Scene,
   from = 0,
   finished: over,
+  open = false,
   onFinish,
 }: {
   lesson: Pick<ReadyLesson, "title" | "scenes" | "stages" | "track">;
@@ -47,6 +49,8 @@ export default function Player({
   from?: number;
   /** There is a next step now, so the button of this one steps back. */
   finished: boolean;
+  /** Hearing it is still to do, so say so when most of it was skipped. */
+  open?: boolean;
   onFinish: () => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -68,6 +72,9 @@ export default function Player({
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [failed, setFailed] = useState(false);
+  /** It is over, and too little of it was heard. */
+  const [skipped, setSkipped] = useState(false);
+  const skip = useInView(skipped);
   const [asking, setAsking] = useState<number>();
   const answered = useRef(new Set<number>());
   const heard = useRef(new Set<number>());
@@ -118,17 +125,13 @@ export default function Player({
     if (!player) return;
     setAsking(undefined);
     setFailed(false);
+    setSkipped(false);
     const now = started ? player.currentTime : begin;
     if (!started) {
       setStarted(true);
       // The keys work from here, and the button that was pressed is gone.
       stage.current?.focus({ preventScroll: true });
-      stage.current?.scrollIntoView?.({
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-        block: "nearest",
-      });
+      bringIntoView(stage.current);
     }
     player.currentTime = resumeAt(times, to ?? now);
     player.playbackRate = speed;
@@ -147,12 +150,20 @@ export default function Player({
     setStarted(true);
     player.currentTime = startOf(times, to);
     setAsking(undefined);
+    setSkipped(false);
     setAt(to);
     setSeconds(player.currentTime);
     if (wasPlaying) void play();
   };
   const toggle = () => {
     if (audio.current?.paused === false) audio.current.pause();
+    else if (skipped)
+      void play(
+        startOf(
+          times,
+          times.findIndex((_, i) => !heard.current.has(i)),
+        ),
+      );
     else void play(ended ? track.begin : undefined);
   };
   const length = track.seconds - begin;
@@ -251,6 +262,10 @@ export default function Player({
               <>
                 <Pause aria-hidden /> Pause
               </>
+            ) : skipped ? (
+              <>
+                <Play aria-hidden /> Play what you skipped
+              </>
             ) : ended ? (
               <>
                 <RotateCcw aria-hidden /> Watch again
@@ -293,6 +308,12 @@ export default function Player({
           </Button>
         </div>
       ) : null}
+      {skipped && (
+        <p ref={skip} role="status" className={cn("text-base", ABOVE_TABS)}>
+          This step is done once you have heard most of the lesson. You skipped
+          a part of it.
+        </p>
+      )}
       {failed && (
         <p role="alert" className="text-destructive text-base">
           The voice could not start. Check your connection and press Play again.
@@ -345,13 +366,11 @@ export default function Player({
         onEnded={() => {
           setPlaying(false);
           setSeconds(track.seconds);
-          if (
-            !finished.current &&
-            heard.current.size >= times.length * HEARD_ENOUGH
-          ) {
+          if (finished.current) return;
+          if (heard.current.size >= times.length * HEARD_ENOUGH) {
             finished.current = true;
             onFinish();
-          }
+          } else setSkipped(open);
         }}
       />
     </section>

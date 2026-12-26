@@ -68,6 +68,27 @@ it("starts Google sign in without a roll number", () => {
   });
 });
 
+it("carries the page they wanted through both ways to sign in", async () => {
+  const back = "/dashboard/notes?note=1";
+  vi.mocked(lookupRoll).mockResolvedValueOnce(found("password"));
+  const { container } = render(<LoginForm rejected={false} back={back} />);
+  fireEvent.click(screen.getByText("Continue with Google"));
+  expect(sso).toHaveBeenLastCalledWith({
+    strategy: "oauth_google",
+    redirectCallbackUrl:
+      "/sso-callback?redirect_url=" + encodeURIComponent(back),
+    redirectUrl: back,
+  });
+  fireEvent.change(screen.getByLabelText("Roll number"), {
+    target: { value: "2408001" },
+  });
+  fireEvent.click(screen.getByText("Continue"));
+  await act(async () => {});
+  expect(
+    container.querySelector<HTMLInputElement>("input[name=back]")?.value,
+  ).toBe(back);
+});
+
 it("greets a returning student with their name and photo", async () => {
   // jsdom never loads images, so report them as already loaded.
   vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
@@ -90,6 +111,7 @@ it("opens the new account form by itself for a roll we have not seen", async () 
   expect(screen.getByLabelText("Full name")).toBeTruthy();
   expect(mode(container)).toBe("register");
   expect(screen.queryByText(/first time/i)).toBeNull();
+  expect(screen.getByText(/At least 4 characters/)).toBeTruthy();
 });
 
 it("sends Google students to Google and still allows a password", async () => {

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { locate } from "@/components/dashboard/places";
 import manifest from "./manifest";
 
 it("declares an installable standalone app with maskable icons", () => {
@@ -16,7 +17,13 @@ it("declares an installable standalone app with maskable icons", () => {
       expect.objectContaining({ sizes: "512x512", purpose: "maskable" }),
     ]),
   );
-  expect((data.shortcuts ?? []).map((item) => item.url)).toContain(
-    "/dashboard/chat",
-  );
+});
+
+it("calls its shortcuts what the menu calls them", () => {
+  const shortcuts = manifest().shortcuts ?? [];
+  expect(shortcuts).toHaveLength(4);
+  for (const { name, short_name, url } of shortcuts) {
+    const { place, tab } = locate(url);
+    expect([name, short_name]).toEqual(Array(2).fill((tab ?? place)?.label));
+  }
 });

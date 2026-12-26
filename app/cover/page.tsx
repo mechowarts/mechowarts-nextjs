@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import CoverMaker from "@/app/dashboard/report-cover/cover-maker";
 import Brand from "@/components/shared/brand";
@@ -6,31 +5,12 @@ import PageHeader from "@/components/shared/page-header";
 import RootFooter from "@/components/shared/root-footer";
 import { Button } from "@/components/ui/button";
 import { coverPeople } from "@/lib/cover-people";
+import { publicPage } from "@/lib/site";
 
 const title = "RUET cover page generator for lab reports | Mechowarts";
 const description =
   "Make a cover page for your RUET lab report or assignment. Every department, up to 20 covers in one PDF, free and without an account.";
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: "/cover" },
-  openGraph: {
-    type: "website",
-    url: "/cover",
-    siteName: "Mechowarts",
-    title,
-    description,
-    images: [
-      { url: "/share.png", width: 1200, height: 630, alt: "Mechowarts" },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title,
-    description,
-    images: ["/share.png"],
-  },
-};
+export const metadata = publicPage(title, description, "/cover");
 
 /** The cover maker for everyone at RUET. It asks for no account and saves nothing here. */
 export default function OpenCoverPage() {

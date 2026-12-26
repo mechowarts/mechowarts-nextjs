@@ -34,6 +34,8 @@ const show = (props: Partial<Parameters<typeof LessonPlan>[0]> = {}) =>
   );
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
+/** What the page says a moment after something was saved. */
+const result = async () => (await screen.findByRole("status")).textContent;
 
 /** Lets the picture catch up with the voice. */
 const frame = () =>
@@ -49,7 +51,13 @@ const hearUntil = async (seconds: number) => {
   await frame();
 };
 
+/** What was scrolled into view. */
+const shown: Element[] = [];
 beforeEach(() => {
+  shown.length = 0;
+  Element.prototype.scrollIntoView = function () {
+    shown.push(this);
+  };
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   // jsdom has no sound, so this only remembers whether it would play.
   const paused = new WeakMap<object, boolean>();
@@ -123,7 +131,10 @@ it("only counts a lesson that was heard", async () => {
   await hearUntil(lines.at(-1)!.end);
   end();
   expect(finishStep).not.toHaveBeenCalled();
-  press("Watch again");
+  expect(screen.getByRole("status").textContent).toMatch(/You skipped a part/);
+  press("Play what you skipped");
+  expect(screen.queryByText(/You skipped a part/)).toBeNull();
+  expect(player().currentTime).toBeCloseTo(lines[0].start - 0.5);
   for (const { end } of lines) {
     await hearUntil(end);
     if (question()) {
@@ -131,13 +142,13 @@ it("only counts a lesson that was heard", async () => {
       press("Go on");
     }
   }
-  await act(async () => end());
+  end();
+  expect(await result()).toContain("You earned 10 XP");
   expect(finishStep).toHaveBeenCalledWith({
     lesson: lesson.id,
     step: "watch",
     practised: undefined,
   });
-  expect(screen.getByRole("status").textContent).toContain("You earned 10 XP");
   press("Next: build");
   expect(
     screen.getByRole("region", { name: "Build the circuit" }),
@@ -201,9 +212,7 @@ it("brings a wrong answer back until everything was right once", async () => {
     expect(
       screen.getByText(`${Math.max(0, turn - 1)} of ${count} right`),
     ).toBeTruthy();
-    await act(async () =>
-      press(turn === count ? "Finish" : turn ? "Next" : "Try it again later"),
-    );
+    press(turn === count ? "Finish" : turn ? "Next" : "Try it again later");
   }
   expect(finishStep).toHaveBeenCalledWith({
     lesson: "dc-motor",
@@ -218,7 +227,8 @@ it("ends with an answer on paper that students mark themselves", async () => {
   press("Mark my answer");
   for (const box of screen.getAllByRole("checkbox").slice(0, 2))
     fireEvent.click(box);
-  await act(async () => press("I got 2 of 5"));
+  press("I got 2 of 5");
+  expect(await result()).toBe("Finished. You earned 20 XP.");
   expect(finishStep).toHaveBeenCalledWith({
     lesson: "dc-motor",
     step: "write",
@@ -240,14 +250,27 @@ it("says what was learned, and leads on to the next lesson", async () => {
     next: { href: "/next", title: "Speed control" },
   });
   press("Mark my answer");
-  await act(async () => press("I got 0 of 5"));
-  expect(screen.getByRole("status").textContent).toBe(
+  press("I got 0 of 5");
+  expect(await result()).toBe(
     "Finished. You earned 20 XP. Definition and Working principle are ticked as learned in your syllabus.",
   );
   const href = (name: string) =>
     screen.getByRole("link", { name }).getAttribute("href");
   expect(href("Next lesson")).toBe("/next");
   expect(href("Back to the course")).toBe("/course");
+});
+
+it("says what the topic still needs", async () => {
+  finishStep.mockResolvedValue({
+    ok: true,
+    data: { xp: 20, learned: [], left: { topic: "Definition", lessons: 2 } },
+  });
+  show({ lesson: readyLesson(find("dc-motor"), 7), done: ["watch", "build"] });
+  press("Mark my answer");
+  press("I got 0 of 5");
+  expect(await result()).toBe(
+    "Finished. You earned 20 XP. 2 more lessons finish the topic Definition.",
+  );
 });
 
 it("asks the same written question for a whole day", () => {
@@ -281,10 +304,14 @@ it("builds three circuits, and saves them again when the network fails", async (
         target: { value: RESISTORS.indexOf(value) },
       }),
     );
-    await act(async () => press(next));
+    press(next);
   }
-  expect(screen.getByRole("alert").textContent).toMatch(/could not reach/);
-  await act(async () => press("Save it again"));
+  const problem = await screen.findByRole("alert");
+  expect(problem.textContent).toMatch(/could not reach/);
+  // It is below the lesson, where nobody would look.
+  expect(shown.at(-1)?.contains(problem)).toBe(true);
+  press("Save it again");
+  await result();
   expect(finishStep).toHaveBeenLastCalledWith({
     lesson: lesson.id,
     step: "build",

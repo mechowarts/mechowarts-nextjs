@@ -13,6 +13,7 @@ import {
   series,
   pushSubscriptions,
   studentDataLinks,
+  studentRoles,
 } from "@/db/schema";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import {
@@ -25,6 +26,7 @@ import { guestMode, NOT_FOR_GUESTS } from "./guest-rules";
 import { decisionIssue, type RollDecision } from "./roll-rules";
 import { rollCookie } from "./roll-session";
 import { verifiedClerkStudent } from "./student-directory";
+import { wayBack } from "./way-back";
 
 async function allowAttempt(roll: string, limit = 8) {
   const db = getScheduleDb();
@@ -135,7 +137,7 @@ export async function rollLogin(
   } catch {
     return "Unable to sign in right now. Please try again.";
   }
-  redirect("/dashboard");
+  redirect(wayBack(form.get("back")));
 }
 // Caps name lookups per network so the student list is slow to enumerate.
 // The "~" prefix keeps these keys apart from rolls in the 7-character column.
@@ -221,7 +223,11 @@ export async function rollLogout() {
   jar.delete(rollCookie);
   redirect("/sign-in");
 }
-/** Approves, revokes, rejects or deletes an account of the reviewer's series. */
+/**
+ * Approves, revokes, rejects or deletes an account of the reviewer's series.
+ * Whoever registers the roll next must not get its role, so that goes with the
+ * account, unless the student can still sign in with Google.
+ */
 export async function reviewRoll(_prev: string, form: FormData) {
   const access = await getScheduleAccess();
   if (!access?.editableSeries.length) return "You cannot review this request.";
@@ -265,7 +271,19 @@ export async function reviewRoll(_prev: string, form: FormData) {
     if (decision === "revoke") {
       await tx.update(rollAccounts).set({ approvedBy: null }).where(mine);
       await tx.delete(rollSessions).where(eq(rollSessions.accountId, id.data));
-    } else await tx.delete(rollAccounts).where(mine);
+    } else {
+      const role = eq(studentRoles.roll, account.roll);
+      const [held] = await tx.select().from(studentRoles).where(role);
+      if (held) {
+        const google = await verifiedClerkStudent(account.roll).catch(
+          () => null,
+        );
+        if (google === null)
+          return "Could not check if this student also uses Google. Please try again.";
+        if (!google) await tx.delete(studentRoles).where(role);
+      }
+      await tx.delete(rollAccounts).where(mine);
+    }
     await tx
       .delete(pushSubscriptions)
       .where(eq(pushSubscriptions.roll, account.roll));

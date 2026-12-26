@@ -7,6 +7,7 @@ import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import CourseTopics, { TickList } from "@/components/shared/course-topics";
 import FilterPills from "@/components/shared/filter-pills";
+import { useAskFirst } from "@/components/shared/use-ask-first";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,14 +41,19 @@ export type NoteFormChoices = {
 export function AddNote(choices: NoteFormChoices) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const ask = useAskFirst(open, setOpen);
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={ask.onOpenChange}>
       <SheetTrigger asChild>
         <Button data-guide="add-note">
           <Plus aria-hidden /> Add notes
         </Button>
       </SheetTrigger>
-      <SheetContent className="overflow-y-auto sm:max-w-xl">
+      <SheetContent
+        className="overflow-y-auto sm:max-w-xl"
+        onChange={ask.onChange}
+      >
+        {ask.question}
         <SheetHeader>
           <SheetTitle>Add notes</SheetTitle>
           <SheetDescription>

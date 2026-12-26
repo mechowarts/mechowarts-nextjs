@@ -16,6 +16,7 @@ const sent: number[] = [];
 let answer: (page: number) => Promise<Response>;
 beforeEach(() => {
   sent.length = 0;
+  vi.mocked(startPages).mockClear();
   answer = async () => new Response("{}");
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("createImageBitmap", async (file: File) => {
@@ -44,21 +45,37 @@ it("clears the old pages first and sends the first page last", async () => {
   expect(startPages).toHaveBeenCalledWith("n1");
   expect([...sent].sort()).toEqual([1, 2, 3, 4, 5, 6]);
   expect(sent.at(-1)).toBe(1);
-  expect(progress).toHaveBeenLastCalledWith(6, 6);
+  expect(progress).toHaveBeenCalledWith({ step: "Reading", done: 5, count: 6 });
+  expect(progress).toHaveBeenLastCalledWith({
+    step: "Sending",
+    done: 6,
+    count: 6,
+  });
 });
 
-it("names the picture it can't read, and stops for good", async () => {
+it("names the picture it can't read, and keeps the pages from before", async () => {
   const files = photos(9);
-  files[3] = new File(["x"], "broken.heic");
-  // The others are still busy when it fails.
-  answer = () =>
-    new Promise((done) => setTimeout(() => done(new Response("{}")), 20));
-  const progress = vi.fn();
-  const result = await sendPages("n1", files, progress);
+  files[8] = new File(["x"], "broken.heic");
+  const result = await sendPages("n1", files, vi.fn());
   expect(result).toHaveProperty(
     "error",
     expect.stringMatching(/^broken\.heic could not be read/),
   );
+  expect(startPages).not.toHaveBeenCalled();
+  expect(sent).toEqual([]);
+});
+
+it("stops for good when a page is refused", async () => {
+  // The others are still busy when it fails.
+  answer = (page) =>
+    new Promise((done) =>
+      setTimeout(
+        () => done(new Response("{}", { status: page === 4 ? 409 : 200 })),
+        20,
+      ),
+    );
+  const progress = vi.fn();
+  expect(await sendPages("n1", photos(9), progress)).toHaveProperty("error");
   const calls = progress.mock.calls.length;
   await new Promise((done) => setTimeout(done, 60));
   expect(progress).toHaveBeenCalledTimes(calls);

@@ -12,9 +12,9 @@ import {
 } from "@/lib/notes/actions";
 import type { NoteView } from "@/lib/notes/data";
 import { sendPages } from "./make-pages";
-import NoteForm from "./note-form";
+import NoteForm, { AddNote } from "./note-form";
 import NotePage from "./note-page";
-import { PaymentRow } from "./note-tools";
+import { OwnerTools, PaymentRow } from "./note-tools";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -111,6 +111,31 @@ it("shares a Drive link with slides and a video", async () => {
   });
 });
 
+it("asks before the form closes over what was typed", async () => {
+  const user = userEvent.setup();
+  render(
+    <>
+      <AddNote {...form} />
+      <OwnerTools note={note({ mine: true })} form={form} />
+    </>,
+  );
+  for (const opener of ["Add notes", "Edit"]) {
+    await user.click(button(opener));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(button(opener));
+    await user.type(screen.getByLabelText("Title"), " two");
+    await user.keyboard("{Escape}");
+    await user.click(button("Keep writing"));
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toMatch(
+      / two$/,
+    );
+    await user.keyboard("{Escape}");
+    await user.click(button("Close it"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }
+});
+
 it("doesn't offer to sell when paid notes are not set up", () => {
   render(<NoteForm {...form} paid={false} onDone={vi.fn()} />);
   expect(screen.queryByRole("button", { name: "Paid" })).toBeNull();
@@ -165,6 +190,31 @@ it("sends the owner's file, then publishes it", async () => {
   expect(screen.getByText("Publish 2 pages for 50 taka?")).toBeTruthy();
   await user.click(button("Publish"));
   expect(publishNote).toHaveBeenCalledWith({ id: "n1", pages: 2 });
+  rerender(
+    <NotePage
+      note={{ ...draft, state: "published", pages: [page(1), page(2)] }}
+      form={form}
+    />,
+  );
+  expect(screen.getByText("Your notes are on sale for 50 taka")).toBeTruthy();
+  expect(screen.getByText(/On sale for 50 taka, 2 pages/)).toBeTruthy();
+});
+
+it("tells the administrator whose files they are, and who hears of it", async () => {
+  const user = userEvent.setup();
+  const free = { price: null, payTo: null, driveUrl: "https://x", admin: true };
+  render(<NotePage note={note(free)} form={form} />);
+  await user.click(button("Delete"));
+  const question = screen.getByRole("alertdialog").textContent;
+  expect(question).toContain("The files on Google Drive stay as they are.");
+  expect(question).toContain("The bell tells Nadia Islam about it.");
+  await user.keyboard("{Escape}");
+  cleanup();
+  render(<NotePage note={note({ ...free, mine: true })} form={form} />);
+  await user.click(button("Delete"));
+  expect(screen.getByRole("alertdialog").textContent).toMatch(
+    /Your files on Google Drive stay as they are\.(?!.*bell)/,
+  );
 });
 
 it("never offers a draft whose first page did not arrive", () => {

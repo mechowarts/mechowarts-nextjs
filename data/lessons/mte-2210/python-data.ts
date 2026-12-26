@@ -290,7 +290,7 @@ const lesson: Lesson = {
           "Fit the model",
           "Predict and compare",
         ],
-        "Clean data comes first, because a model learns the mistakes too. And you split before you fit.",
+        "You clean the data before the model sees it, because it learns the mistakes too. And you split before you fit.",
       ),
       rand.of([
         () =>

@@ -9,7 +9,7 @@ vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   cache: <T>(fn: T) => fn,
 }));
-import { getStudentSession } from "./student-session";
+import { getStudentSession, requireStudent } from "./student-session";
 
 function signIn(id: string, email: string, status = "verified") {
   clerk.auth.mockResolvedValue({
@@ -49,6 +49,25 @@ it("never remembers an account that isn't allowed", async () => {
   expect((await getStudentSession())?.allowed).toBe(false);
   signIn("c", "2408003@student.ruet.ac.bd");
   expect((await getStudentSession())?.allowed).toBe(true);
+});
+
+it("sends everyone else to Clerk, which remembers the page they wanted", async () => {
+  const redirectToSignIn = vi.fn();
+  clerk.auth.mockResolvedValue({ isAuthenticated: false, redirectToSignIn });
+  await requireStudent();
+  expect(redirectToSignIn).toHaveBeenCalledTimes(1);
+
+  signIn("e", "someone@gmail.com");
+  clerk.auth.mockResolvedValue({
+    ...(await clerk.auth()),
+    redirectToSignIn,
+  });
+  await requireStudent();
+  expect(redirectToSignIn).toHaveBeenCalledTimes(2);
+
+  signIn("f", "2408005@student.ruet.ac.bd");
+  await requireStudent();
+  expect(redirectToSignIn).toHaveBeenCalledTimes(2);
 });
 
 it("asks for the session on every request", async () => {

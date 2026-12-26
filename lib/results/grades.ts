@@ -12,25 +12,52 @@ export type GradeCourse = {
   elective: boolean;
 };
 
+/** A course as it was in a semester of the series. */
+export type OwnCourse = {
+  semester: string;
+  level: string;
+  code: string;
+  title: string;
+  credits: string | null;
+};
+
 /**
- * Counts each course with the credits it had in the series' own semester, so
- * a later change of the shared curriculum leaves old results alone. `taken`
- * has the latest semester first, for a course that was taken twice.
+ * The courses of all semesters: those the series had itself where its semester
+ * was set up, and else those of the curriculum. So a later change of the shared
+ * curriculum leaves old results alone. `own` has the latest semester first, for
+ * a level that was set up twice.
  */
-export function ownCredits(
-  courses: GradeCourse[],
-  taken: { code: string; credits: string | null }[],
-) {
-  const credits = new Map<string, number>();
-  for (const course of taken) {
-    const key = codeKey(course.code);
-    if (course.credits && !credits.has(key))
-      credits.set(key, Number(course.credits));
-  }
-  return courses.map((course) => ({
-    ...course,
-    credits: credits.get(codeKey(course.code)) ?? course.credits,
-  }));
+export function degreeCourses(
+  curriculum: GradeCourse[],
+  own: OwnCourse[],
+): GradeCourse[] {
+  const known = new Map(curriculum.map((c) => [codeKey(c.code), c]));
+  const taken = levels.flatMap((level) => {
+    const latest = own.find((course) => course.level === level)?.semester;
+    const list = own
+      .filter(({ semester }) => semester === latest)
+      .map(({ code, title, credits }) => {
+        const same = known.get(codeKey(code));
+        return {
+          // Saved grades have this spelling.
+          code: same?.code ?? code,
+          level,
+          title,
+          credits: Number(credits ?? same?.credits ?? 0),
+          elective: !!same?.elective,
+        };
+      });
+    // The only optional course of a semester is the one everybody took.
+    return list.filter((c) => c.elective).length > 1
+      ? list
+      : list.map((course) => ({ ...course, elective: false }));
+  });
+  const set = new Set(taken.map(({ level }) => level));
+  const codes = new Set(taken.map(({ code }) => code));
+  return [
+    ...taken,
+    ...curriculum.filter((c) => !set.has(c.level) && !codes.has(c.code)),
+  ];
 }
 
 const points = new Map(RUET_GRADES.map(({ letter, gpa }) => [letter, gpa]));

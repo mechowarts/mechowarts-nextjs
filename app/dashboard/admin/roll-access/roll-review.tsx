@@ -4,6 +4,7 @@ import { useActionState, useRef } from "react";
 import { Ban, Trash2 } from "lucide-react";
 import { reviewRoll } from "@/lib/roll-actions";
 import { decisionIssue, type RollDecision } from "@/lib/roll-rules";
+import { listed } from "@/lib/schedule/names";
 import type { RegisteredUser } from "@/lib/student-directory";
 import { Button } from "@/components/ui/button";
 
@@ -11,26 +12,40 @@ export default function RollReview({
   user: { name, roll, google, account },
   admin,
   own = false,
-  hasRole = false,
+  roles = [],
+  onDeleted,
 }: {
   user: RegisteredUser;
   admin: boolean;
   own?: boolean;
-  hasRole?: boolean;
+  /** What the roll is, such as "class representative". */
+  roles?: string[];
+  onDeleted?: () => void;
 }) {
-  const [error, submit, busy] = useActionState(reviewRoll, "");
+  const [error, submit, busy] = useActionState(
+    async (previous: string, form: FormData) => {
+      const issue = await reviewRoll(previous, form);
+      if (!issue && form.get("decision") === "delete") onDeleted?.();
+      return issue;
+    },
+    "",
+  );
   const submitButton = useRef<HTMLButtonElement>(null);
   if (!account) return null;
   const may = (decision: RollDecision) =>
     !decisionIssue(decision, account, { admin, own });
+  const role = listed(roles);
+  const after = google
+    ? ` They can still sign in with Google${role && ` and stay ${role}`}.`
+    : role && ` Their role as ${role} is taken away too.`;
   const words = {
     revoke: {
-      label: "Revoke login",
-      title: "Take away the login of " + name + "?",
+      label: "Take away approval",
+      title: "Take away the approval of " + name + "?",
       description:
         "They are signed out everywhere and have to wait for approval again. Their marks and progress stay, and you can approve them again at any time." +
         (google ? " They can still sign in with Google." : "") +
-        (hasRole
+        (role
           ? " Their role stays with the roll number until an administrator removes it."
           : ""),
     },
@@ -40,7 +55,8 @@ export default function RollReview({
       description:
         "This removes the request for roll " +
         roll +
-        ". The student can ask again.",
+        ". The student can ask again." +
+        after,
     },
     delete: {
       label: "Delete account",
@@ -48,7 +64,8 @@ export default function RollReview({
       description:
         "Marks, progress and messages stay with roll " +
         roll +
-        ". Whoever registers this roll next gets them, so check who it is before anyone approves them.",
+        ". Whoever registers this roll next gets them, so check who it is before anyone approves them." +
+        after,
     },
   };
   // At most one of them, since each needs the one before it.

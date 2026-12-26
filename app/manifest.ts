@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Mechowarts — RUET Mechatronics Portal",
     short_name: "Mechowarts",
     description:
-      "Student portal for the Department of Mechatronics Engineering at RUET: schedule, attendance, focus timer, chat, notes and results.",
+      "Student portal for the Department of Mechatronics Engineering at RUET: classes, attendance, lessons, notes, a question bank, focus timer, chat and results.",
     id: "/",
     start_url: "/dashboard",
     scope: "/",
@@ -38,8 +38,8 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
-        name: "Dashboard",
-        short_name: "Home",
+        name: "Today",
+        short_name: "Today",
         url: "/dashboard",
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
@@ -50,13 +50,13 @@ export default function manifest(): MetadataRoute.Manifest {
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
       {
-        name: "Pomodoro Timer",
-        short_name: "Focus",
+        name: "Focus timer",
+        short_name: "Focus timer",
         url: "/dashboard/pomodoro",
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
       {
-        name: "Class Calendar",
+        name: "Calendar",
         short_name: "Calendar",
         url: "/dashboard/schedule/class-routine",
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],

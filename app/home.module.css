@@ -100,7 +100,8 @@
     opacity 0.2s,
     visibility 0.2s;
 }
-.signIn[data-away] {
+.signIn[data-away],
+.signIn:focus-within {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;

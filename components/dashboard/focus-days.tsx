@@ -11,11 +11,15 @@ export default function FocusDays({
   const count = days.filter((day) => day.done).length;
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-section text-ink">
-        {count < GOAL
-          ? `${count} of ${GOAL} focus days`
-          : `${count} focus days, goal met`}
-      </h2>
+      <div className="grid gap-1">
+        <h2 className="text-section text-ink">
+          {count < GOAL
+            ? `${count} of ${GOAL} focus days`
+            : `${count} focus days, goal met`}
+        </h2>
+        {/* Stats and Leagues count from Saturday instead. */}
+        <p className="text-muted-foreground text-sm">In the last seven days</p>
+      </div>
       <ol className="grid grid-cols-7 gap-1.5 text-center text-sm">
         {days.map(({ date, done }) => {
           const [weekday, rest] = formatDateLabel(date).split(", ");

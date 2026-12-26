@@ -9,7 +9,9 @@ import type { Task } from "./types";
 const saved = vi.hoisted(() => new Set<string>());
 vi.mock("server-only", () => ({}));
 vi.mock("./reviews", () => ({ saveReview: vi.fn() }));
-vi.mock("./learned", () => ({ learnTopics: vi.fn(async () => []) }));
+vi.mock("./learned", () => ({
+  learnTopics: vi.fn(async () => ({ learned: [] })),
+}));
 vi.mock("@/lib/schedule/access", () => ({
   getScheduleAccess: async () => ({ studentId: "student:2408001" }),
 }));
@@ -57,7 +59,7 @@ const built = (circuits?: typeof right) =>
   });
 
 it("pays a step once, and says which topics it completed", async () => {
-  vi.mocked(learnTopics).mockResolvedValueOnce(["LVDT"]);
+  vi.mocked(learnTopics).mockResolvedValueOnce({ learned: ["LVDT"] });
   expect(await finishStep({ lesson, step: "watch" })).toEqual({
     ok: true,
     data: { xp: 10, learned: ["LVDT"] },

@@ -35,6 +35,7 @@ export default function Directory({
   orders = ["Default order", "Name, A to Z"],
   orderBy = "name",
   groups,
+  missing = "Try a shorter search.",
 }: {
   label: string;
   placeholder: string;
@@ -42,6 +43,8 @@ export default function Directory({
   orders?: [string, string];
   orderBy?: "name" | "id";
   groups: DirectoryGroup[];
+  /** What to say after a search that finds nobody. */
+  missing?: string;
 }) {
   const params = useSearchParams();
   const [query, setQuery] = useState(params?.get("q") ?? "");
@@ -237,7 +240,7 @@ export default function Directory({
           {words.length
             ? count
               ? count + (count === 1 ? " match" : " matches")
-              : "No matches for “" + query.trim() + "”. Try a shorter search."
+              : "No matches for “" + query.trim() + "”. " + missing
             : ""}
         </p>
         {(!!words.length || only) && (

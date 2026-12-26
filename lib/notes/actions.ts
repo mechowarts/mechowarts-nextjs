@@ -3,14 +3,20 @@ import { guestMode, NOT_FOR_GUESTS } from "@/lib/guest-rules";
 import { and, count, eq, gt, inArray, max } from "drizzle-orm";
 import { z } from "zod";
 import { getScheduleDb } from "@/db";
-import { noteLinks, notePages, notePurchases, notes } from "@/db/schema";
+import {
+  bellNews,
+  noteLinks,
+  notePages,
+  notePurchases,
+  notes,
+} from "@/db/schema";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { topicNames } from "@/lib/schedule/curriculum";
 import { ActionError, errorCode, runAction } from "@/lib/schedule/run-action";
 import { courseFiles } from "./data";
 import { noteInput, referenceInput, type NoteInput } from "./rules";
 import { vaultReady } from "./vault";
-import { MOST_PAGES } from "./words";
+import { MOST_PAGES, NOTES } from "./words";
 
 const GONE = "This note is no longer here.";
 
@@ -222,6 +228,14 @@ export async function removeNote(id: string) {
         return { kept: true };
       }
       await tx.delete(notes).where(eq(notes.id, note.id));
+      if (note.roll !== roll)
+        await tx.insert(bellNews).values({
+          roll: note.roll,
+          subject: "note:" + note.id,
+          title: "Your note was deleted",
+          body: `The administrator deleted “${note.title}”.`,
+          href: NOTES + "?view=yours",
+        });
       return { kept: false };
     });
   });

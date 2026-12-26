@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
@@ -12,7 +12,9 @@ import { finishStep } from "@/lib/lessons/actions";
 import type { Practised } from "@/lib/lessons/check";
 import type { ReadyLesson, Step } from "@/lib/lessons/lessons";
 import type { Values } from "@/lib/lessons/types";
+import { counted } from "@/lib/schedule/names";
 import { cn } from "@/lib/utils";
+import { ABOVE_TABS, useInView } from "./bring-into-view";
 import BuildCircuit from "./build-circuit";
 import EquationScene from "./equation-to-circuit";
 import Player from "./player";
@@ -30,6 +32,12 @@ const Play = dynamic(() => import("./play"), {
 const OWN = "equation-to-circuit";
 
 type Place = Step | "past";
+/** What `finishStep` gives. */
+type Finished = {
+  xp: number;
+  learned: string[];
+  left?: { topic: string; lessons: number };
+};
 
 /** The steps of a lesson, one at a time. */
 export default function LessonPlan({
@@ -66,25 +74,12 @@ export default function LessonPlan({
       (past ? "past" : "watch"),
   );
   /** What was just finished, what it paid, and the topics it completed. */
-  const [news, setNews] = useState<{
-    step: Step;
-    xp: number;
-    learned: string[];
-  }>();
-  const result = useRef<HTMLDivElement>(null);
-  // It appears below the lesson, which fills a laptop screen.
-  useEffect(() => {
-    if (news)
-      result.current?.scrollIntoView?.({
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-        block: "nearest",
-      });
-  }, [news]);
+  const [news, setNews] = useState<Finished & { step: Step }>();
+  const result = useInView(news);
   /** What the server did not get, so that nobody has to do it twice. */
   const [unsaved, setUnsaved] = useState<() => void>();
   const action = useScheduleAction();
+  const problem = useInView(action.error);
   // Decided once, so that finishing the lesson does not swap it for its recap.
   const [remember] = useState(before.includes("watch"));
 
@@ -95,11 +90,7 @@ export default function LessonPlan({
       (result) => {
         setUnsaved(undefined);
         setDone((now) => [...new Set([...now, step])]);
-        setNews({
-          step,
-          xp: result?.xp ?? 0,
-          learned: result?.learned ?? [],
-        });
+        setNews({ xp: 0, learned: [], ...result, step });
       },
     );
   };
@@ -115,16 +106,17 @@ export default function LessonPlan({
       <ol
         data-guide="lesson-steps"
         aria-label="Steps of this lesson"
-        className="no-scrollbar border-line flex gap-1 overflow-x-auto border-b"
+        className="border-line flex border-b sm:gap-1"
       >
         {plan.map((place, i) => (
-          <li key={place}>
+          // All of them fit on a phone, with the name below the number.
+          <li key={place} className="max-sm:min-w-0 max-sm:flex-auto">
             <button
               type="button"
               aria-current={place === at ? "step" : undefined}
               onClick={() => open(place)}
               className={cn(
-                "-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-base whitespace-nowrap max-lg:gap-1.5 max-lg:px-1.5",
+                "-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-base max-sm:h-full max-sm:w-full max-sm:flex-col max-sm:gap-1 max-sm:px-1 max-sm:pb-2 max-sm:text-sm",
                 place === at
                   ? "border-action text-action font-semibold"
                   : "hover:border-line border-transparent",
@@ -158,6 +150,7 @@ export default function LessonPlan({
           Scene={own ? EquationScene : undefined}
           from={remember ? lesson.recap : 0}
           finished={finished}
+          open={!done.includes("watch")}
           onFinish={() => finish("watch")}
         />
       ) : at === "build" ? (
@@ -202,7 +195,10 @@ export default function LessonPlan({
       )}
 
       {action.error && (
-        <div className="grid justify-items-start gap-2">
+        <div
+          ref={problem}
+          className={cn("grid justify-items-start gap-2", ABOVE_TABS)}
+        >
           <ActionError error={action.error} />
           {unsaved && (
             <Button
@@ -218,14 +214,17 @@ export default function LessonPlan({
       {(finished || at === "past") && (
         <div
           ref={result}
-          className="border-line flex scroll-mb-24 flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t pt-4 lg:scroll-mb-8"
+          className={cn(
+            "border-line flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t pt-4",
+            ABOVE_TABS,
+          )}
         >
           <p role="status" className="text-base">
             {finished
               ? (news.xp
                   ? `Finished. You earned ${news.xp} XP.`
                   : "Finished again. This step has already paid its XP.") +
-                nowLearned(news.learned)
+                nowLearned(news)
               : nextLesson && "Next lesson: " + nextLesson.title}
           </p>
           {next ? (
@@ -252,7 +251,10 @@ export default function LessonPlan({
   );
 }
 
-function nowLearned(topics: string[]) {
+/** What a finished step did for the syllabus. */
+function nowLearned({ learned: topics, left }: Finished) {
+  if (left)
+    return ` ${counted(left.lessons, "more lesson")} ${left.lessons > 1 ? "finish" : "finishes"} the topic ${left.topic}.`;
   if (!topics.length) return "";
   return topics.length > 2
     ? ` ${topics.length} topics are ticked as learned in your syllabus.`

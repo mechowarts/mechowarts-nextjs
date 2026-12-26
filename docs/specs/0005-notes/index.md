@@ -16,7 +16,7 @@ Students share their notes by course. Most are free and are a link to Google Dri
 - **AC-5**: A page opens only for the owner, the administrator, and students whose payment was confirmed. Everyone can see the first page of a published note, so they know what they are buying.
 - **AC-6**: Every page is sent with the viewer's roll number drawn into the picture by the server. The app offers no download, print or "save picture", and a page has no address that opens by itself.
 - **AC-7**: The buyer sends the money to the owner's bKash and writes the transaction ID. The owner sees it, checks their own bKash, and confirms or refuses it. A refused buyer can write a correct ID. The same transaction ID works only once.
-- **AC-8**: The bell tells the owner about a payment to check, and the buyer about the answer.
+- **AC-8**: The bell tells the owner about a payment to check, and the buyer about the answer. It tells an owner whose note the administrator deleted.
 - **AC-9**: A note can list slides and books already in the app, and up to 10 other links with a title. Links must start with https.
 - **AC-10**: The list can be narrowed to a semester and a course. Free and paid notes are in it together, and each says which it is.
 - **AC-11**: The owner can edit the details of a note, and delete it. A paid note that someone has bought is taken off sale instead, and its buyers keep it. The administrator can delete any note.

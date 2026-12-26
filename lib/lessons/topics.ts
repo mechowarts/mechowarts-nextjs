@@ -50,17 +50,49 @@ export function topicsLearned(
 }
 
 /**
- * Where a student can learn a topic: the first lesson about it that is not
- * finished, else its slide, else its place in the syllabus.
+ * How far the topics of a finished lesson are: the one that needs the fewest
+ * other lessons, unless the student knows them all.
  */
-export function whereToLearn(
-  course: SemesterData["courses"][number],
-  key: string,
+export function lessonsLeft(
+  lesson: RecordedLesson,
+  chapters: Chapter[],
   steps: Steps,
+  known?: ReadonlySet<string>,
 ) {
-  const href = courseHref(course);
+  const about = lessonsByTopic(lesson.course, chapters);
+  return chapters
+    .flatMap((chapter) => chapter.topics)
+    .flatMap(({ key, text }) => {
+      const all = [...(about.get(key) ?? [])];
+      if (!all.includes(lesson) || known?.has(key)) return [];
+      const lessons = all.filter((one) => !finishedLesson(steps, one)).length;
+      return lessons ? [{ topic: text.replace(/\.$/, ""), lessons }] : [];
+    })
+    .toSorted((a, b) => a.lessons - b.lessons)[0];
+}
+
+type Course = SemesterData["courses"][number];
+
+/** Lessons about a topic that are not finished. Those of class tests first. */
+function openLessons(course: Course, key: string, steps: Steps) {
   const about = lessonsByTopic(course.code, course.chapters ?? []).get(key);
-  const lesson = [...(about ?? [])].find((one) => !finishedLesson(steps, one));
+  return [...(about ?? [])]
+    .filter((one) => !finishedLesson(steps, one))
+    .toSorted((a, b) => Number(testsAsk(b)) - Number(testsAsk(a)));
+}
+const testsAsk = ({ past }: RecordedLesson) => !!past?.test.length;
+
+/** There is a lesson to do about this topic that class tests ask for. */
+export const askedInTests = (course: Course, key: string, steps: Steps) =>
+  openLessons(course, key, steps).some(testsAsk);
+
+/**
+ * Where a student can learn a topic before a class test: a lesson about it that
+ * is not finished, else its slide, else its place in the syllabus.
+ */
+export function whereToLearn(course: Course, key: string, steps: Steps) {
+  const href = courseHref(course);
+  const [lesson] = openLessons(course, key, steps);
   if (lesson) return href + "&lesson=" + lesson.id;
   const slide = course.teachers
     .flatMap((teacher) => teacher.slides ?? [])

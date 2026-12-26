@@ -25,7 +25,7 @@ export default function PendingApproval({
           action={<RollLogout />}
         >
           {revoked
-            ? `${name}, the approval for roll ${profile?.roll} was taken away. Your marks and progress are still saved. Ask your class representative or an administrator to approve you again.`
+            ? `${name}, your approval for roll ${profile?.roll} was taken away. Your marks and progress are still saved. Ask your class representative or an administrator to approve you again.`
             : `${name}, we have your request for roll ${profile?.roll}. Your class representative or an administrator will check it is you.`}{" "}
           Once you are approved, this page opens your dashboard by itself.
         </EmptyNote>

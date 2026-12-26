@@ -295,7 +295,7 @@ const lesson: Lesson = {
           "Run it",
           "Compare with a measurement",
         ],
-        "The program can only solve what you give it. So the equation comes first, and the check comes last.",
+        "The program can only solve what you give it. So the equation comes before the program, and the check comes last.",
       ),
       number(
         `A mass of ${m} kg moves at ${v} m/s, and it is ${x} m away from its rest. $F = ${F}$ N, $c = ${c}$ N s/m, $k = ${k}$ N/m. What is its acceleration?`,

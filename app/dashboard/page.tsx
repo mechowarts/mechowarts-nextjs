@@ -3,7 +3,7 @@ import { championshipToday } from "@/lib/championship/plan";
 import { clock } from "@/lib/clock";
 import { focusDays } from "@/lib/focus/data";
 import { loadSteps } from "@/lib/lessons/data";
-import { whereToLearn } from "@/lib/lessons/topics";
+import { askedInTests, whereToLearn } from "@/lib/lessons/topics";
 import { practiceCourses } from "@/lib/questions/practice";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { teachingWeekStarts } from "@/lib/schedule/calendar";
@@ -43,7 +43,7 @@ export default async function DashboardPage() {
   ]);
   const questions = new Map(bank.map((course) => [course.code, course.count]));
   const data = semester?.data ?? null;
-  const championship = await championshipToday(data, now);
+  const championship = await championshipToday(data, roll, now);
   const learned = semester?.learned ?? new Map<string, Set<string>>();
   const { group, agenda, next, classes } = overview(data, roll, today);
   const week = data
@@ -60,6 +60,8 @@ export default async function DashboardPage() {
         next,
         questions,
         learnAt: (course, topic) => whereToLearn(course, topic, steps),
+        asked: (course, topic) => askedInTests(course, topic, steps),
+        over: semester?.over,
         now: now.getTime(),
       })}
       today={today}
@@ -69,7 +71,7 @@ export default async function DashboardPage() {
       calendar={"/dashboard/schedule/class-routine?group=" + group + "&week="}
       empty={
         !data
-          ? "Your classes will appear when your semester starts."
+          ? `Your classes will appear when your ${semester?.over ? "next " : ""}semester starts.`
           : !data.semester.routinePublishedAt
             ? "Your timetable has not been published yet."
             : "No classes or exams today."
@@ -86,7 +88,8 @@ async function loadSemester(
   if (!access.ownSeriesConfigured) return null;
   const options = await getSemesterOptions(access.ownSeries, false);
   const active = options.find((s) => s.state === "active");
-  if (!active) return null;
+  // Without drafts, the first one is the last that ended.
+  if (!active) return { data: null, over: options[0]?.level };
   const [data, learned] = await Promise.all([
     loadSemesterData(active, access.studentId, true, true, true),
     getLearnedTopics(semesterCourseIds(active.id), access.studentId),

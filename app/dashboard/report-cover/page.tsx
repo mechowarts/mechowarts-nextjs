@@ -2,9 +2,9 @@ import EmptyNote from "@/components/shared/empty-note";
 import PageHeader from "@/components/shared/page-header";
 import faculty from "@/data/ruet-faculty.json";
 import { coverPeople } from "@/lib/cover-people";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
-import { teachers } from "@/db/schema";
+import { teacherAssignments, teachers } from "@/db/schema";
 import {
   departmentName,
   studentDepartments,
@@ -14,8 +14,12 @@ import {
 import { getScheduleAccess } from "@/lib/schedule/access";
 import { semesterClasses } from "@/lib/schedule/attendance";
 import { groupsOverlap } from "@/lib/schedule/groups";
-import { getSemesterOptions, loadSemesterData } from "@/lib/schedule/queries";
-import type { SemesterOption } from "@/lib/schedule/types";
+import {
+  getSemesterOptions,
+  loadSemesterData,
+  semesterCourseIds,
+} from "@/lib/schedule/queries";
+import type { SemesterOption, TeacherView } from "@/lib/schedule/types";
 import { getStudentSession, requireStudent } from "@/lib/student-session";
 import CoverMaker from "./cover-maker";
 
@@ -37,32 +41,20 @@ async function coverCourses(
   roll: string,
 ): Promise<CoverCourse[]> {
   const data = await loadSemesterData(semester, null, true);
-  const names = [
-    ...new Set(
-      data.courses.flatMap((c) => c.teachers.map((t) => t.teacherName)),
-    ),
-  ];
-  const rows = names.length
-    ? await getScheduleDb()
-        .select({
-          name: teachers.name,
-          fullName: teachers.fullName,
-          profile: teachers.ruetProfile,
-        })
-        .from(teachers)
-        .where(inArray(teachers.name, names))
-    : [];
-  const known = new Map(rows.map((row) => [row.name, row]));
-  const describe = (name: string): CoverTeacher => {
-    const row = known.get(name);
-    return (
-      byProfile.get(row?.profile ?? "") ?? {
-        name: row?.fullName ?? name,
-        designation: "",
-        department: "",
-      }
+  const rows = await getScheduleDb()
+    .select({ id: teacherAssignments.id, profile: teachers.ruetProfile })
+    .from(teacherAssignments)
+    .innerJoin(teachers, eq(teachers.name, teacherAssignments.teacherName))
+    .where(
+      inArray(teacherAssignments.courseId, semesterCourseIds(semester.id)),
     );
-  };
+  const profiles = new Map(rows.map((row) => [row.id, row.profile]));
+  const describe = ({ id, teacherName }: TeacherView): CoverTeacher =>
+    byProfile.get(profiles.get(id) ?? "") ?? {
+      name: teacherName,
+      designation: "",
+      department: "",
+    };
   const group = Number(roll.slice(-3)) <= 30 ? "first" : "second";
   // Students only see dates from a timetable that has been published.
   const classes = semester.routinePublishedAt
@@ -73,7 +65,7 @@ async function coverCourses(
       code: course.code,
       title: course.title,
       lab: course.type === "lab",
-      teachers: course.teachers.map((t) => describe(t.teacherName)),
+      teachers: course.teachers.map(describe),
       dates: [
         ...new Set(
           classes.filter((c) => c.courseId === course.id).map((c) => c.date),

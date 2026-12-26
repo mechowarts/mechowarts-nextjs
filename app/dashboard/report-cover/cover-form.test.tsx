@@ -59,6 +59,18 @@ it("fills in a signed in student and never asks for their roll", () => {
   expect(screen.queryByText("Clear them")).toBeNull();
 });
 
+it("mentions an experiment without a name, but lets it pass", () => {
+  render(<CoverForm today="2026-12-25" people={[]} />);
+  expect(screen.getByText(/no name of the experiment yet/)).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Add another experiment" }),
+  );
+  expect(screen.getByText(/2 of 2 covers have no name/)).toBeTruthy();
+  for (const field of screen.getAllByLabelText("Name of the experiment"))
+    fireEvent.change(field, { target: { value: "Ohm's law" } });
+  expect(screen.queryByText(/no name of the experiment/)).toBeNull();
+});
+
 it("lets anyone else type, and reads the session from their roll", () => {
   render(<CoverForm today="2026-12-25" people={[teacher]} />);
   expect(screen.queryByLabelText("Course")).toBeNull();

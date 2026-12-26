@@ -102,17 +102,15 @@ export const profilePlace: Place = {
 // Reached from the top bar instead of the main menu.
 const chat: Place = { label: "Chat", href: "/dashboard/chat", tabs: [] };
 
-const boardOf = (params: URLSearchParams) => params.get("board") ?? "classes";
-
 /** The place and tab for an address such as "/dashboard/theories?level=2-2". */
 export function locate(address: string) {
   const [pathname, query = ""] = address.split("?");
   const params = new URLSearchParams(query);
   for (const place of [...places, profilePlace, chat]) {
-    const tab = place.tabs.find(
-      (tab) =>
-        tab.href === pathname && (!tab.board || tab.board === boardOf(params)),
-    );
+    const here = place.tabs.filter((tab) => tab.href === pathname);
+    // A page with several boards opens the first one for an unknown name.
+    const tab =
+      here.find((tab) => tab.board === params.get("board")) ?? here[0];
     if (tab || place.href === pathname) return { place, tab, params };
   }
   return { place: undefined, tab: undefined, params };

@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import {
   cgXp,
+  degreeCourses,
   finishedLevels,
   gpaOf,
   gradesIssue,
-  ownCredits,
   results,
   showGpa,
   type Grades,
@@ -88,16 +88,37 @@ it("knows which semesters are over", () => {
   expect(finishedLevels([], null, today)).toBe(8);
 });
 
-it("keeps the credits a course had in the series' own semester", () => {
-  const taken = [
-    { code: "b", credits: "1.50" },
-    { code: "C", credits: null },
-    { code: "B", credits: "0.75" },
-  ];
-  const own = ownCredits(at("1-1").concat(at("1-2")), taken);
-  expect(own.map(({ code, credits }) => [code, credits])).toEqual([
-    ["A", 3],
-    ["B", 1.5],
-    ["C", 3],
+it("takes the courses of a semester that the series had itself", () => {
+  const own = (
+    semester: string,
+    level: string,
+    code: string,
+    credits: string | null,
+  ) => ({ semester, level, code, credits, title: "Our " + code });
+  const all = degreeCourses(courses, [
+    // Set up twice. The latest one counts.
+    own("new", "1-1", "b", "1.50"),
+    own("new", "1-1", "New 1", null),
+    own("new", "1-1", "D", null),
+    own("old", "1-1", "A", "3.00"),
+    own("last", "4-1", "Y(b)", "3.00"),
   ]);
+  const list = (level: string) =>
+    all
+      .filter((one) => one.level === level)
+      .map(({ code, credits }) => [code, credits]);
+  // Saved grades find their course by the spelling of the curriculum.
+  expect(list("1-1")).toEqual([
+    ["B", 1.5],
+    ["New 1", 0],
+    ["D", 3],
+  ]);
+  expect(all[0].title).toBe("Our b");
+  // Nobody set this semester up.
+  expect(list("1-2")).toEqual([["C", 3]]);
+  // They had this course earlier, so it must not count twice.
+  expect(list("2-1")).toEqual([]);
+  // One optional course is no choice.
+  expect(all.at(-2)).toMatchObject({ code: "Y(b)", elective: false });
+  expect(degreeCourses(courses, [])).toEqual(courses);
 });

@@ -6,8 +6,10 @@ import {
 } from "@/lib/schedule/actions";
 import { Button } from "@/components/ui/button";
 import { Pencil, Library } from "lucide-react";
+import { useAskFirst } from "@/components/shared/use-ask-first";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -47,14 +49,16 @@ export default function CurriculumEditor({
   const action = useScheduleAction();
   const label = semester ? "Edit course" : "Edit shared curriculum";
   const Icon = semester ? Pencil : Library;
+  const ask = useAskFirst(editing, (open) => {
+    action.setError(null);
+    setEditing(open);
+    setSaved(false);
+  });
   return (
     <Dialog
       open={editing}
       onOpenChange={(open) => {
-        if (action.pending) return;
-        action.setError(null);
-        setEditing(open);
-        setSaved(false);
+        if (!action.pending) ask.onOpenChange(open);
       }}
     >
       <DialogTrigger asChild>
@@ -68,7 +72,11 @@ export default function CurriculumEditor({
           Saved
         </span>
       )}
-      <DialogContent className="gap-4 overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="gap-4 overflow-y-auto sm:max-w-2xl"
+        onChange={ask.onChange}
+      >
+        {ask.question}
         <DialogHeader className="pr-8">
           <DialogTitle>
             {label} · {course.code}
@@ -107,15 +115,16 @@ export default function CurriculumEditor({
           <CourseFields course={course} required={!semester} />
           <ActionError error={action.error} />
           <DialogFooter>
-            <Button
-              size="sm"
-              type="button"
-              variant="outline"
-              disabled={action.pending}
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button
+                size="sm"
+                type="button"
+                variant="outline"
+                disabled={action.pending}
+              >
+                Cancel
+              </Button>
+            </DialogClose>
             <Button size="sm" disabled={action.pending}>
               {action.pending
                 ? "Saving…"

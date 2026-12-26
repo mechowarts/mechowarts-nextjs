@@ -39,6 +39,12 @@ const show = (props = {}) =>
   render(<LessonReview lesson={lesson} back="/course?a=1" {...props} />);
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
+/** The page loads again a moment after something was saved. */
+const save = (name: string) =>
+  act(async () => {
+    press(name);
+    await vi.advanceTimersByTimeAsync(1);
+  });
 const answer = (value: number) => {
   fireEvent.change(screen.getByRole("textbox"), {
     target: { value: String(value) },
@@ -136,7 +142,7 @@ it("asks two questions, brings a wrong one back, and says what comes next", asyn
   expect(asked()).toBe(first);
   answer(first);
   expect(finishReview).not.toHaveBeenCalled();
-  await act(async () => press("Finish"));
+  await save("Finish");
   expect(finishReview).toHaveBeenCalledWith({
     lesson: "dc-motor",
     seed: 7,
@@ -157,10 +163,10 @@ it("saves the same answers again after a problem", async () => {
   answer(asked());
   press("Next");
   answer(asked());
-  await act(async () => press("Finish"));
+  await save("Finish");
   expect(screen.getByRole("alert").textContent).toMatch(/could not reach/);
   expect(screen.getByText("Both questions are right.")).toBeTruthy();
-  await act(async () => press("Save it again"));
+  await save("Save it again");
   expect(finishReview.mock.calls[1]).toEqual(finishReview.mock.calls[0]);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByRole("status").textContent).toContain(
@@ -177,7 +183,7 @@ it("asks questions of the viva when a lesson has nothing else", async () => {
   press("Show an answer");
   press("I said that");
   press("Show an answer");
-  await act(async () => press("I said that"));
+  await save("I said that");
   expect(finishReview).toHaveBeenCalledWith({
     lesson: lab.id,
     seed: 7,

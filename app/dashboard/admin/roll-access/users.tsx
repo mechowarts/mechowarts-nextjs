@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import AssignRole from "@/components/admin/assign-role";
 import { resetRollPassword } from "@/lib/roll-actions";
 import { isWaiting } from "@/lib/roll-rules";
+import { listed } from "@/lib/schedule/names";
 import type { RoleAssignment } from "@/lib/schedule/types";
 import type { RegisteredUser } from "@/lib/student-directory";
 import RollReview from "./roll-review";
@@ -68,6 +69,13 @@ export default function Users({
   const codes = [...new Set(known.map((user) => user.roll.slice(0, 2)))]
     .sort()
     .reverse();
+  const rolesOf = (roll: string) => [
+    ...new Set(
+      roles
+        .filter((held) => held.roll === roll)
+        .map(({ role }) => ROLE_LABELS[role].toLowerCase()),
+    ),
+  ];
   return (
     <div
       className={cn(
@@ -116,7 +124,18 @@ export default function Users({
                     marks and messages, so make sure it is the same student.
                   </p>
                 )}
-                <RollReview user={user} admin={admin} own={user.roll === me} />
+                {!user.google && !!rolesOf(user.roll).length && (
+                  <p className="text-sm">
+                    This roll is still {listed(rolesOf(user.roll))}. Approving
+                    gives this student that role.
+                  </p>
+                )}
+                <RollReview
+                  user={user}
+                  admin={admin}
+                  own={user.roll === me}
+                  roles={rolesOf(user.roll)}
+                />
               </li>
             ))}
           </ul>
@@ -224,7 +243,11 @@ export default function Users({
               minLength={4}
               maxLength={128}
               required
+              aria-describedby="password-rule"
             />
+            <p id="password-rule" className="text-muted-foreground text-sm">
+              At least 4 characters.
+            </p>
             <Label htmlFor="confirm">Confirm new password</Label>
             <Input
               autoComplete="new-password"
@@ -268,7 +291,7 @@ export default function Users({
         detail={
           <>
             {roll}
-            {revoked && <span className="block">Login taken away</span>}
+            {revoked && <span className="block">Approval taken away</span>}
             {duties.map((duty) => (
               <span key={duty} className="text-ink block font-medium">
                 {duty.split(", ")[0]}
@@ -323,7 +346,11 @@ export default function Users({
             user={user}
             admin={admin}
             own={roll === me}
-            hasRole={held.length > 0}
+            roles={rolesOf(roll)}
+            onDeleted={() => {
+              setOpened("");
+              setNotice(`The account of ${user.name} (${roll}) was deleted.`);
+            }}
           />
         </div>
       </PersonCard>

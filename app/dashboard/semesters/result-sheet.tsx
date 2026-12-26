@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import ActionError from "@/components/schedule/action-error";
@@ -19,7 +19,6 @@ import {
 import { saveResult } from "@/lib/results/actions";
 import {
   gpaOf,
-  gradesIssue,
   letters,
   showGpa,
   type GradeCourse,
@@ -71,15 +70,27 @@ function ResultForm({
     shown.flatMap(({ code }) => (chosen[code] ? [[code, chosen[code]]] : [])),
   );
   const gpa = gpaOf(shown, own);
+  /** How often they tried to save it with something missing. */
+  const [tries, setTries] = useState(0);
+  const missing = (code: string) => tries > 0 && !own[code];
+  const list = useRef<HTMLDivElement>(null);
+  // The list is longer than the panel, so go to the first one.
+  useEffect(() => {
+    if (!tries) return;
+    const first = list.current?.querySelector<HTMLElement>("[aria-invalid]");
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView?.({ block: "center" });
+  }, [tries]);
 
   async function save() {
-    const issue = gradesIssue(courses, own);
-    if (issue) return action.setError({ message: issue });
+    if (shown.some(({ code }) => !own[code]) || (optional.length && !taken))
+      return setTries(tries + 1);
     await action.run(
       () => saveResult({ level, grades: own }),
       (data) => {
         close();
-        if (data) announce(data);
+        // The page shows the CGPA itself.
+        if (data?.earned) announce(data.earned);
       },
     );
   }
@@ -93,7 +104,10 @@ function ResultForm({
           later, change its grade here.
         </SheetDescription>
       </SheetHeader>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6">
+      <div
+        ref={list}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-6"
+      >
         <ul className="border-line divide-line divide-y border-y">
           {shown.map((course) => (
             <li
@@ -108,6 +122,11 @@ function ResultForm({
                   {course.code} · {course.credits}{" "}
                   {course.credits === 1 ? "credit" : "credits"}
                 </span>
+                {missing(course.code) && (
+                  <span className="text-destructive block text-sm">
+                    Choose its grade
+                  </span>
+                )}
               </span>
               <Choice
                 label={"Grade in " + course.title}
@@ -115,6 +134,7 @@ function ResultForm({
                 className="w-24 shrink-0"
                 options={grades}
                 value={chosen[course.code] ?? ""}
+                invalid={missing(course.code)}
                 onChange={(letter) =>
                   setChosen({ ...chosen, [course.code]: letter })
                 }
@@ -123,17 +143,25 @@ function ResultForm({
           ))}
         </ul>
         {optional.length > 0 && (
-          <Choice
-            label="Optional course you took"
-            className="w-full"
-            options={optional.map((c) => [c.code, c.title] as const)}
-            value={taken}
-            onChange={setTaken}
-          />
+          <div className="grid gap-1">
+            <Choice
+              label="Optional course you took"
+              className="w-full"
+              options={optional.map((c) => [c.code, c.title] as const)}
+              value={taken}
+              onChange={setTaken}
+              invalid={tries > 0 && !taken}
+            />
+            {tries > 0 && !taken && (
+              <p className="text-destructive text-sm">
+                Choose the one you took
+              </p>
+            )}
+          </div>
         )}
-        <ActionError error={action.error} />
       </div>
-      <div className="bg-popover flex shrink-0 items-center justify-between gap-4 border-t px-5 py-3">
+      <div className="bg-popover flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-5 py-3">
+        <ActionError error={action.error} className="w-full" />
         <p className="text-base tabular-nums" aria-live="polite">
           {gpa === null ? "No grades yet" : "GPA " + showGpa(gpa)}
         </p>
@@ -145,16 +173,12 @@ function ResultForm({
   );
 }
 
-function announce({ earned, cgpa }: { earned: number; cgpa: number }) {
+function announce(earned: number) {
   toast.custom((id) => (
     <NoticeToast
       icon={TrendingUp}
-      title={
-        earned
-          ? `You earned ${earned.toLocaleString("en-US")} XP`
-          : "Results saved"
-      }
-      body={`Your CGPA is ${showGpa(cgpa)}.`}
+      title={`You earned ${earned.toLocaleString("en-US")} XP`}
+      body="That is for your CGPA."
       onDismiss={() => toast.dismiss(id)}
     />
   ));

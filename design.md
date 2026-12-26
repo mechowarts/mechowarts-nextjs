@@ -20,7 +20,7 @@ It must feel grown up and be quick to use. When the idea and clarity disagree, c
 4. **Colour has a job.** Teal means tap here. Brass means earned. Red means a problem. Nothing else uses them.
 5. **Progress never gets in the way.** It cannot block, delay or hide a class time, a mark or a file.
 
-Do not add mascots, coins, confetti or "boss" wording. XP, levels, leagues and badges live in Practice and Profile, never on Today or a course page. The one exception is the message after a student saves their semester results, which says what a higher CGPA earned. Show one of them at a time, as a plain sentence and at most one bar.
+Do not add mascots, coins, confetti or "boss" wording. XP, levels, leagues and badges live in Practice and Profile, never on Today or a course page. XP may also show where it is earned: inside an open lesson, and while a student adds semester results. The course pages themselves stay free of it. Show one of them at a time, as a plain sentence and at most one bar.
 
 ## Colour
 
@@ -109,7 +109,7 @@ Profile is not in the list, because your own picture opens it. It holds your det
 - **Button:** one filled button per screen. Others are outlined or plain text. At least 44px tall on phones and 40px on desktop. The label says what happens, such as "Practise convolution".
 - **Progress track:** one segment per topic. Finished is solid `earned`. Unfinished is an empty dashed outline. Use a plain bar above 12 topics. Always write the count beside it.
 - **Topic row:** a square mark, the name, and one line of detail. Finished shows brass with a tick. Unfinished is dashed. The next topic has a teal name.
-- **Teacher:** wherever a teacher is named, show their picture in a small circle before the name. Use `TeacherNames`, or `teacherOptions` inside a `Choice`. Without a picture the circle shows a person or their initials.
+- **Teacher:** wherever a teacher is named, show their picture in a small circle before the name. Use `TeacherNames`, or `teacherOptions` inside a `Choice`. It is the full name, and only a narrow grid shows the letters of the timetable, such as "FRB". Without a picture the circle shows a person or their initials.
 - **Person card:** `PersonCard`, with the picture, name and one short line. Nothing else goes on the card. Tapping it opens a side panel with `PersonDetails` and the buttons.
 - **Filters:** `FilterPills` for a few groups that each show a count.
 - **Focus timer:** one dial with sixty marks that go out as time passes, the time in large figures, and one round button. Everything else on the page stays quiet.
@@ -138,7 +138,7 @@ Profile is not in the list, because your own picture opens it. It holds your det
 ## Notifications and toasts
 
 - The bell holds the record. Everything a student was told is in its list, with All and Unread filters, Mark all as read and Clear all.
-- A toast is for something that arrives from elsewhere while the student is doing something else, or to offer Undo. Never use one to confirm what the student just did on the page.
+- A toast is for something that arrives from elsewhere while the student is doing something else. Never use one to confirm what the student just did on the page. Undo stands where the thing was, not in a toast over it.
 - All toasts look the same. Use `NoticeToast`. More than two at once become one.
 - Put the next step in the notification itself, such as Mark absent or Add marks, and show the result in the same place.
 - Chat messages stay quiet while Chat is open.
@@ -180,7 +180,7 @@ The illustration tells the landing page story, one year at a time, with the same
 The public landing page (`/`) tells Arif's story in full screen scenes, so it may use illustration, 3D and scroll driven motion, and its own type and colours.
 
 - Keep native scrolling. Pin a scene with sticky positioning, and let every puzzle solve itself when the visitor scrolls on.
-- Skip the site header. Show Sign in in the hero, as a floating button once the hero scrolls away, and at the end.
+- Skip the site header. Show Sign in in the hero, as a floating button once the hero scrolls away, and at the end. The floating button steps aside while words pass below it.
 - Take course codes and titles from `data/curriculum.json`, and set each scene in the year that teaches its topic.
 - Make every interaction work by pointer, touch and keyboard.
 - With reduced motion or a short viewport, show the same scenes unpinned. On phones, load 3D only when requested.

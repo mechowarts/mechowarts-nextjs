@@ -2,13 +2,18 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "www.ruet.ac.bd",
+    // Pictures of teachers and staff. Two sizes, kept for 31 days, because the
+    // free plan of Vercel counts each picture it makes. A picture of our own
+    // that changes needs a new name.
+    remotePatterns: ["www.ruet.ac.bd", "www.mte.ruet.ac.bd"].map(
+      (hostname) => ({
+        protocol: "https" as const,
+        hostname,
         pathname: "/public/storage/profile/**",
-      },
-    ],
+      }),
+    ),
+    imageSizes: [128, 256],
+    minimumCacheTTL: 31 * 24 * 60 * 60,
   },
   async headers() {
     return [
@@ -67,6 +72,11 @@ const nextConfig: NextConfig = {
       {
         source: "/dashboard/courses",
         destination: "/dashboard/theories",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/grade-calculator",
+        destination: "/dashboard/semesters",
         permanent: false,
       },
       {

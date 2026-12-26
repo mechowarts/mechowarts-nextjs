@@ -21,6 +21,7 @@ export default function Opening({
   const [playing, setPlaying] = useState(false);
   const [live, setLive] = useState(false);
   const [failed, setFailed] = useState(false);
+  const floating = useRef<HTMLDivElement>(null);
   const [away, setAway] = useState(false);
 
   useEffect(() => {
@@ -32,9 +33,18 @@ export default function Opening({
     });
   }, []);
 
-  // Offer Sign in again once the main button has scrolled out of reach.
+  // Offer Sign in again once the main button has scrolled out of reach. On
+  // phones the story passes below it, so it steps aside for the words.
   useEffect(() => {
-    const check = () => setAway(window.scrollY > window.innerHeight * 0.6);
+    const check = () => {
+      const button = floating.current!.getBoundingClientRect();
+      const words = [...document.querySelectorAll("main h2, main h2 ~ p")];
+      const covers = words.some((text) => {
+        const { top, right, bottom } = text.getBoundingClientRect();
+        return right > button.left && top < button.bottom && bottom > 0;
+      });
+      setAway(window.scrollY > window.innerHeight * 0.6 && !covers);
+    };
     check();
     window.addEventListener("scroll", check, { passive: true });
     return () => window.removeEventListener("scroll", check);
@@ -107,7 +117,11 @@ export default function Opening({
           </div>
         </div>
       </div>
-      <div className={styles.signIn} data-away={away || undefined}>
+      <div
+        ref={floating}
+        className={styles.signIn}
+        data-away={away || undefined}
+      >
         {signIn}
       </div>
     </section>

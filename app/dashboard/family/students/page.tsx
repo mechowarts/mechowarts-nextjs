@@ -66,64 +66,81 @@ export default async function FamilyStudentsPage() {
           from your profile.
         </EmptyNote>
       ) : (
-        <Directory
-          label="students"
-          placeholder="Name, roll or blood group"
-          orders={["Name, A to Z", "Roll number"]}
-          orderBy="id"
-          groups={series.map((code) => ({
-            title: code + " Series",
-            members: shared
-              .filter((p) => p.series === code)
-              .map((p) => ({
-                id: p.roll,
-                name: p.name,
-                keywords: [
-                  p.roll,
-                  p.roll.replace(/^(\d{2})(\d{2})/, "$1-$2-"),
-                  ...p.fields.map((field) => field.value),
-                ],
-                card: (
-                  <PersonCard name={p.name} photo={p.image} detail={p.roll}>
-                    <PersonDetails
-                      lines={[
-                        ...p.fields.map((field) => ({
-                          icon: profileIcons[field.key],
-                          label: field.label,
-                          text: field.value,
-                          href: contactLink(field.key, field.value),
-                        })),
-                        {
-                          icon: ChevronsUp,
-                          label: "Level",
-                          text: String(levels.get(p.roll) ?? 1),
-                        },
-                      ]}
-                    />
-                    {!p.fields.length && (
-                      <p className="text-muted-foreground text-base">
-                        No other details shared yet.
-                      </p>
-                    )}
-                    <Button asChild>
-                      {p.roll === viewer ? (
-                        <Link href="/dashboard/profile">
-                          <UserRoundPen aria-hidden /> Edit my profile
-                        </Link>
-                      ) : (
-                        <Link
-                          href={"/dashboard/chat?thread=" + p.roll}
-                          aria-label={"Message " + p.name}
-                        >
-                          <MessageSquare aria-hidden /> Message
-                        </Link>
+        <>
+          <p className="text-muted-foreground max-w-prose text-base">
+            Only students who share their profile are here.
+            {!shared.some(({ roll }) => roll === viewer) && (
+              <>
+                {" "}
+                <Link
+                  href="/dashboard/profile"
+                  className="text-action underline max-lg:-my-2.5 max-lg:inline-block max-lg:py-2.5"
+                >
+                  Share yours
+                </Link>
+              </>
+            )}
+          </p>
+          <Directory
+            label="students"
+            missing="Maybe they don’t share their profile. You can still find them in Chat."
+            placeholder="Name, roll or blood group"
+            orders={["Name, A to Z", "Roll number"]}
+            orderBy="id"
+            groups={series.map((code) => ({
+              title: code + " Series",
+              members: shared
+                .filter((p) => p.series === code)
+                .map((p) => ({
+                  id: p.roll,
+                  name: p.name,
+                  keywords: [
+                    p.roll,
+                    p.roll.replace(/^(\d{2})(\d{2})/, "$1-$2-"),
+                    ...p.fields.map((field) => field.value),
+                  ],
+                  card: (
+                    <PersonCard name={p.name} photo={p.image} detail={p.roll}>
+                      <PersonDetails
+                        lines={[
+                          ...p.fields.map((field) => ({
+                            icon: profileIcons[field.key],
+                            label: field.label,
+                            text: field.value,
+                            href: contactLink(field.key, field.value),
+                          })),
+                          {
+                            icon: ChevronsUp,
+                            label: "Level",
+                            text: String(levels.get(p.roll) ?? 1),
+                          },
+                        ]}
+                      />
+                      {!p.fields.length && (
+                        <p className="text-muted-foreground text-base">
+                          No other details shared yet.
+                        </p>
                       )}
-                    </Button>
-                  </PersonCard>
-                ),
-              })),
-          }))}
-        />
+                      <Button asChild>
+                        {p.roll === viewer ? (
+                          <Link href="/dashboard/profile">
+                            <UserRoundPen aria-hidden /> Edit my profile
+                          </Link>
+                        ) : (
+                          <Link
+                            href={"/dashboard/chat?thread=" + p.roll}
+                            aria-label={"Message " + p.name}
+                          >
+                            <MessageSquare aria-hidden /> Message
+                          </Link>
+                        )}
+                      </Button>
+                    </PersonCard>
+                  ),
+                })),
+            }))}
+          />
+        </>
       )}
     </div>
   );

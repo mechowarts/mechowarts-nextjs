@@ -59,8 +59,7 @@ export async function finishStep(values: z.input<typeof input>) {
       .returning({ step: lessonSteps.step });
     return {
       xp: added.length ? STEP_XP[step] : 0,
-      /** Topics that this step finished. */
-      learned: await learnTopics(access, lesson),
+      ...(await learnTopics(access, lesson)),
     };
   });
 }

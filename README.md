@@ -16,18 +16,18 @@ The curriculum uses ME 2256 for Manufacturing Processes Sessional, following its
 
 ## Student roll access
 
-Google sign-in is always available. For a separate student account, enter your seven-digit roll and choose **Continue**. A roll without an account is asked for a name and a password of 4–128 characters. The account then waits until an administrator or class representative approves it.
+Google sign-in is always available. For a separate student account, enter your seven-digit roll and choose **Continue**. A roll without an account is asked for a name and a password of 4–128 characters. The account then waits until an administrator or class representative approves it. A link to a page of the dashboard still opens that page after signing in.
 
-In **Administration → Users & roles**, an administrator or assigned class representative verifies the student's ID and approves the request. Rejecting a request allows a fresh application. Revoking a login ends all its sessions and keeps the account, so approving it again brings everything back. Only the administrator can delete an account that was used. Marks and progress belong to the roll number and stay. Roll accounts never confer administrator access.
+In **Profile → Users**, an administrator or assigned class representative verifies the student's ID and approves the request. Rejecting a request allows a fresh application. Taking away an approval ends all sessions of that login and keeps the account, so approving it again brings everything back. Only the administrator can delete an account that was used. Marks and progress belong to the roll number and stay. Roll accounts never confer administrator access.
 
 ## Users, roles and online status
 
-**Users & roles** lists every registered student, whether they use Google, a roll login or both. Class representatives see only their own series. The administrator assigns roles by roll number, and a role applies to both of that student's logins.
+**Users** lists every registered student, whether they use Google, a roll login or both. Class representatives see only their own series. The administrator assigns roles by roll number, and a role applies to both of that student's logins.
 
 - **Class representative (CR)** manages one series: semester setup, routine, tests, course content and roll approvals.
 - **Content manager (CM)** manages lecture slides, books and topic progress for one series, and nothing else.
 
-Revoking a roll login does not remove its role. Remove the role separately.
+Taking away an approval does not remove a role. Remove the role separately. Deleting the account does remove it, unless the student also signs in with Google.
 
 Chat shows a student as online while they have a portal tab on screen. The status clears within two minutes of closing or hiding it.
 
@@ -35,7 +35,7 @@ Passwords use salted scrypt. The server limits each roll to eight attempts per 1
 
 ## Navigation and hosting
 
-Administration combines Semester setup, Users & roles, and Teacher directory. Shared teacher profiles use the public [RUET directory](https://www.ruet.ac.bd/teacher_list) with photos served by RUET. Administrators can link or unlink individual profiles.
+Semesters, Users and Course teachers are beside your profile, for people who run a series. Shared teacher profiles use the public [RUET directory](https://www.ruet.ac.bd/teacher_list) with photos served by RUET. Administrators can link or unlink individual profiles.
 
 Courses provides course cards, quick actions and topic management. Calendar settings control Thursday and Friday visibility, event type, teacher, course, and lab group. Add entry → Vacation pauses recurring classes on inclusive dates and preserves explicitly scheduled events.
 

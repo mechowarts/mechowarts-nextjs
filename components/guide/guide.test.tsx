@@ -59,7 +59,7 @@ it("names the guide and picks a hint from the address", () => {
     "Open lesson",
   );
   const bank = "/dashboard/questions?course=EEE+2297";
-  expect(guideName(bank + "&view=mistakes")).toBe("Question bank");
+  expect(guideName(bank + "&view=reported")).toBe("Question bank");
   expect(guideName(bank + "&topic=a&n=2")).toBe("One question");
   expect(guideName(bank + "&topic=a&read=1")).toBe("Reading questions");
   // Nothing may cover a test while its time runs.
@@ -75,7 +75,7 @@ it("names the guide and picks a hint from the address", () => {
 it("walks through a page once, then stays away", async () => {
   render(page());
   await wait();
-  expect(screen.getByRole("dialog", { name: "Find anyone" })).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Find a classmate" })).toBeTruthy();
   expect(screen.getByText("1 of 2")).toBeTruthy();
   await user().click(screen.getByRole("button", { name: "Next" }));
   expect(screen.getByRole("dialog", { name: "Open a person" })).toBeTruthy();

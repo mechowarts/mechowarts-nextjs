@@ -71,7 +71,7 @@ export async function saveResult(input: z.input<typeof resultInput>) {
             earnedOn: sql`excluded.earned_on`,
           },
         });
-      return { earned, cgpa: all.at(-1)!.cgpa };
+      return { earned };
     });
   });
 }

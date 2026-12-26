@@ -11,7 +11,7 @@ import {
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { todayInDhaka } from "@/lib/schedule/dates";
 import { levels } from "@/lib/schedule/topics";
-import { finishedLevels, ownCredits } from "./grades";
+import { degreeCourses, finishedLevels } from "./grades";
 
 type Db = Pick<ReturnType<typeof getScheduleDb>, "select">;
 
@@ -34,7 +34,7 @@ export async function loadDegree(access: ScheduleAccess, now = new Date()) {
     eq(semesters.seriesCode, access.ownSeries),
     ne(semesters.state, "draft"),
   );
-  const [catalog, series, taken] = await Promise.all([
+  const [catalog, series, taught] = await Promise.all([
     db
       .select({
         code: curriculum.code,
@@ -57,11 +57,17 @@ export async function loadDegree(access: ScheduleAccess, now = new Date()) {
       .where(own)
       .groupBy(semesters.id),
     db
-      .select({ code: courses.code, credits: courses.credits })
+      .select({
+        semester: courses.semesterId,
+        level: semesters.level,
+        code: courses.code,
+        title: courses.title,
+        credits: courses.credits,
+      })
       .from(courses)
       .innerJoin(semesters, eq(semesters.id, courses.semesterId))
       .where(own)
-      .orderBy(desc(semesters.firstTeachingDate)),
+      .orderBy(desc(semesters.firstTeachingDate), asc(courses.code)),
   ]);
   const active = series.find((semester) => semester.state === "active");
   const finished = finishedLevels(
@@ -70,9 +76,9 @@ export async function loadDegree(access: ScheduleAccess, now = new Date()) {
     todayInDhaka(now),
   );
   return {
-    courses: ownCredits(
+    courses: degreeCourses(
       catalog.map((c) => ({ ...c, credits: Number(c.credits) })),
-      taken,
+      taught,
     ),
     finished: levels.slice(0, finished),
     current: active?.level,

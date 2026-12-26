@@ -23,6 +23,12 @@ type Source = {
   close: () => void;
 };
 
+export type Progress = {
+  step: "Reading" | "Sending";
+  done: number;
+  count: number;
+};
+
 /**
  * Turns a PDF or photos into pictures here, in the owner's browser, and sends
  * them one by one. The file itself never leaves the device.
@@ -30,7 +36,7 @@ type Source = {
 export async function sendPages(
   id: string,
   files: File[],
-  onProgress: (done: number, count: number) => void,
+  onProgress: (progress: Progress) => void,
 ): Promise<{ pages: number } | { error: string }> {
   let source: Source | undefined;
   try {
@@ -40,19 +46,27 @@ export async function sendPages(
       throw new FileProblem(
         `This has ${pagesText(count)}. A note can have ${MOST_PAGES} at most.`,
       );
-    const ready = await startPages(id);
-    if (!ready.ok)
-      throw new FileProblem(ready.error ?? "This note could not be changed.");
-    onProgress(0, count);
-    const stop = new AbortController();
-    let done = 0;
-    const one = async (page: number) => {
+    // Every page is read before the first one is sent. A file with a problem
+    // must not cost the owner the pages that are already there.
+    const pictures: Blob[] = [];
+    for (let page = 1; page <= count; page++) {
+      onProgress({ step: "Reading", done: page - 1, count });
       const canvas = await draw(page).catch((error) => {
         console.error(error);
         throw new FileProblem(`${name(page)} could not be read. ${advice}`);
       });
-      await send(id, page, await picture(canvas, name(page)), stop.signal);
-      if (!stop.signal.aborted) onProgress(++done, count);
+      pictures.push(await picture(canvas, name(page)));
+    }
+    const ready = await startPages(id);
+    if (!ready.ok)
+      throw new FileProblem(ready.error ?? "This note could not be changed.");
+    const stop = new AbortController();
+    let done = 0;
+    onProgress({ step: "Sending", done, count });
+    const one = async (page: number) => {
+      await send(id, page, pictures[page - 1], stop.signal);
+      if (!stop.signal.aborted)
+        onProgress({ step: "Sending", done: ++done, count });
     };
     // The first page goes last. Without it a note can't be published, so one
     // that was cut off half way is never sold with pages missing.

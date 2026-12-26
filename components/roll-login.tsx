@@ -5,12 +5,19 @@ import { useSignIn } from "@clerk/nextjs";
 import Brand from "@/components/shared/brand";
 import { UserRound } from "lucide-react";
 import { lookupRoll, rollLogin, type RollLookup } from "@/lib/roll-actions";
+import { withWayBack } from "@/lib/way-back";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-function GoogleButton({ main = false }: { main?: boolean }) {
+function GoogleButton({
+  main = false,
+  back,
+}: {
+  main?: boolean;
+  back: string;
+}) {
   const { signIn } = useSignIn();
   const [failed, setFailed] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -20,8 +27,8 @@ function GoogleButton({ main = false }: { main?: boolean }) {
     try {
       const { error } = await signIn.sso({
         strategy: "oauth_google",
-        redirectCallbackUrl: "/sso-callback",
-        redirectUrl: "/dashboard",
+        redirectCallbackUrl: withWayBack("/sso-callback", back),
+        redirectUrl: back,
       });
       if (error) setFailed(true);
     } catch {
@@ -66,7 +73,10 @@ function GoogleButton({ main = false }: { main?: boolean }) {
       {failed && (
         <p role="alert" className="text-destructive text-sm">
           Google sign in couldn’t start.{" "}
-          <Link href="/sign-in/google" className="underline">
+          <Link
+            href={withWayBack("/sign-in/google", back)}
+            className="underline"
+          >
             Try the other sign in page
           </Link>
         </p>
@@ -102,9 +112,12 @@ const endings = {
 export default function LoginForm({
   rejected,
   ended = null,
+  back = "/dashboard",
 }: {
   rejected: boolean;
   ended?: keyof typeof endings | null;
+  /** The page to open afterwards, from `wayBack`. */
+  back?: string;
 }) {
   const [roll, setRoll] = useState("");
   const [student, setStudent] = useState<RollLookup | null>(null);
@@ -278,11 +291,11 @@ export default function LoginForm({
         </form>
       )}
       {(next === "password" || next === "register") && (
-        <Credentials roll={roll} register={next === "register"} />
+        <Credentials roll={roll} register={next === "register"} back={back} />
       )}
       {next === "google" || next === "closed" ? (
         <div className="mt-4 grid gap-2">
-          <GoogleButton main />
+          <GoogleButton main back={back} />
           {next === "google" && (
             <Button
               variant="link"
@@ -299,13 +312,21 @@ export default function LoginForm({
           <div className="text-muted-foreground before:bg-line after:bg-line my-5 flex items-center gap-3 text-sm before:h-px before:flex-1 after:h-px after:flex-1">
             or
           </div>
-          <GoogleButton />
+          <GoogleButton back={back} />
         </>
       )}
     </section>
   );
 }
-function Credentials({ roll, register }: { roll: string; register: boolean }) {
+function Credentials({
+  roll,
+  register,
+  back,
+}: {
+  roll: string;
+  register: boolean;
+  back: string;
+}) {
   const [message, submit, pending] = useActionState(rollLogin, "");
   return (
     <form action={submit} className="mt-4 grid gap-2" aria-busy={pending}>
@@ -315,6 +336,7 @@ function Credentials({ roll, register }: { roll: string; register: boolean }) {
         value={register ? "register" : "login"}
       />
       <input type="hidden" name="roll" value={roll} autoComplete="username" />
+      <input type="hidden" name="back" value={back} />
       {register && (
         <>
           <Label htmlFor="fullName">Full name</Label>
@@ -342,7 +364,13 @@ function Credentials({ roll, register }: { roll: string; register: boolean }) {
         required
         minLength={4}
         maxLength={128}
+        aria-describedby={register ? "password-rule" : undefined}
       />
+      {register && (
+        <p id="password-rule" className="text-muted-foreground text-sm">
+          At least 4 characters. A longer one is harder to guess.
+        </p>
+      )}
       {message && (
         <p role="alert" className="text-destructive text-sm">
           {message}

@@ -31,7 +31,10 @@ it("takes only Google Drive files and folders for a free note", () => {
   for (const [pasted, tidy] of [
     ["drive.google.com/drive/folders/1AbC", "drive/folders/1AbC"],
     [" http://drive.google.com/drive/folders/1AbC ", "drive/folders/1AbC"],
-    ["drive.google.com/file/d/1AbCdEf/view?usp=sharing", "file/d/1AbCdEf/view"],
+    [
+      "drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing",
+      "file/d/1AbCdEfGhIjKlMnOp/view",
+    ],
   ])
     expect(noteDriveUrl(pasted)).toBe("https://drive.google.com/" + tidy);
   for (const driveUrl of [

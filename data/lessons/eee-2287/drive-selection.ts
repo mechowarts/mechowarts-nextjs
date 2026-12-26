@@ -417,7 +417,7 @@ const lesson: Lesson = {
           "Take the next bigger standard size",
           "Check the start and the highest torque",
         ],
-        "Heat sets the size, so the RMS torque comes first. The highest torque is only checked at the end.",
+        "Heat sets the size, so the RMS torque of the whole cycle decides. The start and the highest torque are only checked at the end.",
       ),
     ];
   },

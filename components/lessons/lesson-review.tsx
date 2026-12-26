@@ -10,6 +10,8 @@ import { finishReview } from "@/lib/lessons/actions";
 import type { ReadyLesson } from "@/lib/lessons/lessons";
 import type { Given } from "@/lib/lessons/tasks";
 import { formatDayPhrase, todayInDhaka } from "@/lib/schedule/dates";
+import { cn } from "@/lib/utils";
+import { ABOVE_TABS, useInView } from "./bring-into-view";
 import EquationScene from "./equation-to-circuit";
 import Player from "./player";
 import Practice from "./practice";
@@ -32,6 +34,8 @@ export default function LessonReview({
   const [saved, setSaved] = useState<{ xp: number; back?: string }>();
   const action = useScheduleAction();
   const box = useRef<HTMLDivElement>(null);
+  const next = useInView(heard);
+  const problem = useInView(action.error);
   // The button that was pressed is gone, so the keyboard goes on from here.
   useEffect(() => {
     if (asking) box.current?.focus();
@@ -79,13 +83,14 @@ export default function LessonReview({
             finished={heard}
             onFinish={() => setHeard(true)}
           />
-          <Button
-            variant={heard ? "default" : "outline"}
-            className="justify-self-start"
-            onClick={() => setAsking(true)}
-          >
-            Answer two questions <ArrowRight aria-hidden />
-          </Button>
+          <div ref={next} className={ABOVE_TABS}>
+            <Button
+              variant={heard ? "default" : "outline"}
+              onClick={() => setAsking(true)}
+            >
+              Answer two questions <ArrowRight aria-hidden />
+            </Button>
+          </div>
         </>
       ) : lesson.practice.length ? (
         <Practice tasks={lesson.practice} finished={false} onFinish={finish} />
@@ -94,7 +99,10 @@ export default function LessonReview({
       )}
 
       {action.error && (
-        <div className="grid justify-items-start gap-2">
+        <div
+          ref={problem}
+          className={cn("grid justify-items-start gap-2", ABOVE_TABS)}
+        >
           <ActionError error={action.error} />
           {answers && (
             <Button

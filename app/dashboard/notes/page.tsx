@@ -1,8 +1,10 @@
+import Link from "next/link";
 import EmptyNote from "@/components/shared/empty-note";
 import ListRow, { ListSection } from "@/components/shared/list-row";
 import PageHeader from "@/components/shared/page-header";
 import PersonAvatar from "@/components/schedule/teacher-avatar";
 import ViewLinks from "@/components/shared/view-links";
+import { Button } from "@/components/ui/button";
 import {
   listNotes,
   listOwnNotes,
@@ -63,7 +65,15 @@ export default async function NotesPage({
         {note ? (
           <NotePage key={note.id} note={note} form={form} />
         ) : (
-          <EmptyNote level="h1" title="These notes are no longer here">
+          <EmptyNote
+            level="h1"
+            title="These notes are no longer here"
+            action={
+              <Button asChild>
+                <Link href={NOTES}>See all notes</Link>
+              </Button>
+            }
+          >
             Their owner may have deleted them.
           </EmptyNote>
         )}

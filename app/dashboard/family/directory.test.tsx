@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { cloneElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Directory from "./directory";
 
@@ -62,6 +63,14 @@ it("filters while typing, by name or any shared detail", () => {
   expect(screen.getByRole("status").textContent).toContain("No matches");
   fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   expect(names()).toHaveLength(3);
+});
+
+it("can say why someone may be missing", () => {
+  render(cloneElement(directory, { missing: "Look in Chat." }));
+  search("nobody");
+  expect(screen.getByRole("status").textContent).toBe(
+    "No matches for “nobody”. Look in Chat.",
+  );
 });
 
 it("shows one group at a time when asked", () => {

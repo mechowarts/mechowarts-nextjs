@@ -24,7 +24,7 @@ Short narrated lessons for every course of a semester, on the page of the course
 - **AC-4**: A lesson covers topics of the syllabus, in the words of the syllabus, and says how often and for how many marks exams asked for them.
 - **AC-5**: Class tests and finals share the lesson. Their past questions are kept apart, because they ask in different ways. A lesson that only finals need says so in the list.
 - **AC-6**: Every lesson stops to ask, and has practice with new numbers each time. Where a slider teaches something, there is something to play with.
-- **AC-7**: Each finished step pays XP once. The server checks what a computer can check.
+- **AC-7**: Each finished step pays XP once and says so there. The course page does not. The server checks what a computer can check.
 - **AC-8**: Past questions come from the question bank. Neither their texts nor their answers are in the repository.
 - **AC-9**: Once a lesson was watched, it opens at its short version, which is enough to remember it before a final.
 - **AC-10**: Each experiment of a sessional has a lesson with what to do, what goes wrong, and questions of the board to answer aloud.

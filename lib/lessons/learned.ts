@@ -8,18 +8,25 @@ import { splitSyllabus } from "@/lib/schedule/syllabus";
 import { lookForBadges, writeTopicStudy } from "@/lib/schedule/topic-study";
 import { loadSteps } from "./data";
 import type { RecordedLesson } from "./lessons";
-import { finishedLesson, topicsLearned } from "./topics";
+import { finishedLesson, lessonsLeft, topicsLearned } from "./topics";
+
+type Learned = {
+  /** Names of topics that are new. */
+  learned: string[];
+  /** Without a new one, what the nearest topic still needs. */
+  left?: { topic: string; lessons: number };
+};
 
 /**
  * Marks the topics of a finished lesson as learned, in the student's own copy
- * of the course. Gives the names of those that are new.
+ * of the course.
  */
 export async function learnTopics(
   access: ScheduleAccess,
   lesson: RecordedLesson,
-) {
+): Promise<Learned> {
   const steps = await loadSteps(access);
-  if (!finishedLesson(steps, lesson)) return [];
+  if (!finishedLesson(steps, lesson)) return { learned: [] };
   const db = getScheduleDb();
   const [course] = await db
     .select({ id: courses.id, syllabus: courses.syllabus })
@@ -33,16 +40,16 @@ export async function learnTopics(
       ),
     )
     .limit(1);
-  if (!course) return [];
+  if (!course) return { learned: [] };
   const known = (await getLearnedTopics([course.id], access.studentId)).get(
     course.id,
   );
-  const topics = topicsLearned(
-    lesson,
-    splitSyllabus(course.syllabus),
-    steps,
-  ).filter(({ key }) => !known?.has(key));
-  if (!topics.length) return [];
+  const chapters = splitSyllabus(course.syllabus);
+  const topics = topicsLearned(lesson, chapters, steps).filter(
+    ({ key }) => !known?.has(key),
+  );
+  if (!topics.length)
+    return { learned: [], left: lessonsLeft(lesson, chapters, steps, known) };
   await db.transaction((tx) =>
     writeTopicStudy(
       tx,
@@ -53,5 +60,5 @@ export async function learnTopics(
     ),
   );
   lookForBadges(access);
-  return topics.map(({ text }) => text.replace(/\.$/, ""));
+  return { learned: topics.map(({ text }) => text.replace(/\.$/, "")) };
 }

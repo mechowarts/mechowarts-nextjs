@@ -115,9 +115,10 @@ export function LessonRows({
           href={href + "&lesson=" + lesson.id}
           title={lesson.title}
           detail={[
+            // Worth knowing before a class test: this one can wait. It comes
+            // first, because a phone cuts off long topics.
+            lesson.past && !lesson.past.test.length && "Only finals ask it",
             ...lesson.topics,
-            // Worth knowing before a class test: this one can wait.
-            lesson.past && !lesson.past.test.length && "only finals ask it",
           ]
             .filter(Boolean)
             .join(" · ")}

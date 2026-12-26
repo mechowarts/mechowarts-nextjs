@@ -2,12 +2,16 @@
 
 import { useClerk, useSignIn, useSignUp } from "@clerk/nextjs";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { wayBack, withWayBack } from "@/lib/way-back";
 
 export default function GoogleCallback() {
   const clerk = useClerk();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
+  const back = wayBack(useSearchParams()?.get("redirect_url"));
+  const again = withWayBack("/sign-in", back);
   const [failed, setFailed] = useState(false);
   const started = useRef(false);
 
@@ -18,13 +22,13 @@ export default function GoogleCallback() {
     const go = (url: string) => {
       window.location.href = url;
     };
-    const goAfterSignIn = () => go("/sign-in");
+    const goAfterSignIn = () => go(again);
 
     async function complete() {
       if (signIn.status === "complete") {
         const { error } = await signIn.finalize({
           navigate: async ({ decorateUrl }) => {
-            go(decorateUrl("/dashboard"));
+            go(decorateUrl(back));
           },
         });
         if (error) goAfterSignIn();
@@ -40,7 +44,7 @@ export default function GoogleCallback() {
         if ((signIn.status as string) === "complete") {
           const result = await signIn.finalize({
             navigate: async ({ decorateUrl }) => {
-              go(decorateUrl("/dashboard"));
+              go(decorateUrl(back));
             },
           });
           if (result.error) goAfterSignIn();
@@ -63,7 +67,7 @@ export default function GoogleCallback() {
       if (signUp.status === "complete") {
         const { error } = await signUp.finalize({
           navigate: async ({ decorateUrl }) => {
-            go(decorateUrl("/dashboard"));
+            go(decorateUrl(back));
           },
         });
         if (error) goAfterSignIn();
@@ -84,7 +88,7 @@ export default function GoogleCallback() {
         await clerk.setActive({
           session: existing,
           navigate: async ({ decorateUrl }) => {
-            go(decorateUrl("/dashboard"));
+            go(decorateUrl(back));
           },
         });
         return;
@@ -94,13 +98,13 @@ export default function GoogleCallback() {
     }
 
     complete().catch(() => setFailed(true));
-  }, [clerk, clerk.loaded, signIn, signUp]);
+  }, [clerk, clerk.loaded, signIn, signUp, back, again]);
 
   if (failed)
     return (
       <p role="alert" className="text-sm">
         Sign-in didn&apos;t complete.{" "}
-        <Link href="/sign-in" className="underline">
+        <Link href={again} className="underline">
           Try again
         </Link>
       </p>

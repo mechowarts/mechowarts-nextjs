@@ -6,7 +6,7 @@ import { duration } from "@/lib/focus/format";
 import {
   addDays,
   formatDateLabel,
-  formatShortDate,
+  formatWeekRange,
   todayInDhaka,
 } from "@/lib/schedule/dates";
 import PageHeader from "@/components/shared/page-header";
@@ -30,11 +30,7 @@ export default async function FocusStatsPage() {
   return (
     <div className="mx-auto flex max-w-[70rem] flex-col gap-10">
       <PageHeader
-        eyebrow={
-          formatShortDate(stats.week) +
-          " to " +
-          formatShortDate(addDays(stats.week, 6))
-        }
+        eyebrow={formatWeekRange(stats.week)}
         title={
           stats.count
             ? duration(stats.minutes) + " of focus this week"

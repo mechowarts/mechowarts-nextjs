@@ -45,8 +45,8 @@ export default function Landing() {
           <em>in one place.</em>
         </h1>
         <p className="text-muted-foreground max-w-md text-base leading-relaxed sm:text-lg">
-          Check your next class, track attendance and find course materials.
-          Study with a timer or catch up with your series.
+          Classes, attendance, lessons, notes, a question bank and a
+          championship every Friday.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
           <Button asChild size="lg">

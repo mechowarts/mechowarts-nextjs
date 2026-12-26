@@ -6,6 +6,7 @@ import { Upload } from "lucide-react";
 import ActionError from "@/components/schedule/action-error";
 import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import ConfirmAction from "@/components/shared/confirm-action";
+import { useAskFirst } from "@/components/shared/use-ask-first";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,7 +33,7 @@ import {
   pagesText,
   taka,
 } from "@/lib/notes/words";
-import { sendPages } from "./make-pages";
+import { sendPages, type Progress } from "./make-pages";
 import NoteForm, { type NoteFormChoices } from "./note-form";
 import Reader from "./reader";
 
@@ -47,14 +48,19 @@ export function OwnerTools({
   const action = useScheduleAction();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const ask = useAskFirst(open, setOpen);
   return (
     <>
       {note.mine && (
-        <Sheet open={open} onOpenChange={setOpen}>
+        <Sheet open={open} onOpenChange={ask.onOpenChange}>
           <SheetTrigger asChild>
             <Button variant="outline">Edit</Button>
           </SheetTrigger>
-          <SheetContent className="overflow-y-auto sm:max-w-xl">
+          <SheetContent
+            className="overflow-y-auto sm:max-w-xl"
+            onChange={ask.onChange}
+          >
+            {ask.question}
             <SheetHeader>
               <SheetTitle>Edit your notes</SheetTitle>
               <SheetDescription>
@@ -73,11 +79,12 @@ export function OwnerTools({
         <ConfirmAction
           title="Delete these notes?"
           description={
-            note.price === null
-              ? "They leave the list. Your files on Google Drive stay as they are."
+            (note.price === null
+              ? `They leave the list. ${note.mine ? "Your" : "The"} files on Google Drive stay as they are.`
               : note.mine
                 ? "If someone has paid for them, they are only taken off sale, and those students keep them. Otherwise the pages are deleted for good."
-                : "The pages are deleted for good, also for students who paid."
+                : "The pages are deleted for good, also for students who paid.") +
+            (note.mine ? "" : ` The bell tells ${note.owner.name} about it.`)
           }
           confirm="Delete"
           onConfirm={() =>
@@ -109,9 +116,7 @@ export function Draft({ note }: { note: NoteView }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [round, setRound] = useState(0);
-  const [sent, setSent] = useState<{ done: number; count: number } | null>(
-    null,
-  );
+  const [sent, setSent] = useState<Progress | "opening" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // A file that was cut off half way leaves pages without the first one.
   const whole = allThere(note.pages);
@@ -119,18 +124,20 @@ export function Draft({ note }: { note: NoteView }) {
   const busy = !!sent || action.pending;
 
   const publish = (pages: number) =>
-    action.run(() => publishNote({ id: note.id, pages }));
+    action.run(
+      () => publishNote({ id: note.id, pages }),
+      // The top of the page now says that it is on sale.
+      () => document.getElementById("main")?.scrollTo?.({ top: 0 }),
+    );
 
   async function choose(files: File[]) {
     if (!files.length) return;
     setProblem(null);
-    setSent({ done: 0, count: 0 });
-    const result = await sendPages(note.id, files, (done, count) =>
-      setSent({ done, count }),
-    );
+    setSent("opening");
+    const result = await sendPages(note.id, files, setSent);
     if ("error" in result) {
       setProblem(result.error);
-      // The pages of an earlier file are gone too.
+      // Once the sending has started, the pages of an earlier file are gone.
       router.refresh();
     } else
       await action.run(() => finishPages({ id: note.id, pages: result.pages }));
@@ -165,22 +172,25 @@ export function Draft({ note }: { note: NoteView }) {
         {sent ? (
           <div className="grid w-full max-w-sm gap-2">
             <p role="status" className="text-base tabular-nums">
-              {sent.count
-                ? `Sending ${sent.done} of ${pagesText(sent.count)}`
-                : "Opening your file…"}
+              {sent === "opening"
+                ? "Opening your file…"
+                : `${sent.step} ${sent.done} of ${pagesText(sent.count)}`}
             </p>
             <div
               role="progressbar"
-              aria-label="Pages sent"
+              aria-label="Pages done"
               aria-valuemin={0}
-              aria-valuemax={sent.count || undefined}
-              aria-valuenow={sent.count ? sent.done : undefined}
+              aria-valuemax={sent === "opening" ? undefined : sent.count}
+              aria-valuenow={sent === "opening" ? undefined : sent.done}
               className="bg-steel h-2 overflow-hidden rounded-xs"
             >
               <div
                 className="bg-action h-full transition-[width] duration-300"
                 style={{
-                  width: sent.count ? (sent.done * 100) / sent.count + "%" : 0,
+                  width:
+                    sent === "opening"
+                      ? 0
+                      : (sent.done * 100) / sent.count + "%",
                 }}
               />
             </div>
