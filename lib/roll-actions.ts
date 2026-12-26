@@ -15,7 +15,10 @@ import {
   studentDataLinks,
   studentRoles,
 } from "@/db/schema";
-import { getScheduleAccess } from "@/lib/schedule/access";
+import { forgetWaitingNews, tellWaitingBuyers } from "@/lib/notes/buyers";
+import { getScheduleAccess, noAccessReason } from "@/lib/schedule/access";
+import { ActionError, runAction } from "@/lib/schedule/run-action";
+import type { ActionResult } from "@/lib/schedule/types";
 import {
   digest,
   hashPassword,
@@ -228,73 +231,87 @@ export async function rollLogout() {
  * Whoever registers the roll next must not get its role, so that goes with the
  * account, unless the student can still sign in with Google.
  */
-export async function reviewRoll(_prev: string, form: FormData) {
-  const access = await getScheduleAccess();
-  if (!access?.editableSeries.length) return "You cannot review this request.";
-  const id = z.uuid().safeParse(form.get("id"));
-  if (!id.success) return "Invalid account.";
-  const decision = form.get("decision") as RollDecision;
-  const issue = await getScheduleDb().transaction(async (tx) => {
-    const [account] = await tx
-      .select({ roll: rollAccounts.roll, approvedBy: rollAccounts.approvedBy })
-      .from(rollAccounts)
-      .where(
-        and(
-          eq(rollAccounts.id, id.data),
-          inArray(rollAccounts.seriesCode, access.editableSeries),
-        ),
-      )
-      .for("update");
-    if (!account) return "This account is not here any more.";
-    const [used] = await tx
-      .select({ roll: studentDataLinks.roll })
-      .from(studentDataLinks)
-      .where(eq(studentDataLinks.accountId, "roll:" + id.data));
-    const no = decisionIssue(
-      decision,
-      { approved: !!account.approvedBy, used: !!used },
-      {
-        admin: access.isAdmin,
-        own: access.studentId === "student:" + account.roll,
-      },
-    );
-    if (no) return no;
+export async function reviewRoll(input: {
+  id: string;
+  decision: RollDecision;
+}): Promise<ActionResult> {
+  return runAction(async (access) => {
+    if (!access.editableSeries.length)
+      throw new ActionError("You cannot review this request.");
+    const id = z.uuid().safeParse(input.id);
+    if (!id.success) throw new ActionError("Invalid account.");
+    const { decision } = input;
     const mine = eq(rollAccounts.id, id.data);
-    if (decision === "approve") {
-      await tx
-        .update(rollAccounts)
-        .set({ approvedBy: access.userId })
-        .where(mine);
-      return "";
-    }
-    // Marks and messages belong to the roll number, so they stay either way.
-    if (decision === "revoke") {
-      await tx.update(rollAccounts).set({ approvedBy: null }).where(mine);
-      await tx.delete(rollSessions).where(eq(rollSessions.accountId, id.data));
-    } else {
-      const role = eq(studentRoles.roll, account.roll);
-      const [held] = await tx.select().from(studentRoles).where(role);
-      if (held) {
-        const google = await verifiedClerkStudent(account.roll).catch(
-          () => null,
-        );
-        if (google === null)
-          return "Could not check if this student also uses Google. Please try again.";
-        if (!google) await tx.delete(studentRoles).where(role);
+    await getScheduleDb().transaction(async (tx) => {
+      const [account] = await tx
+        .select({
+          roll: rollAccounts.roll,
+          approvedBy: rollAccounts.approvedBy,
+        })
+        .from(rollAccounts)
+        .where(
+          and(mine, inArray(rollAccounts.seriesCode, access.editableSeries)),
+        )
+        .for("update");
+      // The page offers only what was possible when it was loaded, so either of
+      // these means that somebody else has decided meanwhile.
+      if (!account)
+        throw new ActionError("This account is not here any more.", true);
+      const [used] = await tx
+        .select({ roll: studentDataLinks.roll })
+        .from(studentDataLinks)
+        .where(eq(studentDataLinks.accountId, "roll:" + id.data));
+      const issue = decisionIssue(
+        decision,
+        { approved: !!account.approvedBy, used: !!used },
+        {
+          admin: access.isAdmin,
+          own: access.studentId === "student:" + account.roll,
+        },
+      );
+      if (issue) throw new ActionError(issue, true);
+      if (decision === "approve") {
+        await tx
+          .update(rollAccounts)
+          .set({ approvedBy: access.userId })
+          .where(mine);
+        await forgetWaitingNews(tx, account.roll);
+        return;
       }
-      await tx.delete(rollAccounts).where(mine);
-    }
-    await tx
-      .delete(pushSubscriptions)
-      .where(eq(pushSubscriptions.roll, account.roll));
-    return "";
+      // Marks and messages belong to the roll number, so they stay either way.
+      if (decision === "revoke") {
+        await tx.update(rollAccounts).set({ approvedBy: null }).where(mine);
+        await tx
+          .delete(rollSessions)
+          .where(eq(rollSessions.accountId, id.data));
+        await tellWaitingBuyers(tx, account.roll);
+      } else {
+        const role = eq(studentRoles.roll, account.roll);
+        const [held] = await tx.select().from(studentRoles).where(role);
+        if (held) {
+          const google = await verifiedClerkStudent(account.roll).catch(
+            () => null,
+          );
+          if (google === null)
+            throw new ActionError(
+              "Could not check if this student also uses Google. Please try again.",
+            );
+          if (!google) await tx.delete(studentRoles).where(role);
+        }
+        await tx.delete(rollAccounts).where(mine);
+      }
+      await tx
+        .delete(pushSubscriptions)
+        .where(eq(pushSubscriptions.roll, account.roll));
+    });
+    revalidatePath("/dashboard/admin/roll-access");
+    return undefined;
   });
-  if (!issue) revalidatePath("/dashboard/admin/roll-access");
-  return issue;
 }
 export async function resetRollPassword(form: FormData) {
   const access = await getScheduleAccess();
-  if (!access?.isAdmin || !access.editableSeries.length)
+  if (!access) return noAccessReason();
+  if (!access.isAdmin || !access.editableSeries.length)
     return "Only administrators can reset passwords.";
   const id = z.string().uuid().safeParse(form.get("id"));
   if (!id.success) return "Invalid account.";

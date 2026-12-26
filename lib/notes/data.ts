@@ -20,16 +20,20 @@ const MOST = 200;
 
 const rollOf = (access: ScheduleAccess) => access.studentId.slice(8);
 
-/** Names and pictures. The roll stands in for a missing name. */
-async function people() {
-  const byRoll = new Map(
-    (await studentDirectory()).people.map((person) => [person.roll, person]),
-  );
-  return (roll: string) => ({
-    roll,
-    name: byRoll.get(roll)?.name ?? roll,
-    image: byRoll.get(roll)?.image ?? null,
-  });
+/** Names and pictures, and who can't sign in to answer a buyer. */
+export async function owners() {
+  const { people, incomplete } = await studentDirectory();
+  const byRoll = new Map(people.map((person) => [person.roll, person]));
+  return {
+    /** The roll stands in for a missing name. */
+    person: (roll: string) => ({
+      roll,
+      name: byRoll.get(roll)?.name ?? roll,
+      image: byRoll.get(roll)?.image ?? null,
+    }),
+    /** Somebody we may only have missed is not away. */
+    away: (roll: string) => !incomplete && !byRoll.has(roll),
+  };
 }
 
 const fields = {
@@ -51,7 +55,7 @@ export async function listNotes(
   access: ScheduleAccess,
   filter: { level?: string; course?: string },
 ) {
-  const [rows, person] = await Promise.all([
+  const [rows, { person, away }] = await Promise.all([
     getScheduleDb()
       .select({ ...fields, bought: notePurchases.state })
       .from(notes)
@@ -72,9 +76,19 @@ export async function listNotes(
       )
       .orderBy(desc(notes.createdAt))
       .limit(MOST),
-    people(),
+    owners(),
   ]);
-  return rows.map((row) => ({ ...row, owner: person(row.roll) }));
+  return (
+    rows
+      .map((row) => ({
+        ...row,
+        owner: person(row.roll),
+        away: row.price !== null && away(row.roll),
+      }))
+      // Nobody new should send money to an owner who can't answer. The
+      // administrator still finds the note, to delete it.
+      .filter((row) => !row.away || row.bought || access.isAdmin)
+  );
 }
 export type NoteRow = Awaited<ReturnType<typeof listNotes>>[number];
 
@@ -82,7 +96,7 @@ export type NoteRow = Awaited<ReturnType<typeof listNotes>>[number];
 export async function listOwnNotes(access: ScheduleAccess) {
   const roll = rollOf(access);
   const db = getScheduleDb();
-  const [own, bought, payments, person] = await Promise.all([
+  const [own, bought, payments, { person, away }] = await Promise.all([
     db
       .select({
         ...fields,
@@ -115,11 +129,15 @@ export async function listOwnNotes(access: ScheduleAccess) {
       .innerJoin(notes, eq(notes.id, notePurchases.noteId))
       .where(and(eq(notes.roll, roll), eq(notePurchases.state, "waiting")))
       .orderBy(asc(notePurchases.createdAt)),
-    people(),
+    owners(),
   ]);
   return {
     own,
-    bought: bought.map((row) => ({ ...row, owner: person(row.roll) })),
+    bought: bought.map((row) => ({
+      ...row,
+      owner: person(row.roll),
+      away: away(row.roll),
+    })),
     payments: payments.map((row) => ({ ...row, buyer: person(row.buyer) })),
   };
 }
@@ -154,7 +172,8 @@ export async function loadNote(access: ScheduleAccess, id: string) {
   if (!found) return null;
   const { note, purchase, mine, full } = found;
   const db = getScheduleDb();
-  const [[course], links, pages, person] = await Promise.all([
+  const paid = note.price !== null;
+  const [[course], links, pages, buyers, { person, away }] = await Promise.all([
     db
       .select({
         code: curriculum.code,
@@ -177,9 +196,8 @@ export async function loadNote(access: ScheduleAccess, id: string) {
       .leftJoin(courseBooks, eq(courseBooks.id, noteLinks.bookId))
       .where(eq(noteLinks.noteId, note.id))
       .orderBy(asc(noteLinks.position)),
-    note.price === null
-      ? []
-      : db
+    paid
+      ? db
           .select({
             page: notePages.page,
             width: notePages.width,
@@ -187,9 +205,19 @@ export async function loadNote(access: ScheduleAccess, id: string) {
           })
           .from(notePages)
           .where(eq(notePages.noteId, note.id))
-          .orderBy(asc(notePages.page)),
-    people(),
+          .orderBy(asc(notePages.page))
+      : [],
+    paid && access.isAdmin && !mine
+      ? db
+          .select({ state: notePurchases.state })
+          .from(notePurchases)
+          .where(eq(notePurchases.noteId, note.id))
+      : [],
+    owners(),
   ]);
+  const ownerAway = paid && !mine && away(note.roll);
+  const count = (state: string) =>
+    buyers.filter((buyer) => buyer.state === state).length;
   return {
     id: note.id,
     title: note.title,
@@ -198,8 +226,11 @@ export async function loadNote(access: ScheduleAccess, id: string) {
     state: note.state,
     driveUrl: note.driveUrl,
     price: note.price,
-    // Buyers need it to pay. It is written on the page only for them.
-    payTo: note.payTo,
+    // Buyers need it to pay. Nobody should, while the owner can't answer.
+    payTo: ownerAway ? null : note.payTo,
+    ownerAway,
+    /** For the administrator, before they delete it. */
+    buyers: { paid: count("paid"), waiting: count("waiting") },
     course,
     owner: person(note.roll),
     links: links.map(({ slideId, bookId, ...link }) => ({

@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import AssignRole from "@/components/admin/assign-role";
 import { resetRollPassword } from "@/lib/roll-actions";
 import { isWaiting } from "@/lib/roll-rules";
+import type { OpenSale } from "@/lib/notes/buyers";
 import { listed } from "@/lib/schedule/names";
 import type { RoleAssignment } from "@/lib/schedule/types";
 import type { RegisteredUser } from "@/lib/student-directory";
@@ -34,6 +35,7 @@ function signIn(user: RegisteredUser) {
 export default function Users({
   users,
   roles,
+  sales = [],
   series: seriesCodes,
   administrator,
   incomplete,
@@ -43,6 +45,8 @@ export default function Users({
 }: {
   users: RegisteredUser[];
   roles: RoleAssignment[];
+  /** Paid notes of students who have only a roll login. */
+  sales?: OpenSale[];
   series: string[];
   administrator: string | null;
   incomplete: boolean;
@@ -342,11 +346,11 @@ export default function Users({
             </Button>
           )}
           <RollReview
-            key={account?.id}
             user={user}
             admin={admin}
             own={roll === me}
             roles={rolesOf(roll)}
+            sales={sales.filter((sale) => sale.roll === roll)}
             onDeleted={() => {
               setOpened("");
               setNotice(`The account of ${user.name} (${roll}) was deleted.`);

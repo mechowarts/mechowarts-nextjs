@@ -1,37 +1,55 @@
 "use client";
+import ActionError from "@/components/schedule/action-error";
+import { useScheduleAction } from "@/components/schedule/use-schedule-action";
 import ConfirmAction from "@/components/shared/confirm-action";
-import { useActionState, useRef } from "react";
 import { Ban, Trash2 } from "lucide-react";
+import type { OpenSale } from "@/lib/notes/buyers";
 import { reviewRoll } from "@/lib/roll-actions";
 import { decisionIssue, type RollDecision } from "@/lib/roll-rules";
-import { listed } from "@/lib/schedule/names";
+import { counted, listed } from "@/lib/schedule/names";
 import type { RegisteredUser } from "@/lib/student-directory";
 import { Button } from "@/components/ui/button";
 
-export default function RollReview({
-  user: { name, roll, google, account },
-  admin,
-  own = false,
-  roles = [],
-  onDeleted,
-}: {
+type Props = {
   user: RegisteredUser;
   admin: boolean;
   own?: boolean;
   /** What the roll is, such as "class representative". */
   roles?: string[];
+  /** Their paid notes, when only this account can answer a buyer. */
+  sales?: OpenSale[];
   onDeleted?: () => void;
-}) {
-  const [error, submit, busy] = useActionState(
-    async (previous: string, form: FormData) => {
-      const issue = await reviewRoll(previous, form);
-      if (!issue && form.get("decision") === "delete") onDeleted?.();
-      return issue;
-    },
-    "",
+};
+
+/** Starts again once the account is not what it was, without the old error. */
+export default function RollReview(props: Props) {
+  const { account } = props.user;
+  return (
+    account && (
+      <Review
+        key={[account.id, account.approved, account.used].join()}
+        {...props}
+        account={account}
+      />
+    )
   );
-  const submitButton = useRef<HTMLButtonElement>(null);
-  if (!account) return null;
+}
+
+function Review({
+  user: { name, roll, google },
+  account,
+  admin,
+  own = false,
+  roles = [],
+  sales = [],
+  onDeleted,
+}: Props & { account: NonNullable<RegisteredUser["account"]> }) {
+  const { error, pending, run } = useScheduleAction();
+  const decide = (decision: RollDecision) =>
+    void run(
+      () => reviewRoll({ id: account.id, decision }),
+      () => decision === "delete" && onDeleted?.(),
+    );
   const may = (decision: RollDecision) =>
     !decisionIssue(decision, account, { admin, own });
   const role = listed(roles);
@@ -47,7 +65,8 @@ export default function RollReview({
         (google ? " They can still sign in with Google." : "") +
         (role
           ? " Their role stays with the roll number until an administrator removes it."
-          : ""),
+          : "") +
+        aboutSales(sales, "revoke"),
     },
     reject: {
       label: "Reject",
@@ -65,61 +84,73 @@ export default function RollReview({
         "Marks, progress and messages stay with roll " +
         roll +
         ". Whoever registers this roll next gets them, so check who it is before anyone approves them." +
-        after,
+        after +
+        aboutSales(sales, "delete"),
     },
   };
   // At most one of them, since each needs the one before it.
   const against = (["revoke", "reject", "delete"] as const).find(may);
   if (!against && !may("approve")) return null;
   return (
-    <form
-      action={submit}
-      className={
-        "flex flex-wrap items-center gap-2" +
-        (account.approved ? "" : " *:flex-1")
-      }
-    >
-      <input type="hidden" name="id" value={account.id} />
-      {may("approve") && (
-        <Button size="sm" disabled={busy} name="decision" value="approve">
-          {account.used ? "Approve again" : "Approve"}
-        </Button>
-      )}
-      {against && (
-        <>
-          <button
-            type="submit"
-            hidden
-            formNoValidate
-            ref={submitButton}
-            name="decision"
-            value={against}
-          />
-          <ConfirmAction
-            title={words[against].title}
-            description={words[against].description}
-            confirm={words[against].label}
-            onConfirm={() => submitButton.current?.click()}
-          >
+    <div className="grid gap-2">
+      {/* Somebody else was faster, so neither button can work any more. */}
+      {!error?.stale && (
+        <div className="flex flex-wrap gap-2 *:flex-1">
+          {may("approve") && (
             <Button
-              type="button"
               size="sm"
-              variant="outline"
-              className="text-danger"
-              disabled={busy}
+              disabled={pending}
+              onClick={() => decide("approve")}
             >
-              {against === "revoke" && <Ban aria-hidden />}
-              {against === "delete" && <Trash2 aria-hidden />}
-              {words[against].label}
+              {account.used ? "Approve again" : "Approve"}
             </Button>
-          </ConfirmAction>
-        </>
+          )}
+          {against && (
+            <ConfirmAction
+              title={words[against].title}
+              description={words[against].description}
+              confirm={words[against].label}
+              onConfirm={() => decide(against)}
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-danger"
+                disabled={pending}
+              >
+                {against === "revoke" && <Ban aria-hidden />}
+                {against === "delete" && <Trash2 aria-hidden />}
+                {words[against].label}
+              </Button>
+            </ConfirmAction>
+          )}
+        </div>
       )}
-      {error && (
-        <p role="alert" className="text-destructive basis-full text-sm">
-          {error}
-        </p>
-      )}
-    </form>
+      <ActionError error={error} />
+    </div>
+  );
+}
+
+/** What it means for their paid notes that nobody can answer a buyer. */
+function aboutSales(sales: OpenSale[], decision: "revoke" | "delete") {
+  const titles = sales
+    .filter(({ onSale }) => onSale)
+    .map(({ title }) => `“${title}”`);
+  const waiting = sales.reduce((sum, sale) => sum + sale.waiting, 0);
+  const one = titles.length === 1;
+  const names = listed(
+    titles.length > 3
+      ? [...titles.slice(0, 2), titles.length - 2 + " more notes"]
+      : titles,
+  );
+  return (
+    (!titles.length
+      ? ""
+      : decision === "revoke"
+        ? ` ${names} ${one ? "is" : "are"} on sale. Nobody can buy ${one ? "it" : "them"} until this student can sign in again, and whoever bought ${one ? "it" : "them"} can still read ${one ? "it" : "them"}.`
+        : ` ${names} ${one ? "stays" : "stay"} too, and ${one ? "is" : "are"} on sale again once somebody with this roll is approved.`) +
+    (waiting
+      ? ` ${counted(waiting, "student")} paid and still ${waiting === 1 ? "waits" : "wait"} for an answer.`
+      : "")
   );
 }

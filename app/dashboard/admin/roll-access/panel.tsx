@@ -1,5 +1,7 @@
 import NoAccess from "@/components/dashboard/no-access";
 import { requireStudent } from "@/lib/student-session";
+import { getScheduleDb } from "@/db";
+import { openSales } from "@/lib/notes/buyers";
 import { getScheduleAccess } from "@/lib/schedule/access";
 import Users from "./users";
 import PageHeader from "@/components/shared/page-header";
@@ -21,6 +23,11 @@ export default async function RollAccessPage() {
     getRoleAssignments(access.editableSeries),
     access.isAdmin ? getEmptySeries() : [],
   ]);
+  // Somebody with a Google account can still sign in and answer.
+  const sales = await openSales(
+    getScheduleDb(),
+    users.filter((user) => !user.google).map(({ roll }) => roll),
+  );
   const pending = users.filter(isWaiting).length;
   const administrator =
     users.find(
@@ -46,6 +53,7 @@ export default async function RollAccessPage() {
       <Users
         users={users}
         roles={roles}
+        sales={sales}
         series={access.configuredSeriesCodes}
         administrator={administrator}
         incomplete={incomplete}

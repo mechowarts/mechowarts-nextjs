@@ -58,12 +58,11 @@ export default async function FamilyStudentsPage() {
           title="No shared profiles yet"
           action={
             <Button asChild>
-              <Link href="/dashboard/profile">Open my profile</Link>
+              <Link href="/dashboard/profile#audience">Share my profile</Link>
             </Button>
           }
         >
-          Students appear here when they choose to share. You can be the first
-          from your profile.
+          Students appear here when they choose to share. You can be the first.
         </EmptyNote>
       ) : (
         <>
@@ -73,7 +72,7 @@ export default async function FamilyStudentsPage() {
               <>
                 {" "}
                 <Link
-                  href="/dashboard/profile"
+                  href="/dashboard/profile#audience"
                   className="text-action underline max-lg:-my-2.5 max-lg:inline-block max-lg:py-2.5"
                 >
                   Share yours

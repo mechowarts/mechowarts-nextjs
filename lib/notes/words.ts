@@ -66,5 +66,9 @@ export const noteRequest = (
 export const allThere = (pages: { page: number }[]) =>
   pages.every(({ page }, i) => page === i + 1);
 
+/** Who can help when the owner of a note can't sign in to answer. */
+export const whoToAsk = (owner: string) =>
+  `Ask the class representative of ${owner.slice(0, 2)} Series or the administrator about your money.`;
+
 export const NOTES = "/dashboard/notes";
 export const noteHref = (id: string) => NOTES + "?note=" + id;

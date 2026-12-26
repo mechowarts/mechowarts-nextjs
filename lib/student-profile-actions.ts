@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { sql } from "drizzle-orm";
 import { getScheduleDb } from "@/db";
 import { studentProfileFields } from "@/db/schema";
+import { whyNoAccess } from "@/lib/signed-out";
 import { getStudentSession } from "@/lib/student-session";
 import { studentRoll } from "@/lib/student-directory";
 import { guestMode, NOT_FOR_GUESTS } from "@/lib/guest-rules";
@@ -18,7 +19,7 @@ export async function saveStudentProfile(_previous: string, form: FormData) {
   if (guestMode()) return NOT_FOR_GUESTS;
   const session = await getStudentSession();
   if (!session?.allowed || session.pendingApproval || !session.profile)
-    return "An approved student account is required.";
+    return whyNoAccess(session);
   const roll = studentRoll(session.profile);
   if (form.get("roll") !== roll)
     return "Someone else is signed in now. Load the page again.";

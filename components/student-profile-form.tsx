@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { profileIcons } from "@/components/shared/profile-icons";
 import Choice from "@/components/shared/choice";
+import SignInAgain from "@/components/shared/sign-in-again";
 import {
   keepProfileDraft,
   readProfileDraft,
@@ -30,6 +31,7 @@ import {
   type ProfileVisibility,
 } from "@/lib/student-profile";
 import { useHydrated } from "@/lib/use-hydrated";
+import { cn } from "@/lib/utils";
 
 const audienceIcons = {
   private: Lock,
@@ -142,7 +144,7 @@ function ProfileForm({
       }}
     >
       <input type="hidden" name="roll" value={roll} />
-      <fieldset data-guide="audience">
+      <fieldset id="audience" data-guide="audience" className="scroll-mt-4">
         <legend className="text-section">Who can see your profile</legend>
         <p className="text-muted-foreground mt-1 mb-4 text-base">
           {scope === "private"
@@ -261,7 +263,11 @@ function ProfileForm({
         <div className="bg-sheet border-line shadow-overlay sticky bottom-0 flex min-h-16 flex-wrap items-center justify-end gap-2 rounded-xl border p-3">
           <p
             role="status"
-            className="text-muted-foreground min-w-24 flex-1 text-sm"
+            className={cn(
+              "text-muted-foreground min-w-24 flex-1 text-sm",
+              // A reason is too long to stand beside the buttons on a phone.
+              message && message !== PROFILE_SAVED && "max-sm:basis-full",
+            )}
           >
             {pending
               ? ""
@@ -271,6 +277,7 @@ function ProfileForm({
                   : "Unsaved changes"
                 : message}
           </p>
+          {!pending && <SignInAgain message={message} />}
           {dirty && !pending && (
             <Button
               type="button"

@@ -74,7 +74,7 @@ export default async function NotesPage({
               </Button>
             }
           >
-            Their owner may have deleted them.
+            Their owner or the administrator may have deleted them.
           </EmptyNote>
         )}
       </div>
@@ -148,10 +148,10 @@ function listTitle(count: number, where?: string) {
 }
 
 function Price({
-  note: { price, bought },
+  note: { price, bought, away },
   mine,
 }: {
-  note: Pick<NoteRow, "price" | "bought">;
+  note: Pick<NoteRow, "price" | "bought" | "away">;
   mine?: boolean;
 }) {
   return (
@@ -159,9 +159,13 @@ function Price({
       <span className="block font-semibold">
         {price === null ? "Free" : taka(price)}
       </span>
-      {(mine || bought) && (
+      {(mine || bought || away) && (
         <span className="text-muted-foreground block">
-          {mine ? "Yours" : bought && boughtText[bought]}
+          {mine
+            ? "Yours"
+            : away && bought !== "paid"
+              ? "On hold"
+              : bought && boughtText[bought]}
         </span>
       )}
     </>

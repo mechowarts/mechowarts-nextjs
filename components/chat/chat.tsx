@@ -1,6 +1,7 @@
 "use client";
 
 import EmptyNote from "@/components/shared/empty-note";
+import SignInAgain from "@/components/shared/sign-in-again";
 import GroupMembers from "./group-members";
 import NewGroup from "./new-group";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -542,6 +543,7 @@ export default function Chat({
               {failed[thread] && (
                 <Alert variant="destructive">
                   <AlertDescription>{failed[thread]}</AlertDescription>
+                  <SignInAgain message={failed[thread]} />
                 </Alert>
               )}
               <div className="flex items-end gap-2">

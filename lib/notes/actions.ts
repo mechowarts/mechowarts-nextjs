@@ -1,28 +1,19 @@
 "use server";
 import { guestMode, NOT_FOR_GUESTS } from "@/lib/guest-rules";
-import { and, count, eq, gt, inArray, max } from "drizzle-orm";
+import { and, count, eq, gt, max } from "drizzle-orm";
 import { z } from "zod";
 import { getScheduleDb } from "@/db";
-import {
-  bellNews,
-  noteLinks,
-  notePages,
-  notePurchases,
-  notes,
-} from "@/db/schema";
+import { noteLinks, notePages, notePurchases, notes } from "@/db/schema";
 import type { ScheduleAccess } from "@/lib/schedule/access";
 import { topicNames } from "@/lib/schedule/curriculum";
 import { ActionError, errorCode, runAction } from "@/lib/schedule/run-action";
-import { courseFiles } from "./data";
+import { tellDeleted, type Tx } from "./buyers";
+import { courseFiles, owners } from "./data";
 import { noteInput, referenceInput, type NoteInput } from "./rules";
 import { vaultReady } from "./vault";
-import { MOST_PAGES, NOTES } from "./words";
+import { MOST_PAGES } from "./words";
 
 const GONE = "This note is no longer here.";
-
-type Tx = Parameters<
-  Parameters<ReturnType<typeof getScheduleDb>["transaction"]>[0]
->[0];
 
 function checked<T>(schema: z.ZodType<T>, input: unknown) {
   const read = schema.safeParse(input);
@@ -203,20 +194,21 @@ export async function publishNote(input: { id: string; pages: number }) {
 export async function removeNote(id: string) {
   return runAction(async (access) => {
     const roll = rollOf(access);
+    const directory = access.isAdmin ? await owners() : null;
     return getScheduleDb().transaction(async (tx) => {
       const note = await holdNote(tx, id);
-      if (note.roll !== roll && !access.isAdmin) throw new ActionError(GONE);
-      const [buyer] = await tx
-        .select({ roll: notePurchases.roll })
+      const mine = note.roll === roll;
+      if (!mine && !directory) throw new ActionError(GONE);
+      const buyers = await tx
+        .select({
+          roll: notePurchases.roll,
+          state: notePurchases.state,
+          price: notePurchases.price,
+          reference: notePurchases.reference,
+        })
         .from(notePurchases)
-        .where(
-          and(
-            eq(notePurchases.noteId, note.id),
-            inArray(notePurchases.state, ["waiting", "paid"]),
-          ),
-        )
-        .limit(1);
-      if (buyer && note.roll === roll) {
+        .where(eq(notePurchases.noteId, note.id));
+      if (mine && buyers.some(({ state }) => state !== "refused")) {
         await tx
           .update(notes)
           .set({
@@ -228,20 +220,18 @@ export async function removeNote(id: string) {
         return { kept: true };
       }
       await tx.delete(notes).where(eq(notes.id, note.id));
-      if (note.roll !== roll)
-        await tx.insert(bellNews).values({
-          roll: note.roll,
-          subject: "note:" + note.id,
-          title: "Your note was deleted",
-          body: `The administrator deleted “${note.title}”.`,
-          href: NOTES + "?view=yours",
-        });
+      if (!mine && directory)
+        await tellDeleted(tx, note, buyers, directory.person(note.roll).name);
       return { kept: false };
     });
   });
 }
 
-/** The buyer says they paid. The owner checks their bKash and answers. */
+/**
+ * The buyer says they paid. The owner checks their bKash and answers. The money
+ * has left by now, so it is written down also when the note went off sale, or
+ * its owner lost their login, while the buyer was paying.
+ */
 export async function sendPayment(input: { id: string; reference: string }) {
   return runAction(async (access) => {
     const roll = rollOf(access);
@@ -249,7 +239,7 @@ export async function sendPayment(input: { id: string; reference: string }) {
     await getScheduleDb()
       .transaction(async (tx) => {
         const note = await holdNote(tx, input.id);
-        if (note.state !== "published") throw new ActionError(GONE);
+        if (note.state === "draft") throw new ActionError(GONE);
         if (note.price === null) throw new ActionError("This note is free.");
         if (note.roll === roll) throw new ActionError("This is your own note.");
         const [before] = await tx

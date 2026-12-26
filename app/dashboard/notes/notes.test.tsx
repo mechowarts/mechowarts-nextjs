@@ -11,10 +11,12 @@ import {
   sendPayment,
 } from "@/lib/notes/actions";
 import type { NoteView } from "@/lib/notes/data";
+import { SIGNED_OUT } from "@/lib/signed-out";
 import { sendPages } from "./make-pages";
 import NoteForm, { AddNote } from "./note-form";
 import NotePage from "./note-page";
 import { OwnerTools, PaymentRow } from "./note-tools";
+import Reader from "./reader";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -64,6 +66,8 @@ const note = (part: Partial<NoteView> = {}): NoteView => ({
   driveUrl: null,
   price: 50,
   payTo: "01712345678",
+  ownerAway: false,
+  buyers: { paid: 0, waiting: 0 },
   course,
   owner: { roll: "2308007", name: "Nadia Islam", image: null },
   links: [],
@@ -154,6 +158,75 @@ it("shows a buyer one page, and how to pay", async () => {
   });
 });
 
+it("asks nobody for money while the owner can't sign in", () => {
+  const away = { ownerAway: true, payTo: null };
+  const { rerender } = render(<NotePage note={note(away)} form={form} />);
+  expect(screen.getByText(/pages, can’t be bought now/)).toBeTruthy();
+  expect(screen.getByText(/Please don’t send money/)).toBeTruthy();
+  expect(screen.queryByLabelText("Transaction ID")).toBeNull();
+
+  const show = (state: "waiting" | "refused" | "paid") =>
+    rerender(
+      <NotePage
+        note={note({
+          ...away,
+          full: state === "paid",
+          purchase: { state, reference: "BLP4X7K2QM" },
+        })}
+        form={form}
+      />,
+    );
+  show("waiting");
+  expect(screen.getByText("Your payment can’t be checked now")).toBeTruthy();
+  expect(
+    screen.getByText(/BLP4X7K2QM.*class representative of 23 Series/),
+  ).toBeTruthy();
+  show("refused");
+  expect(screen.getByText(/did not find transaction ID BLP4/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "I have paid" })).toBeNull();
+  // Whoever bought it reads on, and hears nothing about it.
+  show("paid");
+  expect(screen.getAllByRole("img", { name: /^Page/ })).toHaveLength(3);
+  expect(screen.queryByText(/can’t sign in/)).toBeNull();
+});
+
+it("lets a buyer correct their payment after the note went off sale", async () => {
+  const user = userEvent.setup();
+  const purchase = { state: "refused" as const, reference: "BLP4X7K2QM" };
+  render(<NotePage note={note({ state: "archived", purchase })} form={form} />);
+  expect(screen.getByText("These notes are not on sale any more")).toBeTruthy();
+  expect(screen.queryByText("01712345678")).toBeNull();
+  await user.click(button("I have paid"));
+  expect(sendPayment).toHaveBeenCalled();
+});
+
+it.each([
+  [404, "These notes are no longer here.", null],
+  [401, SIGNED_OUT, "Try again"],
+  [500, "Page 1 could not be opened.", "Try again"],
+])("says why a page did not open (%i)", async (status, text, again) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ error: text }, { status })),
+  );
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private see: (seen: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.see([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    },
+  );
+  render(<Reader id="n1" title="Notes" pages={[page(1)]} total={1} />);
+  expect((await screen.findByRole("alert")).textContent).toBe(text);
+  expect(!!screen.queryByRole("button", { name: "Try again" })).toBe(!!again);
+  expect(!!screen.queryByRole("link", { name: "Sign in" })).toBe(
+    status === 401,
+  );
+});
+
 it("opens every page after the payment, without asking for money", () => {
   const purchase = { state: "paid" as const, reference: "BLP4X7K2QM" };
   render(<NotePage note={note({ full: true, purchase })} form={form} />);
@@ -214,6 +287,28 @@ it("tells the administrator whose files they are, and who hears of it", async ()
   await user.click(button("Delete"));
   expect(screen.getByRole("alertdialog").textContent).toMatch(
     /Your files on Google Drive stay as they are\.(?!.*bell)/,
+  );
+});
+
+it("tells the administrator who paid before they delete a note", async () => {
+  const user = userEvent.setup();
+  const ask = async (paid: number, waiting: number) => {
+    render(
+      <NotePage
+        note={note({ full: true, admin: true, buyers: { paid, waiting } })}
+        form={form}
+      />,
+    );
+    await user.click(button("Delete"));
+    const text = screen.getByRole("alertdialog").textContent;
+    cleanup();
+    return text;
+  };
+  expect(await ask(0, 0)).toMatch(
+    /Nobody has paid for them\. The bell tells Nadia Islam about it/,
+  );
+  expect(await ask(2, 1)).toMatch(
+    /2 students bought them and will lose them\. 1 student paid and still waits for an answer\. The bell tells them and Nadia Islam/,
   );
 });
 

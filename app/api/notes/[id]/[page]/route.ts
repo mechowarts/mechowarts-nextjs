@@ -13,7 +13,7 @@ import {
   MOST_UPLOAD_BYTES,
   PAGE_HEADER,
 } from "@/lib/notes/words";
-import { getScheduleAccess } from "@/lib/schedule/access";
+import { getScheduleAccess, noAccessReason } from "@/lib/schedule/access";
 
 type Context = { params: Promise<{ id: string; page: string }> };
 
@@ -24,6 +24,7 @@ const headers = {
 };
 const refuse = (status: number, error: string) =>
   Response.json({ error }, { status, headers });
+const GONE = "These notes are no longer here. They may have been deleted.";
 
 /**
  * Who is asking, and for what. Only our own pages can send the extra header,
@@ -33,25 +34,25 @@ async function read(request: Request, { params }: Context) {
   const { id, page: text } = await params;
   const page = Number(text);
   const access = await getScheduleAccess();
+  if (!access) return refuse(401, await noAccessReason());
+  if (!vaultReady()) return refuse(503, "Paid notes can’t be opened now.");
   if (
-    !access ||
     !request.headers.get(PAGE_HEADER) ||
-    !vaultReady() ||
     !z.uuid().safeParse(id).success ||
     !Number.isInteger(page) ||
     page < 1 ||
     page > MOST_PAGES
   )
-    return null;
+    return refuse(404, GONE);
   return { access, id, page, roll: access.studentId.slice(8) };
 }
 
 export async function GET(request: Request, context: Context) {
   try {
     const asked = await read(request, context);
-    const locked =
-      asked && (await lockedPage(asked.access, asked.id, asked.page));
-    if (!asked || !locked) return refuse(404, "This page was not found.");
+    if (asked instanceof Response) return asked;
+    const locked = await lockedPage(asked.access, asked.id, asked.page);
+    if (!locked) return refuse(404, GONE);
     const picture = await markPicture(
       openPage(asked.id, asked.page, locked),
       asked.roll,
@@ -71,7 +72,7 @@ export async function GET(request: Request, context: Context) {
 export async function PUT(request: Request, context: Context) {
   try {
     const asked = await read(request, context);
-    if (!asked) return refuse(404, "This note was not found.");
+    if (asked instanceof Response) return asked;
     const { id, page, roll } = asked;
     const db = getScheduleDb();
     const own = and(

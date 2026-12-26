@@ -32,7 +32,9 @@ import {
   NOTES,
   pagesText,
   taka,
+  whoToAsk,
 } from "@/lib/notes/words";
+import { counted } from "@/lib/schedule/names";
 import { sendPages, type Progress } from "./make-pages";
 import NoteForm, { type NoteFormChoices } from "./note-form";
 import Reader from "./reader";
@@ -83,8 +85,10 @@ export function OwnerTools({
               ? `They leave the list. ${note.mine ? "Your" : "The"} files on Google Drive stay as they are.`
               : note.mine
                 ? "If someone has paid for them, they are only taken off sale, and those students keep them. Otherwise the pages are deleted for good."
-                : "The pages are deleted for good, also for students who paid.") +
-            (note.mine ? "" : ` The bell tells ${note.owner.name} about it.`)
+                : "The pages are deleted for good." + whoLoses(note)) +
+            (note.mine
+              ? ""
+              : ` The bell tells ${note.buyers.paid + note.buyers.waiting ? "them and " : ""}${note.owner.name} about it.`)
           }
           confirm="Delete"
           onConfirm={() =>
@@ -107,6 +111,19 @@ export function OwnerTools({
       )}
       <ActionError error={action.error} />
     </>
+  );
+}
+
+/** What deleting a paid note takes from the students who sent money for it. */
+function whoLoses({ buyers: { paid, waiting } }: NoteView) {
+  if (!paid && !waiting) return " Nobody has paid for them.";
+  return (
+    (paid
+      ? ` ${counted(paid, "student")} bought them and will lose them.`
+      : "") +
+    (waiting
+      ? ` ${counted(waiting, "student")} paid and still ${waiting === 1 ? "waits" : "wait"} for an answer.`
+      : "")
   );
 }
 
@@ -273,6 +290,8 @@ export function Buy({ note }: { note: NoteView }) {
   const action = useScheduleAction();
   const field = useId();
   const state = note.purchase?.state;
+  const onSale = note.state === "published";
+  if (note.ownerAway) return <OwnerAway note={note} />;
   return (
     <section
       aria-labelledby={field}
@@ -282,7 +301,9 @@ export function Buy({ note }: { note: NoteView }) {
       <h2 id={field} className="text-section">
         {state === "waiting"
           ? note.owner.name + " is checking your payment"
-          : `All ${pagesText(note.pages.length)} for ${taka(note.price!)}`}
+          : onSale
+            ? `All ${pagesText(note.pages.length)} for ${taka(note.price!)}`
+            : "These notes are not on sale any more"}
       </h2>
       {state === "refused" && (
         <p role="alert" className="text-danger text-base">
@@ -295,7 +316,7 @@ export function Buy({ note }: { note: NoteView }) {
           The pages open here as soon as they confirm it. We will tell you in
           the bell.
         </p>
-      ) : (
+      ) : onSale ? (
         <ol className="max-w-prose list-decimal space-y-1 pl-5 text-base">
           <li>
             Send {taka(note.price!)} to{" "}
@@ -304,7 +325,7 @@ export function Buy({ note }: { note: NoteView }) {
           </li>
           <li>Write the transaction ID from the bKash message here.</li>
         </ol>
-      )}
+      ) : null}
       <form
         className="flex max-w-sm flex-col gap-2"
         onSubmit={(event) => {
@@ -346,6 +367,36 @@ export function Buy({ note }: { note: NoteView }) {
       <p className="text-muted-foreground max-w-prose text-sm">
         Paid notes open only in the app, with your roll number across every
         page. They can’t be downloaded.
+      </p>
+    </section>
+  );
+}
+
+/** The owner lost their login, so nobody could answer a payment. */
+function OwnerAway({
+  note: { id, owner, purchase },
+}: {
+  note: Pick<NoteView, "id" | "owner" | "purchase">;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="border-line grid gap-2 border-y py-6"
+    >
+      <h2 id={id} className="text-section">
+        {!purchase
+          ? "These notes can’t be bought now"
+          : purchase.state === "waiting"
+            ? "Your payment can’t be checked now"
+            : "Your payment was not found"}
+      </h2>
+      <p className="text-muted-foreground max-w-prose text-base wrap-anywhere">
+        {!purchase
+          ? "Their owner can’t sign in at the moment, so nobody could confirm your payment. Please don’t send money for them."
+          : (purchase.state === "waiting"
+              ? `The owner can’t sign in at the moment. We keep your transaction ID ${purchase.reference}, and the pages open here once they confirm it. `
+              : `The owner did not find transaction ID ${purchase.reference}, and can’t sign in at the moment to look again. `) +
+            whoToAsk(owner.roll)}
       </p>
     </section>
   );

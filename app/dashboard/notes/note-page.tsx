@@ -83,7 +83,7 @@ export default function NotePage({
                 {note.mine && note.state === "archived" && (
                   <SellAgain id={note.id} pages={note.pages.length} />
                 )}
-                {buying && note.state === "published" && <Buy note={note} />}
+                {buying && <Buy note={note} />}
                 {buying && (
                   <h2 className="text-section">A look at the first page</h2>
                 )}
@@ -199,6 +199,7 @@ function status(note: NoteView) {
   if (note.state === "draft") return "Only you can see it until you publish";
   if (note.purchase?.state === "paid") return pages + ", yours to read";
   if (note.state === "archived") return pages + ", not on sale";
+  if (note.ownerAway) return pages + ", can’t be bought now";
   if (note.mine) return `On sale for ${taka(note.price)}, ${pages}`;
   return pages + ", " + taka(note.price);
 }

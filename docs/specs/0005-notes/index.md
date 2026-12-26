@@ -15,13 +15,14 @@ Students share their notes by course. Most are free and are a link to Google Dri
 - **AC-4**: Each page is encrypted before it is stored. Someone who gets only the database cannot read it.
 - **AC-5**: A page opens only for the owner, the administrator, and students whose payment was confirmed. Everyone can see the first page of a published note, so they know what they are buying.
 - **AC-6**: Every page is sent with the viewer's roll number drawn into the picture by the server. The app offers no download, print or "save picture", and a page has no address that opens by itself.
-- **AC-7**: The buyer sends the money to the owner's bKash and writes the transaction ID. The owner sees it, checks their own bKash, and confirms or refuses it. A refused buyer can write a correct ID. The same transaction ID works only once.
-- **AC-8**: The bell tells the owner about a payment to check, and the buyer about the answer. It tells an owner whose note the administrator deleted.
+- **AC-7**: The buyer sends the money to the owner's bKash and writes the transaction ID. The owner sees it, checks their own bKash, and confirms or refuses it. A refused buyer can write a correct ID, also after the note went off sale. The same transaction ID works only once. A payment is written down even when the note went off sale, or the owner lost their login, while the buyer was paying: the money has left by then.
+- **AC-8**: The bell tells the owner about a payment to check, and the buyer about the answer. When the administrator deletes a note, it tells the owner and everyone who sent a payment, with the amount, the owner and the transaction ID, because the note no longer shows them. It tells buyers who wait when their owner can't sign in any more, and forgets that once the owner is approved again.
 - **AC-9**: A note can list slides and books already in the app, and up to 10 other links with a title. Links must start with https.
 - **AC-10**: The list can be narrowed to a semester and a course. Free and paid notes are in it together, and each says which it is.
-- **AC-11**: The owner can edit the details of a note, and delete it. A paid note that someone has bought is taken off sale instead, and its buyers keep it. The administrator can delete any note.
+- **AC-11**: The owner can edit the details of a note, and delete it. A paid note that someone has bought is taken off sale instead, and its buyers keep it. The administrator can delete any note, and is first told how many students paid or wait for an answer.
 - **AC-12**: One person may use 60 MB and all notes together 200 MB, so they can never fill the database that the rest of the app needs.
 - **AC-13**: The pages work by keyboard, at 320px wide, in dark mode and with reduced motion, and have guides.
+- **AC-14**: A paid note can only be bought while its owner can sign in, so that somebody can answer the payment. Otherwise it leaves the list for new buyers, and its page says so without the bKash number. Whoever bought it keeps reading. Whoever waits or was refused reads whom to ask. When Google answers only in part, the owner counts as able to sign in. Before an approval is taken away or an account deleted, the question names their notes on sale and the payments that wait.
 
 ## What this protects, and what it cannot
 
@@ -62,7 +63,7 @@ It stops downloads, sharing the link, reading the database, and reading the file
 ## Build plan
 
 1. **Done.** The tables, free notes, links and the list. Satisfies **AC-1**, **AC-9**, **AC-10**, **AC-11**
-2. **Done.** Paid notes: pages, encryption, the reader and buying. Satisfies **AC-2**, **AC-3**, **AC-4**, **AC-5**, **AC-6**, **AC-7**, **AC-12**
+2. **Done.** Paid notes: pages, encryption, the reader and buying. Satisfies **AC-2**, **AC-3**, **AC-4**, **AC-5**, **AC-6**, **AC-7**, **AC-12**, **AC-14**
 3. **Done.** The bell and guides. Satisfies **AC-8**, **AC-13**
 
 ## Follow-up

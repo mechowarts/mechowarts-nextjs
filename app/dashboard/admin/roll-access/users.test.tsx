@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import AdminPanel from "@/components/admin/admin-panel";
 import {
   assignRoleAction,
+  createSeriesAction,
   deleteSeriesAction,
   removeRoleAction,
 } from "@/lib/schedule/actions";
@@ -148,7 +149,7 @@ it("says that the account and its role are gone", async () => {
     ...users[1],
     account: { ...users[1].account!, approved: false },
   };
-  vi.mocked(reviewRoll).mockResolvedValue("");
+  vi.mocked(reviewRoll).mockResolvedValue({ ok: true });
   const { rerender } = render(<Users {...list} admin users={[gone]} />);
   await user.click(row("Anika Rahman").getByRole("button"));
   await user.click(screen.getByRole("button", { name: "Delete account" }));
@@ -169,6 +170,71 @@ it("says that the account and its role are gone", async () => {
   expect(
     screen.getByText(/sign in with Google and stay class representative/),
   ).toBeTruthy();
+});
+
+it("names the notes on sale before nobody can answer their buyers", async () => {
+  const user = userEvent.setup();
+  const sale = { roll: "2408001", title: "Signals solved", onSale: true };
+  const sales = [
+    { ...sale, waiting: 2 },
+    { ...sale, title: "Old notes", onSale: false, waiting: 1 },
+    { ...sale, roll: "2408003", title: "Of someone else", waiting: 1 },
+  ];
+  const { rerender } = render(<Users {...list} admin sales={sales} />);
+  await user.click(row("Anika Rahman").getByRole("button"));
+  await user.click(screen.getByRole("button", { name: "Take away approval" }));
+  const question = () => screen.getByRole("alertdialog").textContent;
+  expect(question()).toMatch(
+    /“Signals solved” is on sale\. Nobody can buy it until .* can still read it\. 3 students paid and still wait for an answer\./,
+  );
+  await user.keyboard("{Escape}");
+  const gone = {
+    ...users[1],
+    account: { ...users[1].account!, approved: false },
+  };
+  rerender(<Users {...list} admin users={[gone]} sales={sales} />);
+  await user.click(screen.getByRole("button", { name: "Delete account" }));
+  expect(question()).toContain("is on sale again once somebody with this roll");
+});
+
+it("takes the buttons away when somebody else has decided already", async () => {
+  const user = userEvent.setup();
+  vi.mocked(reviewRoll).mockResolvedValueOnce({
+    ok: false,
+    error: "Could not check. Please try again.",
+  });
+  render(<Users {...list} admin={false} />);
+  const pending = row("Nabil Khan");
+  await user.click(pending.getByRole("button", { name: "Approve" }));
+  expect(reviewRoll).toHaveBeenCalledWith({ id: "n", decision: "approve" });
+  expect(await pending.findByText(/try again/)).toBeTruthy();
+  expect(pending.getByRole("button", { name: "Reject" })).toBeTruthy();
+
+  vi.mocked(reviewRoll).mockResolvedValueOnce({
+    ok: false,
+    error: "This account is not here any more.",
+    stale: true,
+  });
+  await user.click(pending.getByRole("button", { name: "Approve" }));
+  expect(await pending.findByText(/not here any more/)).toBeTruthy();
+  expect(pending.queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
+  expect(pending.getByRole("button", { name: "Load the latest" })).toBeTruthy();
+});
+
+it("forgets what was wrong with a series once the number is corrected", async () => {
+  const user = userEvent.setup();
+  vi.mocked(createSeriesAction).mockResolvedValue({
+    ok: false,
+    error: "Use the first two digits of the roll numbers, from 10 to 27.",
+  });
+  render(<AdminPanel series={["24"]} roles={[]} users={[]} />);
+  await user.click(screen.getByRole("button", { name: "Add series" }));
+  const code = screen.getByLabelText("Series code");
+  await user.type(code, "99{Enter}");
+  expect(createSeriesAction).toHaveBeenCalledWith({ code: "99" });
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  await user.clear(code);
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("warns when a new request would get the role of an old account", () => {

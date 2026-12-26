@@ -41,8 +41,9 @@ export default function AdminPanel({
   users: RegisteredUser[];
 }) {
   const [creating, setCreating] = useState(false);
+  const [typed, setTyped] = useState("");
   const [notice, setNotice] = useState("");
-  const action = useScheduleAction();
+  const action = useScheduleAction(typed);
   const people = new Map(users.map((user) => [user.roll, user]));
   const groups = series.map((code) => ({
     code,
@@ -58,6 +59,7 @@ export default function AdminPanel({
             variant="outline"
             onClick={() => {
               action.setError(null);
+              setTyped("");
               setCreating(true);
               setNotice("");
             }}
@@ -205,20 +207,18 @@ export default function AdminPanel({
           <DialogHeader>
             <DialogTitle>Add a series</DialogTitle>
             <DialogDescription>
-              Use the first two digits of the student roll.
+              Use the first two digits of the roll numbers.
             </DialogDescription>
           </DialogHeader>
           <form
             className="grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              const code = String(form.get("code"));
               void action.run(
-                () => createSeriesAction({ code }),
+                () => createSeriesAction({ code: typed }),
                 () => {
                   setNotice(
-                    `${code} Series is added. Assign a class representative, or add its first semester on Semesters.`,
+                    `${typed} Series is added. Assign a class representative, or add its first semester on Semesters.`,
                   );
                   setCreating(false);
                 },
@@ -234,6 +234,8 @@ export default function AdminPanel({
               pattern="[0-9]{2}"
               maxLength={2}
               placeholder="26"
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
             />
             <ActionError error={action.error} />
             <Button disabled={action.pending}>

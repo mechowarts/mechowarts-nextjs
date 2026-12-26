@@ -10,6 +10,8 @@ import {
   verifiedClerkStudent,
 } from "@/lib/student-directory";
 import { notifyNewChatMessage } from "@/lib/notifications/events";
+import { SIGNED_OUT } from "@/lib/signed-out";
+import { getStudentSession } from "@/lib/student-session";
 import {
   myGroups,
   history,
@@ -59,6 +61,7 @@ export async function olderMessages(thread: string, before: number) {
   };
 }
 export async function sendMessage(input: z.input<typeof sendSchema>) {
+  if (!(await getStudentSession())) return { error: SIGNED_OUT } as const;
   const me = await viewer();
   const parsed = sendSchema.safeParse(input);
   if (
@@ -178,6 +181,7 @@ export async function addMembers(input: {
   members: string[];
   expectedRoll: string;
 }) {
+  if (!(await getStudentSession())) return { error: SIGNED_OUT } as const;
   const me = await viewer();
   const { group, members, expectedRoll } = roomInput
     .extend({ members: z.array(z.string()).min(1) })
@@ -205,6 +209,7 @@ export async function leaveGroup(input: {
   group: string;
   expectedRoll: string;
 }) {
+  if (!(await getStudentSession())) return { error: SIGNED_OUT } as const;
   const me = await viewer();
   const { group, expectedRoll } = roomInput.parse(input);
   if (expectedRoll !== me) return NOT_IN_IT;

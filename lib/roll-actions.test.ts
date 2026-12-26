@@ -16,6 +16,7 @@ import {
   reviewRoll,
   rollLogout,
 } from "./roll-actions";
+import type { RollDecision } from "./roll-rules";
 import { endedRollSession, getRollSession } from "./roll-session";
 
 const state = vi.hoisted(() => ({
@@ -29,6 +30,11 @@ const state = vi.hoisted(() => ({
 vi.mock("./student-directory", () => ({ verifiedClerkStudent: state.clerk }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ getScheduleDb: () => state.db }));
+const buyers = vi.hoisted(() => ({
+  tellWaitingBuyers: vi.fn(),
+  forgetWaitingNews: vi.fn(),
+}));
+vi.mock("@/lib/notes/buyers", () => buyers);
 vi.mock("@/lib/schedule/access", () => ({
   getScheduleAccess: async () => ({
     studentId: "student:" + state.reviewer,
@@ -51,6 +57,10 @@ vi.mock("next/navigation", () => ({
     throw Error("redirect " + path);
   },
 }));
+
+const id = "7561b482-696a-43b6-8aee-170f574022e2";
+const decide = (decision: RollDecision, account = id) =>
+  reviewRoll({ id: account, decision });
 
 it("salts roll credentials independently and checks the entire password", async () => {
   const value = randomBytes(18).toString("hex");
@@ -78,7 +88,7 @@ it("accepts four-character passwords and rejects shorter ones", async () => {
 });
 it("denies unassigned reviewers before querying any request", async () => {
   state.scope = [];
-  expect(await reviewRoll("", new FormData())).toContain("cannot review");
+  expect((await decide("approve")).error).toContain("cannot review");
 });
 
 it("ignores an account that is not in the reviewer's series", async () => {
@@ -92,11 +102,13 @@ it("ignores an account that is not in the reviewer's series", async () => {
     delete: changed,
   };
   state.db = { transaction: (fn: (db: typeof tx) => unknown) => fn(tx) };
-  const form = new FormData();
-  form.set("decision", "revoke");
-  expect(await reviewRoll("", form)).toBe("Invalid account.");
-  form.set("id", "7561b482-696a-43b6-8aee-170f574022e2");
-  expect(await reviewRoll("", form)).toContain("not here any more");
+  expect((await decide("revoke", "x")).error).toBe("Invalid account.");
+  // Asking again can't help, so the page has to load the latest.
+  expect(await decide("revoke")).toEqual({
+    ok: false,
+    error: "This account is not here any more.",
+    stale: true,
+  });
   expect(changed).not.toHaveBeenCalled();
   state.scope = [];
   state.db = null;
@@ -120,6 +132,7 @@ function tables(rows: Map<unknown, object[]>) {
         }),
       }),
     }),
+    update: () => ({ set: () => ({ where: async () => {} }) }),
     delete: (table: unknown) => ({
       where: async () => void deleted.push(table),
     }),
@@ -132,9 +145,6 @@ function tables(rows: Map<unknown, object[]>) {
 it("takes the role away with the account, unless Google still opens it", async () => {
   state.scope = ["24"];
   state.admin = true;
-  const form = new FormData();
-  form.set("id", "7561b482-696a-43b6-8aee-170f574022e2");
-  form.set("decision", "delete");
   const rows = new Map<unknown, object[]>([
     [rollAccounts, [{ roll: "2408003", approvedBy: null }]],
     [studentDataLinks, [{ roll: "2408003" }]],
@@ -143,24 +153,46 @@ it("takes the role away with the account, unless Google still opens it", async (
 
   state.clerk.mockResolvedValueOnce(undefined);
   let deleted = tables(rows);
-  expect(await reviewRoll("", form)).toBe("");
+  expect(await decide("delete")).toMatchObject({ ok: true });
   expect(deleted).toContain(studentRoles);
   expect(deleted).toContain(rollAccounts);
 
   state.clerk.mockResolvedValueOnce({ roll: "2408003" });
   deleted = tables(rows);
-  expect(await reviewRoll("", form)).toBe("");
+  expect(await decide("delete")).toMatchObject({ ok: true });
   expect(deleted).not.toContain(studentRoles);
   expect(deleted).toContain(rollAccounts);
 
   // Nobody knows who the role belongs to, so nothing changes yet.
   state.clerk.mockRejectedValueOnce(new Error("offline"));
   deleted = tables(rows);
-  expect(await reviewRoll("", form)).toContain("try again");
+  expect(await decide("delete")).toMatchObject({
+    error: expect.stringContaining("try again"),
+    stale: false,
+  });
   expect(deleted).toEqual([]);
 
   state.scope = [];
   state.admin = false;
+  state.db = null;
+});
+
+it("tells the buyers of a student who can't sign in any more", async () => {
+  state.scope = ["24"];
+  const account = { roll: "2408003", approvedBy: "someone" };
+  tables(new Map<unknown, object[]>([[rollAccounts, [account]]]));
+  expect((await decide("revoke")).ok).toBe(true);
+  expect(buyers.tellWaitingBuyers).toHaveBeenCalledWith(state.db, "2408003");
+
+  tables(
+    new Map<unknown, object[]>([
+      [rollAccounts, [{ ...account, approvedBy: null }]],
+    ]),
+  );
+  expect((await decide("approve")).ok).toBe(true);
+  expect(buyers.forgetWaitingNews).toHaveBeenCalledWith(state.db, "2408003");
+  expect(buyers.tellWaitingBuyers).toHaveBeenCalledTimes(1);
+  state.scope = [];
   state.db = null;
 });
 
@@ -218,13 +250,12 @@ it.runIf(process.env.ROLL_TEST_SERIES)(
         await expect(rollLogin("", form)).rejects.toThrow(
           "redirect /dashboard",
         );
-        const review = new FormData();
-        review.set("id", account.id);
-        review.set("decision", "approve");
+        const ask = async (decision: RollDecision) =>
+          (await decide(decision, account.id)).error ?? "";
         state.scope = [series === "23" ? "24" : "23"];
-        expect(await reviewRoll("", review)).not.toBe("");
+        expect(await ask("approve")).not.toBe("");
         state.scope = [series];
-        expect(await reviewRoll("", review)).toBe("");
+        expect(await ask("approve")).toBe("");
         expect((await getRollSession())?.pendingApproval).toBe(false);
         form.set("password", password + "x");
         expect(await rollLogin("", form)).toContain("Incorrect");
@@ -241,16 +272,12 @@ it.runIf(process.env.ROLL_TEST_SERIES)(
         await tx
           .insert(studentDataLinks)
           .values({ accountId: "roll:" + account.id, roll });
-        const decide = (decision: string) => {
-          review.set("decision", decision);
-          return reviewRoll("", review);
-        };
         // Nobody takes away their own login, and it ends every session.
         state.reviewer = roll;
-        expect(await decide("revoke")).toContain("your own approval");
+        expect(await ask("revoke")).toContain("your own approval");
         state.reviewer = "9908001";
-        expect(await decide("reject")).toContain("already approved");
-        expect(await decide("revoke")).toBe("");
+        expect(await ask("reject")).toContain("already approved");
+        expect(await ask("revoke")).toBe("");
         expect(await getRollSession()).toBeNull();
         expect(await endedRollSession()).toBe("ended");
         await expect(rollLogin("", form)).rejects.toThrow(
@@ -259,17 +286,17 @@ it.runIf(process.env.ROLL_TEST_SERIES)(
         expect((await getRollSession())?.pendingApproval).toBe(true);
 
         // It was used, so a representative can only approve it again.
-        expect(await decide("reject")).toContain("used before");
-        expect(await decide("delete")).toContain("Only the administrator");
-        expect(await decide("approve")).toBe("");
-        expect(await decide("revoke")).toBe("");
+        expect(await ask("reject")).toContain("used before");
+        expect(await ask("delete")).toContain("Only the administrator");
+        expect(await ask("approve")).toBe("");
+        expect(await ask("revoke")).toBe("");
         const ofRoll = eq(studentRoles.roll, roll);
         await tx
           .insert(studentRoles)
           .values({ roll, seriesCode: series, role: "cr", assignedBy: "test" });
         state.clerk.mockResolvedValueOnce(undefined);
         state.admin = true;
-        expect(await decide("delete")).toBe("");
+        expect(await ask("delete")).toBe("");
         state.admin = false;
         expect(await tx.select().from(studentRoles).where(ofRoll)).toEqual([]);
         expect(await endedRollSession()).toBe("removed");
